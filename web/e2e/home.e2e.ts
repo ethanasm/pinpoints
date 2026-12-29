@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // The map's own server is never contacted: by default it fails, which is also what the page must
 // survive. Tests that want a working map ask for one.
 const TILES = "https://tiles.openfreemap.org/**";
+const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const phone = (page: Page) => page.viewportSize()!.width < 760;
 
 test.beforeEach(async ({ page }) => {
@@ -12,8 +13,8 @@ test.beforeEach(async ({ page }) => {
 async function mapWorks(page: Page): Promise<void> {
   await page.route(TILES, (route) => {
     const url = route.request().url();
-    if (url.endsWith("/styles/positron")) return route.fulfill({ json: { version: 8, sources: { t: { type: "geojson", data: { type: "FeatureCollection", features: [] } } }, layers: [{ id: "background", type: "background", paint: { "background-color": "#fff" } }, { id: "water", type: "fill", source: "t", paint: { "fill-color": "#000" } }] } });
-    return route.abort();
+    if (url.endsWith("/styles/positron")) return route.fulfill({ json: { version: 8, sources: { t: { type: "raster", tileSize: 256, tiles: ["https://tiles.openfreemap.org/t/{z}/{x}/{y}.png"] } }, layers: [{ id: "background", type: "background", paint: { "background-color": "#fff" } }, { id: "t", type: "raster", source: "t" }] } });
+    return route.fulfill({ contentType: "image/png", body: PIXEL });
   });
 }
 
@@ -134,8 +135,13 @@ test("with the map's server down, the list and pins still work and the page says
   await expect(page.getByText("The map background isn't loading.")).toBeVisible();
   await expect(list(page).getByText("AC Hotel Firenze")).toBeVisible();
   await expect(page.locator(".pin").first()).toBeVisible();
-  await mapWorks(page);
+  // Still down: the note comes back.
   await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("The map background isn't loading.")).toBeVisible();
+  await mapWorks(page);
+  const tile = page.waitForResponse((r) => r.url().includes("/t/") && r.ok());
+  await page.getByRole("button", { name: "Try again" }).click();
+  await tile;
   await expect(page.getByText("The map background isn't loading.")).toHaveCount(0);
 });
 
@@ -211,7 +217,63 @@ test("on a phone the list can cover the map, and nothing scrolls sideways", asyn
   const before = (await side.boundingBox())!.height;
   await page.getByRole("button", { name: "Full list" }).click();
   expect((await side.boundingBox())!.height).toBeGreaterThan(before + 200);
+  // The map keeps up with a place picked while it was covered.
+  await page.getByRole("button", { name: /^Los Cabos/ }).click();
   await page.getByRole("button", { name: "Show map" }).click();
   await expect(page.locator(".map")).toBeVisible();
+  await expect(page.locator(".pin").first()).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("typing before the list of places arrives is kept", async ({ page }) => {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route("**/data/*/places.json", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto("/");
+  await look(page, "maui");
+  await expect(page.getByText("Loading places…")).toBeVisible();
+  arrive();
+  await expect(page.getByRole("option", { name: /^Maui/ })).toBeVisible();
+  await expect(page.getByRole("combobox")).toHaveValue("maui");
+});
+
+test("a crowded pin never zooms out", async ({ page }) => {
+  // Twelve hotels a few steps apart, which the first view of a place doesn't separate.
+  await page.route("**/data/*/it.json", async (route) => {
+    const file = await (await route.fetch()).json();
+    file.hotels.slice(0, 12).forEach((h: unknown[], i: number) => { h[5] = 43.77 + i * 0.0004; h[6] = 11.25; });
+    file.hotels.splice(12);
+    await route.fulfill({ json: file });
+  });
+  await page.goto("/?in=tuscany-it");
+  const crowd = page.locator(".pin.many", { hasText: /^12$/ });
+  await crowd.click();
+  await expect(crowd).toHaveCount(0);
+  await expect(page.locator(".pin").nth(1)).toBeVisible();
+});
+
+test("focus goes to an opened hotel and back to its row", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Tuscany/ }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await list(page).getByRole("button", { name: "AC Hotel Pisa" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "AC Hotel Pisa" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "AC Hotel Pisa" })).toHaveCount(0);
+  await expect(list(page).getByRole("button", { name: "AC Hotel Pisa" })).toBeFocused();
+});
+
+test("after tapping the open hotel's pin, the list still moves the map", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  const pin = page.getByRole("button", { name: /^Chapter Chianti/ }).and(page.locator(".pin"));
+  await pin.click();
+  await pin.click();
+  await page.keyboard.press("Escape");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await expect(page.locator(".pin.lit")).toHaveAttribute("data-tip", "AC Hotel Firenze");
+  // Its own pin, which it only gets once the map has moved in.
+  await expect(page.locator(".pin.lit:not(.many)")).toHaveCount(1);
 });

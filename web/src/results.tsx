@@ -1,8 +1,8 @@
 // The results screen: tabs, the list by chain, the open hotel, and the map.
 import { memo } from "preact/compat";
-import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ChainId } from "../../shared/chains.ts";
-import { Data, type Hotel } from "./data.ts";
+import type { Hotel } from "./data.ts";
 import { Dialog } from "./dialog.tsx";
 import { byChain, chainName, isFiltered } from "./filter.ts";
 import { Chips, Finder, Input, Suggestions } from "./finder.tsx";
@@ -12,7 +12,7 @@ import { BackIcon, CloseIcon, SearchIcon } from "./icons.tsx";
 import { Logo } from "./logo.tsx";
 import { hoverPin, MapView } from "./mapview.tsx";
 import { brandName, Menu, MenuButton } from "./menu.tsx";
-import { clearFilters, closeCard, countIn, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, shownHotels, showPlace, shutSearch } from "./store.ts";
+import { clearFilters, closeCard, countIn, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, shownHotels, showPlace, shutSearch, takesFocus } from "./store.ts";
 import { brandAndChain, confirmed, directions, hotels, inside, missingBrand, website } from "./text.ts";
 
 /** Rows drawn for each chain before "Show more". France has thousands, which would stall a phone. */
@@ -21,7 +21,7 @@ const NONE: Hotel[] = [];
 
 const Row = ({ hotel, on }: { hotel: Hotel; on: boolean }) => (
   <button type="button" class={on ? "row on" : "row"} data-hotel={hotel.id} aria-current={on || undefined} onClick={() => openHotel(hotel)}
-    onMouseEnter={() => hoverPin(hotel)} onMouseLeave={() => hoverPin(undefined)} onFocus={() => hoverPin(hotel)} onBlur={() => hoverPin(undefined)}>
+    onMouseEnter={() => hoverPin(hotel)} onMouseLeave={() => hoverPin(undefined)} onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) hoverPin(hotel); }} onBlur={() => hoverPin(undefined)}>
     <span class="name">{hotel.name}</span>
     {missingBrand(hotel) && <span class="sub">{missingBrand(hotel)}</span>}
   </button>
@@ -63,14 +63,25 @@ function Empty({ whole }: { whole: number }) {
   );
 }
 
+/** Shuts the card and puts the focus back on the hotel's row. */
+function leaveCard(): void {
+  const { hotel } = getState();
+  closeCard();
+  if (hotel) document.querySelector<HTMLElement>(`[data-hotel="${CSS.escape(hotel)}"]`)?.focus({ preventScroll: true });
+}
+
 function Card() {
-  const { group, back, data, phone } = getState();
+  const { group, back, phone } = getState();
   const hotel = selected();
-  const shut = <button type="button" class="shut" aria-label="Close" onClick={closeCard}><CloseIcon /></button>;
+  const title = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    if (takesFocus("card")) title.current?.focus({ preventScroll: true });
+  }, [hotel, group]);
+  const shut = <button type="button" class="shut" aria-label="Close" onClick={leaveCard}><CloseIcon /></button>;
   if (group) {
     return (
       <div class="card" role="region" aria-label="Hotels here">
-        <div class="head"><h2>{hotels(group.length)} around here</h2>{shut}</div>
+        <div class="head"><h2 ref={title} tabIndex={-1}>{hotels(group.length)} around here</h2>{shut}</div>
         <div class="rows">
           {group.map((h) => <button type="button" class="row" key={h.id} onClick={() => openHotel(h, group)}><span class="name bold">{h.name}</span><span class="sub">{brandAndChain(h)}</span></button>)}
         </div>
@@ -82,9 +93,9 @@ function Card() {
   return (
     <div class="card" role="region" aria-label={hotel.name}>
       {back && <button type="button" class="text back" onClick={() => openGroup(back)}><BackIcon />All {hotels(back.length)} here</button>}
-      <div class="head"><div><h2>{hotel.name}</h2><p class="who">{brandAndChain(hotel)}</p></div>{shut}</div>
+      <div class="head"><div><h2 ref={title} tabIndex={-1}>{hotel.name}</h2><p class="who">{brandAndChain(hotel)}</p></div>{shut}</div>
       <p class="address">{hotel.street && <>{hotel.street}<br /></>}{hotel.area}</p>
-      <p class="sub">{confirmed(hotel, data instanceof Data ? data.built : hotel.seen)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
+      <p class="sub">{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
       <div class="links">
         {website(hotel) && <a class="solid" href={website(hotel)} target="_blank" rel="noopener noreferrer">Hotel website</a>}
         <a class="quiet" href={directions(hotel)} target="_blank" rel="noopener noreferrer">Directions</a>
@@ -95,11 +106,16 @@ function Card() {
 }
 
 function List() {
-  const { active, filters, data, places, phone, tall, hotel } = getState();
+  const { active, filters, data, places, phone, tall, hotel, lost } = getState();
   const list = placeHotels();
   const shown = shownHotels();
   const name = placeOf(active)?.name ?? "";
   const box = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  // Picking a place on the start screen or a phone takes away what had the focus.
+  useLayoutEffect(() => {
+    if (takesFocus("list") && document.activeElement === document.body) title.current?.focus();
+  }, [active]);
   useLayoutEffect(() => box.current?.scrollTo(0, 0), [active, filters]);
   // Bring the open hotel into view when it was picked on the map.
   useLayoutEffect(() => {
@@ -122,11 +138,12 @@ function List() {
         </div>
       )}
       <div class="total">
-        <h1 aria-live="polite">{loaded ? `${filtered ? `${shown.length.toLocaleString("en-US")} of ` : ""}${hotels(list.length)}${phone && places.length > 1 ? "" : ` in ${inside(name)}`}` : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`}</h1>
+        <h1 ref={title} tabIndex={-1} aria-live="polite">{loaded ? `${filtered ? `${shown.length.toLocaleString("en-US")} of ` : ""}${hotels(list.length)}${phone && places.length > 1 ? "" : ` in ${inside(name)}`}` : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`}</h1>
         {filtered && !!shown.length && <button type="button" class="text" onClick={clearFilters}>Clear filters</button>}
         {phone && <button type="button" class="text" aria-expanded={tall} onClick={() => set({ tall: !tall })}>{tall ? "Show map" : "Full list"}</button>}
       </div>
       <div class="scroll" ref={box}>
+        {lost && <p class="gone" role="status">One of the places in this link isn't on the map any more.</p>}
         {failed && (
           <div class="empty">
             <p>We couldn't load these hotels. Check your connection and try again.</p>
@@ -150,7 +167,7 @@ export function FindScreen() {
   const { places } = getState();
   return (
     <Dialog label="Choose places" class="find" onClose={shutSearch}>
-      <div class="bar"><div class="field"><SearchIcon /><Input hint="Region, island or city" focus /></div><button type="button" class="text" onClick={shutSearch}>{places.length ? "Done" : "Cancel"}</button></div>
+      <div class="bar"><div class="field"><SearchIcon /><Input hint="Region, island or city" open focus /></div><button type="button" class="text" onClick={shutSearch}>{places.length ? "Done" : "Cancel"}</button></div>
       {!!places.length && <div class="chips"><Chips ids={places} /></div>}
       <div class="list"><Suggestions /></div>
     </Dialog>
@@ -164,6 +181,15 @@ export function Results() {
   const hotel = selected();
   const names = places.map((id) => placeOf(id)?.name ?? "…");
   const open = !!hotel || !!group;
+  useEffect(() => {
+    const escape = (event: KeyboardEvent) => {
+      const { menu, about, finding } = getState();
+      if (event.key === "Escape" && !event.defaultPrevented && !menu && !about && !finding) leaveCard();
+    };
+    if (!open) return;
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [open]);
   return (
     <main class={`results${tall && !open ? " tall" : ""}`}>
       <header>

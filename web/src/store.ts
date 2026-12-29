@@ -62,13 +62,16 @@ export function set(patch: Partial<State>): void {
   draw();
 }
 
-/** Puts the page where its address says, on load and on Back. */
-function readAddress(): void {
+/**
+ * Puts the page where its address says. Back also shuts whatever is open. The list of places
+ * arriving doesn't: someone may already be typing.
+ */
+function readAddress(back: boolean): void {
   const view = readView(location.search);
   const { data } = state;
   const known = data instanceof Data ? view.places.filter((id) => data.place(id)) : view.places;
   state = {
-    ...state, ...NOTHING_OPEN, ...SEARCH_SHUT, menu: "", tall: false,
+    ...state, ...NOTHING_OPEN, ...(back && { ...SEARCH_SHUT, menu: "", tall: false }), ...(!known.length && { mapProblem: "" }),
     places: known, active: known.includes(view.active) ? view.active : (known[0] ?? ""), hotel: view.hotel,
     filters: { chains: new Set(view.chains), brands: new Set(view.brands) }, lost: known.length < view.places.length,
   };
@@ -79,8 +82,8 @@ function readAddress(): void {
 export function start(render: () => void): void {
   draw = render;
   narrow.addEventListener("change", () => set({ phone: narrow.matches }));
-  window.addEventListener("popstate", readAddress);
-  readAddress();
+  window.addEventListener("popstate", () => readAddress(true));
+  readAddress(false);
   loadPlaces();
 }
 
@@ -90,7 +93,7 @@ export function loadPlaces(): void {
     (data) => {
       index = buildIndex(data.places);
       state = { ...state, data };
-      readAddress();
+      readAddress(false);
     },
     () => set({ data: "failed" }),
   );
@@ -112,7 +115,16 @@ export function loadHotels(retry = false): void {
   }
 }
 
+/** What should take the focus once it is drawn, after something the person did. Read once. */
+let focusNext: "" | "list" | "card" = "";
+export function takesFocus(what: "list" | "card"): boolean {
+  if (focusNext !== what) return false;
+  focusNext = "";
+  return true;
+}
+
 export function addPlace(id: string): void {
+  focusNext = "list";
   const places = state.places.includes(id) ? state.places : [...state.places, id];
   set({ places, active: id, ...NOTHING_OPEN, ...SEARCH_SHUT, menu: "", tall: false, lost: false });
   loadHotels();
@@ -122,19 +134,25 @@ export function addPlace(id: string): void {
 export function dropPlace(id: string): void {
   const places = state.places.filter((p) => p !== id);
   if (!places.length) return goHome();
-  set({ places, active: state.active === id ? places[0]! : state.active, ...(state.active === id ? NOTHING_OPEN : {}) });
+  set({ places, lost: false, active: state.active === id ? places[0]! : state.active, ...(state.active === id ? NOTHING_OPEN : {}) });
 }
 
 export function goHome(): void {
-  set({ places: [], active: "", ...NOTHING_OPEN, ...SEARCH_SHUT, filters: { chains: new Set(), brands: new Set() }, menu: "", tall: false });
+  set({ places: [], active: "", ...NOTHING_OPEN, ...SEARCH_SHUT, filters: { chains: new Set(), brands: new Set() }, menu: "", tall: false, lost: false, mapProblem: "" });
 }
 
 export const showPlace = (id: string) => set({ active: id, ...NOTHING_OPEN });
 export const setFilters = (filters: Filters) => set({ filters, ...NOTHING_OPEN });
 export const clearFilters = () => setFilters({ chains: new Set(), brands: new Set() });
 export const closeCard = () => set(NOTHING_OPEN);
-export const openHotel = (h: Hotel, from: Hotel[] | null = null) => set({ hotel: h.id, group: null, back: from, tall: false });
-export const openGroup = (group: Hotel[]) => set({ hotel: "", group, back: null, tall: false });
+export function openHotel(h: Hotel, from: Hotel[] | null = null): void {
+  focusNext = "card";
+  set({ hotel: h.id, group: null, back: from, tall: false });
+}
+export function openGroup(group: Hotel[]): void {
+  focusNext = "card";
+  set({ hotel: "", group, back: null, tall: false });
+}
 export const openSearch = () => set({ finding: true, menu: "" });
 export const shutSearch = () => set(SEARCH_SHUT);
 

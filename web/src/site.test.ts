@@ -110,8 +110,8 @@ test("two places that read the same say what kind they are", () => {
 });
 
 test("an old record is flagged, and only web addresses become links", () => {
-  expect(confirmed(hotel("hilton:1", "Conrad"), "2026-12-29")).toBe("Last confirmed Dec 12, 2026");
-  expect(confirmed(hotel("hilton:1", "Conrad", { seen: "2026-01-03" }), "2026-12-29")).toContain("Check it's still open");
+  expect(confirmed(hotel("hilton:1", "Conrad"), Date.UTC(2026, 11, 29))).toBe("Last confirmed Dec 12, 2026");
+  expect(confirmed(hotel("hilton:1", "Conrad", { seen: "2026-01-03" }), Date.UTC(2026, 11, 29))).toContain("Check it's still open");
   expect(website(hotel("hilton:1", "Conrad", { web: "javascript:alert(1)" }))).toBe("");
   expect(directions(hotel("hilton:1", "Conrad"))).toMatch(/destination=43,11$/);
   expect(directions(hotel("hilton:1", "Conrad", { approx: true }))).toContain(encodeURIComponent("Siena, Italy"));

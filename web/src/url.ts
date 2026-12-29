@@ -12,7 +12,7 @@ export interface View {
 export function readView(query: string): View {
   const params = new URLSearchParams(query);
   const list = (name: string) => [...new Set((params.get(name) ?? "").split("~").filter(Boolean))];
-  const places = list("in").slice(0, 20);
+  const places = list("in");
   const active = params.get("at") ?? "";
   return { places, active: places.includes(active) ? active : (places[0] ?? ""), chains: list("chain").filter((c): c is ChainId => CHAINS.some((x) => x.id === c)), brands: list("brand"), hotel: params.get("hotel") ?? "" };
 }

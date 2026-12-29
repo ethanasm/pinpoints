@@ -28,8 +28,9 @@ const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "
 export const day = (iso: string) => date.format(new Date(`${iso}T00:00:00Z`));
 
 /** How sure we are that the hotel is still there. */
-export function confirmed(h: Hotel, built: string): string {
-  const old = Date.parse(built) - Date.parse(h.seen) > 60 * 86_400_000;
+export function confirmed(h: Hotel, now = Date.now()): string {
+  // Against today and not the build date, so it still shows if the weekly refresh ever stops.
+  const old = now - Date.parse(h.seen) > 60 * 86_400_000;
   return old ? `Last confirmed ${day(h.seen)}. Check it's still open before you go.` : `Last confirmed ${day(h.seen)}`;
 }
 

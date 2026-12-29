@@ -30,18 +30,18 @@ function onKeyDown(event: KeyboardEvent): void {
     event.preventDefault();
     shutSearch();
   } else if (event.key === "Tab" && finding && !getState().phone) shutSearch();
-  else if (event.key === "Backspace" && !query && places.length && !getState().phone) dropPlace(places.at(-1)!);
+  else if (event.key === "Backspace" && !event.repeat && !query && places.length && !getState().phone) dropPlace(places.at(-1)!);
 }
 
-export function Input({ hint, focus = false }: { hint: string; focus?: boolean }) {
-  const { finding, query, row } = getState();
+export function Input({ hint, open, focus = false }: { hint: string; open: boolean; focus?: boolean }) {
+  const { query, row } = getState();
   const ref = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     if (focus) ref.current?.focus();
   }, []);
   return (
     <input ref={ref} id="place" type="text" role="combobox" autocomplete="off" autocapitalize="off" spellcheck={false} enterkeyhint="search" aria-label="Search for a place" aria-autocomplete="list"
-      aria-expanded={finding} aria-controls="places" aria-activedescendant={finding && row >= 0 ? `place-${row}` : undefined} placeholder={hint} value={query}
+      aria-expanded={open} aria-controls="places" aria-activedescendant={open && row >= 0 ? `place-${row}` : undefined} placeholder={hint} value={query}
       onInput={(event) => set({ query: event.currentTarget.value, finding: true, menu: "", row: event.currentTarget.value.trim() ? 0 : -1 })}
       onKeyDown={onKeyDown} onClick={() => openSearch()} />
   );
@@ -122,7 +122,7 @@ export function Finder({ hint }: { hint: string }) {
         <SearchIcon />
         <Chips ids={places.slice(0, CHIPS)} />
         {extra && <button type="button" class="text" onClick={openSearch}>+{places.length - CHIPS} more</button>}
-        <Input hint={hint} />
+        <Input hint={hint} open={open} />
       </div>
       {open && (
         <div class="pop list">

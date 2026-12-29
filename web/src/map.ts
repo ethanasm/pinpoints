@@ -133,10 +133,12 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       event.stopPropagation();
       if (hotel) return events.pick(hotel);
       const inside = leaves(pin);
+      // The zoom at which it comes apart. Hotels in one building never do.
+      const apart = clusters.getClusterExpansionZoom(cluster!);
+      if (count <= LISTABLE || apart > MAX_ZOOM) return events.group(inside.sort((a, b) => a.name.localeCompare(b.name)));
       const [west, south, east, north] = boundsOf(inside)!;
-      const samePlace = east - west < 0.0005 && north - south < 0.0005;
-      if (count <= LISTABLE || samePlace) events.group(inside.sort((a, b) => a.name.localeCompare(b.name)));
-      else fit(inside);
+      const view = map.cameraForBounds([[west, south], [east, north]], { padding: edges(), maxZoom: MAX_ZOOM });
+      map.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: Math.max(view?.zoom ?? 0, apart), animate: !calm(), duration: 600 });
     });
     if (hotel) {
       element.addEventListener("mouseenter", () => hover(hotel));
@@ -230,11 +232,12 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
   const card = () => (phone() ? { left: 0, bottom: 0 } : { left: 404, bottom: 330 });
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function fit(list: Hotel[], instant = false): void {
+  /** Room around what's shown. On a phone the list's edge and the credits cover the bottom. */
+  const edges = () => (phone() ? { top: 34, left: 34, right: 34, bottom: 84 } : { top: 64, left: 64, right: 64, bottom: 64 });
+
+  function fit(list: Hotel[]): void {
     const box = boundsOf(list);
-    if (!box) return;
-    const edge = phone() ? 34 : 64;
-    map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: edge, maxZoom: 13, animate: !instant && !calm(), duration: 600 });
+    if (box) map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: edges(), maxZoom: 13, animate: false });
   }
 
   function hover(hotel: Hotel | undefined): void {
@@ -251,7 +254,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       pins = new Map();
       settle();
     },
-    fit: (list) => fit(list, true),
+    fit,
     select(hotel, group, zoomTo) {
       picked = hotel;
       opened = group;

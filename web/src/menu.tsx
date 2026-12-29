@@ -6,8 +6,8 @@ import { Dialog } from "./dialog.tsx";
 import { brandChoices, chainChoices, chainName, matches, toggleBrand, toggleChain, type Choice } from "./filter.ts";
 import { DownIcon, SearchIcon, TickIcon } from "./icons.tsx";
 import { Logo } from "./logo.tsx";
-import { allHotels, getState, set, setFilters } from "./store.ts";
-import { hotels } from "./text.ts";
+import { allHotels, countIn, getState, placeOf, set, setFilters } from "./store.ts";
+import { hotels, inside } from "./text.ts";
 
 export const brandName = (key: string) => key.slice(key.indexOf("/") + 1);
 
@@ -42,6 +42,8 @@ export function Menu() {
   const chains = menu === "chain";
   const close = () => set({ menu: "" });
   const total = all.filter((h) => matches(h, filters)).length;
+  const having = places.filter((id) => countIn(id));
+  const where = places.length < 2 ? "" : having.length === 1 ? ` in ${inside(placeOf(having[0]!)!.name)}` : ` in ${having.length} places`;
   const loading = places.some((id) => !lists[id] || lists[id] === "loading");
 
   const chainRows = chains ? chainChoices(all, filters).filter((c) => says(c.name)) : [];
@@ -70,7 +72,7 @@ export function Menu() {
         ))}
         {!!asked && !chainRows.length && !brandRows.length && <p class="say" role="status">Nothing here called “{query.trim()}”.</p>}
       </div>
-      <div class="done"><button type="button" class="solid" onClick={close}>{loading ? "Done" : total ? `Show ${hotels(total)}` : "No hotels match"}</button></div>
+      <div class="done"><button type="button" class="solid" onClick={close}>{loading ? "Done" : total ? `Show ${hotels(total)}${where}` : "No hotels match"}</button></div>
     </Dialog>
   );
 }

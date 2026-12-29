@@ -22,7 +22,7 @@ export function MapView({ place, name, whole, shown, hotel, group }: { place: st
       ({ createMap }) => {
         if (gone || !box.current) return;
         handle = createMap(box.current, () => getState().phone, {
-          pick: (h) => { fromMap = true; openHotel(h); },
+          pick: (h) => { fromMap = h.id !== getState().hotel; openHotel(h); },
           group: openGroup,
           problem: (mapProblem) => set({ mapProblem }),
         });

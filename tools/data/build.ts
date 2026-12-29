@@ -37,7 +37,7 @@ const step = (text: string) => console.log(`\n== ${text}`);
 const started = Date.now();
 
 const previous: Hotel[] = existsSync(join(DATA, "hotels.json")) ? read<{ hotels: Hotel[] }>("hotels.json").hotels.filter((h) => !NOT_A_HOTEL.test(h.name)) : [];
-const regionIds = existsSync(join(DATA, "region-ids.json")) ? read<Record<string, string>>("region-ids.json") : {};
+const regionIds = existsSync(join(DATA, "region-ids.json")) ? read<Record<string, string[]>>("region-ids.json") : {};
 const since = previous.length ? new Date(Date.parse(today) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10) : FIRST_RUN;
 
 step(`All The Places runs since ${since}`);
@@ -109,7 +109,7 @@ const lines = (head: object, key: string, items: string[]) => `${JSON.stringify(
 writeFileSync(join(DATA, "hotels.json"), lines({ license: "CC0-1.0 AND CDLA-Permissive-2.0, see NOTICE.md" }, "hotels", hotels.map((h) => JSON.stringify(h))));
 writeFileSync(join(DATA, "regions.json"), lines({ license: "ODbL-1.0, see NOTICE.md" }, "regions", regions.map((r) => JSON.stringify(r))));
 writeFileSync(join(DATA, "hotel-regions.json"), lines({ license: "ODbL-1.0, see NOTICE.md" }, "hotels", hotels.map((h) => JSON.stringify([h.id, ...hotelRegions.get(h.id)!]))));
-writeFileSync(join(DATA, "region-ids.json"), `${JSON.stringify(ids, null, 1)}\n`);
+writeFileSync(join(DATA, "region-ids.json"), `{\n${Object.entries(ids).map(([key, list]) => `${JSON.stringify(key)}:${JSON.stringify(list)}`).join(",\n")}\n}\n`);
 writeFileSync(join(DATA, "meta.json"), `${JSON.stringify({ built: today, overture: release, counts: after }, null, 2)}\n`);
 console.log(`\nDone in ${Math.round((Date.now() - started) / 1000)} s.`);
 process.exit(0);

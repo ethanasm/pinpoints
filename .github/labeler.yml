@@ -1,0 +1,16 @@
+# Labels PRs by the paths they touch (actions/labeler). Keep in step with the repo labels.
+web:
+  - changed-files:
+      - any-glob-to-any-file: ["web/**"]
+data:
+  - changed-files:
+      - any-glob-to-any-file: ["data/**", "shared/**"]
+tools:
+  - changed-files:
+      - any-glob-to-any-file: ["tools/**", "scripts/**"]
+ci:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**"]
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ["README.md", "CLAUDE.md", "**/*.md"]

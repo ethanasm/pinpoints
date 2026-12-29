@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+test-results/
+playwright-report/
+
+# Downloads and scratch files of the data build (tools/)
+/.cache/
+
+# Git worktrees live inside the repo, never as sibling folders under projects/
+/.claude/worktrees

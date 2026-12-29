@@ -1,0 +1,107 @@
+# Pinpoints
+
+A free map for finding hotels by region and loyalty program: Marriott Bonvoy,
+Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood. A static site on GitHub
+Pages, with free data that refreshes weekly.
+
+## Layout
+
+One npm package, TypeScript strict, Vitest. Worktrees go in
+`.claude/worktrees/<name>` inside this repo, never as sibling folders under
+`projects/`.
+
+- `web/` the site (Vite): `src/`, static files in `public/`, Playwright tests in `e2e/`
+- `shared/` code used by both the site and the data build, such as the chain list
+- `scripts/` `setup-repo.sh` applies and prints the GitHub settings
+
+## Design and plan
+
+The design, plan and decision log are kept outside this repository, in the
+maintainer's notes. If your workspace has them (its own CLAUDE.md says
+where), read them before changing behaviour and write new decisions back
+there, not into this repo.
+
+## Rules
+
+- **Nothing that can bill.** No backend, API keys, paid map or places API,
+  larger runners or cloud accounts. Ask the maintainer before adding any
+  service.
+- **No hotel logos.** Chains appear as text names, and the "not affiliated"
+  note stays on the site.
+- **Keep the `noindex` tag** in `web/index.html` until the maintainer says the
+  site is ready to share.
+- **Every data source is listed in `NOTICE.md`** with its license and credit,
+  and credited on the site where its terms ask for it. Ask before adding one.
+- **Not in v1:** prices, accounts, ads and airlines.
+- **Deploys go through CI.** `.github/workflows/deploy.yml` publishes to Pages
+  after CI passes on `main`.
+- **Secrets stay away from pull requests.** The repo is public, so anyone can
+  open a PR from a fork. Never check out or run PR code under
+  `pull_request_target`, and keep each workflow's `permissions` minimal.
+
+## Commits and PRs
+
+Conventional Commits, everywhere: commit subjects and PR titles.
+
+- Form: `type(scope): summary`, imperative, lower case after the colon, no
+  trailing period. Breaking changes add `!` before the colon.
+- Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`,
+  `chore`, `revert`.
+- Scopes (optional): `web`, `data`, `tools`, `deps`, `deps-dev` (Dependabot
+  uses the last two).
+- PRs are squash-merged and the PR title becomes the commit on `main`, so the
+  PR title is the one that must be right. The `Conventional PR title` check
+  enforces it.
+- **Every PR that changes anything a person can see has before and after
+  screenshots in its description.** Take both from the same view with the same
+  crop: `main` for before, the branch for after. Phone width (390x844) at
+  least, plus desktop if the layout differs. Say which data the shots use.
+  Keep all review images on the shared `pr-screenshots` branch in a folder
+  named for the PR number. Embed the images in the PR body and verify that each
+  link loads. Preserve other PRs' folders when pushing. For a PR from a fork, a
+  maintainer copies the attached images into that folder and updates the links
+  before merge. Keep the branch and images after merging so the comparisons
+  still work. A PR with no visible change says "No visible change" under Before
+  and after. A PR without either isn't ready to merge.
+- **PR descriptions follow `.github/pull_request_template.md`**, which is shared
+  with tiny-transit, showbook and vacation-price-tracker (change it in all of
+  them together). Fill in every section, including Decisions: what the user
+  decided and what the agent decided. `gh pr create --body` and the API skip
+  the template, so write those sections yourself.
+- **Review gate before merging.** Have an independent subagent that did not
+  author the changes review the diff for correctness, scope, missing cases,
+  regressions, tests, performance and security. The reviewer posts a
+  `## Peer review` comment with a verdict and the reviewed head SHA. Use P0,
+  P1, P2 and P3 headings, with a file, line and recommended fix for each
+  finding. Write "None" under empty headings.
+- The main agent fixes accepted findings on the PR branch and pushes them.
+  It posts a `## Review response` naming the head SHA and marking each finding
+  Addressed with the fix commit or Rejected with a reason. A rejected P0 or
+  P1 blocks the merge until Ethan agrees. Send revisions and any disputed
+  findings back to the independent reviewer. Repeat until approved.
+- Recheck the exact head and CI before merging. Any new push, including a
+  CI fix, needs another review and response. When authorized to merge,
+  use an admin squash merge of the approved head through the PR after
+  checks pass. Pin the merge to the reviewed commit with
+  `gh pr merge <number> --admin --squash --match-head-commit <approved-sha> --subject "<PR title> (#<number>)"`.
+  The subject matters: a PR with one commit would otherwise take that commit's
+  message instead of the PR title.
+  Never push changes directly to `main`. These rules also apply to external
+  PRs, where the main agent starts the review and responds.
+
+## Commands
+
+```bash
+npm ci
+npm run dev         # the site at http://localhost:5173
+npm run typecheck
+npm test            # Vitest
+npm run e2e         # Playwright, phone and desktop, against the built site
+npm run build       # web/dist
+scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
+```
+
+CI (`.github/workflows/ci.yml`) runs typecheck and tests, the build, the
+Playwright tests and actionlint on every PR and on pushes to `main`. Node 26
+(`.nvmrc`). On a machine with its own Chromium, set
+`PW_CHROMIUM=/path/to/chromium` instead of running `playwright install`.

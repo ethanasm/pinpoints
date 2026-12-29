@@ -146,7 +146,7 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .card .row { width: 100%; margin: 0; }
 .results > .card .rows { max-height: 300px; overflow-y: auto; }
 /* A hotel with photos can be taller than the card, whose buttons stay in reach. */
-.results > .card .google ~ .links { position: sticky; bottom: -22px; margin: 6px -22px -22px; padding: 10px 22px 22px; background: #fff; }
+.results > .card .google ~ .links { position: sticky; z-index: 1; bottom: -22px; margin: 6px -22px -22px; padding: 10px 22px 22px; background: #fff; }
 .back { display: flex; align-items: center; gap: 8px; margin: -12px 0 0 -8px; }
 
 /* Map */

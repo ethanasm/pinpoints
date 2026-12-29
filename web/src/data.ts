@@ -1,6 +1,7 @@
 // Loading the packed data. See shared/packed.ts for the format.
 import type { ChainId } from "../../shared/chains.ts";
 import { chainOf, type RegionKind } from "../../shared/data.ts";
+import { areaBox, holds, overlap, type Box } from "../../shared/geo.ts";
 import { KINDS, type PlacesFile, type ShardFile } from "../../shared/packed.ts";
 
 declare const __DATA__: string;
@@ -15,6 +16,8 @@ export interface Place {
   count: number;
   index: number;
   shards: number[];
+  /** Only on a searched part of the map, which isn't in the data. */
+  box?: Box;
 }
 
 export interface Hotel {
@@ -41,36 +44,46 @@ async function get<T>(name: string): Promise<T> {
 
 export class Data {
   private hotels = new Map<number, Hotel[]>();
+  private byShard = new Map<number, Hotel[]>();
   private loading = new Map<number, Promise<void>>();
   private byId: Map<string, Place>;
 
-  private constructor(readonly built: string, readonly places: Place[], private shards: string[]) {
+  private constructor(readonly built: string, readonly places: Place[], private shards: string[], private boxes: Box[]) {
     this.byId = new Map(places.map((p) => [p.id, p]));
   }
 
   static async load(): Promise<Data> {
     const file = await get<PlacesFile>("places.json");
     const places = file.places.map(([id, name, where, kind, alias, pop, count, shards], index): Place => ({ id, name, where, kind: KINDS[kind]!, alias, pop, count, index, shards }));
-    return new Data(file.built, places, file.shards);
+    return new Data(file.built, places, file.shards, file.boxes);
   }
 
   place(id: string): Place | undefined {
-    return this.byId.get(id);
+    const known = this.byId.get(id);
+    if (known) return known;
+    const box = areaBox(id);
+    return box ? { id, name: "Map area", where: "", kind: "area", alias: [], pop: 0, count: 0, index: -1, shards: [], box } : undefined;
   }
 
   /** Every hotel in the place. Downloads the countries or states it covers, once each. */
   async hotelsIn(place: Place): Promise<Hotel[]> {
-    await Promise.all(place.shards.map((shard) => this.loadShard(shard)));
-    return [...(this.hotels.get(place.index) ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+    const { box } = place;
+    const shards = box ? this.boxes.flatMap((b, shard) => (overlap(b, box) ? [shard] : [])) : place.shards;
+    await Promise.all(shards.map((shard) => this.loadShard(shard)));
+    const list = box ? shards.flatMap((shard) => this.byShard.get(shard)!.filter((h) => holds(box, h))) : [...(this.hotels.get(place.index) ?? [])];
+    return list.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   private loadShard(shard: number): Promise<void> {
     let promise = this.loading.get(shard);
     if (!promise) {
       promise = get<ShardFile>(`${this.shards[shard]}.json`).then((file) => {
+        const all: Hotel[] = [];
+        this.byShard.set(shard, all);
         for (const [id, brand, name, street, area, lat, lon, web, seen, approx, places] of file.hotels) {
           const chain = chainOf(id);
           const hotel: Hotel = { id, chain, brand: file.brands[brand]!, brandKey: `${chain}/${file.brands[brand]}`, name, street, area, lat, lon, web, seen, approx: approx === 1 };
+          all.push(hotel);
           for (const index of places) {
             const list = this.hotels.get(index);
             if (list) list.push(hotel);

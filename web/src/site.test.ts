@@ -3,9 +3,9 @@ import { chainOf } from "../../shared/data.ts";
 import { BLANK, recolor } from "./basemap.ts";
 import type { Hotel, Place } from "./data.ts";
 import { brandChoices, byChain, chainChoices, matches, toggleBrand, toggleChain, type Filters } from "./filter.ts";
-import { boundsOf, km } from "./geo.ts";
+import { areaBox, areaId, boundsOf, holds, km, overlap } from "../../shared/geo.ts";
 import { buildIndex, mark, search } from "./search.ts";
-import { brandAndChain, confirmed, directions, inside, missingBrand, placeLine, shortName, website } from "./text.ts";
+import { brandAndChain, confirmed, googleMaps, inside, missingBrand, placeLine, shortName, website } from "./text.ts";
 import { readView, writeView, type View } from "./url.ts";
 
 const hotel = (id: string, brand: string, more: Partial<Hotel> = {}): Hotel => ({ id, chain: chainOf(id), brand, brandKey: `${chainOf(id)}/${brand}`, name: id, street: "", area: "Siena, Italy", lat: 43, lon: 11, web: "https://example.com", seen: "2026-12-12", approx: false, ...more });
@@ -92,6 +92,28 @@ test("bounds take the short way round the world", () => {
   expect(km({ lat: -17, lon: 179.9 }, { lat: -17, lon: -179.9 })).toBeLessThan(25);
 });
 
+test("a searched part of the map is its own address", () => {
+  const id = areaId([-122.5, 37.700001, -122.3, 37.9]);
+  expect(id).toBe("@-122.5,37.7,-122.3,37.9");
+  expect(areaBox(id)).toEqual([-122.5, 37.7, -122.3, 37.9]);
+  // A map dragged round the world more than once is still the same place.
+  expect(areaId([237.5, 37.7, 237.7, 37.9])).toBe(id);
+  expect(readView(writeView({ places: [id], active: id, chains: [], brands: [], hotel: "" })).places).toEqual([id]);
+  expect(writeView({ places: [id], active: id, chains: [], brands: [], hotel: "" })).toBe(`?in=${id}`);
+  for (const bad of ["@", "@1,2,3", "@5,0,4,1", "@0,-95,1,1", "@0,0,1,x", "@0,0,400,1", "@1.2.3,0,2,1"]) expect(areaBox(bad), bad).toBeNull();
+});
+
+test("a box knows what is in it, on both sides of the date line", () => {
+  const fiji = areaBox(areaId([176, -20, 182, -15]))!;
+  expect(holds(fiji, { lat: -17, lon: -179 })).toBe(true);
+  expect(holds(fiji, { lat: -17, lon: 177 })).toBe(true);
+  expect(holds(fiji, { lat: -17, lon: 170 })).toBe(false);
+  expect(holds(fiji, { lat: -21, lon: 177 })).toBe(false);
+  expect(overlap(fiji, [-180, -18, -178, -16])).toBe(true);
+  expect(overlap([-180, -18, -178, -16], fiji)).toBe(true);
+  expect(overlap(fiji, [-170, -18, -160, -16])).toBe(false);
+});
+
 test("hotel names and brands read naturally", () => {
   expect(brandAndChain(hotel("marriott:1", "Westin"))).toBe("Westin, Marriott Bonvoy");
   expect(brandAndChain(hotel("hyatt:1", "Park Hyatt"))).toBe("Park Hyatt");
@@ -101,6 +123,7 @@ test("hotel names and brands read naturally", () => {
   expect(shortName(hotel("marriott:2", "Sheraton", { name: "Sheraton Resort & Spa, Tokoriki Island" }))).toBe("Sheraton Resort & Spa, Tokoriki Island");
   expect(inside("United States")).toBe("the United States");
   expect(inside("Tuscany")).toBe("Tuscany");
+  expect(inside("Map area 2")).toBe("the map area 2");
 });
 
 test("two places that read the same say what kind they are", () => {
@@ -113,8 +136,7 @@ test("an old record is flagged, and only web addresses become links", () => {
   expect(confirmed(hotel("hilton:1", "Conrad"), Date.UTC(2026, 11, 29))).toBe("Last confirmed Dec 12, 2026");
   expect(confirmed(hotel("hilton:1", "Conrad", { seen: "2026-01-03" }), Date.UTC(2026, 11, 29))).toContain("Check it's still open");
   expect(website(hotel("hilton:1", "Conrad", { web: "javascript:alert(1)" }))).toBe("");
-  expect(directions(hotel("hilton:1", "Conrad"))).toMatch(/destination=43,11$/);
-  expect(directions(hotel("hilton:1", "Conrad", { approx: true }))).toContain(encodeURIComponent("Siena, Italy"));
+  expect(googleMaps(hotel("hilton:1", "Conrad", { name: "Conrad & Co" }))).toBe("https://www.google.com/maps/search/?api=1&query=Conrad%20%26%20Co%2C%20Siena%2C%20Italy");
 });
 
 test("recolouring leaves unknown layers alone", () => {

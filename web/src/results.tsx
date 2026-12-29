@@ -7,13 +7,13 @@ import { Dialog } from "./dialog.tsx";
 import { byChain, chainName, isFiltered } from "./filter.ts";
 import { Chips, Finder, Input, Suggestions } from "./finder.tsx";
 import { FootNote } from "./about.tsx";
-import { km } from "./geo.ts";
+import { km } from "../../shared/geo.ts";
 import { BackIcon, CloseIcon, SearchIcon } from "./icons.tsx";
-import { Logo } from "./logo.tsx";
+import { Logo, Swatch } from "./logo.tsx";
 import { hoverPin, MapView } from "./mapview.tsx";
 import { brandName, Menu, MenuButton } from "./menu.tsx";
 import { clearFilters, closeCard, countIn, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, shownHotels, showPlace, shutSearch, takesFocus } from "./store.ts";
-import { brandAndChain, confirmed, directions, hotels, inside, missingBrand, website } from "./text.ts";
+import { brandAndChain, confirmed, googleMaps, hotels, inside, missingBrand, website } from "./text.ts";
 
 /** Rows drawn for each chain before "Show more". France has thousands, which would stall a phone. */
 const PAGE = 60;
@@ -33,7 +33,7 @@ const Group = memo(({ chain, list, picked }: { chain: ChainId; list: Hotel[]; pi
   const far = picked && list.findIndex((h) => h.id === picked) >= limit ? list.find((h) => h.id === picked) : undefined;
   return (
     <section>
-      <h2 class="chain"><span><Logo chain={chain} />{chainName(chain)}</span><span class="sub">{list.length.toLocaleString("en-US")}</span></h2>
+      <h2 class="chain"><span><Swatch chain={chain} /><Logo chain={chain} />{chainName(chain)}</span><span class="sub">{list.length.toLocaleString("en-US")}</span></h2>
       {rows.map((h) => <Row key={h.id} hotel={h} on={h.id === picked} />)}
       {list.length > limit && <button type="button" class="text more" onClick={() => setLimit(limit + 200)}>Show {Math.min(200, list.length - limit)} more {chainName(chain)}</button>}
       {far && <Row key={far.id} hotel={far} on />}
@@ -52,6 +52,8 @@ function Empty({ whole }: { whole: number }) {
   const name = placeOf(active)?.name ?? "";
   const picked = filters.brands.size ? [...filters.brands].map(brandName) : [...filters.chains].map(chainName);
   const elsewhere = places.filter((id) => id !== active && countIn(id));
+  // Only a searched part of the map can have none at all.
+  if (!whole) return <div class="empty"><p role="status">None of the seven chains has a hotel in {inside(name)}. Move the map and search again.</p></div>;
   return (
     <div class="empty">
       <p role="status">{picked.length === 1 ? `No ${picked[0]!.replace(/ Hotels$/, "")} hotels in ${inside(name)}.` : `None of the ${filters.brands.size ? "brands" : "chains"} you picked are in ${inside(name)}.`}</p>
@@ -84,7 +86,7 @@ function Card() {
       <div class="card" role="region" aria-label="Hotels here">
         <div class="head"><h2 ref={title} tabIndex={-1}>{hotels(group.length)} around here</h2>{shut}</div>
         <div class="rows">
-          {group.map((h) => <button type="button" class="row" key={h.id} onClick={() => openHotel(h, group)}><span class="name bold">{h.name}</span><span class="sub">{brandAndChain(h)}</span></button>)}
+          {group.map((h) => <button type="button" class="row" key={h.id} onClick={() => openHotel(h, group)}><span class="name bold">{h.name}</span><span class="sub"><Swatch chain={h.chain} />{brandAndChain(h)}</span></button>)}
         </div>
       </div>
     );
@@ -94,12 +96,12 @@ function Card() {
   return (
     <div class="card" role="region" aria-label={hotel.name}>
       {back && <button type="button" class="text back" onClick={() => openGroup(back)}><BackIcon />All {hotels(back.length)} here</button>}
-      <div class="head"><div><h2 ref={title} tabIndex={-1}>{hotel.name}</h2><p class="who">{brandAndChain(hotel)}</p></div>{shut}</div>
+      <div class="head"><div><h2 ref={title} tabIndex={-1}>{hotel.name}</h2><p class="who"><Swatch chain={hotel.chain} />{brandAndChain(hotel)}</p></div>{shut}</div>
       <p class="address">{hotel.street && <>{hotel.street}<br /></>}{hotel.area}</p>
       <p class="sub">{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
       <div class="links">
         {website(hotel) && <a class="solid" href={website(hotel)} target="_blank" rel="noopener noreferrer">Hotel website</a>}
-        <a class="quiet" href={directions(hotel)} target="_blank" rel="noopener noreferrer">Directions</a>
+        <a class="quiet" href={googleMaps(hotel)} target="_blank" rel="noopener noreferrer">Google Maps</a>
       </div>
       {!!near.length && <><h3>Nearby</h3><div class="rows">{near.map((h) => <button type="button" class="row" key={h.id} onClick={() => openHotel(h)}><span class="name">{h.name}</span></button>)}</div></>}
     </div>
@@ -139,7 +141,7 @@ function List() {
         </div>
       )}
       <div class="total">
-        <h1 ref={title} tabIndex={-1} aria-live="polite">{loaded ? `${filtered ? `${shown.length.toLocaleString("en-US")} of ` : ""}${hotels(list.length)}${phone && places.length > 1 ? "" : ` in ${inside(name)}`}` : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`}</h1>
+        <h1 ref={title} tabIndex={-1} aria-live="polite">{loaded ? `${filtered && list.length ? `${shown.length.toLocaleString("en-US")} of ` : ""}${hotels(list.length)}${phone && places.length > 1 ? "" : ` in ${inside(name)}`}` : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`}</h1>
         {filtered && !!shown.length && <button type="button" class="text" onClick={clearFilters}>Clear filters</button>}
         {phone && <button type="button" class="text" aria-expanded={tall} onClick={() => set({ tall: !tall })}>{tall ? "Show map" : "Full list"}</button>}
       </div>
@@ -204,7 +206,7 @@ export function Results() {
       </header>
       {/* On a phone an open hotel takes the list's place. The list stays, hidden, to keep its scroll. */}
       <div class="side"><div class="pane" hidden={phone && open}><List /></div>{phone && open && <div class="scroll"><Card /></div>}</div>
-      <MapView place={active} name={placeOf(active)?.name ?? ""} whole={whole} shown={shownHotels()} hotel={hotel} group={group} />
+      <MapView place={active} box={placeOf(active)?.box} name={inside(placeOf(active)?.name ?? "")} whole={whole} shown={shownHotels()} hotel={hotel} group={group} />
       {!phone && open && <Card />}
       {menu && <Menu key={menu} />}
     </main>

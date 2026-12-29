@@ -1,6 +1,7 @@
 // The page's state and everything that changes it. The view re-renders whenever it changes, at
 // once rather than later, so that a tap can still open the phone's keyboard.
 import type { FeaturedPlace } from "../../shared/featured.ts";
+import { areaId, type Box } from "../../shared/geo.ts";
 import { Data, type Hotel, type Place } from "./data.ts";
 import { matches, type Filters } from "./filter.ts";
 import { buildIndex, search, type Index } from "./search.ts";
@@ -11,6 +12,8 @@ export const FEATURED = __FEATURED__;
 
 export type Loaded = Hotel[] | "loading" | "failed";
 export type MapProblem = "" | "tiles" | "map";
+/** Whether the map has left the place on show: "far" is too much of the world to search. */
+export type Away = "" | "near" | "far";
 
 export interface State {
   phone: boolean;
@@ -33,6 +36,7 @@ export interface State {
   /** On a phone, whether the list covers the map. */
   tall: boolean;
   mapProblem: MapProblem;
+  away: Away;
   /** A place in the address wasn't found. */
   lost: boolean;
 }
@@ -43,7 +47,7 @@ const SEARCH_SHUT = { finding: false, query: "", row: -1 } as const;
 
 let state: State = {
   phone: narrow.matches, data: "loading", places: [], active: "", hotels: {}, filters: { chains: new Set(), brands: new Set() },
-  ...NOTHING_OPEN, menu: "", about: false, ...SEARCH_SHUT, tall: false, mapProblem: "", lost: false,
+  ...NOTHING_OPEN, menu: "", about: false, ...SEARCH_SHUT, tall: false, mapProblem: "", away: "", lost: false,
 };
 let draw = () => {};
 let index: Index = [];
@@ -71,7 +75,7 @@ function readAddress(back: boolean): void {
   const { data } = state;
   const known = data instanceof Data ? view.places.filter((id) => data.place(id)) : view.places;
   state = {
-    ...state, ...NOTHING_OPEN, ...(back && { ...SEARCH_SHUT, menu: "", tall: false }), ...(!known.length && { mapProblem: "" }),
+    ...state, ...NOTHING_OPEN, ...(back && { ...SEARCH_SHUT, menu: "", tall: false }), ...(!known.length && { mapProblem: "", away: "" }),
     places: known, active: known.includes(view.active) ? view.active : (known[0] ?? ""), hotel: view.hotel,
     filters: { chains: new Set(view.chains), brands: new Set(view.brands) }, lost: known.length < view.places.length,
   };
@@ -131,6 +135,15 @@ export function addPlace(id: string): void {
   draw();
 }
 
+/** Searches the part of the world on the map, in place of the place on show. */
+export function searchHere(box: Box): void {
+  focusNext = "list";
+  const id = areaId(box);
+  set({ places: [...new Set(state.places.map((p) => (p === state.active ? id : p)))], active: id, ...NOTHING_OPEN, lost: false, away: "" });
+  loadHotels();
+  draw();
+}
+
 export function dropPlace(id: string): void {
   const places = state.places.filter((p) => p !== id);
   if (!places.length) return goHome();
@@ -138,7 +151,7 @@ export function dropPlace(id: string): void {
 }
 
 export function goHome(): void {
-  set({ places: [], active: "", ...NOTHING_OPEN, ...SEARCH_SHUT, filters: { chains: new Set(), brands: new Set() }, menu: "", tall: false, lost: false, mapProblem: "" });
+  set({ places: [], active: "", ...NOTHING_OPEN, ...SEARCH_SHUT, filters: { chains: new Set(), brands: new Set() }, menu: "", tall: false, lost: false, mapProblem: "", away: "" });
 }
 
 export const showPlace = (id: string) => set({ active: id, ...NOTHING_OPEN });
@@ -156,7 +169,12 @@ export function openGroup(group: Hotel[]): void {
 export const openSearch = () => set({ finding: true, menu: "" });
 export const shutSearch = () => set(SEARCH_SHUT);
 
-export const placeOf = (id: string): Place | undefined => (state.data instanceof Data ? state.data.place(id) : undefined);
+export function placeOf(id: string): Place | undefined {
+  const place = state.data instanceof Data ? state.data.place(id) : undefined;
+  if (!place?.box) return place;
+  const nth = state.places.filter((p) => p.startsWith("@")).indexOf(id);
+  return nth > 0 ? { ...place, name: `${place.name} ${nth + 1}` } : place;
+}
 
 /** What the search box offers: matches for what's typed, or the featured places not picked yet. */
 export function suggestions(): Place[] {

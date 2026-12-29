@@ -25,6 +25,6 @@ export function writeView(view: View): string {
   if (view.brands.length) params.set("brand", view.brands.join("~"));
   if (view.hotel) params.set("hotel", view.hotel);
   // These are safe in a query, and an address people paste should be readable.
-  const text = params.toString().replaceAll("%7E", "~").replaceAll("%2F", "/").replaceAll("%3A", ":");
+  const text = params.toString().replaceAll("%7E", "~").replaceAll("%2F", "/").replaceAll("%3A", ":").replaceAll("%40", "@").replaceAll("%2C", ",");
   return text ? `?${text}` : "/";
 }

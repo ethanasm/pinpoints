@@ -6,7 +6,7 @@ import { chainName } from "./filter.ts";
 export const hotels = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "hotel" : "hotels"}`;
 
 /** "the United States" but "Tuscany", for use after "in". */
-export const inside = (name: string) => (/^(United|Netherlands|Philippines|Bahamas|Maldives|Seychelles|Gambia|Czech Republic|Dominican Republic|French Riviera|Florida Keys|Cotswolds|Dolomites|Hamptons)\b|(Islands|Coast|Republic|Emirates|Bay Area|Highlands|Lakes)$/.test(name) ? `the ${name}` : name);
+export const inside = (name: string) => (name.startsWith("Map area") ? `the m${name.slice(1)}` : /^(United|Netherlands|Philippines|Bahamas|Maldives|Seychelles|Gambia|Czech Republic|Dominican Republic|French Riviera|Florida Keys|Cotswolds|Dolomites|Hamptons)\b|(Islands|Coast|Republic|Emirates|Bay Area|Highlands|Lakes)$/.test(name) ? `the ${name}` : name);
 
 const chainWord = (h: Hotel) => chainName(h.chain).split(" ")[0]!;
 const plainBrand = (brand: string) => fold(brand).replace(/^the /, "").replace(/ (by hyatt|hotels|resorts and spas|resorts spas)$/, "");
@@ -43,6 +43,5 @@ export function placeLine(place: Place, all: Place[]): string {
 }
 
 export const website = (h: Hotel) => (/^https?:\/\//.test(h.web) ? h.web : "");
-export const directions = (h: Hotel) =>
-  // An approximate pin would send people to the wrong door, so let Google find it by name.
-  `https://www.google.com/maps/dir/?api=1&destination=${h.approx ? encodeURIComponent(`${h.name}, ${h.area}`) : `${h.lat},${h.lon}`}`;
+/** The hotel's own page on Google Maps. A position would only drop a bare pin, so this looks it up by name and address. */
+export const googleMaps = (h: Hotel) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([h.name, h.street, h.area].filter(Boolean).join(", "))}`;

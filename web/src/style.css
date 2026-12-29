@@ -6,7 +6,6 @@
   --tint: #e1f0f1;
   --edge: #8b8c9a;
   --rule: #e3e3ea;
-  --pin: #c4314f;
   --water: #bfd9e8;
   --head: Gabarito, "Figtree Variable", "Segoe UI", sans-serif;
 }
@@ -87,7 +86,9 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .tile .shot { position: relative; display: block; overflow: hidden; border-radius: 22px; background: var(--water); aspect-ratio: 326 / 202; }
 .tile img { display: block; width: 100%; height: 100%; object-fit: cover; color: transparent; }
 .tile:hover .shot { box-shadow: 0 0 0 3px var(--teal); }
-.tile i { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 1.5px solid #fff; border-radius: 50%; background: var(--pin); }
+.tile i { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 1.5px solid #fff; border-radius: 50%; }
+.swatch { display: inline-block; flex-shrink: 0; width: 12px; height: 12px; border-radius: 50%; }
+.who .swatch, .sub .swatch { margin-right: 7px; }
 .under { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 8px 4px 0; line-height: 1.3; }
 .under b { font-size: 18px; }
 .under span { color: var(--soft); font-size: 15px; }
@@ -146,12 +147,18 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .map .ground { position: absolute; inset: 0; }
 .trouble { position: absolute; left: 50%; top: 16px; z-index: 5; display: flex; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 120px); padding: 12px 12px 12px 18px; border-radius: 22px; background: #fff; box-shadow: 0 4px 18px rgb(42 43 54 / 0.22); font-size: 15px; transform: translateX(-50%); }
 .trouble .quiet { flex-shrink: 0; min-height: 44px; }
+.here { position: absolute; left: 50%; top: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px 0 16px; border-radius: 22px; background: #fff; color: var(--teal); box-shadow: 0 4px 18px rgb(42 43 54 / 0.28); font-weight: 600; white-space: nowrap; transform: translateX(-50%); animation: rise-here 0.18s ease-out; }
+.here:hover:enabled { background: #eff6f6; }
+.here:disabled { padding: 0 18px; color: var(--soft); cursor: default; }
+.trouble + .here { top: 96px; }
 .pin { display: grid; place-items: center; font-family: "Figtree Variable", system-ui, sans-serif; width: 44px; height: 44px; }
-.pin .dot { display: grid; place-items: center; width: 20px; height: 20px; border: 2.5px solid #fff; border-radius: 17px; background: var(--pin); color: #fff; font-size: 15px; font-weight: 700; line-height: 1; box-shadow: 0 2px 6px rgb(42 43 54 / 0.35); }
-.pin.many .dot { min-width: 34px; height: 34px; }
+.pin .dot { display: grid; place-items: center; width: 20px; height: 20px; border: 2.5px solid #fff; border-radius: 17px; background: var(--chains); color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1; box-shadow: 0 2px 6px rgb(42 43 54 / 0.35); }
+/* The ring is a border, so that it follows a wide pin's shape too. */
+.pin.many .dot { min-width: 36px; height: 36px; border: 5px solid transparent; border-radius: 18px; background: linear-gradient(#fff, #fff) padding-box, var(--chains) border-box; box-shadow: 0 0 0 2px #fff, 0 2px 8px 2px rgb(42 43 54 / 0.4); }
 .pin.many .dot.wide { width: auto; padding: 0 8px; }
 .pin.on { z-index: 3; }
-.pin.on .dot { background: var(--ink); transform: scale(1.25); }
+.pin.on .dot { transform: scale(1.25); box-shadow: 0 0 0 2.5px var(--ink), 0 2px 8px rgb(42 43 54 / 0.4); }
+.pin.many.on .dot { background: linear-gradient(var(--ink), var(--ink)) padding-box, var(--chains) border-box; color: #fff; box-shadow: 0 0 0 2px #fff, 0 2px 8px 2px rgb(42 43 54 / 0.5); }
 .pin .label { position: absolute; display: none; height: 22px; padding: 0 7px; border-radius: 11px; background: rgb(255 255 255 / 0.9); font-size: 14px; font-weight: 600; line-height: 22px; white-space: nowrap; pointer-events: none; }
 .pin[data-side]:not(.lit) .label { display: block; }
 .pin[data-side="right"] .label { left: 35px; top: 11px; }
@@ -190,6 +197,7 @@ dialog:focus { outline: none; }
 .about ul { margin: 0; padding-left: 20px; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes rise-here { from { opacity: 0; } }
 @keyframes up { from { opacity: 0; transform: translateY(28px); } }
 
 /* The card keeps clear of the map's credits, which reach under it here. */
@@ -234,6 +242,7 @@ dialog:focus { outline: none; }
   .side .card { padding: 22px 24px 4px; animation: up 0.22s ease-out; }
   .map .maplibregl-ctrl-bottom-right { bottom: 20px; }
   .trouble { max-width: calc(100% - 24px); top: auto; bottom: 34px; }
+  .trouble + .here { top: 16px; }
 
   .find { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; overflow-y: auto; padding: max(12px, env(safe-area-inset-top)) 0 24px; }
   .bar { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 16px; }

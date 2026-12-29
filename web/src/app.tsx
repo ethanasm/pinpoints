@@ -1,4 +1,5 @@
 import { useEffect } from "preact/hooks";
+import { chainColor } from "../../shared/chains.ts";
 import { About, FootNote } from "./about.tsx";
 import { Finder } from "./finder.tsx";
 import { SearchIcon } from "./icons.tsx";
@@ -33,7 +34,7 @@ function Start() {
             <button type="button" class="tile" key={place.id} onClick={() => addPlace(place.id)}>
               <span class="shot" aria-hidden="true">
                 <img src={`/places/${place.id}.webp`} alt="" width="652" height="404" />
-                {place.dots.map(([left, top]) => <i key={`${left},${top}`} style={{ left: `${left}%`, top: `${top}%` }} />)}
+                {place.dots.map(([left, top, chain]) => <i key={`${left},${top}`} style={{ left: `${left}%`, top: `${top}%`, background: chainColor(chain) }} />)}
               </span>
               <span class="under"><b>{place.name}</b><span>{hotels(place.count)}</span></span>
             </button>

@@ -5,7 +5,7 @@ import { useState } from "preact/hooks";
 import { Dialog } from "./dialog.tsx";
 import { brandChoices, chainChoices, chainName, matches, toggleBrand, toggleChain, type Choice } from "./filter.ts";
 import { DownIcon, SearchIcon, TickIcon } from "./icons.tsx";
-import { Logo } from "./logo.tsx";
+import { Logo, Swatch } from "./logo.tsx";
 import { allHotels, countIn, getState, placeOf, set, setFilters } from "./store.ts";
 import { hotels, inside } from "./text.ts";
 
@@ -26,7 +26,7 @@ function Option({ choice, bold = false, chain, onToggle }: { choice: Choice; bol
   return (
     <button type="button" class="option" role="checkbox" aria-checked={choice.on} disabled={!choice.count && !choice.on} onClick={onToggle}>
       <span class="box"><TickIcon /></span>
-      {chain && <Logo chain={chain} />}
+      {chain && <><Swatch chain={chain} /><Logo chain={chain} /></>}
       <span class={bold ? "name bold" : "name"}>{choice.name}</span>
       <span class="sub">{choice.count.toLocaleString("en-US")}</span>
     </button>
@@ -66,7 +66,7 @@ export function Menu() {
         {chainRows.map((c) => <Option key={c.key} choice={c} chain={c.key as ChainId} onToggle={() => setFilters(toggleChain(filters, c.key as ChainId))} />)}
         {brandRows.map((g) => (
           <div key={g.chain} role="group" aria-label={chainName(g.chain)}>
-            <h3><Logo chain={g.chain} />{chainName(g.chain)}</h3>
+            <h3><Swatch chain={g.chain} /><Logo chain={g.chain} />{chainName(g.chain)}</h3>
             {g.choices.map((c) => <Option key={c.key} choice={c} onToggle={() => setFilters(toggleBrand(filters, c.key))} />)}
           </div>
         ))}

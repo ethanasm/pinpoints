@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHAINS, type ChainId } from "../../shared/chains.ts";
-import type { Hotel, Region } from "../../shared/data.ts";
+import type { Hotel } from "../../shared/data.ts";
 import { NOT_A_HOTEL, readRuns, type Sighting } from "./atp.ts";
 import { fillPositions, missingMarriotts, suspects } from "./fill.ts";
 import { locate } from "./geo.ts";
@@ -37,7 +37,7 @@ const step = (text: string) => console.log(`\n== ${text}`);
 const started = Date.now();
 
 const previous: Hotel[] = existsSync(join(DATA, "hotels.json")) ? read<{ hotels: Hotel[] }>("hotels.json").hotels.filter((h) => !NOT_A_HOTEL.test(h.name)) : [];
-const previousRegions: Region[] = existsSync(join(DATA, "regions.json")) ? read<{ regions: Region[] }>("regions.json").regions : [];
+const regionIds = existsSync(join(DATA, "region-ids.json")) ? read<Record<string, string>>("region-ids.json") : {};
 const since = previous.length ? new Date(Date.parse(today) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10) : FIRST_RUN;
 
 step(`All The Places runs since ${since}`);
@@ -76,8 +76,12 @@ if (doubts.length) console.log(`Worth checking, and correcting in data/extra.jso
 
 const { hits, divisions, countries } = await locate(db, release, candidates);
 const settled = candidates.map((h) => ({ ...h, country: extra.fixes[h.id]?.country ?? countries.get(h.id) ?? h.country }));
-const hotels = settled.filter((h) => h.country);
-if (hotels.length < settled.length) console.log(`No country, left out: ${settled.filter((h) => !h.country).map((h) => h.id).join(", ")}`);
+const moved = settled.filter((h, i) => candidates[i]!.country && h.country !== candidates[i]!.country);
+if (moved.length) console.log(`Country from the map, not the address:\n  ${moved.map((h) => `${h.id} ${h.name}: ${h.country}`).join("\n  ")}`);
+// One bad record shouldn't cost the week's refresh. With a real country, every hotel is in a region.
+const real = new Set(divisions.map((d) => d.country));
+const hotels = settled.filter((h) => real.has(h.country));
+if (hotels.length < settled.length) console.log(`::warning::No known country, left out: ${settled.filter((h) => !real.has(h.country)).map((h) => `${h.id} (${h.country || "none"})`).join(", ")}`);
 
 step("Counts");
 const before = countByChain(previous);
@@ -93,7 +97,7 @@ if (empty.length) throw new Error(`No hotels for ${empty.map((c) => c.name).join
 
 step("Regions");
 const travel = read<{ regions: TravelRegion[] }>("travel-regions.json").regions;
-const { regions, hotelRegions } = buildRegions(hotels, hits, divisions, travel, previousRegions);
+const { regions, hotelRegions, ids } = buildRegions(hotels, hits, divisions, travel, regionIds);
 const nowhere = hotels.filter((h) => !hotelRegions.get(h.id)?.length);
 console.log(`${regions.length} regions.`);
 if (nowhere.length) throw new Error(`In no region at all: ${nowhere.map((h) => h.id).join(", ")}`);
@@ -105,6 +109,7 @@ const lines = (head: object, key: string, items: string[]) => `${JSON.stringify(
 writeFileSync(join(DATA, "hotels.json"), lines({ license: "CC0-1.0 AND CDLA-Permissive-2.0, see NOTICE.md" }, "hotels", hotels.map((h) => JSON.stringify(h))));
 writeFileSync(join(DATA, "regions.json"), lines({ license: "ODbL-1.0, see NOTICE.md" }, "regions", regions.map((r) => JSON.stringify(r))));
 writeFileSync(join(DATA, "hotel-regions.json"), lines({ license: "ODbL-1.0, see NOTICE.md" }, "hotels", hotels.map((h) => JSON.stringify([h.id, ...hotelRegions.get(h.id)!]))));
+writeFileSync(join(DATA, "region-ids.json"), `${JSON.stringify(ids, null, 1)}\n`);
 writeFileSync(join(DATA, "meta.json"), `${JSON.stringify({ built: today, overture: release, counts: after }, null, 2)}\n`);
 console.log(`\nDone in ${Math.round((Date.now() - started) / 1000)} s.`);
 process.exit(0);

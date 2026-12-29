@@ -21,6 +21,13 @@ test("every hotel is complete, unique and somewhere", () => {
   expect(bad.map((h) => h.id)).toEqual([]);
   expect(hotels.filter((h) => JSON.stringify(h).includes("${") || /\(opening/i.test(h.name)).map((h) => h.id)).toEqual([]);
   expect(new Set(hotels.map((h) => h.id)).size).toBe(hotels.length);
+  // Real codes, not Overture's own. XK is what everyone uses for Kosovo.
+  expect(hotels.filter((h) => /^(X[^K]|UK|ZZ)$/.test(h.country)).map((h) => h.id)).toEqual([]);
+});
+
+test("every region id is on record, so it is never given to another place", () => {
+  const known = new Set(Object.values(read<Record<string, string>>("region-ids.json")));
+  expect(regions.filter((r) => !known.has(r.id)).map((r) => r.id)).toEqual([]);
 });
 
 test("every chain is there, and not a fragment of itself", () => {

@@ -43,12 +43,52 @@ test("a place keeps its id when a bigger one with the same name turns up", () =>
   const hotels = [hotel("1", 40, -90), hotel("2", 42, -90), hotel("3", 42.1, -90)];
   const first = buildRegions(hotels.slice(0, 1), [hit("1", "aaaaaaaa-1")], [US, a, b], []);
   expect(first.regions.map((r) => r.id)).toContain("springfield-us-xx");
-  const next = buildRegions(hotels, [hit("1", "aaaaaaaa-1"), hit("2", "bbbbbbbb-1"), hit("3", "bbbbbbbb-1")], [US, a, b], [], first.regions);
+  const next = buildRegions(hotels, [hit("1", "aaaaaaaa-1"), hit("2", "bbbbbbbb-1"), hit("3", "bbbbbbbb-1")], [US, a, b], [], first.ids);
   expect(next.hotelRegions.get("1")).toContain("springfield-us-xx");
   expect(next.hotelRegions.get("2")).toContain("springfield-us-xx-bbbb");
-  // And a town that is gone doesn't give its id away.
-  const last = buildRegions(hotels.slice(1), [hit("2", "bbbbbbbb-1"), hit("3", "bbbbbbbb-1")], [US, a, b], [], first.regions);
-  expect(last.hotelRegions.get("2")).toContain("springfield-us-xx-bbbb");
+});
+
+test("a town that is gone never gives its id away, and has it again when it returns", () => {
+  const a = division("aaaaaaaa-1", "locality", "Springfield", "US", ["us"], { region: "US-XX" });
+  const b = division("bbbbbbbb-1", "locality", "Springfield", "US", ["us"], { region: "US-XX" });
+  const [one, two] = [hotel("1", 40, -90), hotel("2", 42, -90)];
+  const first = buildRegions([one], [hit("1", "aaaaaaaa-1")], [US, a, b], []);
+  const without = buildRegions([], [], [US, a, b], [], first.ids);
+  const other = buildRegions([two], [hit("2", "bbbbbbbb-1")], [US, a, b], [], without.ids);
+  expect(other.hotelRegions.get("2")).toContain("springfield-us-xx-bbbb");
+  const back = buildRegions([one, two], [hit("1", "aaaaaaaa-1"), hit("2", "bbbbbbbb-1")], [US, a, b], [], other.ids);
+  expect(back.hotelRegions.get("1")).toContain("springfield-us-xx");
+});
+
+test("a merged place keeps its id when only one of its twins is left", () => {
+  const county = division("cccccccc-1", "county", "Fatih", "TR", ["tr"], { region: "TR-34" });
+  const city = division("dddddddd-1", "locality", "Fatih", "TR", ["tr"], { region: "TR-34" });
+  const tr = division("tr", "country", "Turkey", "TR", []);
+  const list = [hotel("1", 41, 29, "TR"), hotel("2", 41.01, 29, "TR")];
+  const both = buildRegions(list, [hit("1", "dddddddd-1"), hit("1", "cccccccc-1"), hit("2", "cccccccc-1")], [tr, county, city], []);
+  expect(both.regions.map((r) => r.id)).toEqual(["fatih-tr-34", "turkey"]);
+  const left = buildRegions(list.slice(1), [hit("2", "cccccccc-1")], [tr, county, city], [], both.ids);
+  expect(left.regions.map((r) => r.id)).toEqual(["fatih-tr-34", "turkey"]);
+});
+
+test("a travel name keeps its id beside a town with the same name", () => {
+  const ring: [number, number][] = [[39, 19], [39, 21], [40, 21], [40, 19]];
+  const travel = [{ name: "Corfu", where: "Greece", aliases: [], ring }];
+  const town = division("eeeeeeee-1", "locality", "Corfu", "GR", ["gr"]);
+  const gr = division("gr", "country", "Greece", "GR", []);
+  const list = [hotel("1", 39.6, 19.9, "GR"), hotel("2", 39.7, 19.8, "GR"), hotel("3", 39.5, 19.9, "GR")];
+  const first = buildRegions(list.slice(0, 1), [hit("1", "eeeeeeee-1")], [gr, town], travel);
+  expect(first.regions.find((r) => r.id === "corfu")).toMatchObject({ kind: "travel" });
+  const next = buildRegions(list, [hit("1", "eeeeeeee-1")], [gr, town], travel, first.ids);
+  expect(next.regions.find((r) => r.id === "corfu")).toMatchObject({ kind: "travel" });
+});
+
+test("a city with one hotel doesn't swallow the county around it", () => {
+  const county = division("c1", "county", "Cádiz", "ES", ["es"], { region: "ES-AN" });
+  const city = division("c2", "locality", "Cádiz", "ES", ["es"], { region: "ES-AN" });
+  const list = [1, 2, 3, 4].map((n) => hotel(`${n}`, 36 + n / 10, -6, "ES"));
+  const { regions } = buildRegions(list, [hit("1", "c2"), ...list.map((h) => hit(h.id.split(":").at(-1)!, "c1"))], [division("es", "country", "Spain", "ES", []), county, city], []);
+  expect(regions.filter((r) => r.name === "Cádiz").map((r) => r.kind).sort()).toEqual(["city", "county"]);
 });
 
 test("New York the state and New York the city stay apart", () => {

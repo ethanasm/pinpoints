@@ -18,7 +18,7 @@ test("uses IHG's five letter code and rebuilds a name the scraper saved as a tem
   expect(normalise("ihg", feature({ ref: url, website: url, brand: "Regent", "addr:street_address": "${hotelInfo.address.street1}", name: "${hotelInfo.brandInfo.brandName} ${hotelInfo.profile.name}" }), "2026-12-05")).toMatchObject({ id: "ihg:hkghc", name: "Regent Hong Kong", street: "" });
 });
 
-test.each(["PIC test hotel / DON'T RESERVE", "Test Hotel for the helpdesk resynch", "HOTEL DE TEST API D3 - New name for test", "Garrya Danang (Opening Quarter 1 of 2027)", "Hyde Paris sur Seine (Opening Soon)", "Novotel Hamburg HafenCity (Opening Q2 2027)", "Mama Shelter Lake Como (Opening end of 2026)", "TRIBE Cabourg (Opening in March 2027)", "Hotel Saint-Etienne Andrezieux-Boutheon (December 2026)", "EXPLORA III", "Independent (SPHC) Akron Hotel"])("leaves out %s", (name) => {
+test.each(["PIC test hotel / DON'T RESERVE", "Test Hotel for the helpdesk resynch", "HOTEL DE TEST API D3 - New name for test", "Garrya Danang (Opening Quarter 1 of 2027)", "Hyde Paris sur Seine (Opening Soon)", "Novotel Hamburg HafenCity (Opening Q2 2027)", "Mama Shelter Lake Como (Opening end of 2026)", "TRIBE Cabourg (Opening in March 2027)", "TRIBE Cabourg - Opening March 2027", "Hotel Saint-Etienne Andrezieux-Boutheon (December 2026)", "EXPLORA III", "Independent (SPHC) Akron Hotel"])("leaves out %s", (name) => {
   expect(normalise("accor", feature({ ref: "A1B2", name, website: "https://all.accor.com/x" }), "2026-12-12")).toBeNull();
 });
 

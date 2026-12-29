@@ -49,6 +49,7 @@ jobs:
             data/hotels.json
             data/regions.json
             data/hotel-regions.json
+            data/region-ids.json
             data/meta.json
           retention-days: 14
           if-no-files-found: error
@@ -79,7 +80,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/hotels.json data/regions.json data/hotel-regions.json data/meta.json
+          git add data/hotels.json data/regions.json data/hotel-regions.json data/region-ids.json data/meta.json
           git commit -m "chore(data): refresh hotels and regions"
           for attempt in 1 2 3; do
             git push origin HEAD:main && exit 0

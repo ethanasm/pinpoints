@@ -13,8 +13,9 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `web/` the site (Vite): `src/`, static files in `public/`, Playwright tests in `e2e/`
 - `tools/data/` the data build: `atp.ts` and `overture.ts` read the sources, `merge.ts`,
   `fill.ts` and `regions.ts` are pure functions with tests, `build.ts` runs it all
-- `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json` and
-  `meta.json` are generated: never edit them. `four-seasons.json`, `rosewood.json`,
+- `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
+  `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
+  generated: never edit them. `four-seasons.json`, `rosewood.json`,
   `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand
 - `shared/` code used by both the site and the data build, such as the chain list
 - `scripts/` `setup-repo.sh` applies and prints the GitHub settings

@@ -25,6 +25,7 @@
     "marriott:osaow": {"lat": 34.67786, "lon": 135.49985, "city": "Osaka"},
     "marriott:osawi": {"street": "1-1-20 Oyodonaka, Kita-ku", "city": "Osaka", "lat": 34.70559, "lon": 135.48955},
     "marriott:seawh": {"name": "W Seattle"},
+    "marriott:szxfp": {"country": "CN", "lat": 22.5142, "lon": 114.05701},
     "marriott:sprak": {"name": "Alaia Belize, Autograph Collection"},
     "marriott:tysoe": {"name": "StudioRes Oak Ridge"},
     "marriott:xiywh": {"name": "W Xi'an", "city": "Xi'an"},

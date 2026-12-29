@@ -31,10 +31,12 @@ test("a window with only small runs does not count as complete against the commi
   expect(ids(mergeRuns(before, small, "2026-12-29"))).toBe("abcdefghij");
 });
 
-test("one complete run is enough to drop a hotel unseen for over 400 days, but age alone is not", () => {
+test("two complete runs are enough to drop a hotel unseen for over 400 days, but age alone is not", () => {
   const old = "stuvwxyz".split("").map((id) => hotel(id, { seen: "2025-11-01" }));
   expect(ids(mergeRuns(old, [run("2026-12-12", "s", "t")], "2026-12-29"))).toBe("stuvwxyz");
-  expect(ids(mergeRuns(old, [run("2026-12-12", ..."abcdefgh".split(""))], "2026-12-29"))).toBe("abcdefgh");
+  const full = "abcdefgh".split("");
+  expect(ids(mergeRuns(old, [run("2026-12-12", ...full)], "2026-12-29"))).toBe("abcdefghstuvwxyz");
+  expect(ids(mergeRuns(old, [run("2026-12-12", ...full), run("2026-12-19", ...full)], "2026-12-29"))).toBe("abcdefgh");
 });
 
 test("keeps the older position and address when a newer sighting has none", () => {

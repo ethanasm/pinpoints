@@ -121,9 +121,9 @@ export function membership(hotels: Hotel[], hits: Hit[], divisions: Map<string, 
 
 interface Draft {
   key: string;
-  /** This place's key and those of the twins merged into it. */
+  /** This place's source id and those of the twins merged into it. */
   keys: string[];
-  region: Omit<Region, "id" | "key">;
+  region: Omit<Region, "id">;
   hotels: Set<string>;
   code: string;
   territory: boolean;
@@ -131,7 +131,7 @@ interface Draft {
 
 const RANK: Record<RegionKind, number> = { travel: 0, country: 1, city: 2, region: 3, county: 4, area: 5 };
 
-export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], travel: TravelRegion[], previous: Region[] = []): { regions: Region[]; hotelRegions: Map<string, string[]> } {
+export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], travel: TravelRegion[], known: Record<string, string> = {}): { regions: Region[]; hotelRegions: Map<string, string[]>; ids: Record<string, string> } {
   const divisions = new Map(list.map((d) => [d.id, d]));
   const names = new Map(list.map((d) => [d.id, displayName(d)]));
   const drafts = new Map<string, Draft>();
@@ -148,7 +148,7 @@ export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], tra
         const above = d.path.filter((up) => !(territory && divisions.get(up)?.subtype === "country")).filter((up) => up !== id && ["region", "country", "dependency"].includes(divisions.get(up)?.subtype ?? "")).reverse().map((up) => names.get(up)?.name ?? "");
         const city = kind === "area" ? d.path.filter((up) => up !== id && divisions.get(up)?.subtype === "locality").map((up) => names.get(up)?.name ?? "").at(-1) : undefined;
         const where = [...new Set([city ?? "", ...above])].filter((part) => part && part !== shown.name).join(", ");
-        draft = { key: id, keys: [id.slice(0, 8)], region: { name: shown.name, where, kind, alias: shown.alias, pop: d.population ?? 0 }, hotels: new Set(), code: kind === "country" ? "" : kind === "region" ? d.country.toLowerCase() : (d.region ?? d.country).toLowerCase(), territory: d.subtype === "dependency" };
+        draft = { key: id, keys: [id.slice(0, 12)], region: { name: shown.name, where, kind, alias: shown.alias, pop: d.population ?? 0 }, hotels: new Set(), code: kind === "country" ? "" : kind === "region" ? d.country.toLowerCase() : (d.region ?? d.country).toLowerCase(), territory: d.subtype === "dependency" };
         drafts.set(id, draft);
       }
       draft.hotels.add(hotel);
@@ -157,32 +157,34 @@ export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], tra
 
   for (const t of travel) {
     const inside = new Set(hotels.filter((h) => inRing(h.lat, h.lon, t.ring)).map((h) => h.id));
-    if (inside.size) drafts.set(`travel/${t.name}`, { key: `travel/${t.name}`, keys: [], region: { name: t.name, where: t.where, kind: "travel", alias: t.aliases, pop: 0 }, hotels: inside, code: "", territory: false });
+    if (inside.size) drafts.set(`travel/${t.name}`, { key: `travel/${t.name}`, keys: [`travel/${t.name}`], region: { name: t.name, where: t.where, kind: "travel", alias: t.aliases, pop: 0 }, hotels: inside, code: "", territory: false });
   }
 
   const merged = mergeTwins([...drafts.values()]);
-  // A place keeps the id it had last week, so that a shared link never turns into another town.
-  const before = new Map(previous.filter((r) => r.key).map((r) => [r.key, r.id]));
+  // A place keeps the first id it ever had, even if it goes and comes back, so that a shared link
+  // never turns into another town. `known` is every id ever given, by the source ids it stood for.
+  const given = new Map(Object.entries(known));
+  const reserved = new Set(given.values());
   const kept = new Map<Draft, string>();
-  const reserved = new Set(before.values());
   const taken = new Set<string>();
   for (const draft of merged) {
-    const id = draft.keys.map((key) => before.get(key)).find((old) => old && !taken.has(old));
+    const id = draft.keys.map((key) => given.get(key)).find((old) => old && !taken.has(old));
     if (id) taken.add(id), kept.set(draft, id);
   }
   const regions: Region[] = [];
   const hotelRegions = new Map<string, string[]>(hotels.map((h) => [h.id, []]));
   for (const draft of merged) {
     const base = [slug(draft.region.name), draft.code].filter(Boolean).join("-");
-    const free = (id: string) => !taken.has(id) && !(reserved.has(id) && draft.region.kind !== "travel");
-    const id = kept.get(draft) ?? [base, `${base}-${draft.key.slice(0, 4)}`, `${base}-${draft.key.slice(0, 8)}`].find(free);
+    const id = kept.get(draft) ?? [base, `${base}-${draft.key.slice(0, 4)}`, `${base}-${draft.key.slice(0, 8)}`].find((free) => !taken.has(free) && !reserved.has(free));
     if (!id) throw new Error(`No free id for ${base}`);
     taken.add(id);
-    regions.push({ id, key: draft.keys[0] ?? "", ...draft.region });
+    for (const key of draft.keys) given.set(key, id);
+    regions.push({ id, ...draft.region });
     for (const hotel of draft.hotels) hotelRegions.get(hotel)!.push(id);
   }
   for (const ids of hotelRegions.values()) ids.sort();
-  return { regions: regions.sort(byId), hotelRegions };
+  const ids = Object.fromEntries([...given].sort(([a], [b]) => (a < b ? -1 : 1)));
+  return { regions: regions.sort(byId), hotelRegions, ids };
 }
 
 /**
@@ -200,7 +202,7 @@ function mergeTwins(drafts: Draft[]): Draft[] {
       const shared = [...draft.hotels].filter((h) => other.hotels.has(h)).length;
       const small = Math.min(draft.hotels.size, other.hotels.size);
       const both = draft.hotels.size + other.hotels.size - shared;
-      return shared / both >= 0.5 || (other.territory && shared > 0) || (shared === small && draft.region.kind === other.region.kind) || (shared >= small * 0.8 && draft.region.kind === "county" && other.region.kind === "city");
+      return shared / both >= 0.5 || (other.territory && shared > 0) || (shared === small && draft.region.kind === other.region.kind) || (shared >= draft.hotels.size * 0.8 && draft.region.kind === "county" && other.region.kind === "city");
     });
     if (!twin) {
       group.push(draft);

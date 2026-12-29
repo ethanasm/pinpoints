@@ -50,7 +50,7 @@ export function parseFeatures(text: string): Feature[] {
 
 // Test records, hotels that have not opened, cruise ships, and hotels IHG lists while they leave
 // the group ("Independent (SPHC)"), which are not part of any IHG brand.
-export const NOT_A_HOTEL = /\btest hotel\b|don'?t reserve|hotel de test|\btest for\b|\(\s*(?:re-?)?opening\b|\bopening soon\b|\((?:january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d\)|^explora [ivx]+$|^independent \(sphc\)/i;
+export const NOT_A_HOTEL = /\btest hotel\b|don'?t reserve|hotel de test|\btest for\b|\(\s*(?:re-?)?opening\b|\bopening (?:soon|(?:in )?(?:quarter|q[1-4]|january|february|march|april|may|june|july|august|september|october|november|december|20\d\d)\b)|\((?:january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d\)|^explora [ivx]+$|^independent \(sphc\)/i;
 
 const raw = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
 /** The scraper sometimes saves IHG's page template before it is filled in: "${hotelInfo.address.city}". */

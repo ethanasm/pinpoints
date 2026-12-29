@@ -3,8 +3,9 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Hotel, Region } from "../../shared/data.ts";
+import { chainOf, type Hotel, type Region } from "../../shared/data.ts";
 import { FEATURED, onStill, type FeaturedPlace } from "../../shared/featured.ts";
+import { boundsOf } from "../../shared/geo.ts";
 import { KINDS, type HotelRow, type PlacesFile, type ShardFile } from "../../shared/packed.ts";
 import { fold } from "../../shared/text.ts";
 
@@ -39,6 +40,7 @@ export function pack(hotels: Hotel[], regions: Region[], hotelRegions: Map<strin
   const places: PlacesFile = {
     built,
     shards: names,
+    boxes: names.map((name) => boundsOf(shards.get(name)!)!),
     places: regions.map((r, i) => [r.id, r.name, r.where, KINDS.indexOf(r.kind), r.alias.filter((a) => fold(a) !== fold(r.name)), r.pop, count[i]!, [...shardsOf[i]!].map((s) => names.indexOf(s)).sort((a, b) => a - b)]),
   };
   const out = new Map([["places.json", JSON.stringify(places)]]);
@@ -82,7 +84,7 @@ export function featured(packed: Map<string, string>): FeaturedPlace[] {
     const place = places[index];
     if (!place) return [];
     const hotels = place[7].flatMap((s) => (JSON.parse(packed.get(`${shards[s]}.json`)!) as ShardFile).hotels).filter((h) => h[10].includes(index));
-    const dots = new Map(hotels.flatMap((h) => { const at = onStill(view, h[5], h[6]); return at ? [[at.join(), at] as const] : []; }));
+    const dots = new Map(hotels.flatMap((h) => { const at = onStill(view, h[5], h[6]); return at ? [[at.join(), [...at, chainOf(h[0])] as FeaturedPlace["dots"][number]] as const] : []; }));
     return [{ id: view.id, name: place[1], count: place[6], dots: [...dots.values()] }];
   });
 }

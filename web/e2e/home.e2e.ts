@@ -122,7 +122,7 @@ test("a hotel opens with its address, links and last confirmed date, and its add
   await expect(card).toContainText("Florence, Tuscany, Italy");
   await expect(card).toContainText("Last confirmed");
   await expect(card.getByRole("link", { name: "Hotel website" })).toHaveAttribute("href", /marriott\.com/);
-  await expect(card.getByRole("link", { name: "Directions" })).toHaveAttribute("href", /google\.com\/maps\/dir/);
+  await expect(card.getByRole("link", { name: "Google Maps" })).toHaveAttribute("href", /google\.com\/maps\/search\/\?api=1&query=AC%20Hotel%20Firenze/);
   await page.reload();
   await expect(card).toBeVisible();
   await card.getByRole("button", { name: "Close" }).click();
@@ -317,4 +317,53 @@ test("closing a list of nearby hotels puts the focus on the results", async ({ p
   await expect(page.getByRole("region", { name: "Hotels here" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("moving the map off the place offers to search there", async ({ page }) => {
+  await page.goto("/?in=tuscany-it~maui-us-hi&at=maui-us-hi");
+  await expect(page.locator(".pin").first()).toBeVisible();
+  const here = page.getByRole("button", { name: "Search here" });
+  await expect(here).toHaveCount(0);
+  await page.getByRole("button", { name: "Zoom out" }).click();
+  await expect(here).toBeVisible();
+  // Back over the place, the offer goes.
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect(here).toHaveCount(0);
+
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole("button", { name: "Zoom out" }).click();
+    await page.waitForTimeout(400);
+  }
+  await here.click();
+  const title = page.locator(".total h1");
+  await expect(here).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Your places" }).getByRole("button")).toHaveText([/^Tuscany 36$/, /^Map area \d+$/]);
+  // Hawaii Island is in view now too.
+  await expect(list(page).getByText("Fairmont Orchid")).toBeVisible();
+  await expect(page).toHaveURL(/in=tuscany-it~@-[\d.]+,[\d.]+,-[\d.]+,[\d.]+&at=@/);
+  const count = await title.innerText();
+  await page.reload();
+  await expect(title).toHaveText(count);
+  await expect(here).toHaveCount(0);
+  await page.goBack();
+  await expect(title).toContainText("24 hotels");
+});
+
+test("too much of the world asks for a closer look, and an empty area says so", async ({ page }) => {
+  await page.goto("/?in=@-40,20,-39,21");
+  await expect(page.getByText("None of the seven chains has a hotel in the map area.")).toBeVisible();
+  const far = page.getByRole("button", { name: "Zoom in to search here" });
+  for (let i = 0; i < 9 && !(await far.isVisible()); i++) {
+    await page.getByRole("button", { name: "Zoom out" }).click();
+    await page.waitForTimeout(400);
+  }
+  await expect(far).toBeDisabled();
+});
+
+test("pins carry their chain's color, and the list is the key", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  const swatch = list(page).locator(".chain", { hasText: "Marriott" }).locator(".swatch");
+  const pin = page.getByRole("button", { name: /^Chapter Chianti/ }).and(page.locator(".pin"));
+  const paint = (el: Element) => getComputedStyle(el).backgroundColor;
+  expect(await pin.locator(".dot").evaluate(paint)).toBe(await swatch.evaluate(paint));
 });

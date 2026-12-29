@@ -1,6 +1,7 @@
 // The files the site downloads. tools/site/pack.ts writes them from data/, web/src/data.ts reads
 // them. Rows are arrays because the keys would be most of the download.
 import type { RegionKind } from "./data.ts";
+import type { Box } from "./geo.ts";
 
 export const KINDS: RegionKind[] = ["country", "region", "county", "city", "area", "travel"];
 
@@ -11,6 +12,8 @@ export interface PlacesFile {
   /** When the data was built, YYYY-MM-DD. */
   built: string;
   shards: string[];
+  /** The box around each shard's hotels. */
+  boxes: Box[];
   places: PlaceRow[];
 }
 

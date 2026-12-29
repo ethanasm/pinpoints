@@ -12,8 +12,9 @@ const read = <T>(files: Map<string, string>, name: string) => JSON.parse(files.g
 
 test("each place knows its count and the files its hotels are in", () => {
   const files = pack([hotel("hyatt:a"), hotel("hyatt:b", { country: "FR" })], regions, new Map([["hyatt:a", ["italy", "siena", "tuscany-it"]], ["hyatt:b", ["tuscany-it"]]]), "2026-12-29");
-  const { places, shards, built } = read<PlacesFile>(files, "places.json");
+  const { places, shards, boxes, built } = read<PlacesFile>(files, "places.json");
   expect(built).toBe("2026-12-29");
+  expect(boxes).toEqual([[11.3, 43.3, 11.3, 43.3], [11.3, 43.3, 11.3, 43.3]]);
   const tuscany = places.find((p) => p[0] === "tuscany-it")!;
   expect(tuscany[6]).toBe(2);
   expect(tuscany[7].map((i) => shards[i])).toEqual(["fr", "it"]);

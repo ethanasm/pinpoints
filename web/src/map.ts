@@ -1,13 +1,14 @@
 // The live map: MapLibre for the ground, and ordinary buttons for the pins. This file loads after
 // the page, because MapLibre is most of the download and the list doesn't need it.
-import { Map as GlMap, Marker, NavigationControl, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
+import { Map as GlMap, Marker, NavigationControl, setWorkerUrl, type PaddingOptions, type StyleSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import Supercluster from "supercluster";
 import { BLANK, recolor, STYLE_URL } from "./basemap.ts";
 import type { Hotel } from "./data.ts";
-import { boundsOf } from "./geo.ts";
-import type { MapProblem } from "./store.ts";
+import { CHAINS, chainColor, type ChainId } from "../../shared/chains.ts";
+import { boundsOf, type Box } from "../../shared/geo.ts";
+import type { Away, MapProblem } from "./store.ts";
 import { hotels as countHotels, shortName } from "./text.ts";
 
 setWorkerUrl(workerUrl);
@@ -17,6 +18,10 @@ const RADIUS = 40;
 const MAX_ZOOM = 18;
 /** A numbered pin with this many hotels or fewer opens as a list. A bigger one zooms in. */
 const LISTABLE = 8;
+/** "Search here" is offered once this much of the map is new. */
+const NEW_GROUND = 0.4;
+/** The widest view that can be searched, in degrees. A wider one would download most of the world. */
+const WIDEST = 60;
 const STYLE_WAIT = 10_000;
 const TILE_WAIT = 15_000;
 
@@ -24,7 +29,11 @@ export interface MapEvents {
   pick(hotel: Hotel): void;
   group(hotels: Hotel[]): void;
   problem(problem: MapProblem): void;
+  away(away: Away): void;
 }
+
+/** How many hotels of each chain are under a numbered pin. */
+type Mix = Partial<Record<ChainId, number>>;
 
 interface Pin {
   marker: Marker;
@@ -42,6 +51,10 @@ export interface MapHandle {
   setHotels(hotels: Hotel[]): void;
   /** Moves to show all of these. */
   fit(hotels: Hotel[]): void;
+  /** Moves to show this part of the world. */
+  show(box: Box): void;
+  /** The part on the map now, which becomes the one it is about. */
+  here(): Box;
   /** `zoomTo` moves in until the hotel has a pin of its own, within reason. */
   select(hotel: Hotel | undefined, group: Hotel[] | null, zoomTo: boolean): void;
   hover(hotel: Hotel | undefined): void;
@@ -101,7 +114,13 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
   void loadGround();
 
   // --- The pins ---
-  const clusters = new Supercluster<{ hotel: Hotel }>({ radius: RADIUS, extent: 512, maxZoom: MAX_ZOOM + 2 });
+  const clusters = new Supercluster<{ hotel: Hotel }, Mix>({
+    radius: RADIUS, extent: 512, maxZoom: MAX_ZOOM + 2,
+    map: ({ hotel }) => ({ [hotel.chain]: 1 }),
+    reduce: (sum, more) => {
+      for (const { id } of CHAINS) if (more[id]) sum[id] = (sum[id] ?? 0) + more[id];
+    },
+  });
   let all: Hotel[] = [];
   let pins = new Map<string, Pin>();
   let level = -1;
@@ -112,7 +131,20 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
   const levelNow = () => Math.floor(map.getZoom() + 0.3);
   const leaves = (pin: Pin): Hotel[] => (pin.hotel ? [pin.hotel] : clusters.getLeaves(pin.cluster!, Infinity).map((leaf) => leaf.properties.hotel));
 
-  function makePin(hotel: Hotel | undefined, cluster: number | undefined, count: number, lon: number, lat: number): Pin {
+  /** Each chain's share of a numbered pin, as a slice of its ring. */
+  function ring(mix: Mix, count: number): string {
+    let from = 0;
+    const slices = CHAINS.flatMap(({ id, color }) => {
+      if (!mix[id]) return [];
+      const to = from + (mix[id] / count) * 100;
+      const slice = `${color} ${from.toFixed(1)}% ${to.toFixed(1)}%`;
+      from = to;
+      return [slice];
+    });
+    return `conic-gradient(${slices.join()})`;
+  }
+
+  function makePin(hotel: Hotel | undefined, cluster: number | undefined, mix: Mix, count: number, lon: number, lat: number): Pin {
     const element = document.createElement("button");
     element.type = "button";
     element.className = hotel ? "pin" : "pin many";
@@ -122,6 +154,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
     const dot = document.createElement("span");
     dot.className = "dot";
     if (!hotel) dot.textContent = count > 9999 ? `${Math.round(count / 1000)}k` : String(count);
+    dot.style.setProperty("--chains", hotel ? chainColor(hotel.chain) : ring(mix, count));
     if (count > 99) dot.classList.add("wide");
     const label = document.createElement("span");
     label.className = "label";
@@ -160,7 +193,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
         const cluster = "cluster_id" in feature.properties ? feature.properties : undefined;
         const hotel = cluster ? undefined : (feature.properties as { hotel: Hotel }).hotel;
         const key = cluster ? `c${cluster.cluster_id}` : hotel!.id;
-        if (!next.has(key)) next.set(key, pins.get(key) ?? makePin(hotel, cluster?.cluster_id, cluster?.point_count ?? 1, lon, lat));
+        if (!next.has(key)) next.set(key, pins.get(key) ?? makePin(hotel, cluster?.cluster_id, cluster ?? {}, cluster?.point_count ?? 1, lon, lat));
       }
     }
     for (const [key, pin] of pins) if (!next.has(key)) pin.marker.remove();
@@ -223,9 +256,40 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
   const settle = () => {
     refresh();
     placeLabels();
+    checkAway();
   };
   map.on("moveend", settle);
   map.on("resize", settle);
+
+  // --- Away from the place on show ---
+  /** What the map showed when it last moved to a place. */
+  let home: Box | null = null;
+  let away: Away = "";
+  function bounds(): Box {
+    const b = map.getBounds();
+    return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  }
+  function checkAway(): void {
+    let now: Away = "";
+    if (home) {
+      const { clientWidth: width, clientHeight: height } = container;
+      const [a, b] = [map.project([home[0], home[3]]), map.project([home[2], home[1]])];
+      // The world repeats sideways, so take the copy of home nearest the middle of the map.
+      const world = 512 * 2 ** map.getZoom();
+      const shift = Math.round((width / 2 - (a.x + b.x) / 2) / world) * world;
+      const across = Math.min(width, b.x + shift) - Math.max(0, a.x + shift);
+      const down = Math.min(height, b.y) - Math.max(0, a.y);
+      const known = (Math.max(0, across) * Math.max(0, down)) / (width * height || 1);
+      const [west, , east] = bounds();
+      if (known < 1 - NEW_GROUND) now = east - west > WIDEST ? "far" : "near";
+    }
+    if (now === away) return;
+    away = now;
+    // Not at once: the page may be in the middle of drawing when it moves the map.
+    queueMicrotask(() => {
+      if (!gone) events.away(away);
+    });
+  }
 
   // --- Moving ---
   /** On a wide screen the hotel's card covers the bottom left corner. */
@@ -239,19 +303,24 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
     return { top: Math.min(34, height * 0.12), left: 34, right: 34, bottom: Math.min(84, height * 0.2) };
   };
 
-  /** Hotels the map had no room to show. They get their view once it has. */
-  let unshown: Hotel[] | null = null;
-  function fit(list: Hotel[]): void {
+  /** A move the map had no room for. It happens once there is some. */
+  let unshown: (() => void) | null = null;
+  function goTo(box: Box, padding: PaddingOptions, maxZoom: number): void {
     unshown = null;
-    const box = boundsOf(list);
-    if (!box) return;
-    const view = map.cameraForBounds([[box[0], box[1]], [box[2], box[3]]], { padding: edges(), maxZoom: 13 });
-    if (view) map.jumpTo(view);
-    else unshown = list;
+    home = null;
+    const view = map.cameraForBounds([[box[0], box[1]], [box[2], box[3]]], { padding, maxZoom });
+    if (!view) {
+      unshown = () => goTo(box, padding, maxZoom);
+      return;
+    }
+    map.jumpTo(view);
+    home = bounds();
   }
-  map.on("resize", () => {
-    if (unshown) fit(unshown);
-  });
+  function fit(list: Hotel[]): void {
+    const box = boundsOf(list);
+    if (box) goTo(box, edges(), 13);
+  }
+  map.on("resize", () => unshown?.());
 
   function hover(hotel: Hotel | undefined): void {
     hovered = hotel;
@@ -268,6 +337,13 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       settle();
     },
     fit,
+    show: (box) => goTo(box, { top: 0, left: 0, right: 0, bottom: 0 }, MAX_ZOOM),
+    here() {
+      unshown = null;
+      home = bounds();
+      away = "";
+      return home;
+    },
     select(hotel, group, zoomTo) {
       picked = hotel;
       opened = group;

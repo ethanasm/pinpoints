@@ -1,5 +1,7 @@
 // The places on the start screen. Each has a still map in web/public/places/, drawn by
 // `npm run thumbs` at exactly this position, so its hotels land in the right spots.
+import type { ChainId } from "./chains.ts";
+
 export interface Featured {
   id: string;
   lat: number;
@@ -24,7 +26,7 @@ export interface FeaturedPlace {
   id: string;
   name: string;
   count: number;
-  dots: [number, number][];
+  dots: [left: number, top: number, chain: ChainId][];
 }
 
 const x = (lon: number) => (lon + 180) / 360;

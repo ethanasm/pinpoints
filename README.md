@@ -21,7 +21,19 @@ npm run typecheck
 npm test            # unit tests
 npm run e2e         # Playwright, phone and desktop, against the built site
 npm run build       # web/dist
+npm run data        # rebuild data/ from the sources
 ```
+
+## Data
+
+`npm run data` merges several weekly [All The Places](https://www.alltheplaces.xyz/)
+runs, because single runs have gaps, and fills in the Marriott brands they skip
+from [Overture Maps](https://overturemaps.org/). Four Seasons and Rosewood are
+checked by hand. Each hotel keeps the date a source last listed it.
+
+A workflow does this every Monday and commits the result to `main`. If any
+chain loses more than 10% of its hotels it fails and the last good data stays.
+If the loss is real, run the workflow by hand with `accept_drop`.
 
 ## Deploys
 

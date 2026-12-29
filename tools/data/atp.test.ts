@@ -1,0 +1,29 @@
+import { expect, test } from "vitest";
+import { normalise, parseFeatures, type Feature } from "./atp.ts";
+
+const feature = (properties: Record<string, unknown>, at: [number, number] | null = [2.35, 48.86]): Feature => ({ properties, geometry: at && { type: "Point", coordinates: at } });
+
+test("keeps the hotels before the point where a file was cut off", () => {
+  const row = (ref: string) => `{"type": "Feature", "id": "1", "properties": {"ref": "${ref}"}, "geometry": null},`;
+  expect(parseFeatures(`{"type":"FeatureCollection","features":[\n${row("A")}\n${row("B")}\n{"type": "Feature", "prop`).map((f) => f.properties.ref)).toEqual(["A", "B"]);
+});
+
+test("reads an Accor hotel, whose city is only in the address line", () => {
+  const hotel = normalise("accor", feature({ ref: "0340", name: "IBIS STYLES ANNECY SUD", brand: "Ibis Styles", "addr:full": "76 Avenue D'Aix les Bains, 74600 SEYNOD", "addr:country": "FR", website: "https://all.accor.com/hotel/0340/index.en.shtml" }), "2026-12-12");
+  expect(hotel).toMatchObject({ id: "accor:0340", name: "Ibis Styles Annecy Sud", brand: "ibis Styles", city: "Seynod", country: "FR", lat: 48.86, lon: 2.35, seen: "2026-12-12" });
+});
+
+test("uses IHG's five letter code and rebuilds a name the scraper saved as a template", () => {
+  const url = "https://www.ihg.com/regent/hotels/us/en/hong-kong/hkghc/hoteldetail";
+  expect(normalise("ihg", feature({ ref: url, website: url, brand: "Regent", "addr:street_address": "${hotelInfo.address.street1}", name: "${hotelInfo.brandInfo.brandName} ${hotelInfo.profile.name}" }), "2026-12-05")).toMatchObject({ id: "ihg:hkghc", name: "Regent Hong Kong", street: "" });
+});
+
+test.each(["PIC test hotel / DON'T RESERVE", "Test Hotel for the helpdesk resynch", "HOTEL DE TEST API D3 - New name for test", "Garrya Danang (Opening Quarter 1 of 2027)", "Hyde Paris sur Seine (Opening Soon)", "Novotel Hamburg HafenCity (Opening Q2 2027)", "Mama Shelter Lake Como (Opening end of 2026)", "TRIBE Cabourg (Opening in March 2027)", "TRIBE Cabourg - Opening March 2027", "Hotel Saint-Etienne Andrezieux-Boutheon (December 2026)", "EXPLORA III", "Independent (SPHC) Akron Hotel"])("leaves out %s", (name) => {
+  expect(normalise("accor", feature({ ref: "A1B2", name, website: "https://all.accor.com/x" }), "2026-12-12")).toBeNull();
+});
+
+test("a position of 0,0 or none is no position", () => {
+  const p = { ref: "ABCDE", name: "A Hotel", website: "https://www.marriott.com/ABCDE" };
+  expect(normalise("marriott", feature(p, [0, 0]), "2026-12-12")?.lat).toBeNull();
+  expect(normalise("marriott", feature(p, null), "2026-12-12")?.lat).toBeNull();
+});

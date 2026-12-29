@@ -11,6 +11,12 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 `projects/`.
 
 - `web/` the site (Vite): `src/`, static files in `public/`, Playwright tests in `e2e/`
+- `tools/data/` the data build: `atp.ts` and `overture.ts` read the sources, `merge.ts`,
+  `fill.ts` and `regions.ts` are pure functions with tests, `build.ts` runs it all
+- `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
+  `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
+  generated: never edit them. `four-seasons.json`, `rosewood.json`,
+  `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand
 - `shared/` code used by both the site and the data build, such as the chain list
 - `scripts/` `setup-repo.sh` applies and prints the GitHub settings
 
@@ -33,6 +39,10 @@ there, not into this repo.
 - **Every data source is listed in `NOTICE.md`** with its license and credit,
   and credited on the site where its terms ask for it. Ask before adding one.
 - **Not in v1:** prices, accounts, ads and airlines.
+- **Data refreshes itself.** `.github/workflows/data.yml` rebuilds `data/` every Monday and
+  pushes to `main` with a deploy key that only the `data-refresh` environment holds. It
+  commits nothing if a chain loses more than 10% of its hotels. Don't put that key anywhere
+  a pull request can reach.
 - **Deploys go through CI.** `.github/workflows/deploy.yml` publishes to Pages
   after CI passes on `main`.
 - **Secrets stay away from pull requests.** The repo is public, so anyone can
@@ -98,6 +108,7 @@ npm run typecheck
 npm test            # Vitest
 npm run e2e         # Playwright, phone and desktop, against the built site
 npm run build       # web/dist
+npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 

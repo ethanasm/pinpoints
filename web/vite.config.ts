@@ -1,9 +1,37 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+import { featured, packCommitted } from "../tools/site/pack.ts";
+
+/**
+ * Serves the packed hotel data at /data/<version>/. The version is a hash of the data, so a page
+ * never mixes one week's list of places with another week's hotels.
+ */
+function hotelData(): Plugin {
+  // The browser tests build from a small fixed set, so that new data never breaks them.
+  const { version, files } = packCommitted(process.env.PINPOINTS_DATA);
+  return {
+    name: "hotel-data",
+    config: () => ({ define: { __DATA__: JSON.stringify(`/data/${version}`), __FEATURED__: JSON.stringify(featured(files)) } }),
+    configureServer(server) {
+      server.middlewares.use(`/data/${version}`, (request, response, next) => {
+        const body = files.get((request.url ?? "").slice(1).split("?")[0]!);
+        if (!body) return next();
+        response.setHeader("content-type", "application/json");
+        response.end(body);
+      });
+    },
+    generateBundle() {
+      for (const [name, source] of files) this.emitFile({ type: "asset", fileName: `data/${version}/${name}`, source });
+    },
+  };
+}
 
 export default defineConfig({
   root: import.meta.dirname,
   publicDir: "public",
+  plugins: [hotelData()],
   server: { port: 5173, fs: { allow: [".."] } },
   preview: { port: 4173 },
-  build: { outDir: "dist", emptyOutDir: true },
+  // MapLibre is most of it, loads on its own after the page, and can't be split further.
+  worker: { format: "es" },
+  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1200 },
 });

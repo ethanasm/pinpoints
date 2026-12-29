@@ -33,4 +33,24 @@ the credit, and share changes to them on the same terms.
 The Foursquare and Overture records were changed: filtered to these chains,
 renamed, merged and rounded.
 
-The map's own sources are listed here when the map is added.
+`web/e2e/data/` is a small copy of `data/` for the browser tests, on the same terms.
+
+### The map
+
+| Source | Used for | License | Credit |
+|:--|:--|:--|:--|
+| [OpenFreeMap](https://openfreemap.org/) | The map's tiles, fonts and Positron style, loaded by the visitor's browser. Free, with no key and no request limit, and no uptime promise. | [Its terms](https://openfreemap.org/tos/) | OpenFreeMap, © OpenMapTiles, data from OpenStreetMap. Shown on the map. |
+| [OpenMapTiles](https://openmaptiles.org/) | The layout of the tiles and the style | [BSD 3-Clause and CC BY 4.0](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) | © OpenMapTiles |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | The map data | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | © OpenStreetMap contributors |
+
+The six pictures in `web/public/places/` are drawn from the same tiles by
+`npm run thumbs`, with the colours changed, and carry the same credits.
+
+### Code and fonts in the site
+
+| Package | License |
+|:--|:--|
+| [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) | BSD 3-Clause |
+| [Preact](https://github.com/preactjs/preact) | MIT |
+| [Supercluster](https://github.com/mapbox/supercluster) | ISC |
+| [Figtree](https://github.com/erikdkennedy/figtree) and [Gabarito](https://github.com/naipefoundry/gabarito) | SIL Open Font License 1.1 |

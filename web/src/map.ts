@@ -1,0 +1,299 @@
+// The live map: MapLibre for the ground, and ordinary buttons for the pins. This file loads after
+// the page, because MapLibre is most of the download and the list doesn't need it.
+import { Map as GlMap, Marker, NavigationControl, setWorkerUrl, type StyleSpecification } from "maplibre-gl";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import "maplibre-gl/dist/maplibre-gl.css";
+import Supercluster from "supercluster";
+import { BLANK, recolor, STYLE_URL } from "./basemap.ts";
+import type { Hotel } from "./data.ts";
+import { boundsOf } from "./geo.ts";
+import type { MapProblem } from "./store.ts";
+import { hotels as countHotels, shortName } from "./text.ts";
+
+setWorkerUrl(workerUrl);
+
+/** Pins closer than this many pixels become one numbered pin. */
+const RADIUS = 40;
+const MAX_ZOOM = 18;
+/** A numbered pin with this many hotels or fewer opens as a list. A bigger one zooms in. */
+const LISTABLE = 8;
+const STYLE_WAIT = 10_000;
+const TILE_WAIT = 15_000;
+
+export interface MapEvents {
+  pick(hotel: Hotel): void;
+  group(hotels: Hotel[]): void;
+  problem(problem: MapProblem): void;
+}
+
+interface Pin {
+  marker: Marker;
+  element: HTMLButtonElement;
+  label: HTMLSpanElement;
+  lat: number;
+  lon: number;
+  /** One hotel, or a cluster and how many it holds. */
+  hotel?: Hotel;
+  cluster?: number;
+  count: number;
+}
+
+export interface MapHandle {
+  setHotels(hotels: Hotel[]): void;
+  /** Moves to show all of these. */
+  fit(hotels: Hotel[]): void;
+  /** `zoomTo` moves in until the hotel has a pin of its own, within reason. */
+  select(hotel: Hotel | undefined, group: Hotel[] | null, zoomTo: boolean): void;
+  hover(hotel: Hotel | undefined): void;
+  retry(): void;
+  destroy(): void;
+}
+
+export function createMap(container: HTMLElement, phone: () => boolean, events: MapEvents): MapHandle {
+  const map = new GlMap({
+    container,
+    style: BLANK,
+    center: [0, 25],
+    zoom: 1,
+    maxZoom: MAX_ZOOM,
+    dragRotate: false,
+    pitchWithRotate: false,
+    touchPitch: false,
+    // A phone has no room for the hotel credits here. They are under About on every screen.
+    attributionControl: phone() ? { compact: true } : { compact: false, customAttribution: "Hotels: All The Places, Overture Maps" },
+  });
+  map.touchZoomRotate.disableRotation();
+  map.keyboard.disableRotation();
+  map.addControl(new NavigationControl({ showCompass: false }), "top-right");
+
+  // --- The ground ---
+  let tileSeen = false;
+  let timer = 0;
+  let gone = false;
+  const tilesFailed = () => {
+    if (!gone && !tileSeen) events.problem("tiles");
+  };
+  async function loadGround(): Promise<void> {
+    tileSeen = false;
+    clearTimeout(timer);
+    try {
+      const response = await fetch(STYLE_URL, { signal: AbortSignal.timeout(STYLE_WAIT) });
+      if (!response.ok) throw new Error(String(response.status));
+      const style = recolor((await response.json()) as StyleSpecification);
+      if (gone) return;
+      map.setStyle(style, { diff: false });
+      timer = window.setTimeout(tilesFailed, TILE_WAIT);
+    } catch {
+      tilesFailed();
+    }
+  }
+  map.on("error", (event) => {
+    // Every failed tile lands here. One is no reason to say anything once others have arrived.
+    if ("sourceId" in event) tilesFailed();
+    else console.warn(event.error);
+  });
+  map.on("sourcedata", (event) => {
+    if (tileSeen || !event.tile || event.tile.state !== "loaded") return;
+    tileSeen = true;
+    clearTimeout(timer);
+    events.problem("");
+  });
+  void loadGround();
+
+  // --- The pins ---
+  const clusters = new Supercluster<{ hotel: Hotel }>({ radius: RADIUS, extent: 512, maxZoom: MAX_ZOOM + 2 });
+  let all: Hotel[] = [];
+  let pins = new Map<string, Pin>();
+  let level = -1;
+  let picked: Hotel | undefined;
+  let opened: Hotel[] | null = null;
+  let hovered: Hotel | undefined;
+
+  const levelNow = () => Math.floor(map.getZoom() + 0.3);
+  const leaves = (pin: Pin): Hotel[] => (pin.hotel ? [pin.hotel] : clusters.getLeaves(pin.cluster!, Infinity).map((leaf) => leaf.properties.hotel));
+
+  function makePin(hotel: Hotel | undefined, cluster: number | undefined, count: number, lon: number, lat: number): Pin {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.className = hotel ? "pin" : "pin many";
+    // The list holds the same hotels in reading order, so the pins stay out of the Tab order.
+    element.tabIndex = -1;
+    element.setAttribute("aria-label", hotel ? hotel.name : `${countHotels(count)} here`);
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    if (!hotel) dot.textContent = count > 9999 ? `${Math.round(count / 1000)}k` : String(count);
+    if (count > 99) dot.classList.add("wide");
+    const label = document.createElement("span");
+    label.className = "label";
+    label.setAttribute("aria-hidden", "true");
+    if (hotel) label.textContent = shortName(hotel);
+    element.append(dot, label);
+    const pin: Pin = { marker: new Marker({ element, subpixelPositioning: false }).setLngLat([lon, lat]), element, label, lat, lon, count, ...(hotel && { hotel }), ...(cluster !== undefined && { cluster }) };
+    element.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (hotel) return events.pick(hotel);
+      const inside = leaves(pin);
+      // The zoom at which it comes apart. Hotels in one building never do.
+      const apart = clusters.getClusterExpansionZoom(cluster!);
+      if (count <= LISTABLE || apart > MAX_ZOOM) return events.group(inside.sort((a, b) => a.name.localeCompare(b.name)));
+      const [west, south, east, north] = boundsOf(inside)!;
+      const view = map.cameraForBounds([[west, south], [east, north]], { padding: edges(), maxZoom: MAX_ZOOM });
+      map.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: Math.max(view?.zoom ?? 0, apart), animate: !calm(), duration: 600 });
+    });
+    if (hotel) {
+      element.addEventListener("mouseenter", () => hover(hotel));
+      element.addEventListener("mouseleave", () => hover(undefined));
+    }
+    pin.marker.addTo(map);
+    return pin;
+  }
+
+  function refresh(): void {
+    level = levelNow();
+    const bounds = map.getBounds();
+    const [w, s, e, n] = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+    const [dx, dy] = [(e - w) * 0.15, (n - s) * 0.15];
+    const next = new Map<string, Pin>();
+    if (all.length) {
+      for (const feature of clusters.getClusters([w - dx, Math.max(-85, s - dy), e + dx, Math.min(85, n + dy)], level)) {
+        const [lon, lat] = feature.geometry.coordinates as [number, number];
+        const cluster = "cluster_id" in feature.properties ? feature.properties : undefined;
+        const hotel = cluster ? undefined : (feature.properties as { hotel: Hotel }).hotel;
+        const key = cluster ? `c${cluster.cluster_id}` : hotel!.id;
+        if (!next.has(key)) next.set(key, pins.get(key) ?? makePin(hotel, cluster?.cluster_id, cluster?.point_count ?? 1, lon, lat));
+      }
+    }
+    for (const [key, pin] of pins) if (!next.has(key)) pin.marker.remove();
+    pins = next;
+    paint();
+  }
+
+  /** Marks the hovered and the open pin. */
+  function paint(): void {
+    const lit = hovered ?? picked;
+    const has = (pin: Pin, hotel: Hotel | undefined) => !!hotel && (pin.hotel ? pin.hotel === hotel : near(pin, hotel) && leaves(pin).includes(hotel));
+    for (const pin of pins.values()) {
+      const shows = has(pin, lit);
+      const on = shows || has(pin, picked) || (!!opened && has(pin, opened[0]));
+      pin.element.classList.toggle("on", on);
+      pin.element.classList.toggle("lit", shows);
+      if (shows) pin.element.dataset["tip"] = shortName(lit!);
+      else delete pin.element.dataset["tip"];
+    }
+  }
+  /** A quick no for pins that can't hold the hotel, so that hovering never walks every cluster. */
+  function near(pin: Pin, hotel: Hotel): boolean {
+    const reach = (360 / (512 * 2 ** level)) * RADIUS * 8;
+    const apart = Math.abs(((pin.lon - hotel.lon + 540) % 360) - 180);
+    return apart < reach && Math.abs(pin.lat - hotel.lat) < reach;
+  }
+
+  /** Names beside the pins, wherever one fits without touching another. */
+  function placeLabels(): void {
+    const { clientWidth: width, clientHeight: height } = container;
+    const items = [...pins.values()].map((pin) => ({ pin, at: map.project([pin.lon, pin.lat]) })).filter(({ at }) => at.x > 0 && at.y > 0 && at.x < width && at.y < height);
+    const taken = items.map(({ pin, at }) => { const r = pin.hotel ? 12 : pin.count > 99 ? 24 : 19; return [at.x - r, at.y - r, at.x + r, at.y + r]; });
+    for (const pin of pins.values()) delete pin.element.dataset["side"];
+    const longest = phone() ? 24 : items.length < 7 ? 60 : 34;
+    for (const { pin, at } of items) {
+      const text = pin.label.textContent;
+      if (!pin.hotel || text.length > longest) continue;
+      const w = text.length * 7.4 + 16;
+      for (const [side, left, top] of [["right", at.x + 13, at.y - 11], ["left", at.x - 13 - w, at.y - 11], ["top", at.x - w / 2, at.y - 35], ["bottom", at.x - w / 2, at.y + 13]] as const) {
+        const box = [left, top, left + w, top + 22] as const;
+        if (left < 4 || box[2] > width - 4 || top < 4 || box[3] > height - 28) continue;
+        if (taken.some((t) => box[0] < t[2]! && box[2] > t[0]! && box[1] < t[3]! && box[3] > t[1]!)) continue;
+        taken.push([...box]);
+        pin.element.dataset["side"] = side;
+        break;
+      }
+    }
+  }
+
+  let waiting = 0;
+  map.on("move", () => {
+    if (levelNow() !== level) refresh();
+    else if (!waiting) {
+      waiting = window.setTimeout(() => {
+        waiting = 0;
+        if (!gone) refresh();
+      }, 120);
+    }
+  });
+  const settle = () => {
+    refresh();
+    placeLabels();
+  };
+  map.on("moveend", settle);
+  map.on("resize", settle);
+
+  // --- Moving ---
+  /** On a wide screen the hotel's card covers the bottom left corner. */
+  const card = () => (phone() ? { left: 0, bottom: 0 } : { left: 404, bottom: 330 });
+  const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /** Room around what's shown. On a phone the list's edge and the credits cover the bottom. */
+  const edges = () => {
+    if (!phone()) return { top: 64, left: 64, right: 64, bottom: 64 };
+    const height = container.clientHeight;
+    return { top: Math.min(34, height * 0.12), left: 34, right: 34, bottom: Math.min(84, height * 0.2) };
+  };
+
+  /** Hotels the map had no room to show. They get their view once it has. */
+  let unshown: Hotel[] | null = null;
+  function fit(list: Hotel[]): void {
+    unshown = null;
+    const box = boundsOf(list);
+    if (!box) return;
+    const view = map.cameraForBounds([[box[0], box[1]], [box[2], box[3]]], { padding: edges(), maxZoom: 13 });
+    if (view) map.jumpTo(view);
+    else unshown = list;
+  }
+  map.on("resize", () => {
+    if (unshown) fit(unshown);
+  });
+
+  function hover(hotel: Hotel | undefined): void {
+    hovered = hotel;
+    paint();
+  }
+
+  return {
+    setHotels(list) {
+      all = list;
+      hovered = undefined;
+      clusters.load(list.map((hotel) => ({ type: "Feature", properties: { hotel }, geometry: { type: "Point", coordinates: [hotel.lon, hotel.lat] } })));
+      for (const pin of pins.values()) pin.marker.remove();
+      pins = new Map();
+      settle();
+    },
+    fit,
+    select(hotel, group, zoomTo) {
+      picked = hotel;
+      opened = group;
+      hovered = undefined;
+      paint();
+      if (!hotel) return;
+      let zoom = map.getZoom();
+      if (zoomTo) {
+        const e = 0.0001;
+        const alone = (z: number) => clusters.getClusters([hotel.lon - e, hotel.lat - e, hotel.lon + e, hotel.lat + e], Math.floor(z + 0.3)).some((f) => (f.properties as { hotel?: Hotel }).hotel === hotel);
+        // Stop while the neighbourhood is still in view. A shared pin says the hotel's name too.
+        while (zoom < 13 && !alone(zoom)) zoom = Math.floor(zoom) + 1;
+      }
+      const at = map.project([hotel.lon, hotel.lat]);
+      const { clientWidth: width, clientHeight: height } = container;
+      const covered = at.x < card().left && at.y > height - card().bottom;
+      const outside = at.x < 50 || at.y < 60 || at.x > width - 50 || at.y > height - 50;
+      if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: [hotel.lon, hotel.lat], zoom, offset: [Math.min(card().left, width / 2) / 2, 0], animate: !calm(), duration: 600 });
+    },
+    hover,
+    retry: () => void loadGround(),
+    destroy() {
+      gone = true;
+      clearTimeout(timer);
+      clearTimeout(waiting);
+      map.remove();
+    },
+  };
+}

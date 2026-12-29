@@ -1,0 +1,30 @@
+// What the page shows, kept in its address so it can be shared and the back button works.
+import { CHAINS, type ChainId } from "../../shared/chains.ts";
+
+export interface View {
+  places: string[];
+  active: string;
+  chains: ChainId[];
+  brands: string[];
+  hotel: string;
+}
+
+export function readView(query: string): View {
+  const params = new URLSearchParams(query);
+  const list = (name: string) => [...new Set((params.get(name) ?? "").split("~").filter(Boolean))];
+  const places = list("in");
+  const active = params.get("at") ?? "";
+  return { places, active: places.includes(active) ? active : (places[0] ?? ""), chains: list("chain").filter((c): c is ChainId => CHAINS.some((x) => x.id === c)), brands: list("brand"), hotel: params.get("hotel") ?? "" };
+}
+
+export function writeView(view: View): string {
+  const params = new URLSearchParams();
+  if (view.places.length) params.set("in", view.places.join("~"));
+  if (view.active && view.active !== view.places[0]) params.set("at", view.active);
+  if (view.chains.length) params.set("chain", view.chains.join("~"));
+  if (view.brands.length) params.set("brand", view.brands.join("~"));
+  if (view.hotel) params.set("hotel", view.hotel);
+  // These are safe in a query, and an address people paste should be readable.
+  const text = params.toString().replaceAll("%7E", "~").replaceAll("%2F", "/").replaceAll("%3A", ":");
+  return text ? `?${text}` : "/";
+}

@@ -1,0 +1,196 @@
+// The page's state and everything that changes it. The view re-renders whenever it changes, at
+// once rather than later, so that a tap can still open the phone's keyboard.
+import type { FeaturedPlace } from "../../shared/featured.ts";
+import { Data, type Hotel, type Place } from "./data.ts";
+import { matches, type Filters } from "./filter.ts";
+import { buildIndex, search, type Index } from "./search.ts";
+import { readView, writeView } from "./url.ts";
+
+declare const __FEATURED__: FeaturedPlace[];
+export const FEATURED = __FEATURED__;
+
+export type Loaded = Hotel[] | "loading" | "failed";
+export type MapProblem = "" | "tiles" | "map";
+
+export interface State {
+  phone: boolean;
+  data: Data | "loading" | "failed";
+  /** Ids of the places picked, and the one on show. */
+  places: string[];
+  active: string;
+  hotels: Record<string, Loaded>;
+  filters: Filters;
+  hotel: string;
+  /** Hotels under one pin, when that pin is open. `back` keeps them while one is looked at. */
+  group: Hotel[] | null;
+  back: Hotel[] | null;
+  menu: "" | "chain" | "brand";
+  about: boolean;
+  /** The place search: open, what's typed, and the highlighted row. */
+  finding: boolean;
+  query: string;
+  row: number;
+  /** On a phone, whether the list covers the map. */
+  tall: boolean;
+  mapProblem: MapProblem;
+  /** A place in the address wasn't found. */
+  lost: boolean;
+}
+
+const narrow = window.matchMedia("(max-width: 759px)");
+const NOTHING_OPEN = { hotel: "", group: null, back: null } as const;
+const SEARCH_SHUT = { finding: false, query: "", row: -1 } as const;
+
+let state: State = {
+  phone: narrow.matches, data: "loading", places: [], active: "", hotels: {}, filters: { chains: new Set(), brands: new Set() },
+  ...NOTHING_OPEN, menu: "", about: false, ...SEARCH_SHUT, tall: false, mapProblem: "", lost: false,
+};
+let draw = () => {};
+let index: Index = [];
+
+export const getState = () => state;
+
+export function set(patch: Partial<State>): void {
+  const before = state;
+  state = { ...state, ...patch };
+  if (before.places !== state.places || before.active !== state.active || before.filters !== state.filters || before.hotel !== state.hotel) {
+    const url = writeView({ places: state.places, active: state.active, chains: [...state.filters.chains], brands: [...state.filters.brands], hotel: state.hotel });
+    // Back undoes adding or removing a place. It doesn't step through every tick and tap.
+    if (before.places !== state.places) history.pushState(null, "", url);
+    else history.replaceState(null, "", url);
+  }
+  draw();
+}
+
+/**
+ * Puts the page where its address says. Back also shuts whatever is open. The list of places
+ * arriving doesn't: someone may already be typing.
+ */
+function readAddress(back: boolean): void {
+  const view = readView(location.search);
+  const { data } = state;
+  const known = data instanceof Data ? view.places.filter((id) => data.place(id)) : view.places;
+  state = {
+    ...state, ...NOTHING_OPEN, ...(back && { ...SEARCH_SHUT, menu: "", tall: false }), ...(!known.length && { mapProblem: "" }),
+    places: known, active: known.includes(view.active) ? view.active : (known[0] ?? ""), hotel: view.hotel,
+    filters: { chains: new Set(view.chains), brands: new Set(view.brands) }, lost: known.length < view.places.length,
+  };
+  loadHotels();
+  draw();
+}
+
+export function start(render: () => void): void {
+  draw = render;
+  narrow.addEventListener("change", () => set({ phone: narrow.matches }));
+  window.addEventListener("popstate", () => readAddress(true));
+  readAddress(false);
+  loadPlaces();
+}
+
+export function loadPlaces(): void {
+  set({ data: "loading" });
+  Data.load().then(
+    (data) => {
+      index = buildIndex(data.places);
+      state = { ...state, data };
+      readAddress(false);
+    },
+    () => set({ data: "failed" }),
+  );
+}
+
+/** Downloads the hotels of every picked place that isn't here yet. */
+export function loadHotels(retry = false): void {
+  const { data } = state;
+  if (!(data instanceof Data)) return;
+  for (const id of state.places) {
+    const place = data.place(id);
+    const now = state.hotels[id];
+    if (!place || (now && !(retry && now === "failed"))) continue;
+    state = { ...state, hotels: { ...state.hotels, [id]: "loading" } };
+    data.hotelsIn(place).then(
+      (list) => set({ hotels: { ...state.hotels, [id]: list } }),
+      () => set({ hotels: { ...state.hotels, [id]: "failed" } }),
+    );
+  }
+}
+
+/** What should take the focus once it is drawn, after something the person did. Read once. */
+let focusNext: "" | "list" | "card" = "";
+export function takesFocus(what: "list" | "card"): boolean {
+  if (focusNext !== what) return false;
+  focusNext = "";
+  return true;
+}
+
+export function addPlace(id: string): void {
+  focusNext = "list";
+  const places = state.places.includes(id) ? state.places : [...state.places, id];
+  set({ places, active: id, ...NOTHING_OPEN, ...SEARCH_SHUT, menu: "", tall: false, lost: false });
+  loadHotels();
+  draw();
+}
+
+export function dropPlace(id: string): void {
+  const places = state.places.filter((p) => p !== id);
+  if (!places.length) return goHome();
+  set({ places, lost: false, active: state.active === id ? places[0]! : state.active, ...(state.active === id ? NOTHING_OPEN : {}) });
+}
+
+export function goHome(): void {
+  set({ places: [], active: "", ...NOTHING_OPEN, ...SEARCH_SHUT, filters: { chains: new Set(), brands: new Set() }, menu: "", tall: false, lost: false, mapProblem: "" });
+}
+
+export const showPlace = (id: string) => set({ active: id, ...NOTHING_OPEN });
+export const setFilters = (filters: Filters) => set({ filters, ...NOTHING_OPEN });
+export const clearFilters = () => setFilters({ chains: new Set(), brands: new Set() });
+export const closeCard = () => set(NOTHING_OPEN);
+export function openHotel(h: Hotel, from: Hotel[] | null = null): void {
+  focusNext = "card";
+  set({ hotel: h.id, group: null, back: from, tall: false });
+}
+export function openGroup(group: Hotel[]): void {
+  focusNext = "card";
+  set({ hotel: "", group, back: null, tall: false });
+}
+export const openSearch = () => set({ finding: true, menu: "" });
+export const shutSearch = () => set(SEARCH_SHUT);
+
+export const placeOf = (id: string): Place | undefined => (state.data instanceof Data ? state.data.place(id) : undefined);
+
+/** What the search box offers: matches for what's typed, or the featured places not picked yet. */
+export function suggestions(): Place[] {
+  if (state.query.trim()) return search(index, state.query);
+  return FEATURED.flatMap((f) => (state.places.includes(f.id) ? [] : (placeOf(f.id) ?? [])));
+}
+
+const listOf = (id: string): Hotel[] => {
+  const list = state.hotels[id];
+  return Array.isArray(list) ? list : [];
+};
+
+// These run on every render, so each remembers its last answer.
+function remember<T>(work: () => T, inputs: () => unknown[]): () => T {
+  let last: unknown[] | undefined;
+  let answer: T;
+  return () => {
+    const now = inputs();
+    if (!last || now.some((v, i) => v !== last![i]) || now.length !== last.length) [answer, last] = [work(), now];
+    return answer;
+  };
+}
+
+/** Every hotel in any picked place, once, though places can overlap. */
+export const allHotels = remember(
+  () => [...new Map(state.places.flatMap((id) => listOf(id).map((h) => [h.id, h] as const))).values()],
+  () => [state.places, state.hotels],
+);
+/** The hotels in the place on show. */
+export const placeHotels = () => state.hotels[state.active];
+/** The ones that pass the filters. */
+export const shownHotels = remember(
+  () => listOf(state.active).filter((h) => matches(h, state.filters)),
+  () => [state.active, state.hotels[state.active], state.filters],
+);
+export const countIn = (id: string) => listOf(id).filter((h) => matches(h, state.filters)).length;
+export const selected = () => (state.hotel ? shownHotels().find((h) => h.id === state.hotel) : undefined);

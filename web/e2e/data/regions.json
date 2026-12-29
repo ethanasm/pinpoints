@@ -1,0 +1,15 @@
+{"license":"ODbL-1.0, see NOTICE.md","regions":[
+{"id":"baja-california-sur-mx","name":"Baja California Sur","where":"Mexico","kind":"region","alias":[],"pop":798447},
+{"id":"california-us","name":"California","where":"United States","kind":"region","alias":[],"pop":39576757},
+{"id":"florence-it-52","name":"Florence","where":"Tuscany, Italy","kind":"city","alias":["Firenze"],"pop":362348},
+{"id":"hawaii-island-us-hi","name":"Hawaii Island","where":"Hawaii, United States","kind":"county","alias":["Hawaiʻi County","Big Island","Big Island of Hawaii"],"pop":196428},
+{"id":"hawaii-us","name":"Hawaii","where":"United States","kind":"region","alias":[],"pop":1446146},
+{"id":"italy","name":"Italy","where":"","kind":"country","alias":["Italia"],"pop":58983000},
+{"id":"los-cabos-mx-bcs","name":"Los Cabos","where":"Baja California Sur, Mexico","kind":"county","alias":["Los Cabos Municipality","Municipio de Los Cabos"],"pop":351111},
+{"id":"maui-us-hi","name":"Maui","where":"Hawaii, United States","kind":"county","alias":["Maui County"],"pop":164637},
+{"id":"mexico","name":"Mexico","where":"","kind":"country","alias":["México"],"pop":130911314},
+{"id":"napa-valley","name":"Napa Valley","where":"California, United States","kind":"travel","alias":["Napa","Napa wine country"],"pop":0},
+{"id":"siena-it-52","name":"Siena","where":"Tuscany, Italy","kind":"city","alias":[],"pop":53596},
+{"id":"tuscany-it","name":"Tuscany","where":"Italy","kind":"region","alias":["Toscana"],"pop":3749813},
+{"id":"united-states","name":"United States","where":"","kind":"country","alias":["USA","US","America"],"pop":331449281}
+]}

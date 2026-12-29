@@ -1,0 +1,125 @@
+import { expect, test } from "vitest";
+import { chainOf } from "../../shared/data.ts";
+import { BLANK, recolor } from "./basemap.ts";
+import type { Hotel, Place } from "./data.ts";
+import { brandChoices, byChain, chainChoices, matches, toggleBrand, toggleChain, type Filters } from "./filter.ts";
+import { boundsOf, km } from "./geo.ts";
+import { buildIndex, mark, search } from "./search.ts";
+import { brandAndChain, confirmed, directions, inside, missingBrand, placeLine, shortName, website } from "./text.ts";
+import { readView, writeView, type View } from "./url.ts";
+
+const hotel = (id: string, brand: string, more: Partial<Hotel> = {}): Hotel => ({ id, chain: chainOf(id), brand, brandKey: `${chainOf(id)}/${brand}`, name: id, street: "", area: "Siena, Italy", lat: 43, lon: 11, web: "https://example.com", seen: "2026-12-12", approx: false, ...more });
+const place = (id: string, name: string, where: string, more: Partial<Place> = {}): Place => ({ id, name, where, kind: "city", alias: [], pop: 0, count: 1, index: 0, shards: [], ...more });
+
+const PLACES = [
+  place("london-us-ky", "London", "Kentucky, United States", { count: 9, pop: 8000 }),
+  place("london-gb-eng", "London", "England, United Kingdom", { count: 160, pop: 8_900_000 }),
+  place("long-beach", "Long Beach", "California, United States", { count: 15, pop: 460_000 }),
+  place("new-york-us", "New York", "United States", { kind: "region", count: 688, pop: 20_000_000 }),
+  place("new-york-us-ny", "New York", "United States", { count: 250, pop: 8_000_000, alias: ["NYC", "New York City"] }),
+  place("saint-louis", "Saint Louis", "Missouri, United States", { count: 36 }),
+  place("cyclades", "Cyclades", "Greece", { kind: "travel", count: 47, alias: ["Santorini"] }),
+  place("santorini", "Santorini", "Greece", { kind: "travel", count: 17 }),
+  place("los-angeles-us-ca", "Los Angeles", "California, United States", { count: 90 }),
+  place("lazio-it", "Lazio", "Italy", { kind: "region", count: 72 }),
+  place("munich", "Munich", "Bavaria, Germany", { alias: ["München"], count: 60 }),
+];
+const index = buildIndex(PLACES);
+const find = (query: string) => search(index, query).map((p) => p.id);
+
+test("search puts the place people mean first", () => {
+  expect(find("lon")[0]).toBe("london-gb-eng");
+  expect(find("London kentucky")).toEqual(["london-us-ky"]);
+  expect(find("nyc")).toEqual(["new-york-us-ny"]);
+  expect(find("st. louis")).toEqual(["saint-louis"]);
+  expect(find("munchen")).toEqual(["munich"]);
+  // Its own name beats another place's other name, and initials beat a longer name's start.
+  expect(find("santorini")).toEqual(["santorini", "cyclades"]);
+  expect(find("la")[0]).toBe("los-angeles-us-ca");
+});
+
+test("search needs every word, matches where a place is, and offers nothing for nothing", () => {
+  expect(find("italy")).toEqual(["lazio-it"]);
+  expect(find("london narnia")).toEqual([]);
+  expect(find("  ")).toEqual([]);
+  expect(find("ondon")).toEqual([]);
+});
+
+test("the matching letters are marked as they are written", () => {
+  expect(mark("New York", "yor")).toEqual(["New ", "Yor", "k"]);
+  expect(mark("München", "munch")).toEqual(["", "Münch", "en"]);
+  expect(mark("Tuscany", "x")).toEqual(["Tuscany", "", ""]);
+});
+
+const HOTELS = [hotel("hyatt:1", "Andaz"), hotel("hyatt:2", "Park Hyatt"), hotel("hilton:1", "Other Hilton"), hotel("hilton:2", "Conrad"), hotel("rosewood:1", "Rosewood")];
+const none: Filters = { chains: new Set(), brands: new Set() };
+const ids = (f: Filters) => HOTELS.filter((h) => matches(h, f)).map((h) => h.id);
+
+test("chain and brand filters work together", () => {
+  expect(ids(none)).toHaveLength(5);
+  const hyatt = toggleChain(none, "hyatt");
+  expect(ids(hyatt)).toEqual(["hyatt:1", "hyatt:2"]);
+  const andaz = toggleBrand(hyatt, "hyatt/Andaz");
+  expect(ids(andaz)).toEqual(["hyatt:1"]);
+  // Swapping to another chain drops the brand, which could never match again.
+  const swapped = toggleChain(toggleChain(andaz, "hilton"), "hyatt");
+  expect([...swapped.brands]).toEqual([]);
+  expect(ids(swapped)).toEqual(["hilton:1", "hilton:2"]);
+  expect(ids(toggleChain(hyatt, "hyatt"))).toHaveLength(5);
+});
+
+test("menus count what's there and keep a ticked brand that has none", () => {
+  expect(chainChoices(HOTELS, none).map((c) => c.count)).toEqual([0, 2, 2, 0, 0, 0, 1]);
+  expect(brandChoices(HOTELS, none).map((g) => g.choices.map((c) => c.name))).toEqual([["Conrad", "Other Hilton"], ["Andaz", "Park Hyatt"], ["Rosewood"]]);
+  const gone = brandChoices(HOTELS, { chains: new Set(), brands: new Set(["ihg/Regent"]) }).find((g) => g.chain === "ihg")!;
+  expect(gone.choices).toEqual([{ key: "ihg/Regent", name: "Regent", count: 0, on: true }]);
+  expect(byChain(HOTELS).map((g) => g.chain)).toEqual(["hilton", "hyatt", "rosewood"]);
+});
+
+test("the address brings back the same view, and nonsense in it is ignored", () => {
+  const view: View = { places: ["tuscany-it", "maui-us-hi"], active: "maui-us-hi", chains: ["hyatt"], brands: ["hyatt/Alila & Co"], hotel: "hyatt:oggaw" };
+  expect(readView(writeView(view))).toEqual(view);
+  expect(writeView({ places: [], active: "", chains: [], brands: [], hotel: "" })).toBe("/");
+  expect(readView("?in=a~a~b&at=zzz&chain=motel6")).toEqual({ places: ["a", "b"], active: "a", chains: [], brands: [], hotel: "" });
+});
+
+test("bounds take the short way round the world", () => {
+  expect(boundsOf([])).toBeNull();
+  expect(boundsOf([{ lat: 1, lon: 10 }, { lat: -2, lon: -20 }])).toEqual([-20, -2, 10, 1]);
+  // Fiji sits on both sides of the date line.
+  const [west, , east] = boundsOf([{ lat: -17, lon: 177 }, { lat: -17, lon: -179 }])!;
+  expect([west, east]).toEqual([177, 181]);
+  expect(km({ lat: -17, lon: 179.9 }, { lat: -17, lon: -179.9 })).toBeLessThan(25);
+});
+
+test("hotel names and brands read naturally", () => {
+  expect(brandAndChain(hotel("marriott:1", "Westin"))).toBe("Westin, Marriott Bonvoy");
+  expect(brandAndChain(hotel("hyatt:1", "Park Hyatt"))).toBe("Park Hyatt");
+  expect(missingBrand(hotel("hyatt:1", "Park Hyatt", { name: "Park Hyatt Siena" }))).toBe("");
+  expect(missingBrand(hotel("hyatt:1", "The Unbound Collection", { name: "Hôtel Martinez" }))).toBe("The Unbound Collection");
+  expect(shortName(hotel("marriott:1", "Westin", { name: "The Westin Maui Resort & Spa, Ka'anapali" }))).toBe("The Westin Maui");
+  expect(shortName(hotel("marriott:2", "Sheraton", { name: "Sheraton Resort & Spa, Tokoriki Island" }))).toBe("Sheraton Resort & Spa, Tokoriki Island");
+  expect(inside("United States")).toBe("the United States");
+  expect(inside("Tuscany")).toBe("Tuscany");
+});
+
+test("two places that read the same say what kind they are", () => {
+  const [city, county] = [place("a", "Sydney", "Australia"), place("b", "Sydney", "Australia", { kind: "county" })];
+  expect(placeLine(county, [city, county])).toBe("County in Australia");
+  expect(placeLine(city, [city])).toBe("Australia");
+});
+
+test("an old record is flagged, and only web addresses become links", () => {
+  expect(confirmed(hotel("hilton:1", "Conrad"), Date.UTC(2026, 11, 29))).toBe("Last confirmed Dec 12, 2026");
+  expect(confirmed(hotel("hilton:1", "Conrad", { seen: "2026-01-03" }), Date.UTC(2026, 11, 29))).toContain("Check it's still open");
+  expect(website(hotel("hilton:1", "Conrad", { web: "javascript:alert(1)" }))).toBe("");
+  expect(directions(hotel("hilton:1", "Conrad"))).toMatch(/destination=43,11$/);
+  expect(directions(hotel("hilton:1", "Conrad", { approx: true }))).toContain(encodeURIComponent("Siena, Italy"));
+});
+
+test("recolouring leaves unknown layers alone", () => {
+  const layers = [...BLANK.layers, { id: "something_new", type: "line" as const, source: "s" }];
+  const style = recolor({ ...BLANK, layers });
+  expect(style.layers).toHaveLength(2);
+  expect(style.layers[1]).toBe(layers[1]);
+});

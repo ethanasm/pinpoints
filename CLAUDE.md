@@ -10,7 +10,11 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 `.claude/worktrees/<name>` inside this repo, never as sibling folders under
 `projects/`.
 
-- `web/` the site (Vite): `src/`, static files in `public/`, Playwright tests in `e2e/`
+- `web/` the site (Vite, Preact): static files in `public/`, Playwright tests in `e2e/`, and in
+  `src/`: `store.ts` holds all state and every change to it, `map.ts` is the MapLibre half (loaded
+  after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
+- `tools/site/` `pack.ts` turns `data/` into the files the site downloads, during the Vite build;
+  `thumbs.ts` draws the start screen's still maps
 - `tools/data/` the data build: `atp.ts` and `overture.ts` read the sources, `merge.ts`,
   `fill.ts` and `regions.ts` are pure functions with tests, `build.ts` runs it all
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
@@ -33,7 +37,10 @@ there, not into this repo.
   larger runners or cloud accounts. Ask the maintainer before adding any
   service.
 - **No hotel logos.** Chains appear as text names, and the "not affiliated"
-  note stays on the site.
+  note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on
+  only with that chain's written permission.
+- **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.
+- **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.
 - **Keep the `noindex` tag** in `web/index.html` until the maintainer says the
   site is ready to share.
 - **Every data source is listed in `NOTICE.md`** with its license and credit,
@@ -108,6 +115,7 @@ npm run typecheck
 npm test            # Vitest
 npm run e2e         # Playwright, phone and desktop, against the built site
 npm run build       # web/dist
+npm run thumbs      # redraw the start screen's still maps (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```

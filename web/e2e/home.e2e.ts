@@ -426,7 +426,7 @@ test("opening a hotel from far out leaves no advice to zoom in", async ({ page }
 });
 
 /** Stands in for Google's code: notes what is asked for, and answers as told. */
-async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "limit halfway" | "refused" | "late"): Promise<{ loads: number }> {
+async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "limit halfway" | "refused" | "late" | "neighbour"): Promise<{ loads: number }> {
   const seen = { loads: 0 };
   await page.route(GOOGLE, (route) => {
     seen.loads++;
@@ -442,7 +442,7 @@ async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "
         }
       }
       customElements.define("gmp-place-search", class extends Part {
-        answer() { this.places = how === "nothing" ? [] : [{ id: "place-" + asked.length }]; return how !== "limit"; }
+        answer() { this.places = how === "nothing" ? [] : [{ id: "place-" + asked.length, location: { lat: () => how === "neighbour" ? 43.78164 : 43.77964, lng: () => 11.23702 } }]; return how !== "limit"; }
       });
       customElements.define("gmp-place-details-compact", class extends Part {
         answer() {
@@ -490,6 +490,21 @@ test("an open hotel shows Google's rating and photos, and nothing is asked befor
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
   await expect(panel).toContainText("4.6 stars");
   expect((await asked(page)).slice(4)).toEqual([{ place: "place-1" }]);
+});
+
+test("Google's name and the card's own Google Maps link only show when they are needed", async ({ page }) => {
+  await googleWorks(page, "found");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const card = page.getByRole("region", { name: "AC Hotel Firenze" });
+  await expect(card).toContainText("4.6 stars");
+  await expect(card.getByRole("link")).toHaveText(["Website"]);
+  await expect(card.locator("gmp-place-name")).toHaveCount(0);
+  // Another hotel 200 m away: say which one the rating is for.
+  await googleWorks(page, "neighbour");
+  await page.reload();
+  await expect(card).toContainText("4.6 stars");
+  await expect(card.locator("gmp-place-name")).toHaveCount(1);
 });
 
 test("Escape closes Google's photos first, then the hotel", async ({ page }) => {

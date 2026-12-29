@@ -426,7 +426,7 @@ test("opening a hotel from far out leaves no advice to zoom in", async ({ page }
 });
 
 /** Stands in for Google's code: notes what is asked for, and answers as told. */
-async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "limit halfway" | "refused" | "late"): Promise<{ loads: number }> {
+async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "limit halfway" | "refused" | "late" | "neighbour"): Promise<{ loads: number }> {
   const seen = { loads: 0 };
   await page.route(GOOGLE, (route) => {
     seen.loads++;
@@ -442,7 +442,13 @@ async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "
         }
       }
       customElements.define("gmp-place-search", class extends Part {
-        answer() { this.places = how === "nothing" ? [] : [{ id: "place-" + asked.length }]; return how !== "limit"; }
+        answer() {
+          // In the middle of where it was told to look, or 200 m north of there.
+          const [south, west, north, east] = asked.at(-1)["location-restriction"].split(/[,|]/).map(Number);
+          const at = { lat: () => (south + north) / 2 + (how === "neighbour" ? 0.002 : 0), lng: () => (west + east) / 2 };
+          this.places = how === "nothing" ? [] : [{ id: "place-" + asked.length, location: at }];
+          return how !== "limit";
+        }
       });
       customElements.define("gmp-place-details-compact", class extends Part {
         answer() {
@@ -492,6 +498,63 @@ test("an open hotel shows Google's rating and photos, and nothing is asked befor
   expect((await asked(page)).slice(4)).toEqual([{ place: "place-1" }]);
 });
 
+test("Google's name and the card's own Google Maps link only show when they are needed", async ({ page }) => {
+  await googleWorks(page, "found");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const card = page.getByRole("region", { name: "AC Hotel Firenze" });
+  await expect(card).toContainText("4.6 stars");
+  await expect(card.getByRole("link")).toHaveText(["Website"]);
+  await expect(card.locator("gmp-place-name")).toHaveCount(0);
+  // Another hotel 200 m away: say which one the rating is for.
+  await googleWorks(page, "neighbour");
+  await page.reload();
+  await expect(card).toContainText("4.6 stars");
+  await expect(card.locator("gmp-place-name")).toHaveCount(1);
+});
+
+test("Google's name shows for a hotel right beside another", async ({ page }) => {
+  await googleWorks(page, "found");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "The St. Regis Florence" }).click();
+  const card = page.getByRole("region", { name: "The St. Regis Florence" });
+  await expect(card).toContainText("4.6 stars");
+  await expect(card.locator("gmp-place-name")).toHaveCount(1);
+});
+
+test("Google's name shows for a hotel with only a rough position", async ({ page }) => {
+  await googleWorks(page, "found");
+  await page.route("**/data/*/it.json", async (route) => {
+    const file = await (await route.fetch()).json() as { hotels: unknown[][] };
+    for (const hotel of file.hotels) if (hotel[2] === "AC Hotel Firenze") hotel[9] = 1;
+    await route.fulfill({ json: file });
+  });
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const card = page.getByRole("region", { name: "AC Hotel Firenze" });
+  await expect(card).toContainText("4.6 stars");
+  await expect(card.locator("gmp-place-name")).toHaveCount(1);
+});
+
+test("a slow Google doesn't keep the card without a link to Google Maps", async ({ page }) => {
+  await googleWorks(page, "found");
+  let answer = () => {};
+  await page.route(GOOGLE, async (route) => {
+    await new Promise<void>((done) => { answer = done; });
+    await route.fallback();
+  });
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const card = page.getByRole("region", { name: "AC Hotel Firenze" });
+  const link = card.getByRole("link", { name: "Google Maps" });
+  await expect(card).toBeVisible();
+  await expect(link).toBeVisible({ timeout: 6000 });
+  // Google's panel has a link of its own.
+  answer();
+  await expect(card).toContainText("4.6 stars");
+  await expect(link).toHaveCount(0);
+});
+
 test("Escape closes Google's photos first, then the hotel", async ({ page }) => {
   await googleWorks(page, "found");
   await page.goto("/?in=tuscany-it");
@@ -536,6 +599,7 @@ test("an answer that comes too late doesn't bring the panel back", async ({ page
   await expect(panel).toHaveCount(0, { timeout: 11_000 });
   await page.waitForTimeout(1500);
   await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "AC Hotel Firenze" }).getByRole("link", { name: "Google Maps" })).toBeVisible();
 });
 
 test("once Google refuses the key, other hotels don't wait for it", async ({ page }) => {
@@ -546,8 +610,10 @@ test("once Google refuses the key, other hotels don't wait for it", async ({ pag
   await expect(panel).toHaveCount(0);
   await page.keyboard.press("Escape");
   await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
-  await expect(page.getByRole("region", { name: "AC Hotel Pisa" })).toBeVisible();
+  const card = page.getByRole("region", { name: "AC Hotel Pisa" });
+  await expect(card).toBeVisible();
   expect(await panel.count()).toBe(0);
+  await expect(card.getByRole("link", { name: "Google Maps" })).toBeVisible();
 });
 
 test("the page says whose ratings and photos they are", async ({ page }) => {

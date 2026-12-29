@@ -78,6 +78,10 @@ function Card() {
   const { group, back, phone } = getState();
   const hotel = selected();
   const title = useRef<HTMLHeadingElement>(null);
+  /** The hotel that Google showed nothing for, or not yet. Its panel has a link to Google Maps, so the card's own is only for then. */
+  const [without, setWithout] = useState("");
+  const all = placeHotels();
+  const maps = !HAS_GOOGLE || without === hotel?.id;
   useLayoutEffect(() => {
     if (takesFocus("card")) title.current?.focus({ preventScroll: true });
   }, [hotel, group]);
@@ -97,15 +101,17 @@ function Card() {
   return (
     <div class="card" role="region" aria-label={hotel.name}>
       {back && <button type="button" class="text back" onClick={() => openGroup(back)}><BackIcon />All {hotels(back.length)} here</button>}
-      <div class="head"><div><h2 ref={title} tabIndex={-1}>{hotel.name}</h2><p class="who"><Swatch chain={hotel.chain} />{brandAndChain(hotel)}</p></div>{shut}</div>
-      {/* The key starts it afresh for each hotel. */}
-      {HAS_GOOGLE && <GooglePanel key={hotel.id} hotel={hotel} />}
-      <p class="address">{hotel.street && <>{hotel.street}<br /></>}{hotel.area}</p>
-      <p class="sub">{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
-      <div class="links">
-        {website(hotel) && <a class="solid" href={website(hotel)} target="_blank" rel="noopener noreferrer">Hotel website</a>}
-        <a class="quiet" href={googleMaps(hotel)} target="_blank" rel="noopener noreferrer">Google Maps</a>
+      <div class="head"><h2 ref={title} tabIndex={-1}>{hotel.name}</h2>{shut}</div>
+      <div class={maps ? "facts both" : "facts"}>
+        <p class="who"><Swatch chain={hotel.chain} />{brandAndChain(hotel)}</p>
+        <div class="links">
+          {website(hotel) && <a class="solid" href={website(hotel)} target="_blank" rel="noopener noreferrer" aria-label="Hotel website">Website</a>}
+          {maps && <a class="quiet" href={googleMaps(hotel)} target="_blank" rel="noopener noreferrer">Google Maps</a>}
+        </div>
       </div>
+      {/* The key starts it afresh for each hotel. */}
+      {HAS_GOOGLE && <GooglePanel key={hotel.id} hotel={hotel} others={Array.isArray(all) ? all : NONE} onAnswer={(shown) => setWithout(shown ? "" : hotel.id)} />}
+      <p class="sub fine">{[hotel.street, hotel.area].filter(Boolean).join(", ")}<br />{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
       {!!near.length && <><h3>Nearby</h3><div class="rows">{near.map((h) => <button type="button" class="row" key={h.id} onClick={() => openHotel(h)}><span class="name">{h.name}</span></button>)}</div></>}
     </div>
   );

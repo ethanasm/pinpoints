@@ -250,6 +250,7 @@ dialog:focus { outline: none; }
   .map .maplibregl-ctrl-bottom-right { bottom: 20px; }
   /* An open hotel comes up over the map, which keeps its size. */
   .results.lifted .side { margin-top: calc(-1 * var(--lift)); }
+  .results.lifted .trouble { bottom: calc(34px + var(--lift)); }
   .results.lifted .map .maplibregl-ctrl-bottom-right { bottom: calc(20px + var(--lift)); }
   .trouble { max-width: calc(100% - 24px); top: auto; bottom: 34px; }
   .trouble + .here { top: 16px; }

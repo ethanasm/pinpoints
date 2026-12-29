@@ -31,12 +31,17 @@ const page = window as unknown as GoogleWindow;
 let library: Promise<unknown> | null = null;
 /** Google refused the key, so there is no use in asking again. */
 let refused = false;
+/** Takes down the panel that is waiting, if there is one. */
+let giveUpNow: (() => void) | null = null;
 
 /** Loads Google's code the first time a hotel needs it, and again if that failed. */
 function load(): Promise<unknown> {
   library ??= new Promise<void>((done, fail) => {
     page.googleReady = done;
-    page.gm_authFailure = () => { refused = true; };
+    page.gm_authFailure = () => {
+      refused = true;
+      giveUpNow?.();
+    };
     const script = document.createElement("script");
     script.src = `https://maps.googleapis.com/maps/api/js?${new URLSearchParams({ key: __GOOGLE_KEY__, v: "weekly", loading: "async", callback: "googleReady" })}`;
     script.onerror = () => {
@@ -90,12 +95,17 @@ export function photosOpen(): boolean {
 /** Shows nothing at all when Google has no such hotel, the day's limit is used up, or it is blocked. */
 export function GooglePanel({ hotel }: { hotel: Hotel }) {
   const box = useRef<HTMLDivElement>(null);
-  const [state, setState] = useState<"waiting" | "shown" | "none">("waiting");
+  const [state, setState] = useState<"waiting" | "shown" | "none">(refused ? "none" : "waiting");
   useEffect(() => {
+    if (refused) return;
     let gone = false;
     let giveUp = 0;
     const none = () => {
       if (gone) return;
+      // Whatever Google still answers comes too late.
+      gone = true;
+      clearTimeout(settle);
+      clearTimeout(giveUp);
       box.current?.replaceChildren();
       setState("none");
     };
@@ -103,7 +113,6 @@ export function GooglePanel({ hotel }: { hotel: Hotel }) {
       giveUp = window.setTimeout(none, PATIENCE);
       load().then(() => {
         if (gone || !box.current) return;
-        if (refused) return none();
         const show = (id: string) => {
           if (gone) return;
           const element = details(id);
@@ -127,8 +136,10 @@ export function GooglePanel({ hotel }: { hotel: Hotel }) {
         box.current.replaceChildren(found);
       }).catch(none);
     }, SETTLE);
+    giveUpNow = none;
     return () => {
       gone = true;
+      if (giveUpNow === none) giveUpNow = null;
       clearTimeout(settle);
       clearTimeout(giveUp);
     };

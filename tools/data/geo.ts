@@ -29,7 +29,7 @@ export interface Hit {
 // Overture's own codes for places without one country. The rest of them (disputed borders and
 // islands) leave the address to say.
 const ISO: Record<string, string> = { XW: "PS", XG: "PS", XE: "BQ", XS: "BQ" };
-const iso = (code: string) => ISO[code] ?? (code.startsWith("X") && code !== "XK" ? "" : code);
+export const iso = (code: string): string | undefined => ISO[code] ?? (code.startsWith("X") && code !== "XK" ? undefined : code);
 
 /** How far from a city's centre its name still counts in a hotel's address. */
 const MAIL_KM = 40;
@@ -74,9 +74,10 @@ export async function locate(c: DuckDBConnection, release: string, hotels: Hotel
   const hits = await rows<Hit>(c, `select hotel, division, how from inside semi join hotels on hotels.id = inside.hotel
     union all select hotel, division, 'mail' how from mail where not exists (select 1 from inside i where i.hotel = mail.hotel and i.division = mail.division)
     order by all`);
+  // Private codes first: when Bonaire and Saba share BQ, the last one is what the code alone means.
   const divisions = await rows<Omit<Division, "population"> & { population: number | string | null }>(c, `with used as (select division id from inside union select division from mail)
     select id, subtype, name, en, country, region, population, path from divisions
-    where id in (select id from used) or id in (select unnest(path) from divisions where id in (select id from used)) or subtype in ('country', 'dependency') order by id`);
-  const countries = new Map((await rows<{ id: string; country: string }>(c, "select id, country from countries where country is not null")).map((r) => [r.id, iso(r.country)]));
-  return { hits, countries, divisions: divisions.map((d) => ({ ...d, population: d.population === null ? null : Number(d.population), country: iso(d.country) || d.country })) };
+    where id in (select id from used) or id in (select unnest(path) from divisions where id in (select id from used)) or subtype in ('country', 'dependency') order by country like 'X%' desc, country, id`);
+  const countries = new Map((await rows<{ id: string; country: string }>(c, "select id, country from countries where country is not null")).flatMap((r) => { const code = iso(r.country); return code ? [[r.id, code] as const] : []; }));
+  return { hits, countries, divisions: divisions.map((d) => ({ ...d, population: d.population === null ? null : Number(d.population), country: iso(d.country) ?? d.country })) };
 }

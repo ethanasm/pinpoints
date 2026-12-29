@@ -71,6 +71,23 @@ test("a merged place keeps its id when only one of its twins is left", () => {
   expect(left.regions.map((r) => r.id)).toEqual(["fatih-tr-34", "turkey"]);
 });
 
+test("an id is not free again after its place merges into a twin, and comes back if they part", () => {
+  const at = (id: string) => division(id, "locality", "Spring", "TR", ["tr"], { region: "TR-34" });
+  const [a, b, c, tr] = [at("aaaaaaaa-1"), at("bbbbbbbb-1"), at("cccccccc-1"), division("tr", "country", "Turkey", "TR", [])];
+  const list = [hotel("1", 41, 29, "TR"), hotel("2", 42, 29, "TR"), hotel("3", 43, 29, "TR"), hotel("4", 44, 29, "TR")];
+  const all = [tr, a, b, c];
+  const id = (built: ReturnType<typeof buildRegions>, h: string) => built.hotelRegions.get(h)!.filter((r) => r !== "turkey");
+  const apart = buildRegions(list, [hit("1", "aaaaaaaa-1"), hit("2", "bbbbbbbb-1")], all, []);
+  expect([id(apart, "1"), id(apart, "2")]).toEqual([["spring-tr-34"], ["spring-tr-34-bbbb"]]);
+  const merged = buildRegions(list, [hit("1", "aaaaaaaa-1"), hit("1", "bbbbbbbb-1"), hit("2", "bbbbbbbb-1")], all, [], apart.ids);
+  expect(id(merged, "1")).toHaveLength(1);
+  const third = buildRegions(list, [hit("1", "aaaaaaaa-1"), hit("1", "bbbbbbbb-1"), hit("2", "bbbbbbbb-1"), hit("4", "cccccccc-1")], all, [], merged.ids);
+  expect(id(third, "1")).toEqual(id(merged, "1"));
+  expect(id(third, "4")).toEqual(["spring-tr-34-cccc"]);
+  const parted = buildRegions(list, [hit("1", "aaaaaaaa-1"), hit("2", "bbbbbbbb-1"), hit("4", "cccccccc-1")], all, [], third.ids);
+  expect([id(parted, "1"), id(parted, "2")]).toEqual([["spring-tr-34"], ["spring-tr-34-bbbb"]]);
+});
+
 test("a travel name keeps its id beside a town with the same name", () => {
   const ring: [number, number][] = [[39, 19], [39, 21], [40, 21], [40, 19]];
   const travel = [{ name: "Corfu", where: "Greece", aliases: [], ring }];

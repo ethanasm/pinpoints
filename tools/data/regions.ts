@@ -131,7 +131,7 @@ interface Draft {
 
 const RANK: Record<RegionKind, number> = { travel: 0, country: 1, city: 2, region: 3, county: 4, area: 5 };
 
-export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], travel: TravelRegion[], known: Record<string, string> = {}): { regions: Region[]; hotelRegions: Map<string, string[]>; ids: Record<string, string> } {
+export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], travel: TravelRegion[], known: Record<string, string[]> = {}): { regions: Region[]; hotelRegions: Map<string, string[]>; ids: Record<string, string[]> } {
   const divisions = new Map(list.map((d) => [d.id, d]));
   const names = new Map(list.map((d) => [d.id, displayName(d)]));
   const drafts = new Map<string, Draft>();
@@ -162,14 +162,19 @@ export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], tra
 
   const merged = mergeTwins([...drafts.values()]);
   // A place keeps the first id it ever had, even if it goes and comes back, so that a shared link
-  // never turns into another town. `known` is every id ever given, by the source ids it stood for.
+  // never turns into another town. `known` is every id a source place ever had, the latest last:
+  // it can have two when it merged with a twin that already had its own.
   const given = new Map(Object.entries(known));
-  const reserved = new Set(given.values());
+  const reserved = new Set([...given.values()].flat());
   const kept = new Map<Draft, string>();
   const taken = new Set<string>();
-  for (const draft of merged) {
-    const id = draft.keys.map((key) => given.get(key)).find((old) => old && !taken.has(old));
-    if (id) taken.add(id), kept.set(draft, id);
+  // The place an id was made for goes first, then the one that has it now, then one that had it.
+  for (const pick of [(ids: string[]) => (ids.length === 1 ? ids : []), (ids: string[]) => ids.slice(-1), (ids: string[]) => ids]) {
+    for (const draft of merged) {
+      if (kept.has(draft)) continue;
+      const id = draft.keys.flatMap((key) => pick(given.get(key) ?? [])).find((old) => !taken.has(old));
+      if (id) taken.add(id), kept.set(draft, id);
+    }
   }
   const regions: Region[] = [];
   const hotelRegions = new Map<string, string[]>(hotels.map((h) => [h.id, []]));
@@ -178,7 +183,7 @@ export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], tra
     const id = kept.get(draft) ?? [base, `${base}-${draft.key.slice(0, 4)}`, `${base}-${draft.key.slice(0, 8)}`].find((free) => !taken.has(free) && !reserved.has(free));
     if (!id) throw new Error(`No free id for ${base}`);
     taken.add(id);
-    for (const key of draft.keys) given.set(key, id);
+    for (const key of draft.keys) given.set(key, [...(given.get(key) ?? []).filter((old) => old !== id), id]);
     regions.push({ id, ...draft.region });
     for (const hotel of draft.hotels) hotelRegions.get(hotel)!.push(id);
   }

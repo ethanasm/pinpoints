@@ -38,8 +38,11 @@ jobs:
       - run: npm ci
       - name: Build
         env:
-          ARGS: ${{ inputs.accept_drop && '--accept-drop' || '' }}
-        run: npm run data -- $ARGS
+          ACCEPT_DROP: ${{ inputs.accept_drop }}
+        run: |
+          args=()
+          if [ "$ACCEPT_DROP" = true ]; then args+=(--accept-drop); fi
+          npm run data -- "${args[@]}"
       - name: Test the new data
         run: npm test
       - uses: actions/upload-artifact@v7

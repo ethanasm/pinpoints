@@ -26,7 +26,7 @@ test("every hotel is complete, unique and somewhere", () => {
 });
 
 test("every region id is on record, so it is never given to another place", () => {
-  const known = new Set(Object.values(read<Record<string, string>>("region-ids.json")));
+  const known = new Set(Object.values(read<Record<string, string[]>>("region-ids.json")).flat());
   expect(regions.filter((r) => !known.has(r.id)).map((r) => r.id)).toEqual([]);
 });
 

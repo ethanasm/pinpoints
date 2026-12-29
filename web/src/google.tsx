@@ -97,7 +97,7 @@ export function GooglePanel({ hotel }: { hotel: Hotel }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"waiting" | "shown" | "none">(refused ? "none" : "waiting");
   useEffect(() => {
-    if (refused) return;
+    if (refused) return setState("none");
     let gone = false;
     let giveUp = 0;
     const none = () => {

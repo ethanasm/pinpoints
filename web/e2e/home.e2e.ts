@@ -438,7 +438,7 @@ async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "
           // Like Google's, it does nothing without both a request and something to show.
           if (this.children.length < 2) return;
           asked.push(Object.fromEntries([...this.firstElementChild.attributes].map((a) => [a.name, a.value])));
-          setTimeout(() => this.dispatchEvent(new Event(this.answer() ? "gmp-load" : "gmp-error")), how === "late" ? 11_000 : 50);
+          setTimeout(() => this.dispatchEvent(new Event(this.answer() ? "gmp-load" : "gmp-error")), how === "late" && this.localName.includes("details") ? 11_000 : 50);
         }
       }
       customElements.define("gmp-place-search", class extends Part {

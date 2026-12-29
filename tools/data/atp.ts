@@ -106,10 +106,10 @@ export async function runsSince(since: string): Promise<string[]> {
   return history.map((run) => run.run_id).filter((id) => /^\d{4}(-\d\d){5}$/.test(id) && id.slice(0, 10) >= since).sort();
 }
 
-/** Every non-empty run for each chain. */
-export async function readRuns(since: string): Promise<Record<Scraped, Run[]>> {
+/** Every non-empty run for each chain, from that chain's own first day. */
+export async function readRuns(since: Record<Scraped, string>): Promise<Record<Scraped, Run[]>> {
   const runs: Record<Scraped, Run[]> = { marriott: [], hilton: [], hyatt: [], ihg: [], accor: [] };
-  for (const id of await runsSince(since)) {
+  for (const id of await runsSince(Object.values(since).sort()[0]!)) {
     const stats = await getText(`${RUNS}/${id}/stats/_results.json`).catch(() => null);
     if (!stats) {
       console.log(`  ${id}: no statistics, skipped`);
@@ -117,7 +117,7 @@ export async function readRuns(since: string): Promise<Record<Scraped, Run[]>> {
     }
     const counts = new Map((JSON.parse(stats) as { results: { spider: string; features: number }[] }).results.map((r) => [r.spider, r.features]));
     for (const [chain, spider] of Object.entries(SPIDERS) as [Scraped, string][]) {
-      if (!counts.get(spider)) continue;
+      if (!counts.get(spider) || id.slice(0, 10) < since[chain]) continue;
       const body = await cached(`atp/${id}__${spider}.geojson`, `${RUNS}/${id}/output/${spider}.geojson`).catch((error: Error) => {
         console.log(`  ${id} ${spider}: ${error.message}, skipped`);
         return "";

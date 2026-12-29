@@ -14,6 +14,8 @@ DOMAIN=pinpoints.ethanasm.me
 R=repos/$REPO
 KEY_TITLE="weekly data refresh"
 SECRET=DATA_DEPLOY_KEY
+# The key gets past the ruleset, so its secret lives in an environment only main can use.
+ENVIRONMENT=data-refresh
 RULESET='{name,target,enforcement,conditions,rules,bypass_actors}'
 
 step() { printf '\n== %s\n' "$*"; }
@@ -48,13 +50,19 @@ JSON
   gh api "$R/pages" >/dev/null 2>&1 || gh api -X POST "$R/pages" -f build_type=workflow >/dev/null
   gh api -X PUT "$R/pages" -f build_type=workflow -f cname="$DOMAIN" >/dev/null
   # GitHub refuses this until the certificate exists, which needs the DNS record and some minutes.
-  gh api -X PUT "$R/pages" -F https_enforced=true >/dev/null 2>&1 ||
-    echo "HTTPS can't be enforced yet (no certificate). Run this script again later."
+  local error
+  error=$(gh api -X PUT "$R/pages" -F https_enforced=true 2>&1 >/dev/null) ||
+    echo "HTTPS isn't enforced yet: $error. Run this script again once the certificate is issued."
 
   step "Deploy key for the weekly data commit"
   local keys secrets
+  gh api -X PUT "$R/environments/$ENVIRONMENT" --input - >/dev/null <<'JSON'
+{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+JSON
+  [ -n "$(gh api "$R/environments/$ENVIRONMENT/deployment-branch-policies" --jq '.branch_policies[] | select(.name == "main") | .name')" ] ||
+    gh api -X POST "$R/environments/$ENVIRONMENT/deployment-branch-policies" -f name=main -f type=branch >/dev/null
   keys=$(gh api "$R/keys" --jq ".[] | select(.title == \"$KEY_TITLE\") | .id")
-  secrets=$(gh api "$R/actions/secrets" --jq ".secrets[] | select(.name == \"$SECRET\") | .name")
+  secrets=$(gh api "$R/environments/$ENVIRONMENT/secrets" --jq ".secrets[] | select(.name == \"$SECRET\") | .name")
   if [ -n "$keys" ] && [ -n "$secrets" ]; then
     echo "Already there."
   elif [ -n "$keys" ]; then
@@ -67,7 +75,7 @@ JSON
     trap "rm -rf '$dir'" EXIT
     ssh-keygen -q -t ed25519 -N '' -C "$REPO data refresh" -f "$dir/key"
     gh api -X POST "$R/keys" -f title="$KEY_TITLE" -f key="$(cat "$dir/key.pub")" -F read_only=false >/dev/null
-    gh secret set "$SECRET" -R "$REPO" <"$dir/key"
+    gh secret set "$SECRET" -R "$REPO" --env "$ENVIRONMENT" <"$dir/key"
     rm -rf "$dir"
   fi
 
@@ -85,13 +93,23 @@ check() {
   gh api "$R" | jq '{description, homepage, topics, visibility, default_branch, has_wiki, allow_squash_merge,
     allow_merge_commit, allow_rebase_merge, allow_auto_merge, allow_update_branch, delete_branch_on_merge}'
   step "Read back: ruleset"
-  ruleset "$REPO"
-  if diff <(ruleset "$SOURCE") <(ruleset "$REPO") >/dev/null; then echo "Identical to $SOURCE."; else echo "DIFFERENT from $SOURCE."; fi
+  if [ -z "$(ruleset_id "$REPO")" ]; then
+    echo "MISSING."
+  else
+    ruleset "$REPO"
+  fi
+  if [ -n "$(ruleset_id "$REPO")" ] && diff <(ruleset "$SOURCE") <(ruleset "$REPO") >/dev/null; then echo "Identical to $SOURCE."; else echo "DIFFERENT from $SOURCE."; fi
   step "Read back: Pages"
   gh api "$R/pages" | jq '{status, build_type, cname, https_enforced, html_url, certificate: (.https_certificate.state // "none yet")}'
   step "Read back: deploy keys and secret names"
   gh api "$R/keys" | jq 'map({title, read_only, created_at})'
-  gh api "$R/actions/secrets" --jq '.secrets[].name'
+  echo "Repository secrets: $(gh api "$R/actions/secrets" --jq '[.secrets[].name] | join(", ")')"
+  if gh api "$R/environments/$ENVIRONMENT" >/dev/null 2>&1; then
+    echo "$ENVIRONMENT environment secrets: $(gh api "$R/environments/$ENVIRONMENT/secrets" --jq '[.secrets[].name] | join(", ")')"
+    echo "$ENVIRONMENT environment branches: $(gh api "$R/environments/$ENVIRONMENT/deployment-branch-policies" --jq '[.branch_policies[].name] | join(", ")')"
+  else
+    echo "$ENVIRONMENT environment: MISSING."
+  fi
   step "Read back: private vulnerability reporting"
   gh api "$R/private-vulnerability-reporting"
   echo

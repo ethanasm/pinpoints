@@ -83,7 +83,9 @@ Conventional Commits, everywhere: commit subjects and PR titles.
   CI fix, needs another review and response. When authorized to merge,
   use an admin squash merge of the approved head through the PR after
   checks pass. Pin the merge to the reviewed commit with
-  `gh pr merge <number> --admin --squash --match-head-commit <approved-sha>`.
+  `gh pr merge <number> --admin --squash --match-head-commit <approved-sha> --subject "<PR title> (#<number>)"`.
+  The subject matters: a PR with one commit would otherwise take that commit's
+  message instead of the PR title.
   Never push changes directly to `main`. These rules also apply to external
   PRs, where the main agent starts the review and responds.
 

@@ -12,11 +12,6 @@ on:
 permissions:
   contents: read
 
-# One deploy at a time; a newer one waits rather than cancelling a deploy halfway.
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build:
     name: Build the site
@@ -34,17 +29,17 @@ jobs:
     outputs:
       deploy: ${{ steps.tip.outputs.deploy }}
     steps:
+      # Always the default branch, never a ref named by the event.
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-      # CI runs can finish out of order: only deploy the commit that is still the tip of main.
+      # CI runs can finish out of order: only deploy when the commit CI passed is the one checked
+      # out and still the tip of main.
       - name: Check this is the tip of main
         id: tip
         env:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           tip=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$tip" = "$SHA" ]; then
+          if [ "$tip" = "$SHA" ] && [ "$(git rev-parse HEAD)" = "$SHA" ]; then
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::Skipping $SHA: main is now at $tip, which deploys on its own."
@@ -70,6 +65,11 @@ jobs:
     if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One deploy at a time. This is on the job, not the workflow, so that a run that skips itself
+    # never takes the place of a waiting one that has something to deploy.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

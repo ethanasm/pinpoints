@@ -75,7 +75,13 @@ function search(hotel: Hotel): Search {
 function details(id: string): HTMLElement {
   return make("gmp-place-details", {},
     make("gmp-place-details-place-request", { place: id }),
-    make("gmp-place-media", { "lightbox-preferred": "" }), make("gmp-place-rating"), make("gmp-place-attribution"));
+    // Google's name for it, so that a wrong match can be seen.
+    make("gmp-place-name"), make("gmp-place-media", { "lightbox-preferred": "" }), make("gmp-place-rating"), make("gmp-place-attribution"));
+}
+
+/** Google's full-screen photos are open. It doesn't say so, but they cover the page's corner. */
+export function photosOpen(): boolean {
+  return !!document.elementFromPoint(1, 1)?.closest(".google");
 }
 
 /** Shows nothing at all when Google has no such hotel, the day's limit is used up, or it is blocked. */

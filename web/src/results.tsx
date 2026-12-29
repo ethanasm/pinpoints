@@ -10,7 +10,7 @@ import { FootNote } from "./about.tsx";
 import { km } from "../../shared/geo.ts";
 import { BackIcon, CloseIcon, SearchIcon } from "./icons.tsx";
 import { Logo, Swatch } from "./logo.tsx";
-import { GooglePanel, HAS_GOOGLE } from "./google.tsx";
+import { GooglePanel, HAS_GOOGLE, photosOpen } from "./google.tsx";
 import { hoverPin, MapView } from "./mapview.tsx";
 import { brandName, Menu, MenuButton } from "./menu.tsx";
 import { clearFilters, closeCard, countIn, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, shownHotels, showPlace, shutSearch, takesFocus } from "./store.ts";
@@ -191,7 +191,7 @@ export function Results() {
   useLayoutEffect(() => {
     const escape = (event: KeyboardEvent) => {
       const { menu, about, finding } = getState();
-      if (event.key === "Escape" && !event.defaultPrevented && !menu && !about && !finding) leaveCard();
+      if (event.key === "Escape" && !event.defaultPrevented && !menu && !about && !finding && !photosOpen()) leaveCard();
     };
     if (!open) return;
     document.addEventListener("keydown", escape);

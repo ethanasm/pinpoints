@@ -435,7 +435,15 @@ async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "
         answer() { this.places = how === "nothing" ? [] : [{ id: "place-" + asked.length }]; return how !== "limit"; }
       });
       customElements.define("gmp-place-details", class extends Part {
-        answer() { this.append("4.6 stars"); return how !== "limit halfway"; }
+        answer() {
+          this.append("4.6 stars");
+          // Google's photos open in a dialog of its own, which can lose the focus to the page.
+          const root = this.attachShadow({ mode: "open" });
+          root.innerHTML = "<slot></slot><button>Photos</button><dialog style='box-sizing:border-box;width:100vw;height:100vh;max-width:none;max-height:none'><button>Next photo</button></dialog>";
+          const [open, next] = root.querySelectorAll("button");
+          open.onclick = () => next.parentElement.showModal();
+          next.onclick = () => { next.disabled = true; next.blur(); };
+          return how !== "limit halfway"; }
       });
       window.google = { maps: { importLibrary: async () => ({}) } };
       ${answer === "refused" ? "gm_authFailure();" : ""}
@@ -472,6 +480,20 @@ test("an open hotel shows Google's rating and photos, and nothing is asked befor
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
   await expect(panel).toContainText("4.6 stars");
   expect((await asked(page)).slice(4)).toEqual([{ place: "place-1" }]);
+});
+
+test("Escape closes Google's photos first, then the hotel", async ({ page }) => {
+  await googleWorks(page, "found");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const card = page.getByRole("region", { name: "AC Hotel Firenze" });
+  await card.getByRole("button", { name: "Photos" }).click();
+  await card.getByRole("button", { name: "Next photo" }).click();
+  await page.keyboard.press("Escape");
+  await expect(card.getByRole("button", { name: "Next photo" })).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
 });
 
 test("hotels passed over quickly don't use up the daily limit", async ({ page }) => {

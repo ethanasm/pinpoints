@@ -172,7 +172,8 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       if (count <= LISTABLE || apart > MAX_ZOOM) return events.group(inside.sort((a, b) => a.name.localeCompare(b.name)));
       const [west, south, east, north] = boundsOf(inside)!;
       const view = map.cameraForBounds([[west, south], [east, north]], { padding: edges(), maxZoom: MAX_ZOOM });
-      map.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: Math.max(view?.zoom ?? 0, apart), animate: !calm(), duration: 600 });
+      const { top, bottom } = edges();
+      map.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: Math.max(view?.zoom ?? 0, apart), offset: [0, (top - bottom) / 2], animate: !calm(), duration: 600 });
     });
     if (hotel) {
       element.addEventListener("mouseenter", () => hover(hotel));
@@ -228,6 +229,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
     const items = [...pins.values()].map((pin) => ({ pin, at: map.project([pin.lon, pin.lat]) })).filter(({ at }) => at.x > 0 && at.y > 0 && at.x < width && at.y < height);
     const taken = items.map(({ pin, at }) => { const r = pin.hotel ? 12 : pin.count > 99 ? 24 : 19; return [at.x - r, at.y - r, at.x + r, at.y + r]; });
     for (const pin of pins.values()) delete pin.element.dataset["side"];
+    const floor = height - (phone() ? credits() : 28);
     const longest = phone() ? 24 : items.length < 7 ? 60 : 34;
     for (const { pin, at } of items) {
       const text = pin.label.textContent;
@@ -235,7 +237,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       const w = text.length * 7.4 + 16;
       for (const [side, left, top] of [["right", at.x + 13, at.y - 11], ["left", at.x - 13 - w, at.y - 11], ["top", at.x - w / 2, at.y - 35], ["bottom", at.x - w / 2, at.y + 13]] as const) {
         const box = [left, top, left + w, top + 22] as const;
-        if (left < 4 || box[2] > width - 4 || top < 4 || box[3] > height - 28) continue;
+        if (left < 4 || box[2] > width - 4 || top < 4 || box[3] > floor) continue;
         if (taken.some((t) => box[0] < t[2]! && box[2] > t[0]! && box[1] < t[3]! && box[3] > t[1]!)) continue;
         taken.push([...box]);
         pin.element.dataset["side"] = side;
@@ -303,24 +305,39 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
   const card = () => (phone() ? { left: 0, bottom: 0 } : { left: 404, bottom: 330 });
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /** Room around what's shown. On a phone the list's edge and the credits cover the bottom. */
+  /**
+   * How much of a phone's map the credits cover, from the bottom up, with the list's edge below them
+   * unless the list is beside the map. They arrive after the map first moves. Until then this counts
+   * on two lines wherever one is a close fit, because fonts differ.
+   */
+  const credits = () => {
+    const below = window.matchMedia("(min-width: 480px) and (max-height: 500px)").matches ? 10 : 30;
+    const box = container.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+    return below + (box?.offsetHeight || (container.clientWidth < 400 ? 42 : 24));
+  };
+
+  /** Room around what's shown. On a phone that leaves the lowest pin clear of the credits. */
   const edges = () => {
     if (!phone()) return { top: 64, left: 64, right: 64, bottom: 64 };
     const height = container.clientHeight;
-    return { top: Math.min(34, height * 0.12), left: 34, right: 34, bottom: Math.min(84, height * 0.2) };
+    return { top: Math.min(34, height * 0.12), left: 34, right: 34, bottom: Math.min(credits() + 24, height * 0.6) };
   };
 
   /** A move the map had no room for. It happens once there is some. */
   let unshown: (() => void) | null = null;
-  function goTo(box: Box, padding: PaddingOptions, maxZoom: number): void {
+  /** The last move to a place, and where the map ended up. */
+  let shown: { again: () => void; lng: number; lat: number; zoom: number } | null = null;
+  function goTo(box: Box, padding: () => PaddingOptions, maxZoom: number): void {
     unshown = null;
+    shown = null;
     home = null;
-    const view = map.cameraForBounds([[box[0], box[1]], [box[2], box[3]]], { padding, maxZoom });
+    const view = map.cameraForBounds([[box[0], box[1]], [box[2], box[3]]], { padding: padding(), maxZoom });
     if (!view) {
       unshown = () => goTo(box, padding, maxZoom);
       return;
     }
     map.jumpTo(view);
+    shown = { again: () => goTo(box, padding, maxZoom), ...map.getCenter(), zoom: map.getZoom() };
     home = homeHotels ? bounds() : box;
     checkAway();
   }
@@ -328,9 +345,23 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
     const box = boundsOf(list);
     if (!box) return;
     homeHotels = list;
-    goTo(box, edges(), 13);
+    goTo(box, edges, 13);
   }
-  map.on("resize", () => unshown?.());
+  /** A phone's browser bars come and go, and phones turn. Show the place again unless the map has moved since or a hotel is open. */
+  map.on("resize", () => {
+    if (unshown) return unshown();
+    const { lng, lat } = map.getCenter();
+    if (phone() && shown && !picked && Math.abs(shown.lng - lng) < 1e-6 && Math.abs(shown.lat - lat) < 1e-6 && Math.abs(shown.zoom - map.getZoom()) < 1e-6) shown.again();
+  });
+
+  /** Where the hotel's pin is at this zoom. A numbered pin is in the middle of its hotels. */
+  function pinAt(hotel: Hotel, zoom: number): [number, number] {
+    const at = Math.floor(zoom + 0.3);
+    const reach = (360 / (512 * 2 ** at)) * RADIUS * 8;
+    const shared = clusters.getClusters([hotel.lon - reach, Math.max(-85, hotel.lat - reach), hotel.lon + reach, Math.min(85, hotel.lat + reach)], at)
+      .find((f) => "cluster_id" in f.properties && clusters.getLeaves(f.properties.cluster_id, Infinity).some((leaf) => leaf.properties.hotel === hotel));
+    return shared ? (shared.geometry.coordinates as [number, number]) : [hotel.lon, hotel.lat];
+  }
 
   function hover(hotel: Hotel | undefined): void {
     hovered = hotel;
@@ -349,10 +380,11 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
     fit,
     show(box) {
       homeHotels = null;
-      goTo(box, { top: 0, left: 0, right: 0, bottom: 0 }, MAX_ZOOM);
+      goTo(box, () => ({ top: 0, left: 0, right: 0, bottom: 0 }), MAX_ZOOM);
     },
     here() {
       unshown = null;
+      shown = null;
       homeHotels = null;
       home = bounds();
       away = "";
@@ -371,12 +403,16 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
         // Stop while the neighbourhood is still in view. A shared pin says the hotel's name too.
         while (zoom < 13 && !alone(zoom)) zoom = Math.floor(zoom) + 1;
       }
-      const at = map.project([hotel.lon, hotel.lat]);
+      const pin = pinAt(hotel, zoom);
+      const at = map.project(pin);
       const { clientWidth: width, clientHeight: height } = container;
       const lift = lifted() ? LIFT : 0;
       const covered = at.x < card().left && at.y > height - card().bottom;
-      const outside = at.x < 50 || at.y < 60 || at.x > width - 50 || at.y > height - 50 - lift;
-      if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: [hotel.lon, hotel.lat], zoom, offset: [Math.min(card().left, width / 2) / 2, -lift / 2], animate: !calm(), duration: 600 }, { own: true });
+      const bottom = lift + (phone() ? credits() : 0);
+      // On a phone, the middle of what is left uncovered, with room for the hotel's name above its pin.
+      const y = phone() ? Math.max(56, (height - bottom) / 2) : height / 2;
+      const outside = at.x < 50 || at.y < (phone() ? 54 : 60) || at.x > width - 50 || at.y > height - bottom - (phone() ? 24 : 50);
+      if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: pin, zoom, offset: [Math.min(card().left, width / 2) / 2, y - height / 2], animate: !calm(), duration: 600 }, { own: true });
     },
     hover,
     retry: () => void loadGround(),

@@ -234,11 +234,11 @@ dialog:focus { outline: none; }
   .under b { font-size: 16px; }
   .end { display: block; margin-top: 22px; }
 
-  .results { grid-template: auto minmax(0, 1fr) minmax(280px, 40%) / minmax(0, 1fr); }
+  .results { grid-template: auto minmax(0, 1fr) minmax(min(280px, 45%), 40%) / minmax(0, 1fr); }
   .results > header { grid-template-columns: 1fr 1fr; gap: 8px; padding: max(12px, env(safe-area-inset-top)) 16px 12px; border: 0; }
   .results > header .brand { display: none; }
   .results > header .where { grid-column: 1 / -1; height: 52px; }
-  .drop { height: 46px; }
+  .drop { height: 46px; padding: 0 12px; gap: 4px; }
   .map { grid-row: 2; margin-bottom: -20px; }
   .side { grid-row: 3; position: relative; z-index: 6; border: 0; border-radius: 22px 22px 0 0; background: #fff; box-shadow: 0 -4px 20px rgb(42 43 54 / 0.18); overflow: hidden; }
   /* Over the map, which keeps its size so that it can still move to a new place. */
@@ -275,20 +275,26 @@ dialog:focus { outline: none; }
 /* A small phone on its side: the list beside the map, since there's no height to share */
 @media (min-width: 480px) and (max-width: 759px) and (max-height: 500px) {
   .results { grid-template: auto minmax(0, 1fr) / minmax(230px, 44%) minmax(0, 1fr); }
-  .results > header { grid-column: 1 / -1; grid-template-columns: 1.4fr 1fr 1fr; padding-block: 6px; }
+  .results > header { grid-column: 1 / -1; grid-template-columns: minmax(150px, 1fr) fit-content(180px) fit-content(180px); padding-block: 6px; }
+  .drop { padding: 0 16px; gap: 10px; }
   .results > header .where { grid-column: auto; height: 46px; }
   .map { grid-column: 2; margin-bottom: 0; }
   .side { grid-row: 2; grid-column: 1; border-radius: 0; box-shadow: none; border-right: 1px solid var(--rule); }
   .results.tall .side { grid-column: 1 / -1; }
   .total { min-height: 48px; padding: 2px 4px 2px 16px; }
+  /* With "Clear filters" there too, the buttons go under the count. */
+  .results:not(.tall) .total:has(.text + .text) { flex-wrap: wrap; padding-top: 10px; }
+  .results:not(.tall) .total:has(.text + .text) h1 { flex-basis: 100%; }
+  .results:not(.tall) .total h1 + .text:not(:last-child) { margin-left: -8px; }
   .map .maplibregl-ctrl-bottom-right { bottom: 0; }
   .trouble { bottom: 12px; }
 }
 
 /* A phone on its side */
 @media (min-width: 760px) and (max-height: 500px) {
-  .results > header { padding: 6px 16px; }
+  .results > header { grid-template-columns: auto minmax(0, 1fr) 168px clamp(130px, 17vw, 200px); padding: 6px 16px; }
   .results > header .field, .drop { height: 46px; }
+  .drop { padding: 0 14px; gap: 6px; }
   .total { min-height: 48px; padding-block: 2px; }
   .results > .card { bottom: 26px; max-height: calc(100% - 92px); }
   .menu { top: 8px; max-height: calc(100dvh - 16px); }

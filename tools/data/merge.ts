@@ -10,8 +10,8 @@ export const daysBetween = (from: string, to: string) => Math.round((Date.parse(
 const COMPLETE = 0.9;
 /** Missing from this many complete runs after it was last seen means the hotel has gone. */
 const MISSES = 3;
-/** With no complete runs to judge by, a hotel is kept this long after it was last seen. */
-const KEEP_DAYS = 400;
+/** After this long unseen, one complete run without it is enough. */
+const OLD_DAYS = 400;
 
 /**
  * One list per chain from the committed list and the runs just read. The newest sighting of a hotel
@@ -31,7 +31,12 @@ export function mergeRuns(previous: Sighting[], runs: Run[], today: string): Sig
   const biggest = Math.max(0, ...runs.map((r) => r.hotels.length));
   const complete = runs.filter((r) => r.hotels.length >= Math.max(COMPLETE * biggest, COMPLETE * COMPLETE * previous.length)).map((r) => r.date);
   return [...latest.values()]
-    .filter((h) => complete.filter((date) => date > h.seen).length < MISSES && daysBetween(h.seen, today) <= KEEP_DAYS)
+    .filter((h) => {
+      // Age alone never drops a hotel. Hilton can go a year without a complete run, and the
+      // thousands last seen in the same old run would otherwise all go in one week.
+      const missed = complete.filter((date) => date > h.seen).length;
+      return missed < (daysBetween(h.seen, today) > OLD_DAYS ? 1 : MISSES);
+    })
     .sort(byId);
 }
 

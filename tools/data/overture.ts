@@ -34,7 +34,7 @@ export async function open(release: string): Promise<DuckDBConnection> {
   const c = await db.connect();
   // Sized for a free GitHub runner: 4 cores and 16 GB.
   await c.run(`install httpfs; load httpfs; install spatial; load spatial;
-    set threads = ${process.env.DUCKDB_THREADS ?? 6}; set memory_limit = '10GB'; set preserve_insertion_order = false;
+    set threads = ${process.env.DUCKDB_THREADS ?? 4}; set memory_limit = '10GB'; set preserve_insertion_order = false;
     set temp_directory = '${join(CACHE, "tmp")}'; set enable_progress_bar = false; set http_timeout = 180; set http_retries = 8;`);
   return c;
 }

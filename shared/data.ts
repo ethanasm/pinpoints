@@ -37,6 +37,8 @@ export interface Region {
   kind: RegionKind;
   /** Other names people type: the local name, old names. */
   alias: string[];
+  /** The start of the source's own id, which keeps `id` with the same place from week to week. */
+  key: string;
   /** Population when the source has one, for ranking matches. */
   pop: number;
 }

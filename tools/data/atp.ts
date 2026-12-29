@@ -50,9 +50,11 @@ export function parseFeatures(text: string): Feature[] {
 
 // Test records, hotels that have not opened, cruise ships, and hotels IHG lists while they leave
 // the group ("Independent (SPHC)"), which are not part of any IHG brand.
-const NOT_A_HOTEL = /\btest hotel\b|don'?t reserve|hotel de test|\btest for\b|\bopening (?:soon|quarter|january|february|march|april|may|june|july|august|september|october|november|december|\d)|\((?:january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d\)|^explora [ivx]+$|^independent \(sphc\)/i;
+export const NOT_A_HOTEL = /\btest hotel\b|don'?t reserve|hotel de test|\btest for\b|\(\s*(?:re-?)?opening\b|\bopening soon\b|\((?:january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d\)|^explora [ivx]+$|^independent \(sphc\)/i;
 
-const text = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
+const raw = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
+/** The scraper sometimes saves IHG's page template before it is filled in: "${hotelInfo.address.city}". */
+const text = (value: unknown) => (raw(value).includes("${") ? "" : raw(value));
 
 export function codeOf(chain: Scraped, ref: string): string | null {
   const code = chain === "ihg" ? ref.match(/\/([a-z0-9]{5})\/hoteldetail/i)?.[1] : ref;
@@ -69,9 +71,8 @@ export function normalise(chain: Scraped, feature: Feature, date: string): Sight
   const p = feature.properties;
   const code = codeOf(chain, text(p.ref));
   const web = text(p.website);
-  let name = cleanName(text(p.name));
+  let name = cleanName(raw(p.name));
   if (!code || !name || NOT_A_HOTEL.test(name) || !web.startsWith("https://")) return null;
-  // The scraper sometimes saves the page's template before it is filled in.
   if (name.includes("${")) {
     const [, brand, place] = web.match(/ihg\.com\/([^/]+)\/hotels\/[^/]+\/[^/]+\/([^/]+)\//) ?? [];
     if (!brand || !place) return null;

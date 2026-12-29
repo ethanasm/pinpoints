@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { CHAINS } from "../../shared/chains.ts";
 import type { Hotel, Region } from "../../shared/data.ts";
+import { searchKey } from "../../shared/text.ts";
 import { countByChain, metres } from "./merge.ts";
 
 const read = <T>(name: string) => JSON.parse(readFileSync(join(import.meta.dirname, "../../data", name), "utf8")) as T;
@@ -18,12 +19,14 @@ test("every hotel is complete, unique and somewhere", () => {
   const chains = new Set<string>(CHAINS.map((c) => c.id));
   const bad = hotels.filter((h) => !chains.has(h.chain) || !h.id.startsWith(`${h.chain}:`) || !h.name || !h.brand || !/^[A-Z]{2}$/.test(h.country) || Math.abs(h.lat) > 90 || Math.abs(h.lon) > 180 || !h.web.startsWith("https://") || !/^\d{4}-\d\d-\d\d$/.test(h.seen) || !places.get(h.id)?.length);
   expect(bad.map((h) => h.id)).toEqual([]);
+  expect(hotels.filter((h) => JSON.stringify(h).includes("${") || /\(opening/i.test(h.name)).map((h) => h.id)).toEqual([]);
   expect(new Set(hotels.map((h) => h.id)).size).toBe(hotels.length);
 });
 
-test("every chain is there in about the size it says it is", () => {
+test("every chain is there, and not a fragment of itself", () => {
+  // Low on purpose. The build is what stops a 10% fall, and it can be told to accept one.
   const counts = countByChain(hotels);
-  const least = { marriott: 9000, hilton: 8500, hyatt: 1400, ihg: 6500, accor: 5200, fourseasons: 130, rosewood: 38 };
+  const least = { marriott: 7000, hilton: 6000, hyatt: 1000, ihg: 5000, accor: 4000, fourseasons: 100, rosewood: 30 };
   for (const [chain, n] of Object.entries(least)) expect(counts[chain as keyof typeof least], chain).toBeGreaterThan(n);
 });
 
@@ -61,11 +64,16 @@ test("the travel regions people ask for by name are there", () => {
   expect(regions.filter((r) => r.kind === "travel").length).toBeGreaterThan(100);
 });
 
+test("islands and cities are found by the names travellers use", () => {
+  const known = new Set(regions.flatMap((r) => [r.name, ...r.alias]).map(searchKey));
+  for (const name of ["Mallorca", "Majorca", "Tenerife", "Gran Canaria", "Ibiza", "Koh Samui", "St. Louis", "Saint Louis", "Quebec City", "Czech Republic", "Big Island", "Holland", "NYC"]) expect(known.has(searchKey(name)), name).toBe(true);
+});
+
 test("the start screen's places are there", () => {
   for (const [name, where] of [["Tuscany", "Italy"], ["Los Cabos", "Mexico"], ["Hawaii Island", "Hawaii"], ["Maui", "Hawaii"], ["Vienna", "Austria"]] as const) expect(named(name, where).length, name).toBeGreaterThan(0);
 });
 
-test("every hand-checked hotel is in the build, on dry land with the rest of its country", () => {
+test("every hand-checked hotel is in the build, where its list says it is", () => {
   for (const file of ["four-seasons.json", "rosewood.json"]) {
     const list = read<{ hotels: { id: string; lat: number; lon: number }[] }>(file).hotels;
     const chain = file === "rosewood.json" ? "rosewood" : "fourseasons";

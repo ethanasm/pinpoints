@@ -8,3 +8,8 @@ export function fold(text: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
+
+const SAME: Record<string, string> = { saint: "st", sainte: "ste", mount: "mt", ko: "koh", fort: "ft" };
+
+/** fold(), with words that are written two ways made one: "Saint Louis" and "St. Louis". */
+export const searchKey = (text: string) => fold(text).replace(/[^ ]+/g, (word) => SAME[word] ?? word);

@@ -3,9 +3,9 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHAINS, type ChainId } from "../../shared/chains.ts";
-import type { Hotel } from "../../shared/data.ts";
-import { readRuns, type Sighting } from "./atp.ts";
-import { fillPositions, missingMarriotts } from "./fill.ts";
+import type { Hotel, Region } from "../../shared/data.ts";
+import { NOT_A_HOTEL, readRuns, type Sighting } from "./atp.ts";
+import { fillPositions, missingMarriotts, suspects } from "./fill.ts";
 import { locate } from "./geo.ts";
 import { countByChain, daysBetween, dedupe, drops, mergeRuns, metres } from "./merge.ts";
 import { chainPlaces, latestRelease, loadPlaces, open } from "./overture.ts";
@@ -36,7 +36,8 @@ const today = new Date().toISOString().slice(0, 10);
 const step = (text: string) => console.log(`\n== ${text}`);
 const started = Date.now();
 
-const previous: Hotel[] = existsSync(join(DATA, "hotels.json")) ? read<{ hotels: Hotel[] }>("hotels.json").hotels : [];
+const previous: Hotel[] = existsSync(join(DATA, "hotels.json")) ? read<{ hotels: Hotel[] }>("hotels.json").hotels.filter((h) => !NOT_A_HOTEL.test(h.name)) : [];
+const previousRegions: Region[] = existsSync(join(DATA, "regions.json")) ? read<{ regions: Region[] }>("regions.json").regions : [];
 const since = previous.length ? new Date(Date.parse(today) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10) : FIRST_RUN;
 
 step(`All The Places runs since ${since}`);
@@ -68,7 +69,15 @@ for (const h of extra.hotels)
   if (!coded.some((o) => o.chain === h.chain && o.brand === h.brand && metres(o, h) < 300)) hand.push({ ...h, id: `${h.chain}:x-${h.id}`, seen: extra.checked, src: "hand" });
 
 const skip = new Set(extra.exclude);
-const hotels = dedupe([...coded, ...hand].filter((h) => !skip.has(h.id)).map((h) => ({ ...h, ...extra.fixes[h.id] })));
+const candidates = dedupe([...coded, ...hand].filter((h) => !skip.has(h.id)).map((h) => ({ ...h, ...extra.fixes[h.id] })));
+
+const doubts = suspects(candidates.filter((h) => h.src === "overture"), candidates.filter((h) => h.src !== "overture"));
+if (doubts.length) console.log(`Worth checking, and correcting in data/extra.json:\n  ${doubts.join("\n  ")}`);
+
+const { hits, divisions, countries } = await locate(db, release, candidates);
+const settled = candidates.map((h) => ({ ...h, country: extra.fixes[h.id]?.country ?? countries.get(h.id) ?? h.country }));
+const hotels = settled.filter((h) => h.country);
+if (hotels.length < settled.length) console.log(`No country, left out: ${settled.filter((h) => !h.country).map((h) => h.id).join(", ")}`);
 
 step("Counts");
 const before = countByChain(previous);
@@ -83,12 +92,11 @@ const empty = CHAINS.filter(({ id }) => !after[id as ChainId]);
 if (empty.length) throw new Error(`No hotels for ${empty.map((c) => c.name).join(", ")}`);
 
 step("Regions");
-const { hits, divisions } = await locate(db, release, hotels);
 const travel = read<{ regions: TravelRegion[] }>("travel-regions.json").regions;
-const { regions, hotelRegions } = buildRegions(hotels, hits, divisions, travel);
+const { regions, hotelRegions } = buildRegions(hotels, hits, divisions, travel, previousRegions);
 const nowhere = hotels.filter((h) => !hotelRegions.get(h.id)?.length);
-console.log(`${regions.length} regions. ${nowhere.length} hotels are in none${nowhere.length ? `: ${nowhere.slice(0, 5).map((h) => h.id).join(", ")}` : ""}.`);
-if (nowhere.length > hotels.length / 100) throw new Error("More than 1% of hotels are in no region.");
+console.log(`${regions.length} regions.`);
+if (nowhere.length) throw new Error(`In no region at all: ${nowhere.map((h) => h.id).join(", ")}`);
 const missing = travel.filter((t) => !regions.some((r) => r.name === t.name));
 if (missing.length) console.log(`Travel regions with no hotels: ${missing.map((t) => t.name).join(", ")}`);
 

@@ -37,6 +37,20 @@ test("a city and a state with one name and the same hotels become one place", ()
   expect(regions.filter((r) => r.name === "Vienna")).toMatchObject([{ kind: "city", where: "Austria", pop: 1900000, alias: ["Wien"] }]);
 });
 
+test("a place keeps its id when a bigger one with the same name turns up", () => {
+  const a = division("aaaaaaaa-1", "locality", "Springfield", "US", ["us"], { region: "US-XX" });
+  const b = division("bbbbbbbb-1", "locality", "Springfield", "US", ["us"], { region: "US-XX" });
+  const hotels = [hotel("1", 40, -90), hotel("2", 42, -90), hotel("3", 42.1, -90)];
+  const first = buildRegions(hotels.slice(0, 1), [hit("1", "aaaaaaaa-1")], [US, a, b], []);
+  expect(first.regions.map((r) => r.id)).toContain("springfield-us-xx");
+  const next = buildRegions(hotels, [hit("1", "aaaaaaaa-1"), hit("2", "bbbbbbbb-1"), hit("3", "bbbbbbbb-1")], [US, a, b], [], first.regions);
+  expect(next.hotelRegions.get("1")).toContain("springfield-us-xx");
+  expect(next.hotelRegions.get("2")).toContain("springfield-us-xx-bbbb");
+  // And a town that is gone doesn't give its id away.
+  const last = buildRegions(hotels.slice(1), [hit("2", "bbbbbbbb-1"), hit("3", "bbbbbbbb-1")], [US, a, b], [], first.regions);
+  expect(last.hotelRegions.get("2")).toContain("springfield-us-xx-bbbb");
+});
+
 test("New York the state and New York the city stay apart", () => {
   const list = [US, division("ny", "region", "New York", "US", ["us"], { region: "US-NY" }), division("nyc", "locality", "New York", "US", ["us", "ny"], { region: "US-NY" })];
   const hotels = ["a", "b", "c"].map((id, i) => hotel(id, 41 + i, -74));

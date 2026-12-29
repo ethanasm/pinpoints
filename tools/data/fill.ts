@@ -6,7 +6,7 @@
 import type { Hotel } from "../../shared/data.ts";
 import { round, type Sighting } from "./atp.ts";
 import { brandFromName } from "./brands.ts";
-import { byId } from "./merge.ts";
+import { byId, metres } from "./merge.ts";
 import { cleanName, nameFromSlug } from "./names.ts";
 import type { Place } from "./overture.ts";
 
@@ -14,7 +14,7 @@ const MISSING = new Set(["Autograph Collection", "The Luxury Collection", "Tribu
 const BY_BRAND_FIELD: Record<string, string> = { "W Hotels Worldwide": "W Hotels", "Westin Hotels & Resorts": "Westin", "The Luxury Collection": "The Luxury Collection" };
 const NOT_CODES = new Set(["hotel", "local", "photo", "event", "about", "deals", "rooms", "meeti", "resta", "search", "loyal", "brand", "maps", "offer"]);
 // A bar, spa or car park inside the hotel, as opposed to the hotel.
-const INSIDE = /\b(restaurants?|bar|grill|lounge|café|cafe|coffee|spa at|pool|parking|gym|fitness|ballroom|salon|bistro|kitchen|suite|golf club|weddings?|events?|starbucks|store|shop|reclutamiento|recruit\w*|villa rental|condos?|rentals?)\b/i;
+const INSIDE = /\b(restaurants?|bar|grill|lounge|café|cafe|coffee|spa at|pool|parking|gym|fitness|ballroom|salon|bistro|kitchen|suite|golf club|weddings?|events?|starbucks|store|shop|reclutamiento|valet|green room|(?<!(?:&|and|resort) )spa$|recruit\w*|villa rental|condos?|rentals?)\b/i;
 
 /** The hotel code and name slug in a marriott.com address. */
 export function marriottLink(url: string): { code: string; slug: string } | null {
@@ -73,6 +73,23 @@ export function missingMarriotts(places: Place[], known: Sighting[], date: strin
 
 function toHotel(id: string, brand: string, name: string, p: Place, web: string, seen: string): Hotel {
   return { id, chain: "marriott", brand, name, street: p.street ?? "", city: p.city ?? "", region: p.region ?? "", country: p.country ?? "", lat: round(p.lat), lon: round(p.lon), web, seen, src: "overture" };
+}
+
+/**
+ * Filled hotels that look wrong, for a person to check: far from the others whose code starts with
+ * the same airport, or at the address of another. Marriott gives a hotel a new code when its brand
+ * changes, and Overture can keep the old one.
+ */
+export function suspects(filled: Hotel[], known: Hotel[]): string[] {
+  const all = [...known, ...filled].filter((h) => h.chain === "marriott");
+  const airport = (h: Hotel) => h.id.slice(9, 12);
+  const out: string[] = [];
+  for (const h of filled) {
+    const peers = all.filter((o) => o !== h && airport(o) === airport(h)).map((o) => metres(o, h)).sort((a, b) => a - b);
+    if (peers.length > 1 && peers[Math.floor(peers.length / 2)]! > 600_000) out.push(`${h.id} ${h.name}: far from the other ${airport(h).toUpperCase()} hotels`);
+    for (const o of all) if (o.id !== h.id && metres(o, h) < 20) out.push(`${h.id} ${h.name}: same spot as ${o.id} ${o.name}`);
+  }
+  return out;
 }
 
 /** Positions for IHG hotels whose page had none. */

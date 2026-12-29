@@ -14,6 +14,9 @@ export interface TravelRegion {
 
 const KIND: Record<string, RegionKind> = { country: "country", dependency: "country", region: "region", county: "county", localadmin: "city", locality: "city", borough: "area", macrohood: "area", neighborhood: "area" };
 
+/** The same for cities whose state or province shares their name. */
+const SPOKEN_CITY: Record<string, string[]> = { "US/New York": ["NYC", "New York City"], "CA/Quebec": ["Quebec City", "Ville de Québec"] };
+
 /** Names nobody says out loud, by official name. The official one stays searchable. */
 const SPOKEN: Record<string, { name: string; alias?: string[] }> = {
   "US/Maui County": { name: "Maui" },
@@ -31,7 +34,9 @@ const SPOKEN: Record<string, { name: string; alias?: string[] }> = {
   "AE/United Arab Emirates": { name: "United Arab Emirates", alias: ["UAE", "Emirates"] },
   "GR/Ioanian Islands": { name: "Ionian Islands" },
   "GR/South Aegean": { name: "South Aegean", alias: ["Greek Islands"] },
-  "US/New York": { name: "New York", alias: ["NYC", "New York City"] },
+  "CZ/Czechia": { name: "Czechia", alias: ["Czech Republic"] },
+  "NL/Netherlands": { name: "Netherlands", alias: ["Holland"] },
+  "MM/Myanmar": { name: "Myanmar", alias: ["Burma"] },
 };
 
 const spokenFor = new Map(Object.entries(SPOKEN).map(([key, value]) => [`${key.slice(0, 2)}/${fold(key.slice(3))}`, value]));
@@ -52,7 +57,7 @@ export function displayName(d: Division): { name: string; alias: string[] } | nu
   // Chinese and Korean cities: "Hangzhou City". Mexico City and Kansas City stay whole.
   if (["CN", "KR", "TW", "JP", "VN"].includes(d.country)) name = name.replace(/ City$/, "");
   const spoken = spokenFor.get(`${d.country}/${fold(official)}`) ?? spokenFor.get(`${d.country}/${fold(name)}`);
-  const alias = new Set([official, d.name, d.en ?? "", ...(d.country === "US" && d.subtype !== "locality" && official === "New York" ? [] : (spoken?.alias ?? []))]);
+  const alias = new Set([official, d.name, d.en ?? "", ...(spoken?.alias ?? []), ...(KIND[d.subtype] === "city" ? (SPOKEN_CITY[`${d.country}/${fold(name) === "quebec" ? "Quebec" : name}`] ?? []) : [])]);
   name = spoken?.name ?? name;
   alias.delete(name);
   alias.delete("");
@@ -116,7 +121,9 @@ export function membership(hotels: Hotel[], hits: Hit[], divisions: Map<string, 
 
 interface Draft {
   key: string;
-  region: Omit<Region, "id">;
+  /** This place's key and those of the twins merged into it. */
+  keys: string[];
+  region: Omit<Region, "id" | "key">;
   hotels: Set<string>;
   code: string;
   territory: boolean;
@@ -124,7 +131,7 @@ interface Draft {
 
 const RANK: Record<RegionKind, number> = { travel: 0, country: 1, city: 2, region: 3, county: 4, area: 5 };
 
-export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], travel: TravelRegion[]): { regions: Region[]; hotelRegions: Map<string, string[]> } {
+export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], travel: TravelRegion[], previous: Region[] = []): { regions: Region[]; hotelRegions: Map<string, string[]> } {
   const divisions = new Map(list.map((d) => [d.id, d]));
   const names = new Map(list.map((d) => [d.id, displayName(d)]));
   const drafts = new Map<string, Draft>();
@@ -141,7 +148,7 @@ export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], tra
         const above = d.path.filter((up) => !(territory && divisions.get(up)?.subtype === "country")).filter((up) => up !== id && ["region", "country", "dependency"].includes(divisions.get(up)?.subtype ?? "")).reverse().map((up) => names.get(up)?.name ?? "");
         const city = kind === "area" ? d.path.filter((up) => up !== id && divisions.get(up)?.subtype === "locality").map((up) => names.get(up)?.name ?? "").at(-1) : undefined;
         const where = [...new Set([city ?? "", ...above])].filter((part) => part && part !== shown.name).join(", ");
-        draft = { key: id, region: { name: shown.name, where, kind, alias: shown.alias, pop: d.population ?? 0 }, hotels: new Set(), code: kind === "country" ? "" : kind === "region" ? d.country.toLowerCase() : (d.region ?? d.country).toLowerCase(), territory: d.subtype === "dependency" };
+        draft = { key: id, keys: [id.slice(0, 8)], region: { name: shown.name, where, kind, alias: shown.alias, pop: d.population ?? 0 }, hotels: new Set(), code: kind === "country" ? "" : kind === "region" ? d.country.toLowerCase() : (d.region ?? d.country).toLowerCase(), territory: d.subtype === "dependency" };
         drafts.set(id, draft);
       }
       draft.hotels.add(hotel);
@@ -150,19 +157,28 @@ export function buildRegions(hotels: Hotel[], hits: Hit[], list: Division[], tra
 
   for (const t of travel) {
     const inside = new Set(hotels.filter((h) => inRing(h.lat, h.lon, t.ring)).map((h) => h.id));
-    if (inside.size) drafts.set(`travel/${t.name}`, { key: `travel/${t.name}`, region: { name: t.name, where: t.where, kind: "travel", alias: t.aliases, pop: 0 }, hotels: inside, code: "", territory: false });
+    if (inside.size) drafts.set(`travel/${t.name}`, { key: `travel/${t.name}`, keys: [], region: { name: t.name, where: t.where, kind: "travel", alias: t.aliases, pop: 0 }, hotels: inside, code: "", territory: false });
   }
 
   const merged = mergeTwins([...drafts.values()]);
+  // A place keeps the id it had last week, so that a shared link never turns into another town.
+  const before = new Map(previous.filter((r) => r.key).map((r) => [r.key, r.id]));
+  const kept = new Map<Draft, string>();
+  const reserved = new Set(before.values());
   const taken = new Set<string>();
+  for (const draft of merged) {
+    const id = draft.keys.map((key) => before.get(key)).find((old) => old && !taken.has(old));
+    if (id) taken.add(id), kept.set(draft, id);
+  }
   const regions: Region[] = [];
   const hotelRegions = new Map<string, string[]>(hotels.map((h) => [h.id, []]));
   for (const draft of merged) {
     const base = [slug(draft.region.name), draft.code].filter(Boolean).join("-");
-    const id = taken.has(base) ? `${base}-${draft.key.slice(0, 4)}` : base;
-    if (taken.has(id)) throw new Error(`Two regions share the id ${id}`);
+    const free = (id: string) => !taken.has(id) && !(reserved.has(id) && draft.region.kind !== "travel");
+    const id = kept.get(draft) ?? [base, `${base}-${draft.key.slice(0, 4)}`, `${base}-${draft.key.slice(0, 8)}`].find(free);
+    if (!id) throw new Error(`No free id for ${base}`);
     taken.add(id);
-    regions.push({ id, ...draft.region });
+    regions.push({ id, key: draft.keys[0] ?? "", ...draft.region });
     for (const hotel of draft.hotels) hotelRegions.get(hotel)!.push(id);
   }
   for (const ids of hotelRegions.values()) ids.sort();
@@ -184,12 +200,13 @@ function mergeTwins(drafts: Draft[]): Draft[] {
       const shared = [...draft.hotels].filter((h) => other.hotels.has(h)).length;
       const small = Math.min(draft.hotels.size, other.hotels.size);
       const both = draft.hotels.size + other.hotels.size - shared;
-      return shared / both >= 0.5 || (other.territory && shared > 0) || (shared === small && draft.region.kind === other.region.kind);
+      return shared / both >= 0.5 || (other.territory && shared > 0) || (shared === small && draft.region.kind === other.region.kind) || (shared >= small * 0.8 && draft.region.kind === "county" && other.region.kind === "city");
     });
     if (!twin) {
       group.push(draft);
       continue;
     }
+    twin.keys.push(...draft.keys);
     for (const h of draft.hotels) twin.hotels.add(h);
     twin.region.pop = Math.max(twin.region.pop, draft.region.pop);
     twin.region.alias = [...new Set([...twin.region.alias, ...draft.region.alias])];

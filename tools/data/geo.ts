@@ -29,7 +29,7 @@ export interface Hit {
 /** How far from a city's centre its name still counts in a hotel's address. */
 const MAIL_KM = 40;
 
-export async function locate(c: DuckDBConnection, release: string, hotels: Hotel[]): Promise<{ hits: Hit[]; divisions: Division[] }> {
+export async function locate(c: DuckDBConnection, release: string, hotels: Hotel[]): Promise<{ hits: Hit[]; divisions: Division[]; countries: Map<string, string> }> {
   const points = join(CACHE, "points.json");
   writeFileSync(points, hotels.map((h) => JSON.stringify({ id: h.id, lat: h.lat, lon: h.lon, country: h.country, city: fold(h.city) })).join("\n"));
   await c.run(`create or replace table hotels as select *, st_point(lon, lat) p from read_json('${points}', columns = {id: 'varchar', lat: 'double', lon: 'double', country: 'varchar', city: 'varchar'})`);
@@ -49,6 +49,12 @@ export async function locate(c: DuckDBConnection, release: string, hotels: Hotel
       where a.subtype <> 'microhood' group by all;
       create or replace table checked as select id, lat, lon from hotels`);
 
+  // The outline a hotel is in says which country, better than its address: some Hong Kong and
+  // Taiwan hotels give CN. A territory goes before the country it belongs to.
+  await c.run(`create or replace table countries as
+    select i.hotel id, coalesce(any_value(d.country) filter (d.subtype = 'dependency'), any_value(d.country) filter (d.subtype = 'country')) country
+    from inside i join divisions d on d.id = i.division where i.how = 'land' and d.subtype in ('country', 'dependency') group by 1`);
+
   // Fold names the way fold() does, near enough for a join on city names.
   await c.run(`create or replace macro folded(t) as trim(regexp_replace(lower(strip_accents(regexp_replace(t, '[''’‘ʻʼ\`.]', '', 'g'))), '[^\\p{L}\\p{N}]+', ' ', 'g'));
     create or replace table mail as
@@ -56,7 +62,7 @@ export async function locate(c: DuckDBConnection, release: string, hotels: Hotel
       select id, country, lat, lon, population, unnest(list_distinct([folded(name), folded(coalesce(en, name))])) city
       from divisions where subtype = 'locality')
     select h.id hotel, arg_max(c.id, coalesce(c.population, 0) - 111 * sqrt(power(c.lat - h.lat, 2) + power((c.lon - h.lon) * cos(radians(h.lat)), 2))) division
-    from hotels h join cities c on c.country = h.country and c.city = h.city
+    from hotels h left join countries k on k.id = h.id join cities c on c.country = coalesce(k.country, h.country) and c.city = h.city
       and abs(c.lat - h.lat) < ${MAIL_KM / 111} and abs(c.lon - h.lon) * cos(radians(h.lat)) < ${MAIL_KM / 111}
     where h.city <> '' group by h.id`);
 
@@ -66,5 +72,6 @@ export async function locate(c: DuckDBConnection, release: string, hotels: Hotel
   const divisions = await rows<Omit<Division, "population"> & { population: number | string | null }>(c, `with used as (select division id from inside union select division from mail)
     select id, subtype, name, en, country, region, population, path from divisions
     where id in (select id from used) or id in (select unnest(path) from divisions where id in (select id from used)) or subtype in ('country', 'dependency') order by id`);
-  return { hits, divisions: divisions.map((d) => ({ ...d, population: d.population === null ? null : Number(d.population) })) };
+  const countries = new Map((await rows<{ id: string; country: string }>(c, "select id, country from countries where country is not null")).map((r) => [r.id, r.country]));
+  return { hits, countries, divisions: divisions.map((d) => ({ ...d, population: d.population === null ? null : Number(d.population) })) };
 }

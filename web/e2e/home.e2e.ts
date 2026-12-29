@@ -50,7 +50,7 @@ test("a place can be found with the keyboard alone", async ({ page }) => {
   await expect(options.first()).toContainText("Maui");
   await expect(options.first()).toContainText("24 hotels");
   await expect(options.first()).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("Control+A");
+  await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.type("hawaii");
   await expect(options).toHaveCount(3);
   await page.keyboard.press("ArrowDown");
@@ -355,6 +355,49 @@ test("a small phone on its side has room for the filters' names", async ({ page 
   await expect(page.getByRole("button", { name: "Full list" })).toBeInViewport({ ratio: 1 });
 });
 
+test("a phone on its side keeps everything clear of its camera and corners", async ({ page, browserName }) => {
+  test.skip(!phone(page) || browserName !== "chromium", "only Chromium can pretend to have a camera there");
+  const [width, height, inset] = [874, 402, 62];
+  await page.setViewportSize({ width, height });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: inset, right: inset, bottom: 20 } });
+  /** What there is to read or tap, that isn't all between the two edges. */
+  const hidden = (within: string) => page.locator(within).evaluateAll((all, [from, to]) => all.filter((el) => {
+    const { left, right, width } = el.getBoundingClientRect();
+    return width && (left < from! || right > to!);
+  }).map((el) => el.className || el.textContent), [inset, width - inset]);
+  await page.goto("/");
+  await expect(page.locator(".tile")).toHaveCount(5);
+  expect(await hidden(".start :is(h1, h2, p, button, .field)")).toEqual([]);
+  await page.goto("/?in=tuscany-it");
+  await expect(page.locator(".pin").first()).toBeVisible();
+  expect(await hidden("header :is(button, .field), .side :is(h1, h2, .row, .swatch), .maplibregl-ctrl button")).toEqual([]);
+  // The map itself still reaches the edge.
+  const map = (await page.locator(".map").boundingBox())!;
+  expect(map.x + map.width).toBe(width);
+  for (const menu of ["All chains", "All brands"]) {
+    await page.getByRole("button", { name: menu }).click();
+    expect(await hidden("dialog")).toEqual([]);
+    await page.keyboard.press("Escape");
+  }
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await expect(page.getByRole("region", { name: "AC Hotel Firenze" })).toBeVisible();
+  expect(await hidden(".card")).toEqual([]);
+});
+
+test("nothing behind a dialog has a color that Safari would leave behind the clock", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  const behind = () => page.locator("dialog").evaluate((el) => getComputedStyle(el, "::backdrop").backgroundColor);
+  const dimmed = () => page.locator("dialog").evaluate((el) => getComputedStyle(el, "::backdrop").backgroundImage);
+  await page.getByRole("button", { name: "All chains" }).click();
+  expect(await behind()).toBe("rgba(0, 0, 0, 0)");
+  if (phone(page)) expect(await dimmed()).toContain("0.45");
+  await page.keyboard.press("Escape");
+  if (!phone(page)) return;
+  await page.getByRole("button", { name: /^Places:/ }).click();
+  expect(await behind()).toBe("rgba(0, 0, 0, 0)");
+});
+
 test("a map with no room shows its place once it has some", async ({ page }) => {
   test.skip(!phone(page), "phones only");
   await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
@@ -434,7 +477,8 @@ test("pins carry their chain's color, and the list is the key", async ({ page })
   expect(await pin.locator(".dot").evaluate(paint)).toBe(await swatch.evaluate(paint));
 });
 
-test("zooming in beside a place offers to search there", async ({ page }) => {
+test("zooming in beside a place offers to search there", async ({ page, browserName, isMobile }) => {
+  test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
   await page.goto("/?in=tuscany-it");
   await expect(page.locator(".pin").nth(1)).toBeVisible();
   const map = (await page.locator(".map").boundingBox())!;

@@ -3,7 +3,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 const isCI = !!process.env.CI;
 
-// Runs against the production build, at phone and desktop size. No network beyond localhost.
+// For machines with their own Chromium (cloud sessions): PW_CHROMIUM=/path/to/chromium.
+// Software WebGL, for the map.
+const chromium = { args: ["--enable-unsafe-swiftshader"], ...(process.env.PW_CHROMIUM && { executablePath: process.env.PW_CHROMIUM }) };
+
+// Runs against the production build, at phone and desktop size, in all three browser engines. No network beyond localhost.
 export default defineConfig({
   testDir: "e2e",
   testMatch: "*.e2e.ts", // not *.spec.ts, so `vitest run` does not pick it up
@@ -17,16 +21,17 @@ export default defineConfig({
     baseURL: "http://localhost:5180",
     trace: isCI ? "on-all-retries" : "off",
     screenshot: "only-on-failure",
-    // For machines with their own Chromium (cloud sessions): PW_CHROMIUM=/path/to/chromium.
-    // Software WebGL, for the map.
-    launchOptions: { args: ["--enable-unsafe-swiftshader"], ...(process.env.PW_CHROMIUM && { executablePath: process.env.PW_CHROMIUM }) },
   },
   projects: [
     {
       name: "phone",
-      use: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+      use: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, launchOptions: chromium },
     },
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, launchOptions: chromium } },
+    // Playwright's own builds of the engines in Safari and Firefox, which aren't quite those browsers.
+    { name: "webkit-phone", use: { ...devices["iPhone 15"], viewport: { width: 390, height: 844 } } },
+    { name: "webkit-desktop", use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } } },
+    { name: "firefox-desktop", use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 } } },
   ],
   webServer: {
     // Built from the small fixed set in e2e/data/, into its own folder so it is never deployed.

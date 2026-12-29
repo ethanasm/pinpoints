@@ -1,0 +1,70 @@
+// The spatial half of the region index: which Overture divisions each hotel is in.
+import type { DuckDBConnection } from "@duckdb/node-api";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { Hotel } from "../../shared/data.ts";
+import { fold } from "../../shared/text.ts";
+import { CACHE } from "./fetch.ts";
+import { files, hasTable, rows } from "./overture.ts";
+
+export interface Division {
+  id: string;
+  subtype: string;
+  name: string;
+  en: string | null;
+  country: string;
+  region: string | null;
+  population: number | null;
+  /** Ids from the country down to this division. */
+  path: string[];
+}
+
+export interface Hit {
+  hotel: string;
+  division: string;
+  /** "land" is inside the coastline, "sea" is the waters off it, "mail" is the city in the address. */
+  how: "land" | "sea" | "mail";
+}
+
+/** How far from a city's centre its name still counts in a hotel's address. */
+const MAIL_KM = 40;
+
+export async function locate(c: DuckDBConnection, release: string, hotels: Hotel[]): Promise<{ hits: Hit[]; divisions: Division[] }> {
+  const points = join(CACHE, "points.json");
+  writeFileSync(points, hotels.map((h) => JSON.stringify({ id: h.id, lat: h.lat, lon: h.lon, country: h.country, city: fold(h.city) })).join("\n"));
+  await c.run(`create or replace table hotels as select *, st_point(lon, lat) p from read_json('${points}', columns = {id: 'varchar', lat: 'double', lon: 'double', country: 'varchar', city: 'varchar'})`);
+
+  if (!(await hasTable(c, "divisions")))
+    await c.run(`create table divisions as
+      select id, subtype, names.primary as name, names.common['en'] en, country, region, population, st_y(geometry) lat, st_x(geometry) lon,
+        list_transform(hierarchies[1], lambda x: x.division_id) path
+      from read_parquet(${await files(release, "theme=divisions/type=division")})
+      where names.primary is not null and subtype not in ('microhood')`);
+
+  // The hotels are the small side, so DuckDB indexes them and streams the 4.6 GB of outlines past.
+  if (!(await hasTable(c, "inside")) || (await rows(c, "select 1 from hotels h where not exists (select 1 from checked k where k.id = h.id and k.lat = h.lat and k.lon = h.lon) limit 1")).length)
+    await c.run(`create or replace table inside as
+      select h.id hotel, a.division_id division, case when bool_or(a.class = 'land') then 'land' else 'sea' end how
+      from read_parquet(${await files(release, "theme=divisions/type=division_area")}) a join hotels h on st_contains(a.geometry, h.p)
+      where a.subtype <> 'microhood' group by all;
+      create or replace table checked as select id, lat, lon from hotels`);
+
+  // Fold names the way fold() does, near enough for a join on city names.
+  await c.run(`create or replace macro folded(t) as trim(regexp_replace(lower(strip_accents(regexp_replace(t, '[''’‘ʻʼ\`.]', '', 'g'))), '[^\\p{L}\\p{N}]+', ' ', 'g'));
+    create or replace table mail as
+    with cities as (
+      select id, country, lat, lon, population, unnest(list_distinct([folded(name), folded(coalesce(en, name))])) city
+      from divisions where subtype = 'locality')
+    select h.id hotel, arg_max(c.id, coalesce(c.population, 0) - 111 * sqrt(power(c.lat - h.lat, 2) + power((c.lon - h.lon) * cos(radians(h.lat)), 2))) division
+    from hotels h join cities c on c.country = h.country and c.city = h.city
+      and abs(c.lat - h.lat) < ${MAIL_KM / 111} and abs(c.lon - h.lon) * cos(radians(h.lat)) < ${MAIL_KM / 111}
+    where h.city <> '' group by h.id`);
+
+  const hits = await rows<Hit>(c, `select hotel, division, how from inside semi join hotels on hotels.id = inside.hotel
+    union all select hotel, division, 'mail' how from mail where not exists (select 1 from inside i where i.hotel = mail.hotel and i.division = mail.division)
+    order by all`);
+  const divisions = await rows<Omit<Division, "population"> & { population: number | string | null }>(c, `with used as (select division id from inside union select division from mail)
+    select id, subtype, name, en, country, region, population, path from divisions
+    where id in (select id from used) or id in (select unnest(path) from divisions where id in (select id from used)) or subtype in ('country', 'dependency') order by id`);
+  return { hits, divisions: divisions.map((d) => ({ ...d, population: d.population === null ? null : Number(d.population) })) };
+}

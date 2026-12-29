@@ -11,10 +11,12 @@
     "preview": "vite preview web",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "e2e": "playwright test -c web/playwright.config.ts"
+    "e2e": "playwright test -c web/playwright.config.ts",
+    "data": "NODE_USE_ENV_PROXY=1 node tools/data/build.ts"
   },
   "license": "MIT",
   "devDependencies": {
+    "@duckdb/node-api": "^2.0.1-r.2",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "typescript": "^7.1.2",

@@ -1,0 +1,4 @@
+# Generated every week, one record a line. Reviewed as counts, not as a diff.
+data/hotels.json linguist-generated
+data/regions.json linguist-generated
+data/hotel-regions.json linguist-generated

@@ -1,0 +1,89 @@
+name: Weekly data refresh
+
+# Rebuilds data/ from All The Places and Overture Maps and commits it to main. The build fails, and
+# commits nothing, if any chain loses more than 10% of its hotels, so the last good data stays live.
+on:
+  schedule:
+    # Mondays 09:23 UTC. All The Places runs over the weekend.
+    - cron: "23 9 * * 1"
+  workflow_dispatch:
+    inputs:
+      accept_drop:
+        description: Commit even if a chain lost more than 10% of its hotels
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the data
+    # The build runs third-party packages, so it gets no key. Only the small job below does.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build
+        env:
+          ARGS: ${{ inputs.accept_drop && '--accept-drop' || '' }}
+        run: npm run data -- $ARGS
+      - name: Test the new data
+        run: npm test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: data
+          path: |
+            data/hotels.json
+            data/regions.json
+            data/hotel-regions.json
+            data/meta.json
+          retention-days: 14
+          if-no-files-found: error
+
+  commit:
+    name: Commit to main
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds DATA_DEPLOY_KEY and lets only main use it.
+    environment: data-refresh
+    steps:
+      # A push with the deploy key passes the ruleset and, unlike one with the workflow's own
+      # token, starts CI. CI passing on main is what deploys the site.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: data
+          path: data
+      - name: Commit and push
+        run: |
+          if [ -z "$(git status --porcelain data)" ]; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/hotels.json data/regions.json data/hotel-regions.json data/meta.json
+          git commit -m "chore(data): refresh hotels and regions"
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            sleep $((attempt * 5))
+            git pull --rebase origin main
+          done
+          exit 1

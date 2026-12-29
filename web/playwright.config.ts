@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const isCI = !!process.env.CI;
@@ -17,7 +18,8 @@ export default defineConfig({
     trace: isCI ? "on-all-retries" : "off",
     screenshot: "only-on-failure",
     // For machines with their own Chromium (cloud sessions): PW_CHROMIUM=/path/to/chromium.
-    ...(process.env.PW_CHROMIUM && { launchOptions: { executablePath: process.env.PW_CHROMIUM } }),
+    // Software WebGL, for the map.
+    launchOptions: { args: ["--enable-unsafe-swiftshader"], ...(process.env.PW_CHROMIUM && { executablePath: process.env.PW_CHROMIUM }) },
   },
   projects: [
     {
@@ -27,7 +29,9 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
   ],
   webServer: {
-    command: "npx vite build && npx vite preview --port 5180 --strictPort",
+    // Built from the small fixed set in e2e/data/, into its own folder so it is never deployed.
+    command: "npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e --port 5180 --strictPort",
+    env: { PINPOINTS_DATA: join(import.meta.dirname, "e2e/data") },
     cwd: import.meta.dirname,
     url: "http://localhost:5180",
     reuseExistingServer: false,

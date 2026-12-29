@@ -14,7 +14,7 @@ export const HAS_GOOGLE = !!__GOOGLE_KEY__;
 const SETTLE = 400;
 const PATIENCE = 10_000;
 /** How much higher an open hotel comes on a tall phone, in pixels, to fit the rating under the photo. */
-export const LIFT = 124;
+export const LIFT = 156;
 export const lifted = () => HAS_GOOGLE && window.matchMedia("(max-width: 759px) and (min-height: 740px)").matches;
 /** How far Google's place may be from ours, in kilometres. */
 const NEAR = 0.5;

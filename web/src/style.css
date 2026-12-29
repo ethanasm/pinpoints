@@ -283,9 +283,9 @@ dialog:focus { outline: none; }
   .results.tall .side { grid-column: 1 / -1; }
   .total { min-height: 48px; padding: 2px 4px 2px 16px; }
   /* With "Clear filters" there too, the buttons go under the count. */
-  .total:has(.text + .text) { flex-wrap: wrap; padding-top: 10px; }
-  .total:has(.text + .text) h1 { flex-basis: 100%; }
-  .total h1 + .text:not(:last-child) { margin-left: -8px; }
+  .results:not(.tall) .total:has(.text + .text) { flex-wrap: wrap; padding-top: 10px; }
+  .results:not(.tall) .total:has(.text + .text) h1 { flex-basis: 100%; }
+  .results:not(.tall) .total h1 + .text:not(:last-child) { margin-left: -8px; }
   .map .maplibregl-ctrl-bottom-right { bottom: 0; }
   .trouble { bottom: 12px; }
 }

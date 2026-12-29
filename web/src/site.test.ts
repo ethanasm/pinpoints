@@ -3,7 +3,7 @@ import { chainOf } from "../../shared/data.ts";
 import { BLANK, recolor } from "./basemap.ts";
 import type { Hotel, Place } from "./data.ts";
 import { brandChoices, byChain, chainChoices, matches, toggleBrand, toggleChain, type Filters } from "./filter.ts";
-import { areaBox, areaId, boundsOf, holds, km, overlap } from "../../shared/geo.ts";
+import { areaBox, areaId, boundsOf, boxAround, holds, km, overlap } from "../../shared/geo.ts";
 import { buildIndex, mark, search } from "./search.ts";
 import { brandAndChain, confirmed, googleMaps, inside, missingBrand, placeLine, shortName, website } from "./text.ts";
 import { readView, writeView, type View } from "./url.ts";
@@ -112,6 +112,12 @@ test("a box knows what is in it, on both sides of the date line", () => {
   expect(overlap(fiji, [-180, -18, -178, -16])).toBe(true);
   expect(overlap([-180, -18, -178, -16], fiji)).toBe(true);
   expect(overlap(fiji, [-170, -18, -160, -16])).toBe(false);
+});
+
+test("a box around a hotel reaches as far each way", () => {
+  const siena = { lat: 43.3, lon: 11.3 };
+  const [west, south, east, north] = boxAround(siena, 0.5);
+  for (const edge of [{ lat: north, lon: 11.3 }, { lat: south, lon: 11.3 }, { lat: 43.3, lon: west }, { lat: 43.3, lon: east }]) expect(km(siena, edge)).toBeCloseTo(0.5, 2);
 });
 
 test("hotel names and brands read naturally", () => {

@@ -1,4 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
+import { GOOGLE_KEY } from "../shared/google.ts";
 import { featured, packCommitted } from "../tools/site/pack.ts";
 
 /**
@@ -26,6 +27,8 @@ function hotelData(): Plugin {
 }
 
 export default defineConfig({
+  // Set PINPOINTS_GOOGLE_KEY to try another key, or to an empty text to do without.
+  define: { __GOOGLE_KEY__: JSON.stringify(process.env.PINPOINTS_GOOGLE_KEY ?? GOOGLE_KEY) },
   root: import.meta.dirname,
   publicDir: "public",
   plugins: [hotelData()],

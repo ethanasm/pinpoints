@@ -1,0 +1,149 @@
+// Google's own panel with a hotel's star rating and photos. Google draws it: its terms allow that
+// beside a map that isn't Google's, but not its raw ratings and photos, and not keeping either.
+// Finding the hotel and showing it are two requests, and there is a daily limit, so Google is only
+// asked once a hotel stays open.
+import { useEffect, useRef, useState } from "preact/hooks";
+import { boxAround } from "../../shared/geo.ts";
+import type { Hotel } from "./data.ts";
+import { addressLine } from "./text.ts";
+
+declare const __GOOGLE_KEY__: string;
+export const HAS_GOOGLE = !!__GOOGLE_KEY__;
+
+/** How long a hotel has to stay open first, in milliseconds. */
+const SETTLE = 400;
+const PATIENCE = 10_000;
+/** How much higher an open hotel comes on a tall phone, in pixels, to fit the rating under the photo. */
+export const LIFT = 124;
+export const lifted = () => HAS_GOOGLE && window.matchMedia("(max-width: 759px) and (min-height: 740px)").matches;
+/** How far Google's place may be from ours, in kilometres. */
+const NEAR = 0.5;
+const NEAR_IF_APPROXIMATE = 5;
+
+interface GoogleWindow {
+  google?: { maps: { importLibrary(name: string): Promise<unknown> } };
+  googleReady?: () => void;
+  /** Google calls this when it refuses the key. */
+  gm_authFailure?: () => void;
+}
+const page = window as unknown as GoogleWindow;
+
+let library: Promise<unknown> | null = null;
+/** Google refused the key, so there is no use in asking again. */
+let refused = false;
+/** Takes down the panel that is waiting, if there is one. */
+let giveUpNow: (() => void) | null = null;
+
+/** Loads Google's code the first time a hotel needs it, and again if that failed. */
+function load(): Promise<unknown> {
+  library ??= new Promise<void>((done, fail) => {
+    page.googleReady = done;
+    page.gm_authFailure = () => {
+      refused = true;
+      giveUpNow?.();
+    };
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?${new URLSearchParams({ key: __GOOGLE_KEY__, v: "weekly", loading: "async", callback: "googleReady" })}`;
+    script.onerror = () => {
+      script.remove();
+      fail(new Error("Google's code didn't load"));
+    };
+    document.head.append(script);
+  }).then(() => page.google!.maps.importLibrary("places")).catch((error: unknown) => {
+    library = null;
+    throw error;
+  });
+  return library;
+}
+
+function make(tag: string, attributes: Record<string, string> = {}, ...children: Element[]): HTMLElement {
+  const element = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  element.append(...children);
+  return element;
+}
+
+type Search = HTMLElement & { places?: { id: string }[] };
+
+/** Google's ids for the hotels opened on this visit. Its terms allow keeping ids. */
+const ids = new Map<string, string>();
+
+/**
+ * Looks the hotel up by name and address, close to where we have it. Google only has an element for
+ * this, and it doesn't search unless it has something to show, though the details replace it.
+ */
+function search(hotel: Hotel): Search {
+  const [west, south, east, north] = boxAround(hotel, hotel.approx ? NEAR_IF_APPROXIMATE : NEAR);
+  return make("gmp-place-search", {},
+    make("gmp-place-text-search-request", { "text-query": addressLine(hotel), "included-type": "lodging", "max-result-count": "1", "location-restriction": `${south},${west}|${north},${east}` }),
+    make("gmp-place-standard-content"));
+}
+
+/** Google's compact panel, upright: a photo that opens the rest, then the name and rating. */
+function details(id: string): HTMLElement {
+  return make("gmp-place-details-compact", { orientation: "vertical" },
+    make("gmp-place-details-place-request", { place: id }),
+    // Google's name for it, so that a wrong match can be seen.
+    make("gmp-place-name"), make("gmp-place-media", { "lightbox-preferred": "" }), make("gmp-place-rating"), make("gmp-place-attribution"));
+}
+
+/** Google's full-screen photos are open. It doesn't say so, but they cover the page's corner. */
+export function photosOpen(): boolean {
+  return !!document.elementFromPoint(1, 1)?.closest(".google");
+}
+
+/** Shows nothing at all when Google has no such hotel, the day's limit is used up, or it is blocked. */
+export function GooglePanel({ hotel }: { hotel: Hotel }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<"waiting" | "shown" | "none">(refused ? "none" : "waiting");
+  useEffect(() => {
+    if (refused) return setState("none");
+    let gone = false;
+    let giveUp = 0;
+    const none = () => {
+      if (gone) return;
+      // Whatever Google still answers comes too late.
+      gone = true;
+      clearTimeout(settle);
+      clearTimeout(giveUp);
+      box.current?.replaceChildren();
+      setState("none");
+    };
+    const settle = window.setTimeout(() => {
+      giveUp = window.setTimeout(none, PATIENCE);
+      load().then(() => {
+        if (gone || !box.current) return;
+        const show = (id: string) => {
+          if (gone) return;
+          const element = details(id);
+          element.addEventListener("gmp-load", () => {
+            clearTimeout(giveUp);
+            if (!gone) setState("shown");
+          });
+          element.addEventListener("gmp-error", none);
+          box.current?.replaceChildren(element);
+        };
+        const known = ids.get(hotel.id);
+        if (known) return show(known);
+        const found = search(hotel);
+        found.addEventListener("gmp-load", () => {
+          const id = found.places?.[0]?.id;
+          if (!id) return none();
+          ids.set(hotel.id, id);
+          show(id);
+        });
+        found.addEventListener("gmp-error", none);
+        box.current.replaceChildren(found);
+      }).catch(none);
+    }, SETTLE);
+    giveUpNow = none;
+    return () => {
+      gone = true;
+      if (giveUpNow === none) giveUpNow = null;
+      clearTimeout(settle);
+      clearTimeout(giveUp);
+    };
+  }, []);
+  if (state === "none") return null;
+  return <div class={`google ${state}`} ref={box} role="group" aria-label="Rating and photos from Google Maps" aria-busy={state === "waiting"} />;
+}

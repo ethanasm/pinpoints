@@ -6,8 +6,11 @@ const TILES = "https://tiles.openfreemap.org/**";
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const phone = (page: Page) => page.viewportSize()!.width < 760;
 
+const GOOGLE = "https://maps.googleapis.com/**";
+
 test.beforeEach(async ({ page }) => {
   await page.route(TILES, (route) => route.abort());
+  await page.route(GOOGLE, (route) => route.abort());
 });
 
 async function mapWorks(page: Page): Promise<void> {
@@ -183,6 +186,16 @@ test("pins open hotels, small groups open as lists, and big ones zoom in", async
   await card.locator(".row").first().click();
   await page.getByRole("button", { name: /^All \d hotels here$/ }).click();
   await expect(card).toBeVisible();
+});
+
+test("the map can still be tried again with a hotel open", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  await expect(page.getByText("The map background isn't loading.")).toBeVisible();
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await expect(page.getByRole("region", { name: "AC Hotel Firenze" })).toBeVisible();
+  await mapWorks(page);
+  await page.locator(".trouble").getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("The map background isn't loading.")).toHaveCount(0);
 });
 
 test("a download that fails can be tried again", async ({ page }) => {
@@ -410,4 +423,137 @@ test("opening a hotel from far out leaves no advice to zoom in", async ({ page }
   await expect(far).toBeVisible();
   await list(page).getByRole("button", { name: /^Chapter Chianti/ }).click();
   await expect(far).toHaveCount(0);
+});
+
+/** Stands in for Google's code: notes what is asked for, and answers as told. */
+async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "limit halfway" | "refused" | "late"): Promise<{ loads: number }> {
+  const seen = { loads: 0 };
+  await page.route(GOOGLE, (route) => {
+    seen.loads++;
+    return route.fulfill({ contentType: "text/javascript", body: `
+      window.asked = [];
+      const how = ${JSON.stringify(answer)};
+      class Part extends HTMLElement {
+        connectedCallback() {
+          // Like Google's, it does nothing without both a request and something to show.
+          if (this.children.length < 2) return;
+          asked.push(Object.fromEntries([...this.firstElementChild.attributes].map((a) => [a.name, a.value])));
+          setTimeout(() => this.dispatchEvent(new Event(this.answer() ? "gmp-load" : "gmp-error")), how === "late" && this.localName.includes("details") ? 11_000 : 50);
+        }
+      }
+      customElements.define("gmp-place-search", class extends Part {
+        answer() { this.places = how === "nothing" ? [] : [{ id: "place-" + asked.length }]; return how !== "limit"; }
+      });
+      customElements.define("gmp-place-details-compact", class extends Part {
+        answer() {
+          this.append("4.6 stars");
+          // Google's photos open in a dialog of its own, which can lose the focus to the page.
+          const root = this.attachShadow({ mode: "open" });
+          root.innerHTML = "<slot></slot><button>Photos</button><dialog style='box-sizing:border-box;width:100vw;height:100vh;max-width:none;max-height:none'><button>Next photo</button></dialog>";
+          const [open, next] = root.querySelectorAll("button");
+          open.onclick = () => next.parentElement.showModal();
+          next.onclick = () => { next.disabled = true; next.blur(); };
+          return how !== "limit halfway"; }
+      });
+      window.google = { maps: { importLibrary: async () => ({}) } };
+      ${answer === "refused" ? "gm_authFailure();" : ""}
+      googleReady();` });
+  });
+  return seen;
+}
+const asked = (page: Page) => page.evaluate(() => (window as unknown as { asked: Record<string, string>[] }).asked);
+
+test("an open hotel shows Google's rating and photos, and nothing is asked before", async ({ page }) => {
+  const seen = await googleWorks(page, "found");
+  await page.goto("/?in=tuscany-it");
+  await expect(list(page).getByText("AC Hotel Firenze")).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(seen.loads).toBe(0);
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const panel = page.getByRole("group", { name: "Rating and photos from Google Maps" });
+  await expect(panel).toContainText("4.6 stars");
+  const [first, second] = await asked(page);
+  expect(second).toEqual({ place: "place-1" });
+  expect(first!["text-query"]).toMatch(/^AC Hotel Firenze, .*Italy$/);
+  expect(first!["max-result-count"]).toBe("1");
+  const [south, west, north, east] = first!["location-restriction"]!.split(/[,|]/).map(Number) as [number, number, number, number];
+  expect(north - south).toBeCloseTo(0.009, 3);
+  expect(east).toBeGreaterThan(west);
+  // Google's code is loaded once, however many hotels are opened.
+  await page.keyboard.press("Escape");
+  await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
+  await expect(panel).toContainText("4.6 stars");
+  expect(await asked(page)).toHaveLength(4);
+  expect(seen.loads).toBe(1);
+  // A hotel opened before isn't looked up again.
+  await page.keyboard.press("Escape");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await expect(panel).toContainText("4.6 stars");
+  expect((await asked(page)).slice(4)).toEqual([{ place: "place-1" }]);
+});
+
+test("Escape closes Google's photos first, then the hotel", async ({ page }) => {
+  await googleWorks(page, "found");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const card = page.getByRole("region", { name: "AC Hotel Firenze" });
+  await card.getByRole("button", { name: "Photos" }).click();
+  await card.getByRole("button", { name: "Next photo" }).click();
+  await page.keyboard.press("Escape");
+  await expect(card.getByRole("button", { name: "Next photo" })).toHaveCount(0);
+  await expect(card).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+});
+
+test("hotels passed over quickly don't use up the daily limit", async ({ page }) => {
+  await googleWorks(page, "found");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await page.keyboard.press("Escape");
+  await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
+  await expect(page.getByRole("group", { name: "Rating and photos" })).toContainText("4.6 stars");
+  expect((await asked(page)).flatMap((q) => q["text-query"]?.slice(0, 13) ?? [])).toEqual(["AC Hotel Pisa"]);
+});
+
+for (const answer of ["nothing", "limit", "limit halfway", "refused", "blocked"] as const) {
+  test(`without an answer from Google (${answer}), the card is as it was`, async ({ page }) => {
+    if (answer !== "blocked") await googleWorks(page, answer);
+    await page.goto("/?in=tuscany-it");
+    await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+    const card = page.getByRole("region", { name: "AC Hotel Firenze" });
+    await expect(card.getByRole("group", { name: "Rating and photos" })).toHaveCount(0);
+    await expect(card.getByRole("link", { name: "Google Maps" })).toBeVisible();
+  });
+}
+
+test("an answer that comes too late doesn't bring the panel back", async ({ page }) => {
+  await googleWorks(page, "late");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const panel = page.getByRole("group", { name: "Rating and photos" });
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveCount(0, { timeout: 11_000 });
+  await page.waitForTimeout(1500);
+  await expect(panel).toHaveCount(0);
+});
+
+test("once Google refuses the key, other hotels don't wait for it", async ({ page }) => {
+  await googleWorks(page, "refused");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const panel = page.getByRole("group", { name: "Rating and photos" });
+  await expect(panel).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
+  await expect(page.getByRole("region", { name: "AC Hotel Pisa" })).toBeVisible();
+  expect(await panel.count()).toBe(0);
+});
+
+test("the page says whose ratings and photos they are", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "About and credits" }).click();
+  const about = page.getByRole("dialog", { name: "About Pinpoints" });
+  await expect(about.getByRole("link", { name: "Google Maps terms" })).toHaveAttribute("href", "https://maps.google.com/help/terms_maps/");
+  await expect(about.getByRole("link", { name: "Google Privacy Policy" })).toHaveAttribute("href", "https://policies.google.com/privacy");
 });

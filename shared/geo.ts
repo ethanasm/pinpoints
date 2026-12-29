@@ -27,6 +27,13 @@ export function boundsOf(points: Point[]): Box | null {
   return [west, south, east, north];
 }
 
+/** A box reaching `reach` kilometres each way from a point. */
+export function boxAround({ lat, lon }: Point, reach: number): Box {
+  const up = reach / 111.2;
+  const across = up / Math.max(0.01, Math.cos((lat * Math.PI) / 180));
+  return [lon - across, lat - up, lon + across, lat + up].map((v) => Number(v.toFixed(5))) as Box;
+}
+
 /** Kilometres between two points, close enough for sorting neighbours. */
 export function km(a: Point, b: Point): number {
   const east = (((a.lon - b.lon + 540) % 360) - 180) * Math.cos((a.lat * Math.PI) / 180);

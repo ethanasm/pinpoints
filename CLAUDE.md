@@ -36,10 +36,15 @@ there, not into this repo.
 - **Nothing that can bill.** No backend, API keys, paid map or places API,
   larger runners or cloud accounts. Ask the maintainer before adding any
   service.
+  The one exception, which the maintainer approved: Google's rating and photos panel (`shared/google.ts`). Its
+  key is public and capped in Google Cloud at 300 requests a day, inside the free amount. Never
+  raise the cap, turn on another Google API or store what the panel shows.
 - **No hotel logos.** Chains appear as text names, and the "not affiliated"
   note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on
   only with that chain's written permission.
 - **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.
+- **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the
+  day's limit is used up.
 - **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.
 - **Keep the `noindex` tag** in `web/index.html` until the maintainer says the
   site is ready to share.

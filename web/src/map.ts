@@ -172,7 +172,8 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       if (count <= LISTABLE || apart > MAX_ZOOM) return events.group(inside.sort((a, b) => a.name.localeCompare(b.name)));
       const [west, south, east, north] = boundsOf(inside)!;
       const view = map.cameraForBounds([[west, south], [east, north]], { padding: edges(), maxZoom: MAX_ZOOM });
-      map.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: Math.max(view?.zoom ?? 0, apart), animate: !calm(), duration: 600 });
+      const { top, bottom } = edges();
+      map.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: Math.max(view?.zoom ?? 0, apart), offset: [0, (top - bottom) / 2], animate: !calm(), duration: 600 });
     });
     if (hotel) {
       element.addEventListener("mouseenter", () => hover(hotel));
@@ -235,7 +236,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       const w = text.length * 7.4 + 16;
       for (const [side, left, top] of [["right", at.x + 13, at.y - 11], ["left", at.x - 13 - w, at.y - 11], ["top", at.x - w / 2, at.y - 35], ["bottom", at.x - w / 2, at.y + 13]] as const) {
         const box = [left, top, left + w, top + 22] as const;
-        if (left < 4 || box[2] > width - 4 || top < 4 || box[3] > height - 28) continue;
+        if (left < 4 || box[2] > width - 4 || top < 4 || box[3] > height - (phone() ? credits() : 28)) continue;
         if (taken.some((t) => box[0] < t[2]! && box[2] > t[0]! && box[1] < t[3]! && box[3] > t[1]!)) continue;
         taken.push([...box]);
         pin.element.dataset["side"] = side;
@@ -303,11 +304,17 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
   const card = () => (phone() ? { left: 0, bottom: 0 } : { left: 404, bottom: 330 });
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  /** Room around what's shown. On a phone the list's edge and the credits cover the bottom. */
+  /**
+   * How much of a phone's map the credits cover, from the bottom up: a line of them, or two where the
+   * map is too narrow for one, and the list's edge below them unless the list is beside the map.
+   */
+  const credits = () => (window.matchMedia("(min-width: 480px) and (max-height: 500px)").matches ? 34 : 54) + (container.clientWidth < 375 ? 18 : 0);
+
+  /** Room around what's shown. On a phone that leaves the lowest pin clear of the credits. */
   const edges = () => {
     if (!phone()) return { top: 64, left: 64, right: 64, bottom: 64 };
     const height = container.clientHeight;
-    return { top: Math.min(34, height * 0.12), left: 34, right: 34, bottom: Math.min(84, height * 0.2) };
+    return { top: Math.min(34, height * 0.12), left: 34, right: 34, bottom: Math.min(credits() + 24, height * 0.6) };
   };
 
   /** A move the map had no room for. It happens once there is some. */
@@ -375,7 +382,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       const { clientWidth: width, clientHeight: height } = container;
       const lift = lifted() ? LIFT : 0;
       const covered = at.x < card().left && at.y > height - card().bottom;
-      const outside = at.x < 50 || at.y < 60 || at.x > width - 50 || at.y > height - 50 - lift;
+      const outside = at.x < 50 || at.y < 60 || at.x > width - 50 || at.y > height - (phone() ? credits() + 16 : 50) - lift;
       if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: [hotel.lon, hotel.lat], zoom, offset: [Math.min(card().left, width / 2) / 2, -lift / 2], animate: !calm(), duration: 600 }, { own: true });
     },
     hover,

@@ -35,6 +35,24 @@ test("in the same state, drops a closed hotel in the part that was listed, after
   expect(left([...all, closed], middle(all), DATES.slice(1)).has(closed.id)).toBe(true);
 });
 
+test("a full page with an unreadable record doesn't pass for a whole state", () => {
+  const all = grid(20).sort((a, b) => far(a) - far(b)).slice(0, 160);
+  expect(left(all, middle(all).slice(0, PAGE - 1)).size).toBe(all.length);
+});
+
+test("three covering runs count only if they span four weeks", () => {
+  const all = grid(4);
+  const closed = hotel("closed", 30.02, -100.02);
+  expect(left([...all, closed], all, ["2026-11-07", "2026-11-14", "2026-12-04"]).has(closed.id)).toBe(true);
+  expect(left([...all, closed], all, ["2026-11-07", "2026-11-14", "2026-12-05"]).has(closed.id)).toBe(false);
+});
+
+test("two covering runs are never enough, however old the hotel is", () => {
+  const all = grid(4);
+  const old = hotel("old", 30.02, -100.02, { seen: "2025-06-01" });
+  expect(left([...all, old], all, DATES.slice(0, 2)).has(old.id)).toBe(true);
+});
+
 test("a state listed whole covers its remote hotels too, but a state that failed covers none", () => {
   const all = grid(4, { region: "MT" });
   const remote = hotel("remote", 45, -110, { region: "MT" });

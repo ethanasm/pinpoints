@@ -49,7 +49,7 @@ const runs = await readRuns(since);
 const scraped: Sighting[] = Object.entries(runs).flatMap(([chain, list]) => mergeRuns(previous.filter((h) => h.chain === chain && h.src === "atp"), list, today, chain === "hilton"));
 const still = new Set(scraped.map((h) => h.id));
 const gone = previous.filter((h) => h.src === "atp" && !still.has(h.id));
-if (gone.length) console.log(`No longer listed by their chain, dropped:\n  ${gone.map((h) => `${h.id} ${h.name}, last seen ${h.seen}`).join("\n  ")}`);
+if (gone.length) console.log(`Missing from the last runs that should have had them, dropped:\n  ${gone.map((h) => `${h.id} ${h.name}, last seen ${h.seen}`).join("\n  ")}`);
 
 const release = await latestRelease();
 step(`Overture ${release}`);

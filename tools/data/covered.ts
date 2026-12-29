@@ -7,7 +7,10 @@
 import type { Run, Sighting } from "./atp.ts";
 import { metres } from "./merge.ts";
 
-/** The most hotels Hilton gives for one page. A state with this many may have more. */
+/**
+ * The most hotels Hilton gives for one page. A state known to have this many is never taken as
+ * whole. The number listed can't settle it: one unreadable record would make a full page look short.
+ */
 export const PAGE = 150;
 /** Countries that are asked for by state. In the others each city is a page, and any can be missing. */
 const BY_STATE = new Set(["US", "CA"]);
@@ -43,7 +46,8 @@ const areaOf = (h: Sighting) => `${h.country}/${h.region}`;
 
 /**
  * For one chain's known hotels, a function that says whether a run covered a hotel it doesn't list:
- * it has either the hotel's whole state, or most of the nearest hotels, on every side of it.
+ * it has either the hotel's whole state, or most of the nearest hotels, on every side of it. Hotels
+ * that opened after the run count as not listed, which can only keep a hotel, never drop one.
  */
 export function coverage(known: Sighting[]): (hotel: Sighting, run: Run) => boolean {
   const areas = new Map<string, Sighting[]>();
@@ -74,7 +78,7 @@ export function coverage(known: Sighting[]): (hotel: Sighting, run: Run) => bool
       for (const [area, all] of areas) {
         const [country, state] = area.split("/");
         const got = all.filter((h) => ids.has(h.id)).length;
-        if (BY_STATE.has(country!) && state && all.length >= SMALLEST_STATE && got < PAGE && got >= STATE_SHARE * all.length) whole.add(area);
+        if (BY_STATE.has(country!) && state && all.length >= SMALLEST_STATE && all.length < PAGE && got >= STATE_SHARE * all.length) whole.add(area);
       }
       listed.set(run, (found = { ids, whole }));
     }

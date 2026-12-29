@@ -10,7 +10,7 @@ import { FootNote } from "./about.tsx";
 import { km } from "../../shared/geo.ts";
 import { BackIcon, CloseIcon, SearchIcon } from "./icons.tsx";
 import { Logo, Swatch } from "./logo.tsx";
-import { GooglePanel, HAS_GOOGLE, photosOpen } from "./google.tsx";
+import { GooglePanel, HAS_GOOGLE, LIFT, lifted, photosOpen } from "./google.tsx";
 import { hoverPin, MapView } from "./mapview.tsx";
 import { brandName, Menu, MenuButton } from "./menu.tsx";
 import { clearFilters, closeCard, countIn, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, shownHotels, showPlace, shutSearch, takesFocus } from "./store.ts";
@@ -198,7 +198,7 @@ export function Results() {
     return () => document.removeEventListener("keydown", escape);
   }, [open]);
   return (
-    <main class={`results${tall && !open ? " tall" : ""}`}>
+    <main class={`results${tall && !open ? " tall" : ""}${hotel && lifted() ? " lifted" : ""}`} style={{ "--lift": `${LIFT}px` }}>
       <header>
         <button type="button" class="brand" aria-label="Pinpoints, start again" onClick={goHome}>Pinpoints</button>
         {phone

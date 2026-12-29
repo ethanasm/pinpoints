@@ -139,12 +139,14 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .google { margin-top: 14px; color-scheme: light; }
 .google.waiting { height: 380px; border-radius: 14px; background: #f0f0f4; overflow: hidden; }
 .google.waiting > * { visibility: hidden; }
-.google gmp-place-details { width: 100%; border: 0; background-color: #fff; --gmp-mat-font-family: "Figtree Variable", "Segoe UI", system-ui, sans-serif; --gmp-mat-color-surface: #fff; --gmp-mat-color-on-surface: #2a2b36; --gmp-mat-color-on-surface-variant: #5a5b69; --gmp-mat-color-primary: #0e6470; --gmp-thumbnail-border-radius: 14px; }
+.google gmp-place-details-compact { width: 100%; border: 0; background-color: #fff; --gmp-mat-font-family: "Figtree Variable", "Segoe UI", system-ui, sans-serif; --gmp-mat-color-surface: #fff; --gmp-mat-color-on-surface: #2a2b36; --gmp-mat-color-on-surface-variant: #5a5b69; --gmp-mat-color-primary: #0e6470; --gmp-mat-font-title-small: 600 15px/1.35 "Figtree Variable", "Segoe UI", system-ui, sans-serif; }
 .links { display: flex; gap: 8px; margin-top: 16px; }
 .links .solid { flex: 1; }
 .card .rows { margin: 6px -12px -8px; }
 .card .row { width: 100%; margin: 0; }
 .results > .card .rows { max-height: 300px; overflow-y: auto; }
+/* A hotel with photos can be taller than the card, whose buttons stay in reach. */
+.results > .card .google ~ .links { position: sticky; bottom: -22px; margin: 6px -22px -22px; padding: 10px 22px 22px; background: #fff; }
 .back { display: flex; align-items: center; gap: 8px; margin: -12px 0 0 -8px; }
 
 /* Map */
@@ -246,6 +248,9 @@ dialog:focus { outline: none; }
   .side .scroll { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
   .side .card { padding: 22px 24px 4px; animation: up 0.22s ease-out; }
   .map .maplibregl-ctrl-bottom-right { bottom: 20px; }
+  /* An open hotel comes up over the map, which keeps its size. */
+  .results.lifted .side { margin-top: calc(-1 * var(--lift)); }
+  .results.lifted .map .maplibregl-ctrl-bottom-right { bottom: calc(20px + var(--lift)); }
   .trouble { max-width: calc(100% - 24px); top: auto; bottom: 34px; }
   .trouble + .here { top: 16px; }
 

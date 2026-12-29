@@ -5,6 +5,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import Supercluster from "supercluster";
 import { BLANK, recolor, STYLE_URL } from "./basemap.ts";
+import { LIFT, lifted } from "./google.tsx";
 import type { Hotel } from "./data.ts";
 import { CHAINS, chainColor, type ChainId } from "../../shared/chains.ts";
 import { boundsOf, holds, type Box } from "../../shared/geo.ts";
@@ -372,9 +373,10 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       }
       const at = map.project([hotel.lon, hotel.lat]);
       const { clientWidth: width, clientHeight: height } = container;
+      const lift = lifted() ? LIFT : 0;
       const covered = at.x < card().left && at.y > height - card().bottom;
-      const outside = at.x < 50 || at.y < 60 || at.x > width - 50 || at.y > height - 50;
-      if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: [hotel.lon, hotel.lat], zoom, offset: [Math.min(card().left, width / 2) / 2, 0], animate: !calm(), duration: 600 }, { own: true });
+      const outside = at.x < 50 || at.y < 60 || at.x > width - 50 || at.y > height - 50 - lift;
+      if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: [hotel.lon, hotel.lat], zoom, offset: [Math.min(card().left, width / 2) / 2, -lift / 2], animate: !calm(), duration: 600 }, { own: true });
     },
     hover,
     retry: () => void loadGround(),

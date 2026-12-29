@@ -13,6 +13,9 @@ export const HAS_GOOGLE = !!__GOOGLE_KEY__;
 /** How long a hotel has to stay open first, in milliseconds. */
 const SETTLE = 400;
 const PATIENCE = 10_000;
+/** How much higher an open hotel comes on a tall phone, in pixels, to fit the rating under the photo. */
+export const LIFT = 100;
+export const lifted = () => HAS_GOOGLE && window.matchMedia("(max-width: 759px) and (min-height: 740px)").matches;
 /** How far Google's place may be from ours, in kilometres. */
 const NEAR = 0.5;
 const NEAR_IF_APPROXIMATE = 5;
@@ -71,9 +74,9 @@ function search(hotel: Hotel): Search {
     make("gmp-place-standard-content"));
 }
 
-/** The search result could show both too, but leaves out photos in a space as narrow as the card. */
+/** Google's compact panel, upright: a photo that opens the rest, then the name and rating. */
 function details(id: string): HTMLElement {
-  return make("gmp-place-details", {},
+  return make("gmp-place-details-compact", { orientation: "vertical" },
     make("gmp-place-details-place-request", { place: id }),
     // Google's name for it, so that a wrong match can be seen.
     make("gmp-place-name"), make("gmp-place-media", { "lightbox-preferred": "" }), make("gmp-place-rating"), make("gmp-place-attribution"));

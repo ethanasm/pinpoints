@@ -434,7 +434,7 @@ async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "
       customElements.define("gmp-place-search", class extends Part {
         answer() { this.places = how === "nothing" ? [] : [{ id: "place-" + asked.length }]; return how !== "limit"; }
       });
-      customElements.define("gmp-place-details", class extends Part {
+      customElements.define("gmp-place-details-compact", class extends Part {
         answer() {
           this.append("4.6 stars");
           // Google's photos open in a dialog of its own, which can lose the focus to the page.

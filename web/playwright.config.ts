@@ -31,7 +31,7 @@ export default defineConfig({
   webServer: {
     // Built from the small fixed set in e2e/data/, into its own folder so it is never deployed.
     command: "npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e --port 5180 --strictPort",
-    env: { PINPOINTS_DATA: join(import.meta.dirname, "e2e/data") },
+    env: { PINPOINTS_DATA: join(import.meta.dirname, "e2e/data"), PINPOINTS_GOOGLE_KEY: "test-key" },
     cwd: import.meta.dirname,
     url: "http://localhost:5180",
     reuseExistingServer: false,

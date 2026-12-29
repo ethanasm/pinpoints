@@ -10,6 +10,7 @@ import { FootNote } from "./about.tsx";
 import { km } from "../../shared/geo.ts";
 import { BackIcon, CloseIcon, SearchIcon } from "./icons.tsx";
 import { Logo, Swatch } from "./logo.tsx";
+import { GooglePanel, HAS_GOOGLE } from "./google.tsx";
 import { hoverPin, MapView } from "./mapview.tsx";
 import { brandName, Menu, MenuButton } from "./menu.tsx";
 import { clearFilters, closeCard, countIn, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, shownHotels, showPlace, shutSearch, takesFocus } from "./store.ts";
@@ -97,6 +98,8 @@ function Card() {
     <div class="card" role="region" aria-label={hotel.name}>
       {back && <button type="button" class="text back" onClick={() => openGroup(back)}><BackIcon />All {hotels(back.length)} here</button>}
       <div class="head"><div><h2 ref={title} tabIndex={-1}>{hotel.name}</h2><p class="who"><Swatch chain={hotel.chain} />{brandAndChain(hotel)}</p></div>{shut}</div>
+      {/* The key starts it afresh for each hotel. */}
+      {HAS_GOOGLE && <GooglePanel key={hotel.id} hotel={hotel} />}
       <p class="address">{hotel.street && <>{hotel.street}<br /></>}{hotel.area}</p>
       <p class="sub">{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
       <div class="links">

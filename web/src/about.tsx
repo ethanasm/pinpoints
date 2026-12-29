@@ -1,6 +1,7 @@
 import { Data } from "./data.ts";
 import { Dialog } from "./dialog.tsx";
 import { CloseIcon } from "./icons.tsx";
+import { HAS_GOOGLE } from "./google.tsx";
 import { getState, set } from "./store.ts";
 import { day } from "./text.ts";
 
@@ -34,6 +35,12 @@ export function About() {
       <ul>
         <li><Out to="https://openfreemap.org/">OpenFreeMap</Out>, <Out to="https://www.openmaptiles.org/">© OpenMapTiles</Out>, data from <Out to="https://www.openstreetmap.org/copyright">OpenStreetMap</Out>, drawn by <Out to="https://maplibre.org/">MapLibre</Out></li>
       </ul>
+      {HAS_GOOGLE && (
+        <>
+          <h3>Ratings and photos</h3>
+          <p>Pinpoints includes Google Maps features and content. Star ratings and photos come from Google Maps, and only load when you open a hotel. Your use of them is subject to the <Out to="https://maps.google.com/help/terms_maps/">Google Maps terms</Out> and the <Out to="https://policies.google.com/privacy">Google Privacy Policy</Out>.</p>
+        </>
+      )}
       <p>What was changed, and how to reuse it: <Out to="https://github.com/ethanasm/pinpoints/blob/main/NOTICE.md">licenses and credits</Out>. The code is <Out to="https://github.com/ethanasm/pinpoints">on GitHub</Out>.</p>
     </Dialog>
   );

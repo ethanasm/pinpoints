@@ -6,8 +6,11 @@ const TILES = "https://tiles.openfreemap.org/**";
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 const phone = (page: Page) => page.viewportSize()!.width < 760;
 
+const GOOGLE = "https://maps.googleapis.com/**";
+
 test.beforeEach(async ({ page }) => {
   await page.route(TILES, (route) => route.abort());
+  await page.route(GOOGLE, (route) => route.abort());
 });
 
 async function mapWorks(page: Page): Promise<void> {
@@ -410,4 +413,82 @@ test("opening a hotel from far out leaves no advice to zoom in", async ({ page }
   await expect(far).toBeVisible();
   await list(page).getByRole("button", { name: /^Chapter Chianti/ }).click();
   await expect(far).toHaveCount(0);
+});
+
+/** Stands in for Google's code: counts the panels asked for, and answers as told. */
+async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "refused"): Promise<{ loads: number }> {
+  const seen = { loads: 0 };
+  await page.route(GOOGLE, (route) => {
+    seen.loads++;
+    return route.fulfill({ contentType: "text/javascript", body: `
+      window.asked = [];
+      customElements.define("gmp-place-search", class extends HTMLElement {
+        connectedCallback() {
+          asked.push(Object.fromEntries([...this.querySelector("gmp-place-text-search-request").attributes].map((a) => [a.name, a.value])));
+          setTimeout(() => {
+            if (${JSON.stringify(answer)} === "limit") return this.dispatchEvent(new Event("gmp-error"));
+            this.places = ${JSON.stringify(answer)} === "found" ? [{ id: "x" }] : [];
+            this.append("4.6 stars");
+            this.dispatchEvent(new Event("gmp-load"));
+          }, 50);
+        }
+      });
+      window.google = { maps: { importLibrary: async () => ({}) } };
+      ${answer === "refused" ? "gm_authFailure();" : ""}
+      googleReady();` });
+  });
+  return seen;
+}
+const asked = (page: Page) => page.evaluate(() => (window as unknown as { asked: Record<string, string>[] }).asked);
+
+test("an open hotel shows Google's rating and photos, and nothing is asked before", async ({ page }) => {
+  const seen = await googleWorks(page, "found");
+  await page.goto("/?in=tuscany-it");
+  await expect(list(page).getByText("AC Hotel Firenze")).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(seen.loads).toBe(0);
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const panel = page.getByRole("group", { name: "Rating and photos from Google Maps" });
+  await expect(panel).toContainText("4.6 stars");
+  const [first] = await asked(page);
+  expect(first!["text-query"]).toMatch(/^AC Hotel Firenze, .*Italy$/);
+  expect(first!["max-result-count"]).toBe("1");
+  const [south, west, north, east] = first!["location-restriction"]!.split(/[,|]/).map(Number) as [number, number, number, number];
+  expect(north - south).toBeCloseTo(0.009, 3);
+  expect(east).toBeGreaterThan(west);
+  // Google's code is loaded once, however many hotels are opened.
+  await page.keyboard.press("Escape");
+  await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
+  await expect(panel).toContainText("4.6 stars");
+  expect(await asked(page)).toHaveLength(2);
+  expect(seen.loads).toBe(1);
+});
+
+test("hotels passed over quickly don't use up the daily limit", async ({ page }) => {
+  await googleWorks(page, "found");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await page.keyboard.press("Escape");
+  await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
+  await expect(page.getByRole("group", { name: "Rating and photos" })).toContainText("4.6 stars");
+  expect((await asked(page)).map((q) => q["text-query"]!.slice(0, 13))).toEqual(["AC Hotel Pisa"]);
+});
+
+for (const answer of ["nothing", "limit", "refused", "blocked"] as const) {
+  test(`without an answer from Google (${answer}), the card is as it was`, async ({ page }) => {
+    if (answer !== "blocked") await googleWorks(page, answer);
+    await page.goto("/?in=tuscany-it");
+    await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+    const card = page.getByRole("region", { name: "AC Hotel Firenze" });
+    await expect(card.getByRole("group", { name: "Rating and photos" })).toHaveCount(0);
+    await expect(card.getByRole("link", { name: "Google Maps" })).toBeVisible();
+  });
+}
+
+test("the page says whose ratings and photos they are", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "About and credits" }).click();
+  const about = page.getByRole("dialog", { name: "About Pinpoints" });
+  await expect(about.getByRole("link", { name: "Google Maps terms" })).toHaveAttribute("href", "https://maps.google.com/help/terms_maps/");
+  await expect(about.getByRole("link", { name: "Google Privacy Policy" })).toHaveAttribute("href", "https://policies.google.com/privacy");
 });

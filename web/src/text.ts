@@ -43,5 +43,6 @@ export function placeLine(place: Place, all: Place[]): string {
 }
 
 export const website = (h: Hotel) => (/^https?:\/\//.test(h.web) ? h.web : "");
+export const addressLine = (h: Hotel) => [h.name, h.street, h.area].filter(Boolean).join(", ");
 /** The hotel's own page on Google Maps. A position would only drop a bare pin, so this looks it up by name and address. */
-export const googleMaps = (h: Hotel) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([h.name, h.street, h.area].filter(Boolean).join(", "))}`;
+export const googleMaps = (h: Hotel) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressLine(h))}`;

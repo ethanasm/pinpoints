@@ -46,6 +46,12 @@ renamed, merged and rounded.
 The six pictures in `web/public/places/` are drawn from the same tiles by
 `npm run thumbs`, with the colours changed, and carry the same credits.
 
+### Ratings and photos
+
+| Source | Used for | License | Credit |
+|:--|:--|:--|:--|
+| [Google Maps, Places UI Kit](https://developers.google.com/maps/documentation/javascript/places-ui-kit/overview) | The star rating and photos on an open hotel. Google's own panel, loaded by the visitor's browser when they open a hotel. Nothing from it is stored. | [Google Maps Platform terms](https://cloud.google.com/maps-platform/terms) and [service terms](https://cloud.google.com/maps-platform/terms/maps-service-terms), section 16 | Google Maps, and each photo's author. Shown by the panel. |
+
 ### Code and fonts in the site
 
 | Package | License |

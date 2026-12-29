@@ -233,12 +233,25 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /** Room around what's shown. On a phone the list's edge and the credits cover the bottom. */
-  const edges = () => (phone() ? { top: 34, left: 34, right: 34, bottom: 84 } : { top: 64, left: 64, right: 64, bottom: 64 });
+  const edges = () => {
+    if (!phone()) return { top: 64, left: 64, right: 64, bottom: 64 };
+    const height = container.clientHeight;
+    return { top: Math.min(34, height * 0.12), left: 34, right: 34, bottom: Math.min(84, height * 0.2) };
+  };
 
+  /** Hotels the map had no room to show. They get their view once it has. */
+  let unshown: Hotel[] | null = null;
   function fit(list: Hotel[]): void {
+    unshown = null;
     const box = boundsOf(list);
-    if (box) map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: edges(), maxZoom: 13, animate: false });
+    if (!box) return;
+    const view = map.cameraForBounds([[box[0], box[1]], [box[2], box[3]]], { padding: edges(), maxZoom: 13 });
+    if (view) map.jumpTo(view);
+    else unshown = list;
   }
+  map.on("resize", () => {
+    if (unshown) fit(unshown);
+  });
 
   function hover(hotel: Hotel | undefined): void {
     hovered = hotel;

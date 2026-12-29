@@ -277,3 +277,44 @@ test("after tapping the open hotel's pin, the list still moves the map", async (
   // Its own pin, which it only gets once the map has moved in.
   await expect(page.locator(".pin.lit:not(.many)")).toHaveCount(1);
 });
+
+test("a small phone on its side has a map, and turning it keeps the place in view", async ({ page }) => {
+  test.skip(!phone(page), "phones only");
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto("/?in=tuscany-it");
+  await expect(page.locator(".pin").nth(1)).toBeInViewport();
+  const map = (await page.locator(".map").boundingBox())!;
+  expect(map.height).toBeGreaterThan(200);
+  expect(map.width).toBeGreaterThan(250);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(page.locator(".pin").first()).toBeInViewport();
+});
+
+test("a map with no room shows its place once it has some", async ({ page }) => {
+  test.skip(!phone(page), "phones only");
+  await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
+    const style = document.createElement("style");
+    style.id = "squeeze";
+    style.textContent = ".map { width: 60px }";
+    document.head.append(style);
+  }));
+  await page.goto("/?in=tuscany-it");
+  // The whole world: every hotel in one pin.
+  await expect(page.locator(".pin")).toHaveCount(1);
+  await page.evaluate(() => document.getElementById("squeeze")!.remove());
+  await expect(page.locator(".pin").nth(2)).toBeInViewport();
+});
+
+test("closing a list of nearby hotels puts the focus on the results", async ({ page }) => {
+  await page.route("**/data/*/it.json", async (route) => {
+    const file = await (await route.fetch()).json();
+    file.hotels.splice(3);
+    file.hotels.forEach((h: unknown[]) => { h[5] = 43.77; h[6] = 11.25; });
+    await route.fulfill({ json: file });
+  });
+  await page.goto("/?in=tuscany-it");
+  await page.locator(".pin.many").click();
+  await expect(page.getByRole("region", { name: "Hotels here" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});

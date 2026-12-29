@@ -1,6 +1,6 @@
 // The results screen: tabs, the list by chain, the open hotel, and the map.
 import { memo } from "preact/compat";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ChainId } from "../../shared/chains.ts";
 import type { Hotel } from "./data.ts";
 import { Dialog } from "./dialog.tsx";
@@ -63,11 +63,12 @@ function Empty({ whole }: { whole: number }) {
   );
 }
 
-/** Shuts the card and puts the focus back on the hotel's row. */
+/** Shuts the card and puts the focus back on the hotel's row, or on the list if it has none. */
 function leaveCard(): void {
   const { hotel } = getState();
   closeCard();
-  if (hotel) document.querySelector<HTMLElement>(`[data-hotel="${CSS.escape(hotel)}"]`)?.focus({ preventScroll: true });
+  const row = hotel && document.querySelector<HTMLElement>(`[data-hotel="${CSS.escape(hotel)}"]`);
+  (row || document.querySelector<HTMLElement>(".total h1"))?.focus({ preventScroll: true });
 }
 
 function Card() {
@@ -181,7 +182,8 @@ export function Results() {
   const hotel = selected();
   const names = places.map((id) => placeOf(id)?.name ?? "…");
   const open = !!hotel || !!group;
-  useEffect(() => {
+  // Before the card is painted, so that a quick Escape isn't missed.
+  useLayoutEffect(() => {
     const escape = (event: KeyboardEvent) => {
       const { menu, about, finding } = getState();
       if (event.key === "Escape" && !event.defaultPrevented && !menu && !about && !finding) leaveCard();

@@ -78,8 +78,9 @@ function Card() {
   const { group, back, phone } = getState();
   const hotel = selected();
   const title = useRef<HTMLHeadingElement>(null);
-  /** The hotel that Google showed nothing for. Its panel has a link to Google Maps, so the card's own is only for then. */
+  /** The hotel that Google showed nothing for, or not yet. Its panel has a link to Google Maps, so the card's own is only for then. */
   const [without, setWithout] = useState("");
+  const all = placeHotels();
   const maps = !HAS_GOOGLE || without === hotel?.id;
   useLayoutEffect(() => {
     if (takesFocus("card")) title.current?.focus({ preventScroll: true });
@@ -109,7 +110,7 @@ function Card() {
         </div>
       </div>
       {/* The key starts it afresh for each hotel. */}
-      {HAS_GOOGLE && <GooglePanel key={hotel.id} hotel={hotel} onNone={() => setWithout(hotel.id)} />}
+      {HAS_GOOGLE && <GooglePanel key={hotel.id} hotel={hotel} others={Array.isArray(all) ? all : NONE} onAnswer={(shown) => setWithout(shown ? "" : hotel.id)} />}
       <p class="sub fine">{[hotel.street, hotel.area].filter(Boolean).join(", ")}<br />{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
       {!!near.length && <><h3>Nearby</h3><div class="rows">{near.map((h) => <button type="button" class="row" key={h.id} onClick={() => openHotel(h)}><span class="name">{h.name}</span></button>)}</div></>}
     </div>

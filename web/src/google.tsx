@@ -13,13 +13,18 @@ export const HAS_GOOGLE = !!__GOOGLE_KEY__;
 /** How long a hotel has to stay open first, in milliseconds. */
 const SETTLE = 400;
 const PATIENCE = 10_000;
+/** Google usually answers within 3.5 seconds. After this, the card stops counting on it for a link. */
+const SLOW = 4_000;
 /** How much higher an open hotel comes on a tall phone, in pixels, to fit the rating under the photo. */
 export const LIFT = 156;
 export const lifted = () => HAS_GOOGLE && window.matchMedia("(max-width: 759px) and (min-height: 740px)").matches;
 /** How far Google's place may be from ours, in kilometres. */
 const NEAR = 0.5;
 const NEAR_IF_APPROXIMATE = 5;
-/** Further away than this, or with only a rough position of our own, Google may mean another hotel. */
+/**
+ * Further away than this, Google may mean another hotel. The same goes when we have another hotel
+ * this close, or only a rough position.
+ */
 const SURE = 0.1;
 
 interface GoogleWindow {
@@ -97,7 +102,7 @@ export function photosOpen(): boolean {
 }
 
 /** Shows nothing at all when Google has no such hotel, the day's limit is used up, or it is blocked. */
-export function GooglePanel({ hotel, onNone }: { hotel: Hotel; onNone: () => void }) {
+export function GooglePanel({ hotel, others, onAnswer }: { hotel: Hotel; others: Hotel[]; onAnswer: (shown: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"waiting" | "shown" | "none">(refused ? "none" : "waiting");
   useEffect(() => {
@@ -111,8 +116,10 @@ export function GooglePanel({ hotel, onNone }: { hotel: Hotel; onNone: () => voi
       clearTimeout(giveUp);
       box.current?.replaceChildren();
       setState("none");
-      onNone();
+      clearTimeout(slow);
+      onAnswer(false);
     };
+    const slow = window.setTimeout(() => onAnswer(false), SLOW);
     const settle = window.setTimeout(() => {
       giveUp = window.setTimeout(none, PATIENCE);
       load().then(() => {
@@ -121,8 +128,11 @@ export function GooglePanel({ hotel, onNone }: { hotel: Hotel; onNone: () => voi
           if (gone) return;
           const element = details(match);
           element.addEventListener("gmp-load", () => {
+            if (gone) return;
             clearTimeout(giveUp);
-            if (!gone) setState("shown");
+            clearTimeout(slow);
+            setState("shown");
+            onAnswer(true);
           });
           element.addEventListener("gmp-error", none);
           box.current?.replaceChildren(element);
@@ -134,7 +144,7 @@ export function GooglePanel({ hotel, onNone }: { hotel: Hotel; onNone: () => voi
           const place = found.places?.[0];
           if (!place) return none();
           const at = place.location;
-          const match = { id: place.id, sure: !hotel.approx && !!at && km(hotel, { lat: at.lat(), lon: at.lng() }) < SURE };
+          const match = { id: place.id, sure: !hotel.approx && !others.some((h) => h !== hotel && km(h, hotel) < SURE) && !!at && km(hotel, { lat: at.lat(), lon: at.lng() }) < SURE };
           matches.set(hotel.id, match);
           show(match);
         });
@@ -147,6 +157,7 @@ export function GooglePanel({ hotel, onNone }: { hotel: Hotel; onNone: () => voi
     return () => {
       gone = true;
       if (giveUpNow === none) giveUpNow = null;
+      clearTimeout(slow);
       clearTimeout(settle);
       clearTimeout(giveUp);
     };

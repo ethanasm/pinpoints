@@ -259,7 +259,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
     checkAway(own);
   };
   map.on("moveend", (event) => settle("own" in event));
-  map.on("resize", () => settle(true));
+  map.on("resize", () => settle(false));
 
   // --- Away from the place on show ---
   /** What the map showed when it last moved to a place, or the area that was searched. */
@@ -271,7 +271,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
     const b = map.getBounds();
     return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
   }
-  /** `own` is a move nobody asked for with the map itself, such as opening a hotel. It can end the offer, not start it. */
+  /** `own` is a move nobody asked for with the map itself, such as opening a hotel. It can end or change an offer, not start one. */
   function checkAway(own = false): void {
     let now: Away = "";
     if (home) {
@@ -289,7 +289,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       const beside = !!homeHotels && !homeHotels.some((h) => holds(view, h));
       if (known < 1 - NEW_GROUND || beside) now = east - west > WIDEST ? "far" : "near";
     }
-    if (now === away || (own && now)) return;
+    if (now === away || (own && now && !away)) return;
     away = now;
     // Not at once: the page may be in the middle of drawing when it moves the map.
     queueMicrotask(() => {

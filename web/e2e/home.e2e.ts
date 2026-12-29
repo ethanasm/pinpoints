@@ -398,3 +398,16 @@ test("opening a hotel never offers to search", async ({ page }) => {
   await page.waitForTimeout(900);
   await expect(page.getByRole("button", { name: "Search here" })).toHaveCount(0);
 });
+
+test("opening a hotel from far out leaves no advice to zoom in", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  await expect(page.locator(".pin").nth(1)).toBeVisible();
+  const far = page.getByRole("button", { name: "Zoom in to search here" });
+  for (let i = 0; i < 9 && !(await far.isVisible()); i++) {
+    await page.getByRole("button", { name: "Zoom out" }).click();
+    await page.waitForTimeout(400);
+  }
+  await expect(far).toBeVisible();
+  await list(page).getByRole("button", { name: /^Chapter Chianti/ }).click();
+  await expect(far).toHaveCount(0);
+});

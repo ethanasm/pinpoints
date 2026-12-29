@@ -185,7 +185,8 @@ test("a download that fails can be tried again", async ({ page }) => {
   await page.goto("/?in=tuscany-it");
   await expect(page.getByText("We couldn't load these hotels.")).toBeVisible();
   broken = false;
-  await page.getByRole("button", { name: "Try again" }).last().click();
+  // The map has a button like it, for its own trouble.
+  await page.locator(".side").getByRole("button", { name: "Try again" }).click();
   await expect(list(page).getByText("AC Hotel Firenze")).toBeVisible();
 });
 

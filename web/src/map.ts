@@ -42,7 +42,7 @@ export interface MapHandle {
   setHotels(hotels: Hotel[]): void;
   /** Moves to show all of these. */
   fit(hotels: Hotel[]): void;
-  /** `zoomTo` moves in until the hotel has a pin of its own. */
+  /** `zoomTo` moves in until the hotel has a pin of its own, within reason. */
   select(hotel: Hotel | undefined, group: Hotel[] | null, zoomTo: boolean): void;
   hover(hotel: Hotel | undefined): void;
   retry(): void;
@@ -262,7 +262,8 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       if (zoomTo) {
         const e = 0.0001;
         const alone = (z: number) => clusters.getClusters([hotel.lon - e, hotel.lat - e, hotel.lon + e, hotel.lat + e], Math.floor(z + 0.3)).some((f) => (f.properties as { hotel?: Hotel }).hotel === hotel);
-        while (zoom < 16 && !alone(zoom)) zoom = Math.min(16, Math.floor(zoom) + 1);
+        // Stop while the neighbourhood is still in view. A shared pin says the hotel's name too.
+        while (zoom < 13 && !alone(zoom)) zoom = Math.floor(zoom) + 1;
       }
       const at = map.project([hotel.lon, hotel.lat]);
       const { clientWidth: width, clientHeight: height } = container;

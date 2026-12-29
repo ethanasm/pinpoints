@@ -2,22 +2,27 @@
 import type { ChainId } from "../../shared/chains.ts";
 import type { Hotel } from "../../shared/data.ts";
 import type { Run, Sighting } from "./atp.ts";
+import { coverage } from "./covered.ts";
 
 const DAY = 86_400_000;
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
 
 /** A run with at least this share of the biggest run's hotels counts as complete. */
 const COMPLETE = 0.9;
-/** Missing from this many complete runs after it was last seen means the hotel has gone. */
+/** Missing from this many complete runs after it was last seen, or covering ones, means the hotel has gone. */
 const MISSES = 3;
 /** After this long unseen, two are enough. */
 const OLD_DAYS = 400;
+/** Covering runs must span this long, so that a hotel hidden for a week or two isn't dropped. */
+const COVERED_DAYS = 28;
 
 /**
  * One list per chain from the committed list and the runs just read. The newest sighting of a hotel
- * wins, and its date becomes the last-confirmed date.
+ * wins, and its date becomes the last-confirmed date. With `byPlace`, for a scraper that asks place by
+ * place, a run counts against a hotel when it covered the hotel's surroundings, whatever its size:
+ * a small run can have all of one state, and a big one can lack a whole city.
  */
-export function mergeRuns(previous: Sighting[], runs: Run[], today: string): Sighting[] {
+export function mergeRuns(previous: Sighting[], runs: Run[], today: string, byPlace = false): Sighting[] {
   const latest = new Map(previous.map((h) => [h.id, h]));
   for (const run of [...runs].sort((a, b) => a.date.localeCompare(b.date))) {
     for (const hotel of run.hotels) {
@@ -29,14 +34,20 @@ export function mergeRuns(previous: Sighting[], runs: Run[], today: string): Sig
     }
   }
   const biggest = Math.max(0, ...runs.map((r) => r.hotels.length));
-  const complete = runs.filter((r) => r.hotels.length >= Math.max(COMPLETE * biggest, COMPLETE * COMPLETE * previous.length)).map((r) => r.date);
+  const least = Math.max(COMPLETE * biggest, COMPLETE * COMPLETE * previous.length);
+  const complete = runs.filter((r) => r.hotels.length >= least).map((r) => r.date);
+  const covered = byPlace && coverage([...latest.values()]);
+  // Age alone never drops a hotel. Hilton can go a year without a complete run, and the
+  // thousands last seen in the same old run would otherwise all go in one week.
+  const gone = (h: Sighting) => {
+    if (covered) {
+      const missed = runs.filter((run) => run.date > h.seen && covered(h, run)).map((run) => run.date).sort();
+      return missed.length >= MISSES && daysBetween(missed[0]!, missed.at(-1)!) >= COVERED_DAYS;
+    }
+    return complete.filter((date) => date > h.seen).length >= (daysBetween(h.seen, today) > OLD_DAYS ? 2 : MISSES);
+  };
   return [...latest.values()]
-    .filter((h) => {
-      // Age alone never drops a hotel. Hilton can go a year without a complete run, and the
-      // thousands last seen in the same old run would otherwise all go in one week.
-      const missed = complete.filter((date) => date > h.seen).length;
-      return missed < (daysBetween(h.seen, today) > OLD_DAYS ? 2 : MISSES);
-    })
+    .filter((h) => !gone(h))
     .sort(byId);
 }
 

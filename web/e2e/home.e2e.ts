@@ -451,6 +451,28 @@ test("a phone on its side keeps everything clear of its camera and corners", asy
   }
 });
 
+test("a page that turns or widens after it loads keeps its pins in view", async ({ page }) => {
+  test.skip(!phone(page), "phones only");
+  await mapWorks(page);
+  // Upright, then on its side.
+  await page.setViewportSize({ width: 402, height: 700 });
+  await page.goto("/?in=tuscany-it");
+  await expect(page.locator(".pin").nth(1)).toBeInViewport();
+  await page.setViewportSize({ width: 874, height: 330 });
+  await expect.poll(() => page.evaluate(() => {
+    const map = document.querySelector(".map")!.getBoundingClientRect();
+    return [...document.querySelectorAll(".pin .dot")].map((dot) => dot.getBoundingClientRect()).filter((dot) => dot.top < map.top || dot.bottom > map.bottom || dot.right > map.right || dot.left < map.left).length;
+  })).toBe(0);
+  expect(await underCredits(page)).toEqual([]);
+  // Safari can start a new tab narrower than the screen. The card moves over the map when it widens.
+  await page.setViewportSize({ width: 750, height: 330 });
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await page.reload();
+  await expect(page.locator(".pin.lit")).toBeInViewport();
+  await page.setViewportSize({ width: 874, height: 330 });
+  await expect.poll(() => page.evaluate(() => document.querySelector(".pin.lit .dot")!.getBoundingClientRect().left > document.querySelector(".card")!.getBoundingClientRect().right)).toBe(true);
+});
+
 test("nothing behind a dialog has a color that Safari would leave behind the clock", async ({ page }) => {
   await page.goto("/?in=tuscany-it");
   const behind = () => page.locator("dialog").evaluate((el) => getComputedStyle(el, "::backdrop").backgroundColor);

@@ -139,7 +139,7 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .google { margin-top: 14px; color-scheme: light; }
 .google.waiting { height: 190px; border-radius: 14px; background: #f0f0f4; overflow: hidden; }
 .google.waiting > * { visibility: hidden; }
-.google gmp-place-search { width: 100%; border: 0; background-color: #fff; --gmp-mat-font-family: "Figtree Variable", "Segoe UI", system-ui, sans-serif; --gmp-mat-color-surface: #fff; --gmp-mat-color-on-surface: #2a2b36; --gmp-mat-color-on-surface-variant: #5a5b69; --gmp-mat-color-primary: #0e6470; --gmp-thumbnail-border-radius: 14px; }
+.google gmp-place-details { width: 100%; border: 0; background-color: #fff; --gmp-mat-font-family: "Figtree Variable", "Segoe UI", system-ui, sans-serif; --gmp-mat-color-surface: #fff; --gmp-mat-color-on-surface: #2a2b36; --gmp-mat-color-on-surface-variant: #5a5b69; --gmp-mat-color-primary: #0e6470; --gmp-thumbnail-border-radius: 14px; }
 .links { display: flex; gap: 8px; margin-top: 16px; }
 .links .solid { flex: 1; }
 .card .rows { margin: 6px -12px -8px; }

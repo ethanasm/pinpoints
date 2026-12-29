@@ -415,23 +415,25 @@ test("opening a hotel from far out leaves no advice to zoom in", async ({ page }
   await expect(far).toHaveCount(0);
 });
 
-/** Stands in for Google's code: counts the panels asked for, and answers as told. */
-async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "refused"): Promise<{ loads: number }> {
+/** Stands in for Google's code: notes what is asked for, and answers as told. */
+async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "limit halfway" | "refused"): Promise<{ loads: number }> {
   const seen = { loads: 0 };
   await page.route(GOOGLE, (route) => {
     seen.loads++;
     return route.fulfill({ contentType: "text/javascript", body: `
       window.asked = [];
-      customElements.define("gmp-place-search", class extends HTMLElement {
+      const how = ${JSON.stringify(answer)};
+      class Part extends HTMLElement {
         connectedCallback() {
-          asked.push(Object.fromEntries([...this.querySelector("gmp-place-text-search-request").attributes].map((a) => [a.name, a.value])));
-          setTimeout(() => {
-            if (${JSON.stringify(answer)} === "limit") return this.dispatchEvent(new Event("gmp-error"));
-            this.places = ${JSON.stringify(answer)} === "found" ? [{ id: "x" }] : [];
-            this.append("4.6 stars");
-            this.dispatchEvent(new Event("gmp-load"));
-          }, 50);
+          asked.push(Object.fromEntries([...this.firstElementChild.attributes].map((a) => [a.name, a.value])));
+          setTimeout(() => this.dispatchEvent(new Event(this.answer() ? "gmp-load" : "gmp-error")), 50);
         }
+      }
+      customElements.define("gmp-place-search", class extends Part {
+        answer() { this.places = how === "nothing" ? [] : [{ id: "place-" + asked.length }]; return how !== "limit"; }
+      });
+      customElements.define("gmp-place-details", class extends Part {
+        answer() { this.append("4.6 stars"); return how !== "limit halfway"; }
       });
       window.google = { maps: { importLibrary: async () => ({}) } };
       ${answer === "refused" ? "gm_authFailure();" : ""}
@@ -450,7 +452,8 @@ test("an open hotel shows Google's rating and photos, and nothing is asked befor
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
   const panel = page.getByRole("group", { name: "Rating and photos from Google Maps" });
   await expect(panel).toContainText("4.6 stars");
-  const [first] = await asked(page);
+  const [first, second] = await asked(page);
+  expect(second).toEqual({ place: "place-1" });
   expect(first!["text-query"]).toMatch(/^AC Hotel Firenze, .*Italy$/);
   expect(first!["max-result-count"]).toBe("1");
   const [south, west, north, east] = first!["location-restriction"]!.split(/[,|]/).map(Number) as [number, number, number, number];
@@ -460,8 +463,13 @@ test("an open hotel shows Google's rating and photos, and nothing is asked befor
   await page.keyboard.press("Escape");
   await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
   await expect(panel).toContainText("4.6 stars");
-  expect(await asked(page)).toHaveLength(2);
+  expect(await asked(page)).toHaveLength(4);
   expect(seen.loads).toBe(1);
+  // A hotel opened before isn't looked up again.
+  await page.keyboard.press("Escape");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await expect(panel).toContainText("4.6 stars");
+  expect((await asked(page)).slice(4)).toEqual([{ place: "place-1" }]);
 });
 
 test("hotels passed over quickly don't use up the daily limit", async ({ page }) => {
@@ -471,10 +479,10 @@ test("hotels passed over quickly don't use up the daily limit", async ({ page })
   await page.keyboard.press("Escape");
   await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
   await expect(page.getByRole("group", { name: "Rating and photos" })).toContainText("4.6 stars");
-  expect((await asked(page)).map((q) => q["text-query"]!.slice(0, 13))).toEqual(["AC Hotel Pisa"]);
+  expect((await asked(page)).flatMap((q) => q["text-query"]?.slice(0, 13) ?? [])).toEqual(["AC Hotel Pisa"]);
 });
 
-for (const answer of ["nothing", "limit", "refused", "blocked"] as const) {
+for (const answer of ["nothing", "limit", "limit halfway", "refused", "blocked"] as const) {
   test(`without an answer from Google (${answer}), the card is as it was`, async ({ page }) => {
     if (answer !== "blocked") await googleWorks(page, answer);
     await page.goto("/?in=tuscany-it");

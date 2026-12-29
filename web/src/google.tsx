@@ -1,6 +1,7 @@
 // Google's own panel with a hotel's star rating and photos. Google draws it: its terms allow that
 // beside a map that isn't Google's, but not its raw ratings and photos, and not keeping either.
-// Every panel counts towards a daily limit, so one is only asked for once a hotel stays open.
+// Finding the hotel and showing it are two requests, and there is a daily limit, so Google is only
+// asked once a hotel stays open.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { boxAround } from "../../shared/geo.ts";
 import type { Hotel } from "./data.ts";
@@ -54,12 +55,23 @@ function make(tag: string, attributes: Record<string, string> = {}, ...children:
   return element;
 }
 
-/** One search result: the hotel, looked up by name and address close to where we have it. */
-function panel(hotel: Hotel): HTMLElement {
+type Search = HTMLElement & { places?: { id: string }[] };
+
+/** Google's ids for the hotels opened on this visit. Its terms allow keeping ids. */
+const ids = new Map<string, string>();
+
+/** Looks the hotel up by name and address, close to where we have it. Google only has an element for this. */
+function search(hotel: Hotel): Search {
   const [west, south, east, north] = boxAround(hotel, hotel.approx ? NEAR_IF_APPROXIMATE : NEAR);
-  return make("gmp-place-search", { "attribution-position": "BOTTOM" },
-    make("gmp-place-text-search-request", { "text-query": addressLine(hotel), "included-type": "lodging", "max-result-count": "1", "location-restriction": `${south},${west}|${north},${east}` }),
-    make("gmp-place-content-config", {}, make("gmp-place-media", { "lightbox-preferred": "", "preferred-size": "LARGE" }), make("gmp-place-rating"), make("gmp-place-attribution")));
+  return make("gmp-place-search", {},
+    make("gmp-place-text-search-request", { "text-query": addressLine(hotel), "included-type": "lodging", "max-result-count": "1", "location-restriction": `${south},${west}|${north},${east}` }));
+}
+
+/** The search result could show both too, but leaves out photos in a space as narrow as the card. */
+function details(id: string): HTMLElement {
+  return make("gmp-place-details", {},
+    make("gmp-place-details-place-request", { place: id }),
+    make("gmp-place-media", { "lightbox-preferred": "" }), make("gmp-place-rating"), make("gmp-place-attribution"));
 }
 
 /** Shows nothing at all when Google has no such hotel, the day's limit is used up, or it is blocked. */
@@ -79,14 +91,27 @@ export function GooglePanel({ hotel }: { hotel: Hotel }) {
       load().then(() => {
         if (gone || !box.current) return;
         if (refused) return none();
-        const element = panel(hotel) as HTMLElement & { places?: unknown[] };
-        element.addEventListener("gmp-load", () => {
-          clearTimeout(giveUp);
-          if (!element.places?.length) none();
-          else if (!gone) setState("shown");
+        const show = (id: string) => {
+          if (gone) return;
+          const element = details(id);
+          element.addEventListener("gmp-load", () => {
+            clearTimeout(giveUp);
+            if (!gone) setState("shown");
+          });
+          element.addEventListener("gmp-error", none);
+          box.current?.replaceChildren(element);
+        };
+        const known = ids.get(hotel.id);
+        if (known) return show(known);
+        const found = search(hotel);
+        found.addEventListener("gmp-load", () => {
+          const id = found.places?.[0]?.id;
+          if (!id) return none();
+          ids.set(hotel.id, id);
+          show(id);
         });
-        element.addEventListener("gmp-error", none);
-        box.current.replaceChildren(element);
+        found.addEventListener("gmp-error", none);
+        box.current.replaceChildren(found);
       }).catch(none);
     }, SETTLE);
     return () => {

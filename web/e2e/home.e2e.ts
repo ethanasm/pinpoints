@@ -350,7 +350,8 @@ test("moving the map off the place offers to search there", async ({ page }) => 
 });
 
 test("too much of the world asks for a closer look, and an empty area says so", async ({ page }) => {
-  await page.goto("/?in=@-40,20,-39,21");
+  await page.goto("/?in=@-40,20,-39,21&chain=hilton");
+  await expect(page.locator(".total h1")).toHaveText(/^0 hotels/);
   await expect(page.getByText("None of the seven chains has a hotel in the map area.")).toBeVisible();
   const far = page.getByRole("button", { name: "Zoom in to search here" });
   for (let i = 0; i < 9 && !(await far.isVisible()); i++) {
@@ -366,4 +367,34 @@ test("pins carry their chain's color, and the list is the key", async ({ page })
   const pin = page.getByRole("button", { name: /^Chapter Chianti/ }).and(page.locator(".pin"));
   const paint = (el: Element) => getComputedStyle(el).backgroundColor;
   expect(await pin.locator(".dot").evaluate(paint)).toBe(await swatch.evaluate(paint));
+});
+
+test("zooming in beside a place offers to search there", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  await expect(page.locator(".pin").nth(1)).toBeVisible();
+  const map = (await page.locator(".map").boundingBox())!;
+  // The sea, on the left edge of the first view.
+  await page.mouse.move(map.x + 20, map.y + map.height * 0.55);
+  for (let i = 0; i < 12 && (await page.locator(".pin").count()); i++) {
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(300);
+  }
+  await expect(page.getByRole("button", { name: "Search here" })).toBeVisible();
+});
+
+test("an area opened on another shape of screen offers the rest", async ({ page }) => {
+  // A tall sliver, which leaves most of any screen unsearched, and then one that fits.
+  await page.goto("/?in=@11.2,43.0,11.3,44.0");
+  await expect(page.getByRole("button", { name: "Search here" })).toBeVisible();
+  await page.getByRole("button", { name: "Search here" }).click();
+  await expect(page.getByRole("button", { name: "Search here" })).toHaveCount(0);
+});
+
+test("opening a hotel never offers to search", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  await expect(page.locator(".pin").nth(1)).toBeVisible();
+  await list(page).getByRole("button", { name: "Renaissance Tuscany" }).click();
+  await expect(page.locator(".pin.lit")).toBeVisible();
+  await page.waitForTimeout(900);
+  await expect(page.getByRole("button", { name: "Search here" })).toHaveCount(0);
 });

@@ -7,7 +7,7 @@ import Supercluster from "supercluster";
 import { BLANK, recolor, STYLE_URL } from "./basemap.ts";
 import type { Hotel } from "./data.ts";
 import { CHAINS, chainColor, type ChainId } from "../../shared/chains.ts";
-import { boundsOf, type Box } from "../../shared/geo.ts";
+import { boundsOf, holds, type Box } from "../../shared/geo.ts";
 import type { Away, MapProblem } from "./store.ts";
 import { hotels as countHotels, shortName } from "./text.ts";
 
@@ -253,23 +253,26 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       }, 120);
     }
   });
-  const settle = () => {
+  const settle = (own: boolean) => {
     refresh();
     placeLabels();
-    checkAway();
+    checkAway(own);
   };
-  map.on("moveend", settle);
-  map.on("resize", settle);
+  map.on("moveend", (event) => settle("own" in event));
+  map.on("resize", () => settle(true));
 
   // --- Away from the place on show ---
-  /** What the map showed when it last moved to a place. */
+  /** What the map showed when it last moved to a place, or the area that was searched. */
   let home: Box | null = null;
+  /** The place's hotels, whatever the filters. A searched area has no need of them: it knows all it covers. */
+  let homeHotels: Hotel[] | null = null;
   let away: Away = "";
   function bounds(): Box {
     const b = map.getBounds();
     return [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
   }
-  function checkAway(): void {
+  /** `own` is a move nobody asked for with the map itself, such as opening a hotel. It can end the offer, not start it. */
+  function checkAway(own = false): void {
     let now: Away = "";
     if (home) {
       const { clientWidth: width, clientHeight: height } = container;
@@ -280,10 +283,13 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       const across = Math.min(width, b.x + shift) - Math.max(0, a.x + shift);
       const down = Math.min(height, b.y) - Math.max(0, a.y);
       const known = (Math.max(0, across) * Math.max(0, down)) / (width * height || 1);
-      const [west, , east] = bounds();
-      if (known < 1 - NEW_GROUND) now = east - west > WIDEST ? "far" : "near";
+      const view = bounds();
+      const [west, , east] = view;
+      // Zooming in beside the place shows no new ground, but none of its hotels either.
+      const beside = !!homeHotels && !homeHotels.some((h) => holds(view, h));
+      if (known < 1 - NEW_GROUND || beside) now = east - west > WIDEST ? "far" : "near";
     }
-    if (now === away) return;
+    if (now === away || (own && now)) return;
     away = now;
     // Not at once: the page may be in the middle of drawing when it moves the map.
     queueMicrotask(() => {
@@ -314,11 +320,14 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       return;
     }
     map.jumpTo(view);
-    home = bounds();
+    home = homeHotels ? bounds() : box;
+    checkAway();
   }
   function fit(list: Hotel[]): void {
     const box = boundsOf(list);
-    if (box) goTo(box, edges(), 13);
+    if (!box) return;
+    homeHotels = list;
+    goTo(box, edges(), 13);
   }
   map.on("resize", () => unshown?.());
 
@@ -334,12 +343,16 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       clusters.load(list.map((hotel) => ({ type: "Feature", properties: { hotel }, geometry: { type: "Point", coordinates: [hotel.lon, hotel.lat] } })));
       for (const pin of pins.values()) pin.marker.remove();
       pins = new Map();
-      settle();
+      settle(true);
     },
     fit,
-    show: (box) => goTo(box, { top: 0, left: 0, right: 0, bottom: 0 }, MAX_ZOOM),
+    show(box) {
+      homeHotels = null;
+      goTo(box, { top: 0, left: 0, right: 0, bottom: 0 }, MAX_ZOOM);
+    },
     here() {
       unshown = null;
+      homeHotels = null;
       home = bounds();
       away = "";
       return home;
@@ -361,7 +374,7 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       const { clientWidth: width, clientHeight: height } = container;
       const covered = at.x < card().left && at.y > height - card().bottom;
       const outside = at.x < 50 || at.y < 60 || at.x > width - 50 || at.y > height - 50;
-      if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: [hotel.lon, hotel.lat], zoom, offset: [Math.min(card().left, width / 2) / 2, 0], animate: !calm(), duration: 600 });
+      if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: [hotel.lon, hotel.lat], zoom, offset: [Math.min(card().left, width / 2) / 2, 0], animate: !calm(), duration: 600 }, { own: true });
     },
     hover,
     retry: () => void loadGround(),

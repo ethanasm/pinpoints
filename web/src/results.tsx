@@ -141,7 +141,7 @@ function List() {
         </div>
       )}
       <div class="total">
-        <h1 ref={title} tabIndex={-1} aria-live="polite">{loaded ? `${filtered ? `${shown.length.toLocaleString("en-US")} of ` : ""}${hotels(list.length)}${phone && places.length > 1 ? "" : ` in ${inside(name)}`}` : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`}</h1>
+        <h1 ref={title} tabIndex={-1} aria-live="polite">{loaded ? `${filtered && list.length ? `${shown.length.toLocaleString("en-US")} of ` : ""}${hotels(list.length)}${phone && places.length > 1 ? "" : ` in ${inside(name)}`}` : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`}</h1>
         {filtered && !!shown.length && <button type="button" class="text" onClick={clearFilters}>Clear filters</button>}
         {phone && <button type="button" class="text" aria-expanded={tall} onClick={() => set({ tall: !tall })}>{tall ? "Show map" : "Full list"}</button>}
       </div>

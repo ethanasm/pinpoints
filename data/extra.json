@@ -1,7 +1,7 @@
 {
   "checked": "2026-12-29",
-  "note": "hotels: ones no source gives a hotel code for, found in Overture and checked by hand. They drop out by themselves when a coded record for the same brand appears within 300 metres. fixes: corrections by id, over what the source says. exclude: hotels that left the chain, and old codes of ones that changed brand.",
-  "exclude": ["marriott:chibh", "marriott:denjw", "marriott:flrwi", "marriott:milex", "marriott:mrujw", "marriott:ptyjw", "marriott:sjdhm", "marriott:vcewi"],
+  "note": "hotels: ones no source gives a hotel code for, found in Overture and checked by hand. They drop out by themselves when a coded record for the same brand appears within 300 metres. fixes: corrections by id, over what the source says. exclude: hotels that left the chain, old codes of ones that changed brand, and ones listed before they open (ihg:kulkm, Regent Kuala Lumpur, due summer 2027: take it out once it opens).",
+  "exclude": ["ihg:kulkm", "marriott:chibh", "marriott:denjw", "marriott:flrwi", "marriott:milex", "marriott:mrujw", "marriott:ptyjw", "marriott:sjdhm", "marriott:vcewi"],
   "fixes": {
     "hilton:szxadhx": {"country": "CN", "lat": 22.5235, "lon": 114.0685},
     "ihg:ckgrh": {"lat": 29.574, "lon": 106.56698, "city": "Chongqing", "country": "CN"},
@@ -14,6 +14,7 @@
     "marriott:cbgak": {"name": "University Arms Hotel, Autograph Collection"},
     "marriott:ccsjw": {"name": "JW Marriott Hotel Caracas"},
     "marriott:ckgwi": {"name": "The Westin Chongqing Liberation Square"},
+    "marriott:dalgw": {"lat": 32.92998, "lon": -96.82018},
     "marriott:faowr": {"name": "W Algarve"},
     "marriott:gydjw": {"name": "JW Marriott Absheron Baku"},
     "marriott:lgbwi": {"name": "The Westin Long Beach"},
@@ -97,7 +98,7 @@
     {"id": "the-warrior-hotel", "chain": "marriott", "brand": "Autograph Collection", "name": "The Warrior Hotel, Autograph Collection", "street": "525 6th St", "city": "Sioux City", "region": "IA", "country": "US", "lat": 42.49653, "lon": -96.4039, "web": "https://www.thewarriorhotel.com/"},
     {"id": "the-westin-chicago-northwest", "chain": "marriott", "brand": "Westin", "name": "The Westin Chicago Northwest", "street": "400 Park Blvd", "city": "Itasca", "region": "IL", "country": "US", "lat": 41.98707, "lon": -88.01942, "web": "https://westinchicagonw.com"},
     {"id": "the-westin-doha-hotel-spa", "chain": "marriott", "brand": "Westin", "name": "The Westin Doha Hotel & Spa", "street": "Salwa Road Fereej Bin Mahmoud", "city": "Doha", "region": "", "country": "QA", "lat": 25.27616, "lon": 51.51317, "web": "https://www.marriott.com/"},
-    {"id": "the-westin-galleria-dallas", "chain": "marriott", "brand": "Westin", "name": "The Westin Galleria Dallas", "street": "13340 Dallas Pkwy", "city": "Dallas", "region": "TX", "country": "US", "lat": 32.9307, "lon": -96.8214, "web": "https://www.thewestingalleriadallas.com", "approx": true},
+    {"id": "the-westin-galleria-dallas", "chain": "marriott", "brand": "Westin", "name": "The Westin Galleria Dallas", "street": "13340 Dallas Pkwy", "city": "Dallas", "region": "TX", "country": "US", "lat": 32.92998, "lon": -96.82018, "web": "https://www.thewestingalleriadallas.com"},
     {"id": "the-westin-mumbai-garden-city", "chain": "marriott", "brand": "Westin", "name": "The Westin Mumbai Garden City", "street": "International Business Park, Oberoi Garden City, Goregaon East", "city": "Mumbai", "region": "", "country": "IN", "lat": 19.1731, "lon": 72.86073, "web": "https://www.marriott.com/"},
     {"id": "the-westin-southfield-detroit", "chain": "marriott", "brand": "Westin", "name": "The Westin Southfield Detroit", "street": "1500 Town Ctr", "city": "Southfield", "region": "MI", "country": "US", "lat": 42.47611, "lon": -83.24455, "web": "https://westinsouthfielddetroit.com"},
     {"id": "tiller-house-laguna-hills", "chain": "marriott", "brand": "Tribute Portfolio", "name": "Tiller House, Laguna Hills, a Tribute Portfolio Hotel", "street": "23061 Avenida De La Carlota", "city": "Laguna Hills", "region": "CA", "country": "US", "lat": 33.62685, "lon": -117.72356, "web": "https://www.tillerhouse.com/"},

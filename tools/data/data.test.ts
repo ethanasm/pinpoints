@@ -91,3 +91,8 @@ test("every hand-checked hotel is in the build, where its list says it is", () =
     }
   }
 });
+
+test("excluded hotels stay out, even once a source gives them a position", () => {
+  const skip = new Set(read<{ exclude: string[] }>("extra.json").exclude);
+  expect(hotels.filter((h) => skip.has(h.id)).map((h) => h.id)).toEqual([]);
+});

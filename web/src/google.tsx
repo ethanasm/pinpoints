@@ -60,11 +60,15 @@ type Search = HTMLElement & { places?: { id: string }[] };
 /** Google's ids for the hotels opened on this visit. Its terms allow keeping ids. */
 const ids = new Map<string, string>();
 
-/** Looks the hotel up by name and address, close to where we have it. Google only has an element for this. */
+/**
+ * Looks the hotel up by name and address, close to where we have it. Google only has an element for
+ * this, and it doesn't search unless it has something to show, though the details replace it.
+ */
 function search(hotel: Hotel): Search {
   const [west, south, east, north] = boxAround(hotel, hotel.approx ? NEAR_IF_APPROXIMATE : NEAR);
   return make("gmp-place-search", {},
-    make("gmp-place-text-search-request", { "text-query": addressLine(hotel), "included-type": "lodging", "max-result-count": "1", "location-restriction": `${south},${west}|${north},${east}` }));
+    make("gmp-place-text-search-request", { "text-query": addressLine(hotel), "included-type": "lodging", "max-result-count": "1", "location-restriction": `${south},${west}|${north},${east}` }),
+    make("gmp-place-standard-content"));
 }
 
 /** The search result could show both too, but leaves out photos in a space as narrow as the card. */

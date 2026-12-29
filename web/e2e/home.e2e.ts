@@ -425,6 +425,8 @@ async function googleWorks(page: Page, answer: "found" | "nothing" | "limit" | "
       const how = ${JSON.stringify(answer)};
       class Part extends HTMLElement {
         connectedCallback() {
+          // Like Google's, it does nothing without both a request and something to show.
+          if (this.children.length < 2) return;
           asked.push(Object.fromEntries([...this.firstElementChild.attributes].map((a) => [a.name, a.value])));
           setTimeout(() => this.dispatchEvent(new Event(this.answer() ? "gmp-load" : "gmp-error")), 50);
         }

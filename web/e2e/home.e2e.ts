@@ -328,16 +328,70 @@ for (const [width, height] of [[320, 480], [320, 568], [360, 640], [375, 553], [
   });
 }
 
-test("a hotel opened from the list on a short phone isn't left under the credits", async ({ page }) => {
+test("credits that need a second line cover no pin either", async ({ page }) => {
   test.skip(!phone(page), "phones only");
   await mapWorks(page);
-  await page.setViewportSize({ width: 375, height: 667 });
+  // Fonts differ a little from phone to phone.
+  await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
+    const style = document.createElement("style");
+    style.textContent = ".maplibregl-ctrl-attrib { letter-spacing: 0.4px }";
+    document.head.append(style);
+  }));
+  await page.setViewportSize({ width: 375, height: 553 });
+  await page.goto("/?in=tuscany-it");
+  await expect(page.locator(".maplibregl-ctrl-attrib").getByRole("link", { name: "OpenStreetMap" })).toBeInViewport({ ratio: 1 });
+  expect((await page.locator(".maplibregl-ctrl-attrib").boundingBox())!.height).toBeGreaterThan(36);
+  expect(await underCredits(page)).toEqual([]);
+});
+
+test("the place stays whole when a phone's browser takes some of the height", async ({ page }) => {
+  test.skip(!phone(page), "phones only");
+  await mapWorks(page);
+  await page.setViewportSize({ width: 750, height: 402 });
   await page.goto("/?in=tuscany-it");
   await expect(page.locator(".maplibregl-ctrl-attrib").getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
-  await list(page).getByRole("button", { name: "La Roqqa" }).click();
-  await expect(page.locator(".pin.lit")).toHaveCount(1);
-  await expect.poll(() => page.locator(".pin.lit").evaluate((pin) => pin.getBoundingClientRect().bottom < document.querySelector(".maplibregl-ctrl-attrib")!.getBoundingClientRect().top)).toBe(true);
+  const cut = () => page.evaluate(() => {
+    const map = document.querySelector(".map")!.getBoundingClientRect();
+    return [...document.querySelectorAll(".pin .dot")].filter((dot) => dot.getBoundingClientRect().top < map.top || dot.getBoundingClientRect().bottom > map.bottom).length;
+  });
+  for (const size of [{ width: 750, height: 320 }, { width: 390, height: 664 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(cut).toBe(0);
+    await expect.poll(() => underCredits(page)).toEqual([]);
+  }
+  // Once the person has moved the map, it stays where they put it.
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  const biggest = async () => Math.max(...(await page.locator(".pin.many .dot").allTextContents()).map(Number));
+  let before = 0;
+  await expect.poll(async () => { const was = before; before = await biggest(); return was === before; }, { intervals: [500] }).toBe(true);
+  await page.setViewportSize({ width: 390, height: 640 });
+  // Showing the place again would zoom out, and join more hotels into one pin.
+  await page.waitForTimeout(400);
+  expect(await biggest()).toBe(before);
 });
+
+for (const [width, height] of [[320, 480], [375, 667], [360, 740]] as const) {
+  test(`hotels opened from the list on a ${width}x${height} phone show clear of the credits`, async ({ page }) => {
+    test.skip(!phone(page), "phones only");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mapWorks(page);
+    await page.setViewportSize({ width, height });
+    await page.goto("/?in=tuscany-it");
+    await expect(page.locator(".maplibregl-ctrl-attrib").getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
+    // The last one is among others under a numbered pin.
+    for (const id of ["hilton", "marriott", "marriott:flrwh"]) {
+      const row = page.locator(`[data-hotel^="${id}"]`).last();
+      await row.click();
+      const pin = page.locator(".pin.lit .dot");
+      await expect(pin).toHaveCount(1);
+      await expect.poll(() => pin.evaluate((dot) => {
+        const [at, map, credits] = [dot, document.querySelector(".map")!, document.querySelector(".maplibregl-ctrl-attrib")!].map((e) => e.getBoundingClientRect());
+        return [Math.max(0, map!.top - at!.top), Math.max(0, at!.bottom - credits!.top)];
+      }), { message: id }).toEqual([0, 0]);
+      await page.getByRole("button", { name: "Close" }).click();
+    }
+  });
+}
 
 test("a small phone on its side has room for the filters' names", async ({ page }) => {
   test.skip(!phone(page), "phones only");

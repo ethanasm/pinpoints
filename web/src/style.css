@@ -289,9 +289,9 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .results.tall .side { grid-column: 1 / -1; padding-right: var(--right); }
   .total { min-height: 48px; padding: 2px 4px 2px 16px; }
   /* With "Clear filters" there too, the buttons go under the count. */
-  .total:has(.text + .text) { flex-wrap: wrap; padding-top: 10px; }
-  .total:has(.text + .text) h1 { flex-basis: 100%; }
-  .total h1 + .text:not(:last-child) { margin-left: -8px; }
+  .results:not(.tall) .total:has(.text + .text) { flex-wrap: wrap; padding-top: 10px; }
+  .results:not(.tall) .total:has(.text + .text) h1 { flex-basis: 100%; }
+  .results:not(.tall) .total h1 + .text:not(:last-child) { margin-left: -8px; }
   .map .maplibregl-ctrl-bottom-right { bottom: 0; }
   .trouble { bottom: 12px; }
 }

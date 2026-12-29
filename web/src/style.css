@@ -1,0 +1,22 @@
+body {
+  margin: 0;
+  background: #fff;
+  color: #2a2b36;
+  font: 18px/1.5 system-ui, sans-serif;
+}
+
+#app {
+  max-width: 34rem;
+  padding: 3rem 1.5rem;
+}
+
+h1 {
+  margin: 0;
+  color: #0e6470;
+  font-size: 2.5rem;
+}
+
+.note {
+  color: #5a5b69;
+  font-size: 0.95rem;
+}

@@ -357,7 +357,7 @@ test("a small phone on its side has room for the filters' names", async ({ page 
 
 test("a phone on its side keeps everything clear of its camera and corners", async ({ page, browserName }) => {
   test.skip(!phone(page) || browserName !== "chromium", "only Chromium can pretend to have a camera there");
-  const [width, height, inset] = [874, 402, 62];
+  const [width, height, inset] = [874, 330, 62];
   await page.setViewportSize({ width, height });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { left: inset, right: inset, bottom: 20 } });
@@ -378,11 +378,23 @@ test("a phone on its side keeps everything clear of its camera and corners", asy
   for (const menu of ["All chains", "All brands"]) {
     await page.getByRole("button", { name: menu }).click();
     expect(await hidden("dialog")).toEqual([]);
+    // Which would bring up the keyboard, over the choices.
+    await expect(page.locator("dialog input")).not.toBeFocused();
     await page.keyboard.press("Escape");
   }
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
   await expect(page.getByRole("region", { name: "AC Hotel Firenze" })).toBeVisible();
   expect(await hidden(".card")).toEqual([]);
+  // Its pin is beside the card, clear of the zoom buttons and the camera, also when a link opens it.
+  for (const again of [false, true]) {
+    if (again) await page.reload();
+    await expect(page.locator(".pin.lit.on")).toHaveCount(1);
+    await expect.poll(() => page.evaluate((edge) => {
+      const [pin, card, zoom] = [".pin.lit .dot", ".card", ".maplibregl-ctrl-group"].map((it) => document.querySelector(it)!.getBoundingClientRect());
+      return pin!.left > card!.right && pin!.right < edge && pin!.top > zoom!.bottom;
+    }, width - inset)).toBe(true);
+    expect(await page.locator(".pin.lit").evaluate((pin) => getComputedStyle(pin, "::after").display)).toBe("none");
+  }
 });
 
 test("nothing behind a dialog has a color that Safari would leave behind the clock", async ({ page }) => {

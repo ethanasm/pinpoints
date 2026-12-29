@@ -29,7 +29,7 @@ a { color: var(--teal); }
 button, input { font: inherit; color: inherit; }
 button { padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
-h1:focus, h2:focus, input:focus { outline: none; }
+h1:focus, h2:focus, input:focus, .options:focus { outline: none; }
 input { min-width: 0; border: 0; background: transparent; }
 input::placeholder { color: var(--soft); opacity: 1; }
 [hidden] { display: none !important; }
@@ -304,4 +304,6 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .total { min-height: 48px; padding-block: 2px; }
   .results > .card { bottom: 26px; max-height: calc(100% - 92px); }
   .menu { top: 8px; max-height: calc(100dvh - 16px); }
+  /* The card beside it has the name, which would cover the zoom buttons. */
+  .pin.on.lit::after { display: none; }
 }

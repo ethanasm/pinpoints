@@ -302,6 +302,8 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
   // --- Moving ---
   /** On a wide screen the hotel's card covers the bottom left corner. */
   const card = () => (phone() ? { left: 0, bottom: 0 } : { left: 404, bottom: 330 });
+  /** How far a phone's camera or corners reach into the right of the map, where the zoom buttons keep clear of them too. */
+  const inset = () => parseFloat(getComputedStyle(container.querySelector(".maplibregl-ctrl-top-right")!).right) || 0;
   const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /**
@@ -379,11 +381,14 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
         while (zoom < 13 && !alone(zoom)) zoom = Math.floor(zoom) + 1;
       }
       const at = map.project([hotel.lon, hotel.lat]);
-      const { clientWidth: width, clientHeight: height } = container;
+      const { clientWidth, clientHeight: height } = container;
+      const width = clientWidth - inset();
       const lift = lifted() ? LIFT : 0;
       const covered = at.x < card().left && at.y > height - card().bottom;
       const outside = at.x < 50 || at.y < 60 || at.x > width - 50 || at.y > height - (phone() ? credits() + 16 : 50) - lift;
-      if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: [hotel.lon, hotel.lat], zoom, offset: [Math.min(card().left, width / 2) / 2, -lift / 2], animate: !calm(), duration: 600 }, { own: true });
+      // Halfway between the card and the edge, or as near as a narrow map allows.
+      const x = Math.min((card().left + width) / 2, width - 24);
+      if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: [hotel.lon, hotel.lat], zoom, offset: [x - clientWidth / 2, -lift / 2], animate: !calm(), duration: 600 }, { own: true });
     },
     hover,
     retry: () => void loadGround(),

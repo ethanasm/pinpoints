@@ -119,7 +119,7 @@ test("a search takes the place of what is on show, and Back returns to it", asyn
   await page.goto("/?in=tuscany-it");
   await look(page, "cabo");
   await page.getByRole("option").first().click();
-  await expect(title(page)).toHaveText(/^33 hotels /);
+  await expect(title(page)).toHaveText("33 hotels in Los Cabos");
   await expect(page.getByRole("group", { name: "Your places" })).toHaveCount(0);
   await expect(page.locator(".pin").first()).toBeInViewport();
   await page.goBack();
@@ -1045,19 +1045,20 @@ test("the search's list ends inside the window, however low the box is", async (
 
 test("hotels that don't arrive after the map is moved can be asked for again", async ({ page }) => {
   test.skip(phone(page), "one turn of the wheel there goes past what is listed");
-  await page.goto("/?in=los-cabos-mx-bcs");
+  // Mexico and the sea beside it. One step out has California too, which is another file.
+  await page.goto("/?in=@-120,17,-100,31");
+  await expect(title(page)).toHaveText("33 hotels in view");
   await expect(page.locator(".pin").first()).toBeInViewport();
   let down = true;
   await page.route("**/data/**", (route) => (down ? route.abort() : route.continue()));
   const say = page.getByRole("status").filter({ hasText: "We couldn't load the hotels here." });
-  // Until the United States are on the map too, which is another file.
-  for (let i = 0; i < 9 && !(await say.isVisible()); i++) await zoomOut(page);
+  await zoomOut(page);
   await expect(say).toBeVisible();
   await expect(title(page)).toHaveText(/^33 hotels /);
   down = false;
   await say.getByRole("button", { name: "Try again" }).click();
   await expect(say).toHaveCount(0);
-  await expect(title(page)).toHaveText(/^\d+ hotels in view$/);
+  await expect(title(page)).toHaveText(/^(?!33 )\d+ hotels in view$/);
 });
 
 test("trouble with the pins stays on the Hotels side", async ({ page }) => {

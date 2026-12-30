@@ -188,7 +188,7 @@ export function Results() {
         action={filtered && shown.length ? <button type="button" class="text" onClick={clearFilters}>Show all</button> : loaded && !moved ? <button type="button" class="round" aria-label="Add another place" onClick={() => openSearch(true)}><PlusIcon /></button> : undefined}
         above={<Places />} chips={loaded && !!list.length && <Programs all={list} />} about={`${followed ? "moved" : active} ${[...filters.chains, ...filters.brands].join()}`}
         card={hotel ? <HotelCard key="hotel" hotel={hotel} /> : group ? <GroupCard key="group" group={group} /> : undefined}
-        over={stuck ? <p class="pill" role="status">We couldn't load the hotels here. <button type="button" onClick={() => followMap(stuck)}>Try again</button></p> : far ? <p class="pill" role="status">Zoom in to list hotels</p> : was ? <button type="button" class="pill" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button> : undefined}>
+        over={stuck ? <p class="pill" role="status">We couldn't load the hotels here. <button type="button" onClick={() => followMap(stuck)}>Try again</button>{was && <button type="button" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button>}</p> : far ? <p class="pill" role="status">Zoom in to list hotels</p> : was ? <button type="button" class="pill" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button> : undefined}>
         <div ref={box}>
           {lost && <p class="say" role="status">One of the places in this link isn't on the map any more.</p>}
           {failed && (

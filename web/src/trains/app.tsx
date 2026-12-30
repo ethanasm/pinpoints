@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { CHAINS, chainColor, type ChainId } from "../../../shared/chains.ts";
 import { pixelOn, STILL, TRAIN_STILLS } from "../../../shared/featured.ts";
 import { areaId, boxAround } from "../../../shared/geo.ts";
+import { BRITISH_WHOLE } from "../../../shared/trains.ts";
 import { chainName } from "../filter.ts";
 import { DownIcon, PlaneIcon, SearchIcon, TrainIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
@@ -195,7 +196,7 @@ function placePage(net: Net, from: Spot): Page {
             <Row key={d.town.id} id={d.town.id} name={d.town.name} sub={names(d.companies)} right={chain ? `${nearTown(d, chain)} ${word}` : long(d.best)} under={chain ? long(d.best) : counted && net.covered.has(d.town.cc) && !net.near(from, net.spot(d.town.id)!) ? often(d.n) : ""} strong onClick={() => toPlace(d.town.id)} />
           ))}</section>
         ))}
-        {by === "company" && firms.map((f) => <Row key={f.company.id} name={f.company.name} sub={f.kinds.slice(0, 3).filter((k) => k !== f.company.name).join(", ")} right={counted ? often(f.n) : ""} under={count(f.places, "place")} onClick={() => go({ company: f.company.id, by: "place" })} />)}
+        {by === "company" && firms.map((f) => <Row key={f.company.id} name={f.company.name} sub={f.kinds.slice(0, 3).filter((k) => k !== f.company.name).join(", ")} right={counted && (from.town.cc !== "GB" || BRITISH_WHOLE.has(f.company.name)) ? often(f.n) : ""} under={count(f.places, "place")} onClick={() => go({ company: f.company.id, by: "place" })} />)}
         {by === "station" && own.sort((x, y) => y.to.length - x.to.length).map(({ s, to }) => (
           <Row key={s.id} name={s.name} sub={`To ${[...to].sort((x, y) => worth(y) - worth(x)).slice(0, 3).map((d) => d.town.name).join(", ")}`} right={count(to.length, "place")} onClick={() => go({ from: s.id, by: "place" })} />
         ))}

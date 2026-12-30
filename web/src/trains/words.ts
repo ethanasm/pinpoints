@@ -60,7 +60,7 @@ export function remarks(net: Net, spots: Spot[], feeds: Feed[]): Remark[] {
     if (more.length && net.covered.has(cc)) out.push({ title: `Some trains in ${the(country)} are missing.`, text: more.join(" ") });
   }
   const [from, to] = spots;
-  if (from && (to ? net.slower(from, to) : from.town.cc === "GB")) out.push({ title: "Slower local trains aren't included.", text: to ? "There may be more direct trains between these two than the ones here." : "Only Britain's long-distance trains are here." });
+  if (from && (to ? net.slower(from, to) : from.town.cc === "GB")) out.push({ title: "Slower local trains aren't included.", text: to ? "There may be more direct trains between these two than the ones here." : "Only long-distance trains are here." });
   // On every page about that country, even one with no train to show.
   for (const f of net.feeds) if (f.asOf && (feeds.includes(f) || open.some(([cc]) => cc === f.country))) out.push({ title: `Timetable from ${fullDay(f.asOf)}.`, text: "Nobody has published a newer one, so check with the railway." });
   const old = late(net, feeds);

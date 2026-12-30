@@ -182,7 +182,8 @@ export class Net {
   readonly slower = (from: Spot, to: Spot): boolean => {
     if (from.town.cc !== "GB" || to.town.cc !== "GB") return false;
     const rides = this.rides(from, to);
-    return !rides.length || this.near(from, to) || rides.some((r) => !BRITISH_WHOLE.has(r.line.company.name));
+    // Both ways, since a company whose slow trains are missing one way has them the other way too.
+    return !rides.length || this.near(from, to) || [...rides, ...this.rides(to, from)].some((r) => !BRITISH_WHOLE.has(r.line.company.name));
   };
   /** Whether the direct trains here between two places are all there are. */
   readonly allDirect = (from: Spot, to: Spot) => this.complete(from.town.cc) && this.complete(to.town.cc) && !this.slower(from, to);

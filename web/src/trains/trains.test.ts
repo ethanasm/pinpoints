@@ -199,7 +199,7 @@ test("the committed data makes a network with every country in it", () => {
       expect([d.n, rides.length], `${from.id} ${d.town.id}`).toEqual([[0, 1, 2, 3, 4, 5, 6].reduce((n, day) => n + real.tripsOn(rides, day).length, 0), d.rides.length]);
     }
   }
-  expect([["london-gb", "edinburgh-gb"], ["london-gb", "manchester-gb"], ["leeds-gb", "carlisle-gb"], ["london-gb", "peterborough-gb"]].map(([x, y]) => real.allDirect(real.spot(x!)!, real.spot(y!)!))).toEqual([true, true, false, false]);
+  expect([["london-gb", "edinburgh-gb"], ["london-gb", "manchester-gb"], ["leeds-gb", "carlisle-gb"], ["london-gb", "peterborough-gb"], ["gloucester-gb", "plymouth-gb"]].map(([x, y]) => real.allDirect(real.spot(x!)!, real.spot(y!)!))).toEqual([true, true, false, false, false]);
   expect(real.rides(real.spot("los-angeles-us")!, real.spot("burbank-us")!).length).toBeGreaterThan(0);
   // Both ends of the scale: next door, and three nights.
   expect(Math.max(...real.lines.map((l) => l.arrives.at(-1)!))).toBeLessThan(6 * 1440);

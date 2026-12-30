@@ -97,9 +97,9 @@ export class BillingStore {
   /**
    * Saves what the stores said when asked at `readAt`, and notes any trial. `missing` are stored rows
    * it left out, which stay as they are and are only marked as checked, and `moved` are ones that now belong to another account. A
-   * row saved from a later answer is left alone, which is why a moved one is ended and not deleted.
+   * `refunds` are website subscriptions whose payment was given back. A row saved from a later answer is left alone, which is why a moved one is ended and not deleted.
    */
-  async save(userId: string, o: { found: Subscription[]; missing: Subscription[]; moved: Subscription[]; notices: Notice[] }, now: number, readAt: number, checkedAt = now): Promise<void> {
+  async save(userId: string, o: { found: Subscription[]; missing: Subscription[]; moved: Subscription[]; notices: Notice[]; refunds?: string[] }, now: number, readAt: number, checkedAt = now): Promise<void> {
     const trials = o.found.some((s) => s.isTrial) ? await this.identityHashes(userId) : [];
     const change = (set: string, s: Subscription, ...values: number[]) =>
       this.db.prepare(`UPDATE subscriptions SET ${set} WHERE user_id = ? AND store = ? AND sandbox = ? AND product_id = ? AND read_at <= ?`)
@@ -116,6 +116,9 @@ export class BillingStore {
          problem_since = excluded.problem_since, will_renew = excluded.will_renew, checked_at = excluded.checked_at, read_at = excluded.read_at
          WHERE read_at <= excluded.read_at`,
       ).bind(userId, s.store, Number(s.sandbox), s.productId, Number(s.isTrial), s.periodStartedAt, s.expiresAt, s.problemSince, Number(s.willRenew), checkedAt, readAt)),
+      ...(o.refunds ?? []).map((id) => this.db.prepare(
+        `INSERT INTO web_subscriptions (subscription, user_id, refunded_at, untold_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (subscription) DO UPDATE SET refunded_at = COALESCE(refunded_at, excluded.refunded_at), untold_at = excluded.untold_at`).bind(id, userId, now, readAt)),
       ...trials.map((hash) => this.noteTrial(hash, now)),
       ...o.notices.map((n) => this.db.prepare("INSERT OR IGNORE INTO notices (key, user_id, kind, about_at, ends_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
         .bind(n.key, userId, n.kind, n.aboutAt, n.endsAt, now)),
@@ -152,6 +155,42 @@ export class BillingStore {
 
   async holderOf(customer: string): Promise<string | null> {
     return this.db.prepare("SELECT id FROM users WHERE stripe_customer = ?").bind(customer).first<string>("id");
+  }
+
+  /** Which website subscriptions of an account had their payment given back, and when. */
+  async refunds(userId: string): Promise<Map<string, number>> {
+    const { results } = await this.db.prepare("SELECT subscription, refunded_at AS at FROM web_subscriptions WHERE user_id = ? AND refunded_at IS NOT NULL").bind(userId).all<{ subscription: string; at: number }>();
+    return new Map(results.map((r) => [r.subscription, r.at]));
+  }
+
+  /** Takes the turn at telling RevenueCat about a subscription, until `until`. False means that someone else is at it. In milliseconds. */
+  async takePost(userId: string, subscription: string, until: number, at: number): Promise<boolean> {
+    return (await this.db.prepare(
+      `INSERT INTO web_subscriptions (subscription, user_id, posting_until) VALUES (?, ?, ?)
+       ON CONFLICT (subscription) DO UPDATE SET posting_until = excluded.posting_until WHERE posting_until IS NULL OR posting_until <= ? RETURNING subscription`,
+    ).bind(subscription, userId, until, at).first()) !== null;
+  }
+
+  async endPost(subscription: string, until: number): Promise<void> {
+    await this.db.prepare("UPDATE web_subscriptions SET posting_until = NULL WHERE subscription = ? AND posting_until = ?").bind(subscription, until).run();
+  }
+
+  /** RevenueCat still has to be told. Nothing to note once the account is gone. */
+  async markUntold(userId: string, subscription: string, at: number): Promise<void> {
+    await this.db.prepare(
+      `INSERT INTO web_subscriptions (subscription, user_id, untold_at) SELECT ?1, id, ?2 FROM users WHERE id = ?3
+       ON CONFLICT (subscription) DO UPDATE SET untold_at = excluded.untold_at`).bind(subscription, at, userId).run();
+  }
+
+  /** RevenueCat was told at `at`, which covers whatever happened before that. */
+  async clearUntold(subscription: string, at: number): Promise<void> {
+    await this.db.prepare("UPDATE web_subscriptions SET untold_at = NULL WHERE subscription = ? AND untold_at <= ?").bind(subscription, at).run();
+  }
+
+  /** What RevenueCat still has to be told, of one account or of everybody, the longest waiting first. */
+  async untold(limit: number, userId: string | null = null): Promise<{ userId: string; subscription: string }[]> {
+    return (await this.db.prepare("SELECT user_id AS userId, subscription FROM web_subscriptions WHERE untold_at IS NOT NULL AND (?1 IS NULL OR user_id = ?1) ORDER BY untold_at LIMIT ?2")
+      .bind(userId, limit).all<{ userId: string; subscription: string }>()).results;
   }
 
   async keepStripeCustomer(userId: string, customer: string): Promise<void> {

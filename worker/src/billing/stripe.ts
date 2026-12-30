@@ -31,6 +31,8 @@ export interface StripeSubscription {
   /** Stripe gave up on a payment. */
   unpaid: boolean;
   trialEndsAt: number | null;
+  /** When the current period's payment was given back. We write this down ourselves, so Stripe's answer never has it. */
+  refundedAt: number | null;
 }
 
 export interface CheckoutSession {
@@ -78,7 +80,7 @@ const toSubscription = (s: RawSubscription): StripeSubscription => {
     id: s.id, status: s.status, created: s.created, product: item?.price?.lookup_key ?? null,
     startedAt: item?.current_period_start ?? 0, endsAt: item?.current_period_end ?? 0,
     ends: s.cancel_at_period_end === true || !!s.cancel_at, cancelledAt: s.canceled_at ?? null, endedAt: s.ended_at ?? null,
-    unpaid: s.cancellation_details?.reason === "payment_failed", trialEndsAt: s.trial_end ?? null,
+    unpaid: s.cancellation_details?.reason === "payment_failed", trialEndsAt: s.trial_end ?? null, refundedAt: null,
   };
 };
 /** What a plan costs, as Stripe has it, in the smallest unit of its currency. */
@@ -126,6 +128,7 @@ interface RawInvoice {
   currency: string;
   created: number;
   status_transitions?: { paid_at?: number | null };
+  lines?: { data?: { amount: number; period: { start: number } }[] };
 }
 
 /** A subscription, an invoice or a charge, as a webhook has it. */
@@ -368,6 +371,14 @@ export class Stripe {
     return data.filter((i) => i.amount_paid > 0)
       .map((i) => ({ invoice: i.id, amount: i.amount_paid, currency: i.currency, paidAt: i.status_transitions?.paid_at ?? i.created }))
       .sort((a, b) => b.paidAt - a.paidAt);
+  }
+
+  /** Whether all that was paid for the current period has been given back. Part of it, or an earlier period's, doesn't count. */
+  async givenBack(s: StripeSubscription): Promise<boolean> {
+    const { data } = await this.call<{ data: RawInvoice[] }>("GET", "/invoices", { subscription: s.id, status: "paid", limit: "100" });
+    const current = data.filter((i) => i.amount_paid > 0 && i.lines?.data?.some((l) => l.amount > 0 && l.period.start >= s.startedAt));
+    for (const i of current) if ((await this.payments(i.id)).some((p) => p.left > 0)) return false;
+    return current.length > 0;
   }
 
   /** The currency of the newest running subscription if it is set to end, or else null. */

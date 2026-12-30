@@ -80,6 +80,20 @@ export async function purchasesOf(rc: RevenueCatConfig, userId: string, fetchImp
   return body.subscriber.subscriptions ?? {};
 }
 
+export class RevenueCatError extends Error {
+  constructor(readonly status: number, code: string, readonly retryAfter: number) {
+    super(`RevenueCat refused a Stripe purchase: ${status} ${code}`);
+  }
+  /** It is working on another request about the same purchase. */
+  get busy() {
+    return this.status === 429;
+  }
+  /** Asking again won't help: it doesn't take one whose payment failed, for example. */
+  get final() {
+    return [400, 404, 422].includes(this.status);
+  }
+}
+
 /** Tells RevenueCat about a Stripe subscription. It ignores the ones nobody posts, which keeps the four apps apart. */
 export async function postStripePurchase(stripe: StripeConfig, userId: string, subscriptionId: string, fetchImpl: typeof fetch): Promise<void> {
   const res = await call("/receipts", stripe.revenueCatKey, {
@@ -87,7 +101,9 @@ export async function postStripePurchase(stripe: StripeConfig, userId: string, s
     headers: { "content-type": "application/json", "x-platform": "stripe" },
     body: JSON.stringify({ app_user_id: userId, fetch_token: subscriptionId }),
   }, fetchImpl);
-  if (!res.ok) throw new Error(`RevenueCat refused a Stripe purchase: ${res.status}`);
+  if (res.ok) return;
+  const answer = (await res.json().catch(() => null)) as { code?: number | string } | null;
+  throw new RevenueCatError(res.status, String(answer?.code ?? "unknown"), Number(res.headers.get("retry-after")) || 0);
 }
 
 export async function deleteCustomer(rc: RevenueCatConfig, userId: string, fetchImpl: typeof fetch): Promise<void> {

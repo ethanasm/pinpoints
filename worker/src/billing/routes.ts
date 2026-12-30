@@ -23,6 +23,7 @@ export interface BillingDeps {
   now: () => number;
   /** Milliseconds, to tell which of two answers is newer. */
   clock: () => number;
+  wait?: (ms: number) => Promise<void>;
   /** Takes no email, name or customer id, or anything else about a person, but the account id of a sale that somebody has to look at. */
   log: Log;
   /** What Stripe last said its prices are. */

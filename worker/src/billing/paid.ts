@@ -10,8 +10,9 @@ function choose(product: string, subs: StripeSubscription[]): StripeSubscription
   // One whose first payment never came through was never anything.
   const ours = subs.filter((s) => s.product !== null && isOurProduct(s.product) && !s.status.startsWith("incomplete"));
   const same = ours.filter((s) => s.product === product);
+  const paid = (s: StripeSubscription) => isOpen(s) && s.refundedAt === null;
   // Paid for on the other plan, when the news of a switch is late.
-  return newest(same.filter(isOpen)) ?? newest(ours.filter(isOpen)) ?? newest(same.filter((s) => !isOver(s))) ?? newest(same);
+  return newest(same.filter(paid)) ?? newest(ours.filter(paid)) ?? newest(same.filter((s) => !isOver(s))) ?? newest(same);
 }
 
 /**
@@ -22,7 +23,8 @@ function choose(product: string, subs: StripeSubscription[]): StripeSubscription
 export function asStripeSays(s: Subscription, was: Subscription | undefined, subs: StripeSubscription[], now: number): Subscription | null {
   const sub = choose(s.productId, subs);
   if (!sub) return null;
-  const refundedAt = s.refundedAt && sub.created <= s.refundedAt ? s.refundedAt : null;
+  // Not RevenueCat's word: it can be late, and it doesn't say how much was given back.
+  const { refundedAt } = sub;
   const until = (at: number) => Math.min(at, refundedAt ?? at);
   const about = { ...s, productId: sub.product!, startedAt: sub.created, refundedAt };
   if (isOpen(sub)) {

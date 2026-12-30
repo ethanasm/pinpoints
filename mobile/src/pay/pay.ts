@@ -38,8 +38,8 @@ export interface PayState {
   status: "starting" | "open" | "shut";
   memory: Memory;
   offers: Offer[] | "loading" | "failed";
-  /** Just paid without an account: the moment to offer one. */
-  welcome: boolean;
+  /** Just subscribed on this phone. Someone without an account is offered one too. Never after a payment that was fixed, or a purchase made elsewhere. */
+  thanks: "offer" | "done" | null;
   doing: Doing | null;
   /** What happened, for the person. Empty when there is nothing to say. */
   said: string;
@@ -71,10 +71,12 @@ const AGAIN = 10 * 60;
 const SIGNED_OUT = "You've been signed out. Sign in again to use your account.";
 
 export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; server: Server; login: Login; keep: Keep; now: () => number; wait: (ms: number) => Promise<void> }): Pay {
-  let state: PayState = { status: "starting", memory: NOTHING, offers: "loading", welcome: false, doing: null, said: "" };
+  let state: PayState = { status: "starting", memory: NOTHING, offers: "loading", thanks: null, doing: null, said: "" };
   let started: Promise<void> | undefined;
   let refreshing: Promise<void> | undefined;
   let lastTry = -Infinity;
+  /** Bought here, but Apple hadn't let it through yet. */
+  let ordered = false;
   const listeners = new Set<() => void>();
 
   const set = (change: Partial<PayState>) => {
@@ -90,6 +92,11 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
   const decide = () => {
     const status = isOpen(state.memory, now()) ? "open" : "shut";
     set({ status, ...(status === "open" && state.status === "shut" && { said: "" }) });
+  };
+
+  const thank = () => {
+    ordered = false;
+    set({ thanks: state.memory.account ? "done" : "offer" });
   };
 
   /**
@@ -203,6 +210,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
         shop.start(state.memory.customer ?? null, (apple) => {
           if (state.doing || refreshing) return;
           remember({ apple });
+          if (ordered && appleOpen(state.memory, now())) thank();
           decide();
         });
         await Promise.race([refresh(), wait(PATIENCE)]);
@@ -244,11 +252,13 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       }
       const answer = await shop.buy(plan);
       if (answer === "cancelled") return "You haven't been charged.";
+      ordered = answer === "pending";
       if (answer === "pending") return "Your purchase is waiting for approval. Pinpoints opens once it's approved.";
       remember({ apple: answer });
-      if (!appleOpen(state.memory, now())) return "Apple took your order, but it hasn't come through yet. Don't buy again. Press “Restore purchases” in a few minutes.";
+      ordered = !appleOpen(state.memory, now());
+      if (ordered) return "Apple took your order, but it hasn't come through yet. Don't buy again. Press “Restore purchases” in a few minutes.";
       if (token) await tell(token);
-      else set({ welcome: true });
+      thank();
       return "";
     }),
     restore: () => act("restoring", "We couldn't reach the App Store. Check your connection and try again.", async () => {
@@ -282,7 +292,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
         console.warn(error);
         lastTry = -Infinity;
       }
-      set({ welcome: false });
+      set({ thanks: null });
       if (isOpen(state.memory, now())) return "You're signed in. Your subscription works here and on the website.";
       if (retrying(state.memory, now()).length) return "You're signed in, but the last payment for your subscription didn't go through.";
       return had ? "You're signed in, but the subscription on this iPhone belongs to the other account you used here. Sign out and use that one, or press “Restore purchases” to move it to this account." : "You're signed in, but this account has no subscription. If you used your other sign-in before, sign out and try that one.";
@@ -300,7 +310,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       await leave();
       return "Your account is deleted. If you subscribed with Apple, that goes on until you cancel it with Apple. “Restore purchases” opens Pinpoints with it again.";
     }),
-    later: () => set({ welcome: false }),
+    later: () => set({ thanks: null }),
     hush: () => { if (state.said) set({ said: "" }); },
   };
 }

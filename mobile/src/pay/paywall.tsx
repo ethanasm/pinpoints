@@ -1,6 +1,6 @@
 // What someone without a subscription sees, and what they see right after getting one.
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Plan } from "../../../web/src/account/words.ts";
 import { standing } from "../../../web/src/account/words.ts";
 import { Icon } from "../icons.tsx";
@@ -11,7 +11,7 @@ import { Head, Legal, Page, Title } from "./parts.tsx";
 import { retrying, subscriptionsOf } from "./pass.ts";
 import { usePay } from "./store.ts";
 import { Ways } from "./ways.tsx";
-import { buttonText, NAMES, type Offer, priceOf, terms } from "./words.ts";
+import { buttonText, NAMES, type Offer, priceOf, started, terms, THANKS } from "./words.ts";
 
 const GETS = [
   ["bed.double", "Hotels from Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood, in any place you search"],
@@ -76,12 +76,37 @@ export function Paywall() {
 }
 
 /** Paid, with no account: Apple doesn't let an app insist on one, so it is offered. */
+/** What was just bought, in a line. */
+const Started = () => {
+  const [one] = usePay().memory.apple?.subscriptions ?? [];
+  return one ? <Text style={T.text}>{started(one)}</Text> : null;
+};
+
+/** For someone who subscribed while signed in. */
+export function Thanks() {
+  const { pay } = usePay();
+  return (
+    <Modal transparent animationType="fade" onRequestClose={pay.later}>
+      <View style={s.shade}>
+        <View style={[s.dialog, T.shadow]} accessibilityViewIsModal>
+          <Text accessibilityRole="header" style={[T.head, s.thanks]}>{THANKS}</Text>
+          <Started />
+          <Text style={T.text}>One subscription covers the website and the iPhone app. You can see or cancel it any time under About, Subscription and account.</Text>
+          <Button onPress={pay.later}>Done</Button>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** The same thanks for someone without an account, with the offer of one. */
 export function Welcome() {
   const { pay } = usePay();
   return (
     <Page>
-      <Title>You're subscribed. Thank you!</Title>
-      <Text style={T.text}>Sign in to use Pinpoints on the website and on your other devices too, with this same subscription. You can also do it later, under About.</Text>
+      <Title>{THANKS}</Title>
+      <Started />
+      <Text style={T.text}>Sign in to use Pinpoints on the website and on your other devices too, with this same subscription. You can also do it later under About, Subscription and account, where you can see or cancel the subscription too.</Text>
       <Ways />
       <Button quiet onPress={pay.later}>Not now</Button>
       <Legal />
@@ -90,6 +115,9 @@ export function Welcome() {
 }
 
 const s = StyleSheet.create({
+  shade: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: "rgba(42,43,54,0.45)" },
+  dialog: { gap: 14, padding: 24, borderRadius: 24, backgroundColor: C.white },
+  thanks: { fontSize: 25, lineHeight: 30 },
   gets: { gap: 10 },
   get: { flexDirection: "row", gap: 12 },
   plans: { gap: 10 },

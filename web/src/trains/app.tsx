@@ -26,8 +26,8 @@ import { count, often, WEEKDAYS, type Remark } from "./words.ts";
 import "./trains.css";
 
 /** A small map has no room for it, nor a small start screen for the list of countries. Both are under About and credits, and the list says whose times it has. */
-const small = () => getState().phone || window.innerWidth < 1100;
-const credit = () => (small() ? "" : "Timetables: the railways, under About and credits");
+const small = (card = false) => getState().phone || window.innerWidth < (card ? 1400 : 1100);
+const credit = (card = false) => (small(card) ? "" : "Timetables: the railways, under About and credits");
 
 // --- The start screen ---
 
@@ -381,10 +381,18 @@ function Results({ net, asked }: { net: Net; asked: Asked }) {
     : company ? { title: company.company.name, sub: company.brief }
       : service ? { title: service.service.name, sub: <>{[service.service.company.name, service.service.named ? service.service.endNames.join(" to ") : service.service.kind].filter(Boolean).join(", ")}<br />{service.facts.slice(1).map(([what, value]) => `${value} ${what.toLowerCase()}`).join(", ").replace(/^a/, "A")}</> }
         : { title: phone ? page.brief : page.title, sub: "" };
+  const ways = service && (
+    <>
+      {service.both && <div class="pick" role="group" aria-label="Direction">{[false, true].map((way) => <button type="button" key={String(way)} aria-pressed={service.back === way} onClick={() => tweak({ back: way })}>To {service.service.ends[way ? 0 : 1].name}</button>)}</div>}
+      <DayPicker now={service.day} runs={service.runs} />
+    </>
+  );
+  // Where there is little height, they would leave none for the stops.
+  const low = window.innerHeight < 700;
   const said = all.lost?.name ?? (route ? `${all.from!.label} to ${all.to!.label}` : all.from?.label ?? service?.service.name ?? company!.company.name);
   return (
     <>
-      <Screen look={{ ground: theme, credit: credit(), label: page.tab }} said={said} {...head} about={`${from} ${firm} ${line} ${back} ${chain} ${by} ${key}`} onHome={goStart}
+      <Screen look={{ ground: theme, credit: credit(!!route), label: page.tab }} said={said} {...head} about={`${from} ${firm} ${line} ${back} ${chain} ${by} ${key}`} onHome={goStart}
         action={!route && page.clear ? <button type="button" class="text" onClick={() => tweak({ chain: "" })}>Clear</button> : undefined}
         chips={place ? (
           <>
@@ -396,15 +404,11 @@ function Results({ net, asked }: { net: Net; asked: Asked }) {
             {!chain && <Lists now={company.listed} all={[["route", "Routes"], ["place", "Places"]]} pick={(by) => tweak({ by: by === "route" ? "" : "place" })} />}
             <Filters hotels />
           </>
-        ) : service && (
-          <>
-            {service.both && <div class="pick" role="group" aria-label="Direction">{[false, true].map((way) => <button type="button" key={String(way)} aria-pressed={service.back === way} onClick={() => tweak({ back: way })}>To {service.service.ends[way ? 0 : 1].name}</button>)}</div>}
-            <DayPicker now={service.day} runs={service.runs} />
-          </>
-        )}
+        ) : !low && ways}
         foot={<FootNote />}
         card={route && <RouteCard from={all.from!} to={all.to!} page={route} firms={all.runs!} />}
         over={riding ? <RideBar riding={riding} /> : page.legend && !route ? <Legend /> : undefined} {...(riding && { clear: phone ? BAR.phone : BAR.wide })}>
+        {low && ways}
         {place ? <PlaceList net={net} from={all.from!} page={place} named={all.named!} tracks={known} /> : company ? <CompanyList page={company} lost={all.gone!} /> : service ? <ServiceList page={service} riding={riding} /> : <LostList lost={all.lost!} page={all.page!} />}
       </Screen>
       {menu && <Menu key={menu} net={net} firms={all.runs ?? all.firms ?? []} />}

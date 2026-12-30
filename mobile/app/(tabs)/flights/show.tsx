@@ -124,7 +124,7 @@ function menuFor(kind: "airline" | "from" | "chain", net: Net, view: Shown, { tw
     return {
       title: "Hotels near the airport", any: "Any hotel program", now: view.chain, onPick: (key) => tweak({ chain: key as ChainId | "" }),
       unit: to ? `Hotels within ${HOTEL} miles of ${to.label}` : `Places with that program within ${HOTEL} miles of the airport`,
-      choices: CHAINS.map((c) => ({ key: c.id, name: c.name, chain: c.id, count: to ? Math.max(...places.map((a) => nearOf(a, c.id))) : places.filter((a) => nearOf(a, c.id)).length })),
+      choices: CHAINS.map((c) => { const count = to ? Math.max(...places.map((a) => nearOf(a, c.id))) : places.filter((a) => nearOf(a, c.id)).length; return { key: c.id, name: c.name, chain: c.id, count, off: !count }; }),
     };
   }
   if (kind === "from") {
@@ -136,7 +136,7 @@ function menuFor(kind: "airline" | "from" | "chain", net: Net, view: Shown, { tw
   return {
     title: "Airlines", any: "All airlines", now: view.airline, onPick: (key) => tweak({ airline: key, by: "place" }), unit: to ? "Flights a week" : `Destinations from ${from!.label}`,
     choices: to
-      ? [...new Set(net.between(from!, to).flatMap((p) => p.legs.map((l) => l.airline)))].map((a) => ({ key: a.code, name: a.name, count: net.between(from!, to, a.code).reduce((n, p) => n + p.n, 0) }))
+      ? [...new Set(net.between(from!, to).flatMap((p) => p.legs.map((l) => l.airline)))].map((a) => { const count = net.between(from!, to, a.code).reduce((n, p) => n + p.n, 0); return { key: a.code, name: a.name, ...(count && { count }) }; })
       : net.airlinesFrom(from!).map(({ airline, places }) => ({ key: airline.code, name: airline.name, count: places })),
   };
 }

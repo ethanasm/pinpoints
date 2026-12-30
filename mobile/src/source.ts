@@ -37,7 +37,8 @@ export async function refresh(): Promise<void> {
   next = Date.now() + (failed ? 10 : 360) * MINUTE;
 }
 
-export function source<T>(kind: Kind, read: (pack: Pack) => Promise<T>): Source<T> {
+/** `gone` says when what is open is too old to show, so that a newer copy needn't wait. */
+export function source<T>(kind: Kind, read: (pack: Pack) => Promise<T>, gone: (value: T) => boolean = () => false): Source<T> {
   let value: Ready<T> = "loading";
   let pack: Pack | undefined;
   let loading: Promise<void> | undefined;
@@ -80,16 +81,19 @@ export function source<T>(kind: Kind, read: (pack: Pack) => Promise<T>): Source<
     const newer = await fetchNewer(kind, index, pack ?? (await newest(kind)));
     // When it isn't in use yet, reading it later finds the new one by itself.
     if (newer && pack) waiting = newer;
+    if (typeof value !== "string" && gone(value as T)) takeNewer();
   });
+
+  function takeNewer(): void {
+    if (!waiting) return;
+    const newer = waiting;
+    waiting = null;
+    open(newer).catch(console.warn);
+  }
 
   return {
     use: () => useSyncExternalStore(subscribe, () => value),
     load: () => (loading ??= start()),
-    takeNewer() {
-      if (!waiting) return;
-      const newer = waiting;
-      waiting = null;
-      open(newer).catch(console.warn);
-    },
+    takeNewer,
   };
 }

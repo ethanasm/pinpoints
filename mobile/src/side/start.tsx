@@ -19,11 +19,13 @@ interface Props {
   /** Said in place of everything under the field. */
   say?: ReactNode;
   examples: { icon: SFSymbol; kind: string; title: string; onPress: () => void }[];
+  /** Whether the data is still being read, so there is nothing to show yet. */
+  loading: boolean;
   tiles: ReactNode;
   foot: string;
 }
 
-export function SideStart({ title, text, hint, onFind, onAbout, say, examples, tiles, foot }: Props) {
+export function SideStart({ title, text, hint, onFind, onAbout, say, examples, loading, tiles, foot }: Props) {
   const { top, bottom } = useSafeAreaInsets();
   return (
     <ScrollView style={s.page} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + TABS + 16, paddingHorizontal: 20, gap: 14 }}>
@@ -44,6 +46,7 @@ export function SideStart({ title, text, hint, onFind, onAbout, say, examples, t
             </View>
           )}
           <Text accessibilityRole="header" style={[T.head, s.section]}>A few to start with</Text>
+          {loading && <Text style={T.sub} accessibilityLiveRegion="polite">Loading…</Text>}
           <View style={s.grid}>{tiles}</View>
           <Text style={[T.sub, s.foot]}>{foot}</Text>
         </>

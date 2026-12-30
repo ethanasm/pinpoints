@@ -1,7 +1,7 @@
 // The start screen of the Flights tab.
 import { useFocusEffect, useRouter } from "expo-router";
 import type { SFSymbol } from "expo-symbols";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FLIGHT_STILLS } from "../../../../shared/featured.ts";
 import type { Net } from "../../../../web/src/flights/net.ts";
 import { stillOf } from "../../../../web/src/flights/page.ts";
@@ -11,6 +11,7 @@ import { age, count, span } from "../../../../web/src/flights/words.ts";
 import { flightSource, showing } from "../../../src/flights/store.ts";
 import { KIND_ICON, HINT } from "../../../src/flights/words.ts";
 import { SideStart, Tile, type Drawing } from "../../../src/side/start.tsx";
+import { MAP_CREDIT } from "../../../src/stage.tsx";
 import { Button, Say } from "../../../src/ui.tsx";
 
 // Metro needs each one spelled out.
@@ -44,20 +45,22 @@ export default function Start() {
   const net = typeof now === "string" ? undefined : now.net;
   const drawings = useDrawings(net);
   const gone = !!net && age(net.to) === "gone";
+  const [tries, tiles] = useMemo(() => [net ? examples(net) : [], FLIGHT_STILLS.flatMap((view) => {
+    const [spot, airline] = [net?.spot(view.from), net?.airlines.get(view.airline)];
+    // One that has stopped flying since the picture was drawn.
+    if (!net || (!spot && !airline)) return [];
+    const right = spot ? count(new Set(net.legs(spot).map((leg) => leg.to)).size, "destination") : count(net.whole(view.airline).routes.length, "route");
+    return [{ view, name: spot?.label ?? airline!.name, right }];
+  })], [net]);
   const open = (hit: Hit) => router.push(showing(hit.go));
   return (
     <SideStart title="Where can you fly nonstop?" text="Search an airline for its route map, an airport for everywhere it goes, or a route for who flies it." hint={HINT}
       onFind={() => router.push("/flights/find")} onAbout={() => router.push("/flights/about")}
       say={now === "failed" ? <Say title="We couldn't read the flights."><Button quiet onPress={() => void flightSource.load()}>Try again</Button></Say>
         : gone ? <Say title={`Flights are out of date. The last ones on this phone are from ${span(net.from, net.to)}, too long ago to go by. Newer ones download by themselves when you're online.`} /> : undefined}
-      examples={net ? examples(net).map((hit) => ({ icon: KIND_ICON[hit.kind] satisfies SFSymbol, kind: hit.kind[0]!.toUpperCase() + hit.kind.slice(1), title: hit.title, onPress: () => open(hit) })) : []}
-      tiles={FLIGHT_STILLS.map((view) => {
-        const [spot, airline] = [net?.spot(view.from), net?.airlines.get(view.airline)];
-        // One that has stopped flying since the picture was drawn.
-        if (net && !spot && !airline) return null;
-        const right = !net ? "Loading…" : spot ? count(new Set(net.legs(spot).map((leg) => leg.to)).size, "destination") : count(net.whole(view.airline).routes.length, "route");
-        return <Tile key={view.id} image={STILLS[view.id]!} name={spot?.label ?? airline?.name ?? ""} right={right} drawing={drawings[view.id]} wide={!!view.airline} onPress={() => router.push(showing({ ...START, from: view.from, airline: view.airline }))} />;
-      })}
-      foot={`Not affiliated with, or endorsed by, any airline or hotel company.${net ? ` Flights tracked ${span(net.from, net.to)}.` : ""} Contains information from adsb.lol, made available under the ODbL.`} />
+      examples={tries.map((hit) => ({ icon: KIND_ICON[hit.kind] satisfies SFSymbol, kind: hit.kind[0]!.toUpperCase() + hit.kind.slice(1), title: hit.title, onPress: () => open(hit) }))}
+      loading={now === "loading"}
+      tiles={tiles.map(({ view, name, right }) => <Tile key={view.id} image={STILLS[view.id]!} name={name} right={right} drawing={drawings[view.id]} wide={!!view.airline} onPress={() => router.push(showing({ ...START, from: view.from, airline: view.airline }))} />)}
+      foot={`Not affiliated with, or endorsed by, any airline or hotel company.${net ? ` Flights tracked ${span(net.from, net.to)}.` : ""} Contains information from adsb.lol, made available under the ODbL. Maps: ${MAP_CREDIT}.`} />
   );
 }

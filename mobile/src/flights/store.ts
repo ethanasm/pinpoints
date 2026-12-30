@@ -3,6 +3,7 @@ import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.
 import { Net } from "../../../web/src/flights/net.ts";
 import { buildFlightIndex, type FlightIndex } from "../../../web/src/flights/search.ts";
 import { readFlights, writeFlights, type View } from "../../../web/src/flights/view.ts";
+import { age } from "../../../web/src/flights/words.ts";
 import { source } from "../source.ts";
 
 export interface FlightData {
@@ -23,7 +24,7 @@ export const flightSource = source("flights", async (pack): Promise<FlightData> 
   const net = new Net(get<RoutesFile>("routes.json"), get<AirportSpots>("airports.json"), get<NearFile>("near.json"));
   await breath();
   return { net, index: buildFlightIndex(net) };
-});
+}, ({ net }) => age(net.to) === "gone");
 
 /** What a screen shows is in its address, written as on the site. */
 export const viewOf = (at: string | undefined): View => readFlights(at ?? "");

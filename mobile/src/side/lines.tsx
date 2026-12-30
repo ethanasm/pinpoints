@@ -76,7 +76,7 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
 
   const many = scene.routes.length > 300;
   const named = (main: boolean) => ({
-    id: main ? "mains" : "names", type: "symbol" as const, filter: ["==", ["get", "main"], main] as ["==", ["get", string], boolean],
+    id: main ? "name-main" : "name", type: "symbol" as const, filter: ["==", ["get", "main"], main] as ["==", ["get", string], boolean],
     layout: {
       "text-field": ["get", "name"] as ["get", string], "text-font": [main ? "Noto Sans Bold" : "Noto Sans Regular"], "text-size": main ? 14 : 12.5,
       "text-variable-anchor": ["left" as const, "right" as const, "bottom" as const, "top" as const], "text-radial-offset": 0.8, "text-justify": "auto" as const,
@@ -101,9 +101,14 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
             ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 3, ["+", 1.4, ["*", 1.6, ["get", "weight"]]], 6, ["+", 3, ["*", 3, ["get", "weight"]]]]
             : ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 5.5, ["+", many ? 1.6 : 2.4, ["*", many ? 3 : 2.4, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 4, ["*", 4, ["get", "weight"]]]]],
         }} />
-        <Layer {...named(false)} />
-        <Layer {...named(true)} />
       </GeoJSONSource>
+      {/* Apart from the dots, which would otherwise wait for the letters to download. Without a style there are none to draw with. */}
+      {!!style.glyphs && (
+        <GeoJSONSource id="names" data={dots}>
+          <Layer {...named(false)} />
+          <Layer {...named(true)} />
+        </GeoJSONSource>
+      )}
     </GlMap>
   );
 }

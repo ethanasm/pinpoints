@@ -30,7 +30,8 @@ function PlaceView({ id, open }: { id: string; open: string | undefined }) {
   const { data, filters } = useStore();
   const { top } = useSafeAreaInsets();
   const end = useListEnd();
-  const place = data instanceof Data ? data.place(id) : undefined;
+  // Kept, because an area drawn around an airport is made anew each time it is asked for.
+  const place = useMemo(() => (data instanceof Data ? data.place(id) : undefined), [data, id]);
   const loaded = useHotels(data, place);
   const all = Array.isArray(loaded) ? loaded : NONE;
   const shown = useMemo(() => all.filter((h) => matches(h, filters)), [all, filters]);

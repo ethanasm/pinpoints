@@ -113,3 +113,34 @@ name: flights
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 30-united
+
+# A route to an airport that isn't in a place of its own: its hotels are the area around it.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "ord to abe"
+- extendedWaitUntil:
+    visible: "Chicago.* to Allentown.*"
+    timeout: 20000
+- tapOn: "Chicago.* to Allentown.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 20000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "See hotels near Allentown"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "See hotels near Allentown"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels in the map area"
+    timeout: 40000
+- waitForAnimationToEnd:
+    timeout: 20000
+- assertVisible:
+    id: "row"
+- takeScreenshot: 31-allentown

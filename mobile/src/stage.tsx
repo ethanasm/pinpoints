@@ -72,7 +72,11 @@ export function Stage({ name, hint, action, onFind, pills, at, onStop, map, cred
         </View>
         {at > 0 && !!pills && <View style={s.pills}>{pills}</View>}
       </View>
-      {at > 0 && !!credit && <Pressable accessibilityRole="link" hitSlop={10} onPress={onCredit} style={[s.credit, { top: stops[at]! - 26 }]}><Text style={s.creditText}>{credit}</Text></Pressable>}
+      {at > 0 && !!credit && (
+        <View style={[s.credit, { bottom: height - stops[at]! + 6 }]} pointerEvents="box-none">
+          <Pressable accessibilityRole="link" hitSlop={10} onPress={onCredit} style={s.creditBox}><Text maxFontSizeMultiplier={1.5} style={s.creditText}>{credit}</Text></Pressable>
+        </View>
+      )}
       <Sheet stops={stops} at={at} onStop={onStop} height={height} head={head}>{children}</Sheet>
     </View>
   );
@@ -97,8 +101,9 @@ const s = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 10 },
   field: { flex: 1 },
   pills: { flexDirection: "row", gap: 8 },
-  credit: { position: "absolute", right: 10, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 9, backgroundColor: C.glass },
-  creditText: { fontFamily: FONT.text, fontSize: 11, lineHeight: 16, color: C.soft },
+  credit: { position: "absolute", left: 10, right: 10, alignItems: "flex-end" },
+  creditBox: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 9, backgroundColor: C.glass },
+  creditText: { fontFamily: FONT.text, fontSize: 11, lineHeight: 16, color: C.soft, textAlign: "right" },
   title: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingBottom: 10 },
   words: { flex: 1, gap: 3 },
   big: { fontSize: 23, lineHeight: 28 },

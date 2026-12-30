@@ -1,7 +1,7 @@
 // The search every side has. The keyboard is up as soon as it opens.
 import { useRouter } from "expo-router";
-import type { ReactNode } from "react";
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View, type ListRenderItem } from "react-native";
+import { useDeferredValue, useMemo, useState, type ReactElement, type ReactNode } from "react";
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "./icons.tsx";
 import { C, T } from "./theme.ts";
@@ -10,11 +10,10 @@ import { Say } from "./ui.tsx";
 interface Props<H> {
   hint: string;
   label: string;
-  query: string;
-  onQuery: (query: string) => void;
-  found: H[];
+  /** What to offer for a text. Keep it with useCallback. */
+  find: (query: string) => H[];
   keyOf: (hit: H) => string;
-  row: ListRenderItem<H>;
+  row: (hit: H, query: string, found: H[]) => ReactElement;
   onPick: (hit: H) => void;
   /** What to try when nothing is found. */
   advice: string;
@@ -26,23 +25,28 @@ interface Props<H> {
   before?: string;
 }
 
-export function Finder<H>({ hint, label, query, onQuery, found, keyOf, row, onPick, advice, before, picked, busy }: Props<H>) {
+export function Finder<H>({ hint, label, find, keyOf, row, onPick, advice, before, picked, busy }: Props<H>) {
   const router = useRouter();
   const { top } = useSafeAreaInsets();
-  const asked = query.trim();
+  const [query, setQuery] = useState("");
+  // Finding takes a moment, and typing shouldn't wait for it.
+  const asked = useDeferredValue(query).trim();
+  const found = useMemo(() => find(asked), [find, asked]);
+  const behind = asked !== query.trim();
+  const first = () => { const [hit] = behind ? find(query.trim()) : found; if (hit) onPick(hit); };
   return (
     <View style={[s.page, { paddingTop: top + 8 }]}>
       <View style={s.bar}>
         <View style={s.field}>
           <Icon name="magnifyingglass" />
-          <TextInput autoFocus testID="query" value={query} onChangeText={onQuery} placeholder={hint} placeholderTextColor={C.soft} accessibilityLabel={label} autoCorrect={false} autoCapitalize="words" returnKeyType="search" clearButtonMode="while-editing" enablesReturnKeyAutomatically onSubmitEditing={() => { if (found[0]) onPick(found[0]); }} style={[T.text, s.input]} />
+          <TextInput autoFocus testID="query" value={query} onChangeText={setQuery} placeholder={hint} placeholderTextColor={C.soft} accessibilityLabel={label} autoCorrect={false} autoCapitalize="words" returnKeyType="search" clearButtonMode="while-editing" enablesReturnKeyAutomatically onSubmitEditing={first} style={[T.text, s.input]} />
         </View>
         <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.back()} style={s.cancel}><Text style={[T.bold, { color: C.teal }]}>Cancel</Text></Pressable>
       </View>
       {picked}
-      <FlatList data={found} keyExtractor={keyOf} renderItem={row} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
+      <FlatList data={found} keyExtractor={keyOf} renderItem={({ item }) => row(item, asked, found)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
         ListHeaderComponent={!asked && !!before && found.length ? <Text style={[T.sub, s.before]}>{before}</Text> : undefined}
-        ListEmptyComponent={busy ? <Say title="Loading…" /> : asked ? <Say title={`We couldn't find “${asked}”. ${advice}`} /> : undefined} />
+        ListEmptyComponent={busy ? <Say title="Loading…" /> : asked && !behind ? <Say title={`We couldn't find “${asked}”. ${advice}`} /> : undefined} />
     </View>
   );
 }

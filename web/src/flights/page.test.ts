@@ -1,0 +1,70 @@
+import { expect, test } from "vitest";
+import { packCommittedFlights } from "../../../tools/site/flights.ts";
+import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
+import { FLIGHT_STILLS } from "../../../shared/featured.ts";
+import { areaBox } from "../../../shared/geo.ts";
+import { Net } from "./net.ts";
+import { airlinePage, airportPage, hotelsAt, legWords, placeWords, routePage, stillOf } from "./page.ts";
+import { readFlights } from "./view.ts";
+
+// The browser tests' small fixed set.
+const files = packCommittedFlights("web/e2e/data")!.files;
+const read = <T>(name: string) => JSON.parse(files.get(name)!) as T;
+const net = new Net(read<RoutesFile>("routes.json"), read<AirportSpots>("airports.json"), read<NearFile>("near.json"));
+const spot = (code: string) => net.spot(code)!;
+
+test("an airport lists its destinations by country, its own first, and every one is on the map", () => {
+  const page = airportPage(net, spot("SFO"), readFlights("?fly=SFO"));
+  expect(page.groups[0]![0]).toBe("United States");
+  expect(page.groups.flatMap(([, list]) => list)).toHaveLength(page.all.length);
+  expect(page.scene.dots.filter((d) => !d.main)).toHaveLength(page.all.length);
+  expect(page.scene.dots.filter((d) => d.main).map((d) => d.place.id)).toEqual(["SFO"]);
+  expect(placeWords(page.list[0]!, "", "").name).toBe(page.list[0]!.to.label);
+});
+
+test("a hotel chain leaves only the places that have it, with how many", () => {
+  const page = airportPage(net, spot("SFO"), readFlights("?fly=SFO&chain=hyatt"));
+  expect(page.list.length).toBeLessThanOrEqual(page.all.length);
+  expect(page.clear).toBe(true);
+  for (const d of page.scene.dots) if (!d.main) expect(Number(d.note)).toBeGreaterThan(0);
+  const none = airportPage(net, spot("SFO"), readFlights("?fly=SFO&chain=hyatt"), page.all.map((d) => ({ ...d, to: { ...d.to, near: d.to.near.map(() => 0) } })));
+  expect([none.list, none.groups]).toEqual([[], []]);
+  expect(none.title).toMatch(/^0 of .* have a Hyatt$/);
+});
+
+test("a route says who flies it, and one nobody flies offers one stop", () => {
+  const direct = routePage(net, spot("SFO"), spot("TYO"), readFlights("?fly=SFO~TYO"));
+  expect(direct.pairs.length).toBeGreaterThan(0);
+  expect(direct.stops).toEqual([]);
+  expect(legWords(net, direct.pairs[0]!.legs[0]!).right).toMatch(/a week$/);
+  const pairs = [...net.airports.keys()].flatMap((a) => [...net.airports.keys()].map((b) => [spot(a), spot(b)] as const));
+  const far = pairs.find(([a, b]) => a !== b && !net.between(a, b).length && net.oneStop(a, b, "").length)!;
+  const page = routePage(net, ...far, readFlights(""));
+  expect(page.pairs).toEqual([]);
+  expect(page.scene.routes).toHaveLength(2 * new Set(page.stops.map((s) => s.hub)).size);
+  expect(page.title).toMatch(/^No regular nonstop flights/);
+});
+
+test("two airports of one city are never a route, and it says why", () => {
+  const page = routePage(net, spot("HND"), spot("NRT"), readFlights("?fly=HND~NRT"));
+  expect(page.city).toBe("Tokyo");
+  expect(page.why).toContain("planes being moved");
+});
+
+test("hotels where a route ends open a place, or the area around the airport", () => {
+  const airport = { ...spot("HND").airports[0]!, near: spot("HND").airports[0]!.near.map(() => 2) };
+  expect(hotelsAt({ code: "X", label: "X", airports: [{ ...airport, place: "tokyo-jp-13" }] })).toMatchObject({ place: "tokyo-jp-13", where: "in Tokyo" });
+  const without = { ...airport, place: "" };
+  const near = hotelsAt({ code: "X", label: "X", airports: [without] })!;
+  expect(near.place).toBe("");
+  expect(near.where).toBe("near Tokyo");
+  expect(areaBox(near.area)).toBeTruthy();
+  expect(hotelsAt({ code: "X", label: "X", airports: [{ ...without, near: without.near.map(() => 0) }] })).toBeNull();
+});
+
+test("an airline's page has its whole map, and the stills have something on them", () => {
+  const page = airlinePage(net, "UAL", readFlights("?airline=UAL"));
+  expect(page.list).toHaveLength(page.total);
+  expect(page.scene.routes).toHaveLength(net.whole("UAL").routes.length);
+  expect(stillOf(net, FLIGHT_STILLS[0]!).path).toMatch(/^M/);
+});

@@ -24,7 +24,9 @@ export const MenuPage = ({ open, title, done, onClear, onClose, children }: { op
 export interface Choice {
   key: string;
   name: string;
-  count: number;
+  /** Left out where there is none to give. */
+  count?: number;
+  off?: boolean;
   chain?: ChainId;
 }
 
@@ -48,7 +50,7 @@ export function PickMenu({ menu: open, onClose }: { menu: Picking | undefined; o
   const [query, setQuery] = useState("");
   const shown = useMemo(() => {
     const asked = fold(query);
-    return !menu ? [] : [...(asked ? [] : [{ key: "", name: menu.any, count: 0 }]), ...menu.choices.filter((c) => ` ${fold(c.name)}`.includes(` ${asked}`))];
+    return !menu ? [] : [...(asked ? [] : [{ key: "", name: menu.any }]), ...menu.choices.filter((c) => ` ${fold(c.name)}`.includes(` ${asked}`))];
   }, [menu, query]);
   const close = () => { setQuery(""); onClose(); };
   return (
@@ -58,13 +60,13 @@ export function PickMenu({ menu: open, onClose }: { menu: Picking | undefined; o
       <FlatList<Choice> data={shown} keyExtractor={(c) => c.key} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
         renderItem={({ item: c }) => {
           const on = menu!.now === c.key;
-          const off = !!c.key && !c.count && !on;
+          const off = !!c.off && !on;
           return (
-            <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled: off }} accessibilityLabel={c.key ? `${c.name}, ${c.count.toLocaleString("en-US")}` : c.name} disabled={off} onPress={() => { menu!.onPick(c.key); close(); }} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.ground }, off && { opacity: 0.45 }]}>
+            <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled: off }} accessibilityLabel={c.count === undefined ? c.name : `${c.name}, ${c.count.toLocaleString("en-US")}`} disabled={off} onPress={() => { menu!.onPick(c.key); close(); }} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.ground }, off && { opacity: 0.45 }]}>
               <View style={s.tick}>{on && <Icon name="checkmark" size={16} />}</View>
               {c.chain && <Swatch chain={c.chain} />}
               <Text style={[c.key ? T.text : T.bold, s.name]}>{c.name}</Text>
-              {!!c.key && <Text style={T.sub}>{c.count.toLocaleString("en-US")}</Text>}
+              {c.count !== undefined && <Text style={T.sub}>{c.count.toLocaleString("en-US")}</Text>}
             </Pressable>
           );
         }} />

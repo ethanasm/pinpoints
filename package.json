@@ -19,7 +19,7 @@
     "trains:private": "node tools/trains/private.ts",
     "thumbs": "NODE_USE_ENV_PROXY=1 node tools/site/thumbs.ts"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "devDependencies": {
     "@duckdb/node-api": "^2.0.1-r.2",
     "@playwright/test": "^1.66.1",

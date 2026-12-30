@@ -2,9 +2,13 @@
 
 ## This repository's own code
 
-Copyright © 2026 Ethan Smith. The [MIT License](LICENSE) covers the source
-code, workflows, tests, documentation and the site icon. Third-party
-materials, datasets and trademarks keep their own terms.
+Copyright © 2026 Ethan Smith. The [PolyForm Shield License 1.0.0](LICENSE)
+covers the source code, workflows, tests, documentation and the site icon. You
+may read, use and change them for any purpose except a product that competes with
+Pinpoints. Third-party materials, datasets and trademarks keep their own terms.
+
+Versions published before this license was added were under the MIT License, and
+stay under it.
 
 ## Trademarks
 
@@ -17,8 +21,8 @@ airline or railway logos are included.
 
 ## Data and map sources
 
-The MIT License doesn't cover anything in `data/`. Each file keeps the terms of
-the sources it is made from.
+The license above doesn't cover `data/`, apart from `data/travel-regions.json`.
+Each other file keeps the terms of the sources it is made from.
 
 | Source | Used for | License | Credit |
 |:--|:--|:--|:--|
@@ -27,7 +31,7 @@ the sources it is made from.
 | [Overture Maps](https://docs.overturemaps.org/attribution/), divisions | Names of places and which hotels are in each (`data/regions.json`, `data/hotel-regions.json`, `data/region-ids.json`) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | © OpenStreetMap contributors, Overture Maps Foundation. Also geoBoundaries, Esri Community Maps contributors and Land Information New Zealand (each [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and © Microsoft - Maps Entity Variant Names (ODbL). |
 | [Wikidata](https://www.wikidata.org/wiki/Q2696772) | The position of one island hotel, Four Seasons Voavah (`data/four-seasons.json`) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
 | The chains' own hotel lists | `data/four-seasons.json`, `data/rosewood.json` and `data/extra.json`, checked by hand | Facts only: names, addresses, positions. No text or pictures copied. | None |
-| Drawn for this project | `data/travel-regions.json` | MIT, as the code | None |
+| Drawn for this project | `data/travel-regions.json` | The same as the code | None |
 
 `data/regions.json`, `data/hotel-regions.json` and `data/region-ids.json` are databases derived from
 OpenStreetMap, so they are offered under the ODbL too: reuse them freely, keep

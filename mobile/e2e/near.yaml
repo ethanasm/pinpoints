@@ -106,6 +106,19 @@ name: near
 - waitForAnimationToEnd
 - assertVisible: "[0-9.]+ miles from you.*"
 
+# Closing it goes back to what is close by, on the map too.
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels within 2 miles"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "pins?"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 59-back-near
+
 # The programs are still there the next time, and without a position it says why.
 - stopApp
 - launchApp:

@@ -59,7 +59,7 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
   const [menu, setMenu] = useState<Menu>("");
   const [stop, setStop] = useState(1);
   useEffect(() => {
-    setGroup(undefined);
+    setGroup((was) => (was?.every((h) => shown.includes(h)) ? was : undefined));
     // A hotel that the filters now hide closes, as its pin is gone. One that isn't here at all does too, or it would open by itself later.
     if (open && all.length && !shown.some((h) => h.id === open)) router.setParams({ hotel: undefined });
   }, [shown]);

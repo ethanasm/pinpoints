@@ -140,13 +140,14 @@ export function HotelMap({ hotels, whole, turn = 0, me, picked, top, bottom, onH
     setView((before) => (moving && before?.level === level ? before : { box: bounds as Box, level }));
   }, []);
 
-  // Another place, such as one picked from the search. An open hotel keeps the map where it is.
+  // Another place, such as one picked from the search. An open hotel keeps the map where it is, until it closes.
   const spot = home?.join();
-  const first = useRef(true);
+  const fitted = useRef({ spot, turn });
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    if (home && !picked) camera.current?.fitBounds(home, { padding, duration: 0 });
-  }, [spot, turn]);
+    if (!home || picked || (fitted.current.spot === spot && fitted.current.turn === turn)) return;
+    fitted.current = { spot, turn };
+    camera.current?.fitBounds(home, { padding, duration: 0 });
+  }, [spot, turn, !picked]);
 
   useEffect(() => {
     if (!picked) return;

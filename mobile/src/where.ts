@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, AppState } from "react-native";
 import { keep, look, renews, type Fix, type Phone, type Where } from "./position.ts";
 
+type How = Parameters<typeof look>[1];
 const PATIENCE = 20_000;
 
 const fix = ({ coords, timestamp }: LocationObject): Fix => ({ lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, at: timestamp });
@@ -32,9 +33,10 @@ export function useWhere(): { where: Where; busy: boolean; again: () => void } {
   const navigation = useNavigation();
   const [where, setWhere] = useState<Where>({ state: "looking" });
   const [busy, setBusy] = useState(false);
-  const now = useRef({ where, since: 0, running: false, asked: false, gone: false });
-  const find = useCallback(async (how: "first" | "again" | "renew") => {
+  const now = useRef({ where, since: 0, running: "" as "" | How, asked: false, gone: false });
+  const find = useCallback(async (how: How) => {
     const { current } = now;
+    if (current.running && current.running !== "renew") return;
     if (how === "again") {
       setBusy(true);
       AccessibilityInfo.announceForAccessibility("Finding where you are");
@@ -44,9 +46,9 @@ export function useWhere(): { where: Where; busy: boolean; again: () => void } {
       current.asked ||= how === "again";
       return;
     }
-    current.running = true;
+    current.running = how;
     const found = keep(current.where, await look(phone, how));
-    current.running = false;
+    current.running = "";
     if (current.gone) return;
     current.where = found;
     current.since = Date.now();

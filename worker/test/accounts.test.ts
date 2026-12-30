@@ -15,7 +15,7 @@ const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
 /** A browser with a cookie jar, and Google and Apple played by `who`. */
-function browser(env: AccountsEnv, o: { inUse?: (id: string) => Promise<boolean> } = {}) {
+function browser(env: AccountsEnv) {
   const jar = new Map<string, { value: string; sameSite: string }>();
   const calls: { url: string; form: URLSearchParams }[] = [];
   const state = { now: NOW, who: { sub: "g1", email: "a@gmail.com", email_verified: true as unknown, hd: undefined as string | undefined }, claims: {} as object, nonce: "", tokenError: "", revokeStatus: 200 };
@@ -38,7 +38,7 @@ function browser(env: AccountsEnv, o: { inUse?: (id: string) => Promise<boolean>
     const cookies = [...jar].filter(([, c]) => !crossSitePost || c.sameSite === "None").map(([k, c]) => `${k}=${c.value}`);
     if (cookies.length) headers.set("cookie", cookies.join("; "));
     const res = await handleAccounts(new Request(`${ORIGIN}${path}`, { ...init, headers }), env, {
-      fetch: fakeFetch, now: () => state.now, ...(o.inUse ? { inUse: o.inUse } : {}),
+      fetch: fakeFetch, now: () => state.now,
     });
     if (!res) return new Response("not handled", { status: 404, headers: { "x-unhandled": "1" } });
     for (const c of res.headers.getSetCookie()) {

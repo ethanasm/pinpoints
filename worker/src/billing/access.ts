@@ -206,7 +206,10 @@ export class Billing {
     return withdrew(real, withdrawnAt) ? { ...real, expiresAt: Math.min(real.expiresAt, withdrawnAt!), willRenew: false, cancelledAt: null } : real;
   }
 
-  /** RevenueCat doesn't answer. What was bought here is still right by Stripe alone. */
+  /**
+   * RevenueCat doesn't answer. What was bought here is still right by Stripe alone. A first purchase waits:
+   * it counts once RevenueCat has it, or it would never open the iPhone app.
+   */
   private async withoutRevenueCat(userId: string, stored: Saved[], now: number, readAt: number): Promise<void> {
     const mine = stored.filter((s) => s.store === "stripe");
     if (!mine.length || !this.stripe) return;
@@ -487,6 +490,19 @@ export class Billing {
     } catch (err) {
       await this.store.endTurn(userId, "checkout_at", now);
       throw err;
+    }
+  }
+
+  /**
+   * After an account is deleted. Ending its subscription made Stripe send news, and following that up
+   * before the account was gone made RevenueCat a customer again. Never throws: there is nothing to try again with.
+   */
+  async forget(userId: string): Promise<void> {
+    if (!this.config.revenueCat) return;
+    try {
+      await deleteCustomer(this.config.revenueCat, userId, this.deps.fetch);
+    } catch (err) {
+      this.deps.log(JSON.stringify({ event: "customer_left_behind", error: reason(err) }));
     }
   }
 

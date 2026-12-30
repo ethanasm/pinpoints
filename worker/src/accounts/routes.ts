@@ -33,6 +33,8 @@ export interface AccountDeps {
   describe: (userId: string) => Promise<object>;
   /** Ends what an account pays for. Throwing keeps the account, so it can be tried again. */
   beforeDelete: (userId: string) => Promise<void>;
+  /** Once the account is gone. */
+  afterDelete: (userId: string) => Promise<void>;
 }
 
 const defaults: AccountDeps = {
@@ -41,6 +43,7 @@ const defaults: AccountDeps = {
   log: (line) => console.error(line),
   describe: async () => ({}),
   beforeDelete: async () => {},
+  afterDelete: async () => {},
 };
 
 /** What the browser carries from the start of a sign-in to its end. */
@@ -308,4 +311,5 @@ async function deleteAccount(userId: string, config: AccountsConfig, store: Acco
     if (r.status === "rejected") deps.log(JSON.stringify({ event: "apple_revoke_failed", error: reason(r.reason) }));
   }
   await store.remove(userId);
+  await deps.afterDelete(userId);
 }

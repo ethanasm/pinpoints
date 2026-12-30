@@ -44,7 +44,7 @@ const describeOne = (s: Saved, now: number) => ({
 });
 
 /** What the account routes need to know about payment. */
-export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = {}): Pick<AccountDeps, "describe" | "beforeDelete"> {
+export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = {}): Pick<AccountDeps, "describe" | "beforeDelete" | "afterDelete"> {
   const deps = { ...defaults, ...overrides };
   const billing = () => {
     const accounts = accountsConfig(env);
@@ -53,6 +53,7 @@ export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = 
   };
   return {
     beforeDelete: (userId) => billing().close(userId, deps.now()),
+    afterDelete: (userId) => billing().forget(userId),
     async describe(userId) {
       const b = billing();
       const { until, free, subscriptions } = await b.access(userId, deps.now());
@@ -174,7 +175,7 @@ async function signedIn(path: string, body: Record<string, unknown>, userId: str
   }
 }
 
-/** Holds the turn at opening a payment page, so that nothing is bought or joined meanwhile. */
+/** Holds the turn at opening a payment page, so that nothing is bought meanwhile. */
 async function withdraw(userId: string, billing: Billing, now: number): Promise<Response> {
   if (!(await billing.store.takeTurn(userId, "checkout_at", CHECKOUT_SECONDS, now))) return json({ error: "already working on it" }, 429);
   try {
@@ -220,7 +221,7 @@ async function checkout(userId: string, price: Price, promised: boolean, billing
   if (promised && !trial) return json({ error: "trial already used" }, 409);
   const page = await stripe.checkout({ userId, customer, price, trial });
   if (!(await billing.store.exists(userId))) {
-    // Deleted or joined to another account while this was opening: nobody could use what it sells.
+    // Deleted while this was opening: nobody could use what it sells.
     await stripe.expireOpenSessions(customer);
     return json({ error: "signed out" }, 401);
   }

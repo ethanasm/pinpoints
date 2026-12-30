@@ -979,7 +979,7 @@ describe("deleting an account", () => {
     expect((await remove()).status).toBe(200);
     expect(stripe.subs[0]!.status).toBe("canceled");
     expect(stripe.expired).toContain("cs_test_open");
-    expect(rc.deleted).toEqual([userId]);
+    expect(rc.deleted).toEqual([userId, userId]);
     expect(d1.sqlite.prepare("SELECT COUNT(*) AS n FROM subscriptions").get()).toEqual({ n: 0 });
   });
   it("lets no payment page open meanwhile", async () => {
@@ -999,6 +999,27 @@ describe("deleting an account", () => {
     expect((await (await send("/api/account")).json())).toMatchObject({ signedIn: true });
     rc.down = false;
     expect((await remove()).status).toBe(200);
+  });
+  it("leaves no customer at RevenueCat when Stripe's news comes before the account is gone", async () => {
+    await post("/api/billing/checkout", { plan: "monthly" });
+    stripe.subs = [bought({ status: "active", end: now + 30 * DAY })];
+    setPurchase("pinpoints_monthly", paid());
+    await look();
+    const order: string[] = [];
+    const deps = { fetch: fakeFetch, now: () => now, clock: () => now * 1000 + ticks++, prices };
+    const hooks = accountHooks(env, deps);
+    await hooks.beforeDelete(userId);
+    rc.onRead = () => void order.push("made again");
+    expect((await stripeWebhook(news({ type: "deleted", status: "canceled" }))).status).toBe(200);
+    expect(order).toEqual(["made again"]);
+    expect(rc.deleted).toEqual([userId]);
+    d1.sqlite.exec("DELETE FROM users");
+    rc.down = true;
+    await hooks.afterDelete(userId);
+    expect(vi.mocked(console.error).mock.calls.flat().join()).toContain("customer_left_behind");
+    rc.down = false;
+    await hooks.afterDelete(userId);
+    expect(rc.deleted).toEqual([userId, userId]);
   });
 });
 

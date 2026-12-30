@@ -295,7 +295,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       set({ thanks: null });
       if (isOpen(state.memory, now())) return "You're signed in. Your subscription works here and on the website.";
       if (retrying(state.memory, now()).length) return "You're signed in, but the last payment for your subscription didn't go through.";
-      return had ? "You're signed in, but the subscription on this iPhone belongs to the other account you used here. Sign out and use that one, or press “Restore purchases” to move it to this account." : "You're signed in, but this account has no subscription. If you used your other sign-in before, sign out and try that one.";
+      return had ? "You're signed in, but the subscription on this iPhone belongs to the other account you used here. Sign out and use that one, or press “Restore purchases” to move it to this account." : "You're signed in, but this account has no subscription. If you signed in another way the first time, sign out and use that one.";
     }),
     signOut: () => act("signing out", "We couldn't sign you out. Please try again.", async () => {
       const token = await keep.token();

@@ -102,7 +102,7 @@ const s = StyleSheet.create({
   title: { fontSize: 33, lineHeight: 39 },
   field: { minHeight: 56, borderRadius: 28, borderWidth: 1.5, borderColor: C.edge, backgroundColor: C.white },
   example: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46 },
-  kind: { width: 62 },
+  kind: { width: 78 },
   name: { flex: 1 },
   section: { fontSize: 20, marginTop: 2 },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 18 },

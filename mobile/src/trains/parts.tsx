@@ -50,7 +50,7 @@ export const DayPicker = ({ now, runs, onPick }: { now: number; runs?: number[];
 export const Stops = ({ trip, chain, onStop }: { trip: Trip; chain: Shown["chain"]; onStop: (town: string) => void }) => (
   <View style={s.stops}>
     {stopsOf(trip, chain).map((stop, i, all) => (
-      <Pressable key={stop.key} accessibilityRole="button" accessibilityLabel={[stop.time, stop.label, stop.sub].filter(Boolean).join(", ")} onPress={() => onStop(stop.town)} style={({ pressed }) => [s.stop, pressed && { opacity: 0.6 }]}>
+      <Pressable key={stop.key} testID="stop" accessibilityRole="button" accessibilityLabel={[stop.time, stop.label, stop.sub].filter(Boolean).join(", ")} onPress={() => onStop(stop.town)} style={({ pressed }) => [s.stop, pressed && { opacity: 0.6 }]}>
         <Text style={[T.sub, s.time]}>{stop.time}</Text>
         <View style={s.track}><View style={[s.line, !i && { top: 20 }, i === all.length - 1 && { bottom: undefined, height: 20 }]} /><View style={[s.mark, stop.end && { backgroundColor: C.teal }]} /></View>
         <View style={s.words}><Text style={stop.end ? T.bold : T.text}>{stop.label}</Text>{!!stop.sub && <Text style={T.sub}>{stop.sub}</Text>}</View>

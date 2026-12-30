@@ -59,9 +59,15 @@ name: trains
       id: "trip"
     direction: DOWN
     timeout: 40000
+    # At the bottom it can be under the tab bar, where a tap goes back to the start of the tab.
+    centerElement: true
 - tapOn:
     id: "trip"
     index: 0
+- extendedWaitUntil:
+    visible:
+      id: "stop"
+    timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 45-stops
 

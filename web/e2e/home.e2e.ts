@@ -653,8 +653,8 @@ test("a page pushed off to the side comes back, but a zoomed one stays put", asy
 });
 
 test("nothing behind a dialog has a color that Safari would leave behind the clock", async ({ page }) => {
-  await page.goto("/?in=tuscany-it&chain=marriott");
-  await page.getByRole("button", { name: /^All \d+ brands$/ }).click();
+  await page.goto("/");
+  await page.getByRole("button", { name: "About and credits" }).click();
   const behind = (what: "backgroundColor" | "backgroundImage") => page.locator("dialog").evaluate((el, what) => getComputedStyle(el, "::backdrop")[what as "backgroundColor"], what);
   expect(await behind("backgroundColor")).toBe("rgba(0, 0, 0, 0)");
   expect(await behind("backgroundImage")).toContain("0.5");
@@ -1024,4 +1024,17 @@ test("the page says whose ratings and photos they are", async ({ page }) => {
   const about = page.getByRole("dialog", { name: "About Pinpoints" });
   await expect(about.getByRole("link", { name: "Google Maps terms" })).toHaveAttribute("href", "https://maps.google.com/help/terms_maps/");
   await expect(about.getByRole("link", { name: "Google Privacy Policy" })).toHaveAttribute("href", "https://policies.google.com/privacy");
+});
+
+test("the search's list ends inside the window, however low the box is", async ({ page }) => {
+  for (const height of [900, 640, 390]) {
+    await page.setViewportSize({ width: height === 390 ? 844 : 1280, height });
+    await page.goto("/");
+    await page.getByRole("combobox").fill("a");
+    const drop = page.locator(".drop");
+    await expect(drop.getByRole("option").first()).toBeVisible();
+    await expect.poll(() => drop.evaluate((el) => innerHeight - el.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
+    await drop.getByRole("option").last().scrollIntoViewIfNeeded();
+    await expect(drop.getByRole("option").last()).toBeInViewport();
+  }
 });

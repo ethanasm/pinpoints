@@ -193,7 +193,7 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
     }
     const points: { lat: number; lon: number }[] = [{ lat: box[1], lon: box[0] }, { lat: box[3], lon: box[2] }];
     if (scene.routes.length < 60) for (const line of drawing) points.push(...line.points.map(([lon, lat]) => ({ lat, lon })));
-    stage.fit((boundsOf(points) ?? box) as Box, phone() ? { all: 34, bottom: 44 } : { all: 64 }, look.closest);
+    stage.fit((boundsOf(points) ?? box) as Box, phone() ? { all: 34, bottom: 62 } : { all: 64 }, look.closest);
   }
 
   // --- Pointing ---

@@ -42,6 +42,17 @@ function Marked({ text, query }: { text: string; query: string }) {
   return <>{before}{hit && <mark>{hit}</mark>}{after}</>;
 }
 
+/** The list under the box. It ends inside the window, however low the box is, so that its last rows can be reached. */
+function Drop() {
+  const drop = useRef<HTMLDivElement>(null);
+  const { phone } = getState();
+  useLayoutEffect(() => {
+    const el = drop.current!;
+    el.style.maxHeight = phone ? "" : `${Math.max(140, Math.min(520, window.innerHeight - el.parentElement!.getBoundingClientRect().bottom - 26))}px`;
+  });
+  return <div class="drop" ref={drop}><Answers /></div>;
+}
+
 function Answers() {
   const { query, row } = getState();
   const all = groups();
@@ -105,7 +116,7 @@ export function Find({ said = "", big = false, children }: { said?: string; big?
           onInput={(event) => set({ query: event.currentTarget.value, finding: true, menu: "", row: event.currentTarget.value.trim() ? 0 : -1 })} onKeyDown={onKeyDown} />
         {finding && (phone || !!query) && <button type="button" class="round" aria-label="Close search" onMouseDown={(event) => event.preventDefault()} onClick={() => { input.current?.blur(); shutSearch(); }}><CloseIcon /></button>}
       </div>
-      {open && <div class="drop"><Answers /></div>}
+      {open && <Drop />}
     </div>
   );
 }

@@ -87,7 +87,7 @@ export function spotHit(net: Net, spot: Spot, chain: View["chain"]): Hit {
 }
 export function companyHit(net: Net, company: Company, chain: View["chain"], from?: Spot): Hit {
   if (from) return { kind: "company", title: `${company.name} from ${from.label}`, sub: "Train company from one place", right: count(net.destinations(from, company.id).length, "place"), go: { ...START, chain, company: company.id, from: from.id } };
-  return { kind: "company", title: company.name, sub: "Train company", right: count(servicesOf(net, company.id).length, "route"), go: { ...START, chain, company: company.id } };
+  return { kind: "company", title: company.name, sub: "Train company", right: net.partly(company) ? "Some routes" : count(servicesOf(net, company.id).length, "route"), go: { ...START, chain, company: company.id } };
 }
 export function routeHit(net: Net, from: Spot, to: Spot, chain: View["chain"]): Hit {
   const n = weekly(net.rides(from, to));

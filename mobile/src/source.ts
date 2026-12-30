@@ -78,7 +78,8 @@ export function source<T>(kind: Kind, read: (pack: Pack) => Promise<T>, gone: (v
   }
 
   looks.push(async (index) => {
-    const newer = await fetchNewer(kind, index, pack ?? (await newest(kind)));
+    // One that is waiting counts, or it would be downloaded again at every look.
+    const newer = await fetchNewer(kind, index, waiting ?? pack ?? (await newest(kind)));
     // When it isn't in use yet, reading it later finds the new one by itself.
     if (newer && pack) waiting = newer;
     if (typeof value !== "string" && gone(value as T)) takeNewer();

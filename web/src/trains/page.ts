@@ -8,7 +8,7 @@ import { colored, type Dot, type Place, type Scene } from "../side/scene.ts";
 import { countryName, fastest, minutes, nearOf, nearTown, stopsBetween, stretches, weekly, type Change, type Company, type Destination, type Feed, type Net, type Ride, type Spot, type Station, type Town, type Trip } from "./net.ts";
 import { isNamed, isWhole, serviceOf, servicesAt, servicesOf, whole as end, type Service } from "./service.ts";
 import { START, type View } from "./view.ts";
-import { clock, count, credit, day as dateOf, dayLater, fullDay, list, long, names, often, remarks, staleRemark, the, WEEKDAYS, type Remark } from "./words.ts";
+import { clock, count, credit, day as dateOf, dayLater, fullDay, list, long, names, NO_BRIGHTLINE, NO_ITALY, often, remarks, staleRemark, the, WEEKDAYS, type Remark } from "./words.ts";
 
 /** How long a trip takes, darkest first, as the map and the list group them. */
 export const TIMES = [{ under: 120, name: "Under 2 hours", short: "Under 2h", color: "#083e47" }, { under: 240, name: "2 to 4 hours", short: "2 to 4h", color: "#2a8391" }, { under: 360, name: "4 to 6 hours", short: "4 to 6h", color: "#86bfc7" }, { under: Infinity, name: "Over 6 hours", short: "Over 6h", color: "#e3f1f2" }];
@@ -354,11 +354,14 @@ export function companyPage(net: Net, id: string, { chain, by }: View): CompanyP
   const places = count(towns.length, "place");
   const feeds = feedsOf(lines.map(end));
   return {
-    title: chain ? `${picked.length} of ${company.name}'s ${places} have ${aChain(chain)} you can walk to` : listed === "place" ? `${company.name} goes to ${places}` : `${company.name} runs ${count(services.length, "route")}`,
-    brief: chain ? `${picked.length} of ${places} have ${aChain(chain)}` : listed === "place" ? places : count(services.length, "route"),
+    title: chain ? `${picked.length} of ${company.name}'s ${places} have ${aChain(chain)} you can walk to` : net.partly(company) ? `Some of the ${listed === "place" ? "places" : "routes"} of ${company.name}` : listed === "place" ? `${company.name} goes to ${places}` : `${company.name} runs ${count(services.length, "route")}`,
+    brief: chain ? `${picked.length} of ${places} have ${aChain(chain)}` : net.partly(company) ? `Some of its ${listed === "place" ? "places" : "routes"}` : listed === "place" ? places : count(services.length, "route"),
     tab: `${company.name} trains`, clear: !!chain, feeds,
     // Only the railway's own remarks: it isn't about every country it reaches.
-    remarks: remarks(net, spots.filter((s) => s.town.cc === home && (!net.covered.has(s.town.cc) || !tellable(company, home))), feeds),
+    remarks: [
+      ...(net.partly(company) ? [{ title: `${company.name}'s trains in Italy aren't included.`, text: "We don't have Italy's own timetable, only its trains in France." }] : []),
+      ...remarks(net, spots.filter((s) => s.town.cc === home && (!net.covered.has(s.town.cc) || !tellable(company, home))), feeds),
+    ],
     follow: (to) => { const s = services.find((x) => markOf(x) === to); return s ? viewOfService(s, chain) : { ...START, company: id, from: to, chain }; },
     scene: { key: id, lines: listed === "route", routes: trackOf(services), dots: picked.map(({ town, places }) => ({ place: placeAt(town, at.get(town)!), weight: Math.sqrt((chain ? nearest(town, chain) : places) / most), ...(chain && { note: String(nearest(town, chain)) }) })), ...colored(chain) },
     company, services, listed, places, picked,
@@ -412,7 +415,7 @@ export function servicePage(net: Net, service: Service, view: View, today: numbe
   const capital = (text: string) => text.replace(/^a/, "A");
   return {
     title: name, brief: name, tab: service.named ? `${service.name}, ${company.name}` : `${name} by train`, feeds: feedsOf(rides),
-    remarks: remarks(net, own ? spots.filter((s) => s.town.cc !== "GB") : spots, feedsOf(rides)),
+    remarks: [...new Set([...remarks(net, own ? spots.filter((s) => s.town.cc !== "GB") : spots, feedsOf(rides)), ...(ends.some(net.atItaly) ? [NO_ITALY] : [])])],
     follow: (from) => ({ ...START, from, chain }),
     scene: {
       key: markOf(service), bold: true, routes: service.track.map(([p, q]) => [placeAt(p.town, p), placeAt(q.town, q)]), ...colored(chain),
@@ -430,15 +433,18 @@ export function servicePage(net: Net, service: Service, view: View, today: numbe
 
 // --- A place we have nothing for ---
 
-/** A place with no trains here, told apart by whether its country's timetables are all here, so that it has none. */
-export interface Lost { id: string; name: string; country: string; cc: string; whole: boolean }
+/** Where only Brightline stops. */
+const BRIGHTLINE_ONLY = /^(Aventura|Boca Raton)$/;
+/** A place with no trains here, told apart by whether its country's timetables are all here, so that it has none. `only` says which railway without a timetable here stops there. */
+export interface Lost { id: string; name: string; country: string; cc: string; whole: boolean; only?: Remark }
 
 /** `place` is one the hotels know. */
 export function lostOf(net: Net, place: { id: string; name: string; kind: string; where: string; box?: unknown } | undefined): Lost | undefined {
   if (!place || place.box) return undefined;
   const country = place.kind === "country" ? place.name : place.where.split(", ").at(-1)!;
   const cc = [...net.covered, ...net.stale].find((cc) => countryName(cc) === country) ?? "";
-  return { id: place.id, name: place.name, country, cc, whole: net.everyPlace(cc) };
+  const only = cc === "US" && !net.brightline && place.where.startsWith("Florida") && BRIGHTLINE_ONLY.test(place.name);
+  return { id: place.id, name: place.name, country, cc, whole: net.everyPlace(cc) && !only, ...(only && { only: NO_BRIGHTLINE }) };
 }
 
 /** It never says there are no trains, only that we don't have them. */
@@ -450,9 +456,9 @@ export function lostPage(net: Net, lost: Lost): Page & { note: Remark; hotels: b
     brief: lost.whole ? "No long-distance trains here" : stale ? "No train data right now" : "No train data here yet", tab: `Trains from ${lost.name}`, feeds: [], remarks: [], follow: () => undefined,
     scene: { key: lost.id, routes: [], dots: [] },
     note: lost.whole ? { title: "Only long-distance trains are here.", text: `${lost.name} may still have local ones, or a station in the next town.` }
-      : stale ? staleRemark(lost.country)
+      : lost.only ?? (stale ? staleRemark(lost.country)
         : net.covered.has(lost.cc) ? { title: `Some trains in ${the(lost.country)} are missing.`, text: net.gaps(lost.cc).join(" ") }
-          : { title: own ? "There may well be plenty of trains." : `We don't have train data for ${the(lost.country)} yet.`, text: `${own ? "" : "There may well be plenty of trains. "}We just haven't found a timetable we're allowed to publish.` },
+          : { title: own ? "There may well be plenty of trains." : `We don't have train data for ${the(lost.country)} yet.`, text: `${own ? "" : "There may well be plenty of trains. "}We just haven't found a timetable we're allowed to publish.` }),
     hotels: !own, where: `${coveredList(net)}, and the trains from there into the countries next door.`,
   };
 }

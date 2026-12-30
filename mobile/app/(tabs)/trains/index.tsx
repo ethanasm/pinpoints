@@ -9,7 +9,7 @@ import { START } from "../../../../web/src/trains/view.ts";
 import { count } from "../../../../web/src/trains/words.ts";
 import { SideStart, Tile, useDrawings } from "../../../src/side/start.tsx";
 import { MAP_CREDIT } from "../../../src/stage.tsx";
-import { showing, trainSource } from "../../../src/trains/store.ts";
+import { outOfDate, showing, trainSource } from "../../../src/trains/store.ts";
 import { HINT, KIND_ICON } from "../../../src/trains/words.ts";
 import { Button, Say } from "../../../src/ui.tsx";
 
@@ -39,7 +39,8 @@ export default function Start() {
   return (
     <SideStart title="Where can you go by train?" text="Search a train such as the Coast Starlight, a company for its routes, a city for everywhere it goes, or two cities for who runs between them." hint={HINT}
       onFind={() => router.push("/trains/find")} onAbout={() => router.push("/trains/about")}
-      say={now === "failed" ? <Say title="We couldn't read the trains."><Button quiet onPress={() => void trainSource.load()}>Try again</Button></Say> : undefined}
+      say={now === "failed" ? <Say title="We couldn't read the trains."><Button quiet onPress={() => void trainSource.load()}>Try again</Button></Say>
+        : net && outOfDate(net) ? <Say title="Trains are out of date. The timetables on this phone are too old to go by. Newer ones download by themselves when you're online." /> : undefined}
       examples={tries.map((hit) => ({ icon: KIND_ICON[hit.kind], kind: hit.kind[0]!.toUpperCase() + hit.kind.slice(1), title: hit.title, onPress: () => router.push(showing(hit.go)) }))}
       loading={now === "loading"}
       tiles={tiles.map(({ view, name, right }) => <Tile key={view.id} image={PICTURES[view.id]!} name={name} right={right} drawing={drawings[view.id]} wide={false} onPress={() => router.push(showing({ ...START, from: view.from, company: view.company }))} />)}

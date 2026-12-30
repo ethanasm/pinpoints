@@ -7,6 +7,20 @@ Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood.
 Its other side is flights: search an airline for its route map, an airport for
 everywhere it goes nonstop, or a route for who flies it and about how often.
 
+**Hotels: everything in Tuscany, by chain**
+
+<p>
+  <img src="docs/hotels-desktop.webp" height="380" alt="The Hotels side on a computer: a list of 36 hotels in Tuscany by chain, beside a map with their pins.">
+  <img src="docs/hotels-phone.webp" height="380" alt="The same on a phone, with the map above the list.">
+</p>
+
+**Flights: where United goes from San Francisco, and who flies to Tokyo**
+
+<p>
+  <img src="docs/flights-desktop.webp" height="380" alt="The Flights side on a computer: the 107 places United flies nonstop from San Francisco, listed with flights a week and drawn on a map.">
+  <img src="docs/flights-phone.webp" height="380" alt="San Francisco to Tokyo on a phone: the four airlines that fly it nonstop, and about how often.">
+</p>
+
 It is a static site on GitHub Pages at https://pinpoints.ethanasm.me, with no
 backend, accounts or API keys. The data is free and refreshes weekly.
 

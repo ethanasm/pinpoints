@@ -45,7 +45,8 @@ jobs:
   e2e:
     name: E2E (${{ matrix.project }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Usually 2 minutes, but on a slow Ubuntu mirror WebKit's packages alone have taken over 10.
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

@@ -10,7 +10,7 @@ import { start } from "./store.ts";
 const straighten = () => {
   if (window.scrollX) window.scrollTo(0, window.scrollY);
 };
-for (const event of ["load", "pageshow", "resize", "scroll"]) window.addEventListener(event, straighten);
+for (const event of ["resize", "scroll"]) window.addEventListener(event, straighten);
 
 const root = document.querySelector<HTMLElement>("#app")!;
 start(() => render(<App />, root));

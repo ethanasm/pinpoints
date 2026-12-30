@@ -5,6 +5,7 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "pinpoints-next",
+  "account_id": "20eadc390a42cdff8f84502d5aaa2297",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,

@@ -57,7 +57,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
-- `scripts/` `setup-repo.sh` applies and prints the GitHub settings, `test-site-keys.sh` asks the maintainer for the test site's keys
+- `scripts/` `setup-repo.sh` applies and prints the GitHub settings, `ios-flows.sh` runs the app's simulator tests on GitHub, `test-site-keys.sh` asks the maintainer for the test site's keys
 
 ## Design and plan
 
@@ -191,7 +191,7 @@ npm run dev:worker  # the paid site with its server at http://localhost:8787 (ke
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 
-`.github/workflows/ios.yml` builds the app and opens it in a simulator on PRs that change it, and keeps screenshots.
+`.github/workflows/ios.yml` builds the app and opens it in a simulator on PRs that change it, and keeps screenshots. Its flows (`mobile/e2e/`) are shared out over three simulators that run at the same time: a new flow needs a part there.
 `testflight.yml` sends a build to TestFlight, by hand from the Actions tab.
 
 CI (`.github/workflows/ci.yml`) runs typecheck and tests, the build, the

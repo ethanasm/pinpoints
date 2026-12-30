@@ -16,6 +16,7 @@ on:
       - "web/src/trains/*.ts"
       - "web/public/places/**"
       - ".github/workflows/ios.yml"
+      - "scripts/ios-flows.sh"
   workflow_dispatch:
 
 permissions:
@@ -30,11 +31,11 @@ defaults:
     shell: bash
 
 jobs:
-  app:
-    name: Build and open the iPhone app
+  build:
+    name: Build the iPhone app
     # The macos-26 image stops at Xcode 26. Standard runners are free for public repositories.
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,6 +68,50 @@ jobs:
               tail -60 "$RUNNER_TEMP/xcodebuild.log"
               exit 1
             }
+          # As one file, since an artifact forgets which files can be run.
+          tar -czf "$RUNNER_TEMP/app.tgz" -C build/Build/Products/Release-iphonesimulator Pinpoints.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-app
+          path: ${{ runner.temp }}/app.tgz
+          retention-days: 3
+
+  # The flows, shared out over machines that work at the same time. GitHub gives a free account five Macs
+  # at once, and a simulator takes about seven minutes to start, so there is not one for each flow.
+  open:
+    name: Open the iPhone app (${{ matrix.part }})
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: hotels
+            flows: launch near saved
+          - part: flights and trains
+            flows: flights trains
+          - part: subscribing
+            flows: paid/pay
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Start a simulator
+        run: |
+          # The newest iOS 27 on the image, and its first numbered iPhone.
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            .devices | to_entries | map(select((.key | test("iOS-27-[0-9]+$")) and (.value | any(.name | test("^iPhone [0-9]")))))
+            | sort_by(.key | split("-") | map(tonumber? // 0)) | (last | .value // [])
+            | map(select(.name | test("^iPhone [0-9]"))) | first | .udid // empty')
+          test -n "$udid" || { echo "::error::No iPhone simulator with iOS 27"; exit 1; }
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          # It goes on starting during the next steps.
+          xcrun simctl boot "$udid"
+      - uses: actions/download-artifact@v8
+        with:
+          name: ios-app
+          path: ${{ runner.temp }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -77,46 +122,43 @@ jobs:
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Open it in a simulator
-        timeout-minutes: 35
-        env:
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+      - name: Unpack the app
+        run: tar -xzf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP"
+      # The same app, asking people to subscribe, with the pretend store in mobile/src/pay/demo.ts.
+      # Only its settings differ (mobile/app.config.ts), so there is nothing to build again.
+      - name: Ask people to subscribe
+        if: matrix.part == 'subscribing'
         run: |
-          # The newest iOS 27 on the image, and its first numbered iPhone.
-          udid=$(xcrun simctl list devices available -j | jq -r '
-            .devices | to_entries | map(select((.key | test("iOS-27-[0-9]+$")) and (.value | any(.name | test("^iPhone [0-9]")))))
-            | sort_by(.key | split("-") | map(tonumber? // 0)) | (last | .value // [])
-            | map(select(.name | test("^iPhone [0-9]"))) | first | .udid // empty')
-          test -n "$udid" || { echo "::error::No iPhone simulator with iOS 27"; exit 1; }
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl install "$udid" mobile/ios/build/Build/Products/Release-iphonesimulator/Pinpoints.app
-          mkdir -p "$RUNNER_TEMP/shots"
-          maestro --device "$udid" test --debug-output "$RUNNER_TEMP/maestro" --test-output-dir "$RUNNER_TEMP/shots" mobile/e2e/
-          # The same app once more, asking people to subscribe, with the pretend store in mobile/src/pay/demo.ts.
-          # Only its settings differ (mobile/app.config.ts), so there is nothing to build again.
-          app=mobile/ios/build/Build/Products/Release-iphonesimulator/Pinpoints.app
-          settings=$(find "$app" -name app.config)
+          settings=$(find "$RUNNER_TEMP/Pinpoints.app" -name app.config)
           test -f "$settings" || { echo "::error::The app's settings aren't where they were: $settings"; exit 1; }
           jq '.extra.pay = {mode: "demo", key: "", site: "https://pinpoints.ethanasm.me"}' "$settings" > "$RUNNER_TEMP/app.config"
           cp "$RUNNER_TEMP/app.config" "$settings"
-          xcrun simctl uninstall "$udid" me.ethanasm.pinpoints
-          xcrun simctl install "$udid" "$app"
-          maestro --device "$udid" test --debug-output "$RUNNER_TEMP/maestro" --test-output-dir "$RUNNER_TEMP/shots" mobile/e2e/paid/
+      - name: Wait for the simulator
+        timeout-minutes: 15
+        run: |
+          xcrun simctl bootstatus "$UDID"
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/Pinpoints.app"
+      - name: Run the flows
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+          FLOWS: ${{ matrix.flows }}
+        run: |
+          read -ra flows <<< "$FLOWS"
+          flows=("${flows[@]/#/mobile/e2e/}")
+          scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results" "${flows[@]/%/.yaml}"
       - name: Look for crash reports
         if: always()
         run: |
-          mkdir -p "$RUNNER_TEMP/shots"
+          mkdir -p "$RUNNER_TEMP/results/shots"
           for report in ~/Library/Logs/DiagnosticReports/Pinpoints*; do
             [ -e "$report" ] || exit 0
-            cp "$report" "$RUNNER_TEMP/shots/"
+            cp "$report" "$RUNNER_TEMP/results/shots/"
             head -c 6000 "$report"
             exit 1
           done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ios-screenshots
-          path: |
-            ${{ runner.temp }}/shots
-            ${{ runner.temp }}/maestro
+          name: ios-screenshots (${{ matrix.part }})
+          path: ${{ runner.temp }}/results
           retention-days: 14

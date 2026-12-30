@@ -101,6 +101,11 @@ more than 15% of its trains, keeps its last good file.
 Every push to `main` runs CI. When it passes, `.github/workflows/deploy.yml`
 publishes `web/dist` to GitHub Pages.
 
+Sign-in and payment, which the live site doesn't have yet, are tried on a private
+test site with test keys and its own database. Only the people it names can sign in.
+`.github/workflows/deploy-test.yml` keeps it up to date from `main`, with
+`worker/wrangler.test.jsonc`.
+
 The repo's settings (ruleset, merge options, Pages, deploy key) are applied by
 `scripts/setup-repo.sh`; `scripts/setup-repo.sh --check` prints them.
 

@@ -16,12 +16,23 @@ KEY_TITLE="weekly data refresh"
 SECRET=DATA_DEPLOY_KEY
 # The key gets past the ruleset, so its secret lives in an environment only main can use.
 ENVIRONMENT=data-refresh
+# Holds the Cloudflare token that deploys the test site, put in by hand (.github/workflows/deploy-test.yml).
+CLOUDFLARE=cloudflare
 RULESET='{name,target,enforcement,conditions,rules,bypass_actors}'
 
 step() { printf '\n== %s\n' "$*"; }
 
 ruleset_id() { gh api "repos/$1/rulesets" --jq '.[] | select(.name == "main") | .id' | head -n1; }
 ruleset() { gh api "repos/$1/rulesets/$(ruleset_id "$1")" | jq -S "$RULESET"; }
+
+# Makes an environment whose secrets only main can use.
+main_only() {
+  gh api -X PUT "$R/environments/$1" --input - >/dev/null <<'JSON'
+{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
+JSON
+  [ -n "$(gh api "$R/environments/$1/deployment-branch-policies" --jq '.branch_policies[] | select(.name == "main") | .name')" ] ||
+    gh api -X POST "$R/environments/$1/deployment-branch-policies" -f name=main -f type=branch >/dev/null
+}
 
 apply() {
   step "Merge settings, wiki, description, homepage"
@@ -55,13 +66,12 @@ JSON
   error=$(gh api -X PUT "$R/pages" -F https_enforced=true 2>&1 >/dev/null) ||
     echo "HTTPS isn't enforced yet: $error. Run this script again once the certificate is issued."
 
+  step "Environment for the test site's Cloudflare token"
+  main_only "$CLOUDFLARE"
+
   step "Deploy key for the weekly data commit"
   local keys secrets
-  gh api -X PUT "$R/environments/$ENVIRONMENT" --input - >/dev/null <<'JSON'
-{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}
-JSON
-  [ -n "$(gh api "$R/environments/$ENVIRONMENT/deployment-branch-policies" --jq '.branch_policies[] | select(.name == "main") | .name')" ] ||
-    gh api -X POST "$R/environments/$ENVIRONMENT/deployment-branch-policies" -f name=main -f type=branch >/dev/null
+  main_only "$ENVIRONMENT"
   keys=$(gh api "$R/keys" --jq ".[] | select(.title == \"$KEY_TITLE\") | .id")
   secrets=$(gh api "$R/environments/$ENVIRONMENT/secrets" --jq ".secrets[] | select(.name == \"$SECRET\") | .name")
   if [ -n "$keys" ] && [ -n "$secrets" ]; then
@@ -105,12 +115,15 @@ check() {
   step "Read back: deploy keys and secret names"
   gh api "$R/keys" | jq 'map({title, read_only, created_at})'
   echo "Repository secrets: $(gh api "$R/actions/secrets" --jq '[.secrets[].name] | join(", ")')"
-  if gh api "$R/environments/$ENVIRONMENT" >/dev/null 2>&1; then
-    echo "$ENVIRONMENT environment secrets: $(gh api "$R/environments/$ENVIRONMENT/secrets" --jq '[.secrets[].name] | join(", ")')"
-    echo "$ENVIRONMENT environment branches: $(gh api "$R/environments/$ENVIRONMENT/deployment-branch-policies" --jq '[.branch_policies[].name] | join(", ")')"
-  else
-    echo "$ENVIRONMENT environment: MISSING."
-  fi
+  local name
+  for name in "$ENVIRONMENT" "$CLOUDFLARE"; do
+    if gh api "$R/environments/$name" >/dev/null 2>&1; then
+      echo "$name environment secrets: $(gh api "$R/environments/$name/secrets" --jq '[.secrets[].name] | join(", ")')"
+      echo "$name environment branches: $(gh api "$R/environments/$name/deployment-branch-policies" --jq '[.branch_policies[].name] | join(", ")')"
+    else
+      echo "$name environment: MISSING."
+    fi
+  done
   step "Read back: private vulnerability reporting"
   gh api "$R/private-vulnerability-reporting"
   echo

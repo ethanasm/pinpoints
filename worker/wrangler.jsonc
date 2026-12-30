@@ -1,6 +1,7 @@
-// The site as a Cloudflare Worker. Nothing deploys this yet: the live site is on GitHub Pages
-// (.github/workflows/deploy.yml). It names no address on purpose, so that deploying it by mistake
-// changes nothing that anyone sees. Try it here with `npm run dev:worker`.
+// The site as a Cloudflare Worker. Nothing deploys this one yet: the live site is on GitHub Pages
+// (.github/workflows/deploy.yml), and the private test site has wrangler.test.jsonc. It names no address
+// on purpose, so that deploying it by mistake changes nothing that anyone sees. Try it here with
+// `npm run dev:worker`.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "pinpoints",

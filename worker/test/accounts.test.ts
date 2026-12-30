@@ -235,21 +235,54 @@ describe("signing in", () => {
   });
 });
 
-describe("the test site's list of people", () => {
+describe("the list of people who may sign in", () => {
   it("lets in only the addresses on it, and nobody without one", async () => {
     env.TEST_PEOPLE = "someone@example.com, A@gmail.com";
     expect(await browser(env).signIn("google")).toBe("/?signin=new");
     for (const [list, who] of [[env.TEST_PEOPLE, { email: "b@gmail.com" }], [env.TEST_PEOPLE, { email_verified: false }], ["", {}], [undefined, {}]] as const) {
       const b = browser({ ...env, TEST_PEOPLE: list });
       b.state.who = { ...b.state.who, sub: "x", ...who };
-      expect(await b.signIn("google")).toBe("/?signin=failed");
+      expect(await b.signIn("google")).toBe("/?signin=not-open");
       b.state.nonce = await sha256("v");
       expect((await b.send("/api/auth/app/apple", { method: "POST", body: JSON.stringify({ code: "c", verifier: "v" }) })).status).toBe(403);
     }
     expect(count("users")).toBe(1);
   });
-  it("means nothing in live", async () => {
-    expect(await browser({ ...env, BILLING_MODE: "live", TEST_PEOPLE: "" }).signIn("google")).toBe("/?signin=new");
+  it("keeps the live site closed too, until it is opened to everyone", async () => {
+    // A star is for a developer's machine, and an unknown value opens nothing.
+    for (const closed of [{}, { TEST_PEOPLE: "" }, { TEST_PEOPLE: "*" }, { TEST_PEOPLE: "a@gmail.com.au" }, { TEST_PEOPLE: "", OPEN_TO_EVERYONE: "off" }]) {
+      const b = browser({ ...env, BILLING_MODE: "live", TEST_PEOPLE: undefined, ...closed });
+      expect(await b.signIn("google"), JSON.stringify(closed)).toBe("/?signin=not-open");
+      expect(await b.account()).toEqual({ signedIn: false, providers: ["google", "apple"], open: false });
+    }
+    expect(count("users") + count("identities") + count("sessions")).toBe(0);
+    expect(await browser({ ...env, BILLING_MODE: "live", TEST_PEOPLE: "A@Gmail.com" }).signIn("google")).toBe("/?signin=new");
+    const b = browser({ ...env, BILLING_MODE: "live", TEST_PEOPLE: "", OPEN_TO_EVERYONE: "on" });
+    expect(await b.signIn("google")).toBe("/?signin=ok");
+    expect(await browser({ ...env, BILLING_MODE: "live", TEST_PEOPLE: "", OPEN_TO_EVERYONE: "on" }).account()).toMatchObject({ open: true });
+  });
+  it("keeps uninvited people out of live by every way in", async () => {
+    const live = { ...env, BILLING_MODE: "live", TEST_PEOPLE: "a@gmail.com" };
+    const b = browser(live);
+    b.state.who = { ...b.state.who, sub: "x", email: "b@gmail.com" };
+    expect(await b.signIn("apple")).toBe("/?signin=not-open");
+    // The iPhone app: Google's page hands it no code, and Apple's code gets no session.
+    expect(await b.signIn("google", `?app=${await sha256("v".repeat(43))}`)).toBe("/signed-in?error=not-open");
+    b.state.nonce = await sha256("v");
+    expect((await b.send("/api/auth/app/apple", { method: "POST", body: JSON.stringify({ code: "c", verifier: "v" }) })).status).toBe(403);
+    expect(count("users")).toBe(0);
+    // Someone invited can't bring another sign-in along.
+    const invited = browser(live);
+    await invited.signIn("google");
+    invited.state.who = { ...invited.state.who, sub: "y", email: "b@gmail.com" };
+    expect(await invited.signIn("apple", "?connect=1")).toBe("/?signin=not-open");
+    expect(count("identities")).toBe(1);
+  });
+  it("isn't opened in test by the setting for live", async () => {
+    expect(await browser({ ...env, TEST_PEOPLE: "", OPEN_TO_EVERYONE: "on" }).signIn("google")).toBe("/?signin=not-open");
+  });
+  it("doesn't take in someone who only never has to pay", async () => {
+    expect(await browser({ ...env, BILLING_MODE: "live", TEST_PEOPLE: "", FREE_PEOPLE: "a@gmail.com" } as AccountsEnv).signIn("google")).toBe("/?signin=not-open");
   });
 });
 
@@ -483,7 +516,7 @@ describe("the iPhone app", () => {
     const token = await appleToken(b);
     await b.signIn("google", "", {});
     const before = [...b.jar.keys()];
-    expect(await (await b.send("/api/account", app("wrong"))).json()).toEqual({ signedIn: false, providers: ["google", "apple"] });
+    expect(await (await b.send("/api/account", app("wrong"))).json()).toEqual({ signedIn: false, providers: ["google", "apple"], open: true });
     expect((await b.send("/api/account", app("wrong", { method: "DELETE" }))).status).toBe(401);
     // Signing out ends the app's session alone.
     const out = await b.send("/api/auth/sign-out", app(token, { method: "POST" }));

@@ -54,7 +54,7 @@ async function extract(zip: string, entry: string, to: string): Promise<void> {
 }
 
 /** A feed opened in DuckDB, with the views the queries below need. */
-export async function openFeed(zip: string, folder: string, inside?: string): Promise<DuckDBConnection> {
+export async function openFeed(zip: string, folder: string, inside?: string, tables = TABLES): Promise<DuckDBConnection> {
   mkdirSync(folder, { recursive: true });
   if (inside) {
     const inner = join(folder, "inner.zip");
@@ -62,7 +62,7 @@ export async function openFeed(zip: string, folder: string, inside?: string): Pr
     zip = inner;
   }
   const entries = names(zip);
-  for (const table of TABLES) {
+  for (const table of tables) {
     const path = join(folder, `${table}.txt`);
     const entry = entries.find((name) => name === `${table}.txt` || name.endsWith(`/${table}.txt`));
     if (entry && !existsSync(path)) await extract(zip, entry, path);
@@ -70,7 +70,7 @@ export async function openFeed(zip: string, folder: string, inside?: string): Pr
   const db = await DuckDBInstance.create(":memory:");
   const c = await db.connect();
   await c.run(`set threads = 4; set memory_limit = '10GB'; set preserve_insertion_order = false; set temp_directory = '${join(folder, "tmp")}'; set enable_progress_bar = false;`);
-  for (const table of TABLES) {
+  for (const table of tables) {
     const path = join(folder, `${table}.txt`);
     if (!existsSync(path) || statSync(path).size < 5) continue;
     const source = `read_csv('${path}', header = true, all_varchar = true, quote = '"', escape = '"', null_padding = true, strict_mode = false, parallel = ${table === "stop_times"})`;

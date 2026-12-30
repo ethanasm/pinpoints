@@ -179,6 +179,7 @@ test("a company's trains make routes, named by the railway or by their ends", ()
   expect([fast!.id, fast!.name, fast!.kind, fast!.n, fast!.best, rest.length]).toEqual(["fast-alpha-delta", "Alpha to Delta", "Fast", 14, 110, 0]);
   expect([fast!.total, fast!.through]).toEqual([15, 14]);
   expect(fast!.track.map((ends) => ends.map((s) => s.label))).toEqual([["Alpha East", "Beta"], ["Beta", "Delta"]]);
+  expect(fast!.fast.map((ends) => ends.map((s) => s.label))).toEqual([["Delta", "Alpha East"]]);
   expect(servicesAt(us, us.spot("beta-fr")!).map((s) => [s.service.name, s.n])).toEqual([["Alpha to Delta", 15], ["Builder", 7]]);
   expect(servicesAt(us, us.spot("gamma-at")!).map((s) => s.service.name)).toEqual(["Builder"]);
   expect(searchTrains(us, buildTrainIndex(us), "build", START)[0]).toMatchObject({ kind: "train", title: "Builder", sub: "Amtrak, Alpha to Gamma", right: "1 a day", go: { company: "amtrak", line: "builder" } });

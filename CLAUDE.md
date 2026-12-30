@@ -45,13 +45,14 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `tools/trains/` the train data build: `feeds.ts` lists each timetable and which of its trains count as
   long-distance, `gtfs.ts` and `british.ts` read them, `merge.ts` counts each train once and joins those cut at a
   border, `gates.ts` holds back a bad file, `known.ts` has routes to check against, `private.ts` fetches the two
-  that need a login, `build.ts` runs it all
+  that need a login, `build.ts` runs it all. `tracks.ts` finds the railway between every two stops for the lines on the
+  map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, `faults.ts` checks the file before it is written, all pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
   `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
   generated: never edit them. `four-seasons.json`, `rosewood.json`,
   `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand.
   `flights.json`, `airports.json`, `trains/` (one file a source) and `stations.json` (the town of each
-  station) are generated too. `airlines.json` is kept by hand: airline names, which ones are
+  station) and `tracks.json` (the railways, for the map) are generated too. `airlines.json` is kept by hand: airline names, which ones are
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
@@ -179,6 +180,7 @@ npm run thumbs      # redraw the start screen's still maps (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
 npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
 npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only de,fr for some of it)
+npm run tracks      # find the railways that new trains run on (about 5 minutes; -- --all for every train)
 npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
 (cd mobile && npm ci && npm run typecheck && npm run bundle)   # check the iPhone app without a Mac
 (cd mobile && npm run ios)   # run it in a simulator (needs a Mac with Xcode)

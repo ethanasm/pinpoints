@@ -42,6 +42,7 @@ JSON
 
   step "Labels the labeler uses"
   gh label create web -R "$REPO" --color 1d76db --description "The site (web/)" --force
+  gh label create mobile -R "$REPO" --color 5319e7 --description "The iPhone app (mobile/)" --force
   gh label create data -R "$REPO" --color 0e8a16 --description "Hotel and region data (data/, shared/)" --force
   gh label create tools -R "$REPO" --color c5def5 --description "Data build and scripts (tools/, scripts/)" --force
   gh label create ci -R "$REPO" --color bfd4f2 --description "GitHub Actions and repo automation" --force

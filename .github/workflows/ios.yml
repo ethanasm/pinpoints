@@ -1,0 +1,108 @@
+name: iOS
+
+# Builds the iPhone app and opens it in a simulator. The build takes a while, so pull requests run
+# it only when something the app is made of changes. The hotels are left out of that list: the
+# weekly refresh changes them, and ci.yml tests that the app can read them.
+on:
+  pull_request:
+    paths:
+      - "mobile/**"
+      - "shared/**"
+      - "tools/site/**"
+      - "web/src/*.ts"
+      - "web/public/places/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  app:
+    name: Build and open the iPhone app
+    # The macos-26 image stops at Xcode 26. Standard runners are free for public repositories.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --prefer-offline
+        working-directory: mobile
+      - name: Generate the Xcode project
+        working-directory: mobile
+        env:
+          CI: "1"
+        run: |
+          xcodebuild -version
+          npm run data
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+      - name: Build
+        working-directory: mobile/ios
+        run: |
+          xcodebuild -workspace Pinpoints.xcworkspace -scheme Pinpoints \
+            -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              grep -nE 'error:|BUILD FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" | head -40
+              tail -60 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Maestro
+        env:
+          MAESTRO_VERSION: 2.14.0
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Open it in a simulator
+        timeout-minutes: 35
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+        run: |
+          # The newest iOS 27 on the image, and its first numbered iPhone.
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            .devices | to_entries | map(select((.key | test("iOS-27-[0-9]+$")) and (.value | any(.name | test("^iPhone [0-9]")))))
+            | sort_by(.key | split("-") | map(tonumber? // 0)) | (last | .value // [])
+            | map(select(.name | test("^iPhone [0-9]"))) | first | .udid // empty')
+          test -n "$udid" || { echo "::error::No iPhone simulator with iOS 27"; exit 1; }
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" mobile/ios/build/Build/Products/Release-iphonesimulator/Pinpoints.app
+          mkdir -p "$RUNNER_TEMP/shots"
+          maestro --device "$udid" test --debug-output "$RUNNER_TEMP/maestro" --test-output-dir "$RUNNER_TEMP/shots" mobile/e2e/launch.yaml
+      - name: Look for crash reports
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          for report in ~/Library/Logs/DiagnosticReports/Pinpoints*; do
+            [ -e "$report" ] || exit 0
+            cp "$report" "$RUNNER_TEMP/shots/"
+            head -c 6000 "$report"
+            exit 1
+          done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-screenshots
+          path: |
+            ${{ runner.temp }}/shots
+            ${{ runner.temp }}/maestro
+          retention-days: 14

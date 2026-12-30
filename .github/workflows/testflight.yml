@@ -1,0 +1,126 @@
+name: TestFlight
+
+# Builds the iPhone app and sends it to TestFlight. Run by hand from the Actions tab.
+#
+# Two jobs, so that the packages the app is built with never run beside the App Store Connect key.
+# The first builds the app unsigned, with no secrets. The second only signs and uploads it, with the
+# team's certificate, which stays with Apple.
+#
+# The key is in the `testflight` environment (Settings > Environments), which only `main` may use:
+#  - ASC_API_KEY_P8: the whole .p8 private key (App Store Connect > Users and Access > Integrations).
+#    Signing this way needs a key with the Admin role.
+#  - ASC_API_KEY_ID: the key ID shown beside it
+#  - ASC_API_KEY_ISSUER_ID: the issuer ID at the top of that page
+#
+# The version is in mobile/app.config.ts. The build number is this workflow's run number, so it only
+# goes up. To send another build, start a new run: a rerun would use the same number, which App
+# Store Connect refuses.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and sign, but upload nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build
+    if: github.ref == 'refs/heads/main'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+        working-directory: mobile
+      - name: Generate the Xcode project
+        working-directory: mobile
+        env:
+          CI: "1"
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          npm run data
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+      - name: Archive, unsigned
+        working-directory: mobile/ios
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          xcodebuild archive -workspace Pinpoints.xcworkspace -scheme Pinpoints \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Pinpoints.xcarchive" CODE_SIGNING_ALLOWED=NO \
+            > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
+              grep -nE 'error:|ARCHIVE FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" | head -40
+              tail -60 "$RUNNER_TEMP/xcodebuild.log"
+              exit 1
+            }
+          got=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleVersion' "$RUNNER_TEMP/Pinpoints.xcarchive/Info.plist")
+          if [ "$got" != "$BUILD_NUMBER" ]; then
+            echo "::error::The archive is build $got, expected $BUILD_NUMBER."
+            exit 1
+          fi
+          # tar keeps the links and permissions inside the app.
+          tar -czf "$RUNNER_TEMP/archive.tgz" -C "$RUNNER_TEMP" Pinpoints.xcarchive
+      - uses: actions/upload-artifact@v7
+        with:
+          name: archive
+          path: ${{ runner.temp }}/archive.tgz
+          retention-days: 1
+
+  upload:
+    name: ${{ inputs.dry_run && 'Sign, without uploading' || 'Sign and upload' }}
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 30
+    environment: testflight
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: mobile/ExportOptions.plist
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: archive
+          path: ${{ runner.temp }}
+      - name: Sign
+        env:
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          for name in ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID; do
+            [ -n "${!name}" ] || { echo "::error::$name is not set in the testflight environment. See the top of testflight.yml."; exit 1; }
+          done
+          tar -xzf "$RUNNER_TEMP/archive.tgz" -C "$RUNNER_TEMP"
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          cp mobile/ExportOptions.plist "$options"
+          if [ "$DRY_RUN" = true ]; then /usr/libexec/PlistBuddy -c 'Set :destination export' "$options"; fi
+          # The key goes to a private file, never to the log.
+          mkdir -m 700 "$RUNNER_TEMP/asc"
+          key="$RUNNER_TEMP/asc/AuthKey_${ASC_API_KEY_ID}.p8"
+          (umask 077 && printf '%s\n' "$ASC_API_KEY_P8" > "$key")
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Pinpoints.xcarchive" \
+            -exportOptionsPlist "$options" -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
+            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_API_KEY_ID" -authenticationKeyIssuerID "$ASC_API_KEY_ISSUER_ID"
+      - name: Delete the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc"

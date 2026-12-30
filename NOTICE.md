@@ -116,6 +116,19 @@ The six pictures in `web/public/places/` are drawn from the same tiles by
 |:--|:--|:--|:--|
 | [Google Maps, Places UI Kit](https://developers.google.com/maps/documentation/javascript/places-ui-kit/overview) | The star rating and photos on an open hotel. Google's own panel, loaded by the visitor's browser when they open a hotel. Nothing from it is stored. | [Google Maps Platform terms](https://cloud.google.com/maps-platform/terms) and [service terms](https://cloud.google.com/maps-platform/terms/maps-service-terms), section 16 | Google Maps, and each photo's author. Shown by the panel. |
 
+### Code and fonts in the iPhone app
+
+The app holds a copy of the hotels and places, on the same terms as above.
+
+| Package | License |
+|:--|:--|
+| [Expo](https://github.com/expo/expo) and [React Native](https://github.com/facebook/react-native), with the packages they bring | MIT |
+| [MapLibre React Native](https://github.com/maplibre/maplibre-react-native) | MIT |
+| [MapLibre Native](https://github.com/maplibre/maplibre-native) | BSD 2-Clause |
+| [React Native SVG](https://github.com/software-mansion/react-native-svg) | MIT |
+| [Supercluster](https://github.com/mapbox/supercluster) | ISC |
+| [Figtree](https://github.com/erikdkennedy/figtree) and [Gabarito](https://github.com/naipefoundry/gabarito) | SIL Open Font License 1.1 |
+
 ### Code and fonts in the site
 
 | Package | License |

@@ -18,6 +18,9 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   `web/src/ground.ts` is the map both sides share
 - `tools/site/` `pack.ts` and `flights.ts` turn `data/` into the files the site downloads, during the Vite build;
   `thumbs.ts` draws the start screen's still maps
+- `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
+  and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the hotels
+  on the phone and fetches newer ones, `src/cluster.ts` and `src/fresh.ts` are pure functions with tests, `src/map.tsx` is the map
 - `tools/data/` the data build: `atp.ts` and `overture.ts` read the sources, `merge.ts`,
   `fill.ts` and `regions.ts` are pure functions with tests, `build.ts` runs it all
 - `tools/flights/` the flight data build: `archive.ts` and `day.ts` turn a day of adsb.lol's tracking
@@ -57,6 +60,9 @@ there, not into this repo.
   note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on
   only with that chain's written permission.
 - **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.
+- **The app works with no connection.** The hotels ship inside it as one file (`shared/pack.ts`), and the site serves a newer one
+  at the address in `/data/app.json`. Raise `FORMAT` when an older app could no longer read it.
+- **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one.
 - **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the
   day's limit is used up.
 - **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.
@@ -149,8 +155,13 @@ npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads int
 npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
 npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only de,fr for some of it)
 npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
+(cd mobile && npm ci && npm run typecheck && npm run bundle)   # check the iPhone app without a Mac
+(cd mobile && npm run ios)   # run it in a simulator (needs a Mac with Xcode)
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
+
+`.github/workflows/ios.yml` builds the app and opens it in a simulator on PRs that change it, and keeps screenshots.
+`testflight.yml` sends a build to TestFlight, by hand from the Actions tab.
 
 CI (`.github/workflows/ci.yml`) runs typecheck and tests, the build, the
 Playwright tests and actionlint on every PR and on pushes to `main`. Node 26

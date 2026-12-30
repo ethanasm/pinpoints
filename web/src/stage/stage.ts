@@ -76,6 +76,7 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
   map.setPadding(cover);
 
   // --- The background ---
+  let styled = false;
   let tileSeen = false;
   let timer = 0;
   const tilesFailed = () => { if (!tileSeen) problem("tiles"); };
@@ -86,6 +87,8 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
       const response = await fetch(STYLE_URL, { signal: AbortSignal.timeout(STYLE_WAIT) });
       if (!response.ok) throw new Error(String(response.status));
       base = (await response.json()) as StyleSpecification;
+      // Nothing can be laid on it until it has loaded, and then everything is.
+      styled = false;
       map.setStyle(withGlobe(recolor(base, ground)), { diff: false });
       timer = window.setTimeout(tilesFailed, TILE_WAIT);
     } catch {
@@ -115,7 +118,6 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
     for (const layer of overlay.layers) if (!map.getLayer(layer.id)) map.addLayer(layer);
     overlay.laid?.();
   }
-  let styled = false;
   // A new background clears what was on it.
   map.on("style.load", () => {
     styled = true;

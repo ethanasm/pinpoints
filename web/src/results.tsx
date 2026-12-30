@@ -18,7 +18,7 @@ import { brandAndChain, confirmed, googleMaps, hotels, inside, missingBrand, web
 const PAGE = 60;
 const NONE: Hotel[] = [];
 /** Brands shown under a program before "All brands". */
-const BRANDS = 6;
+const BRANDS = 4;
 /** The least height of a window with room for Google's photo over the hotel's name. */
 const TALL = 700;
 

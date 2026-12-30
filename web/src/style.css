@@ -218,7 +218,7 @@ button.row:hover, .row.hot { background: var(--hover); }
 .acts > * { flex: 1; }
 
 /* On the map */
-.tools { position: absolute; right: calc(var(--cover-r) + 16px); bottom: 48px; z-index: 5; display: flex; flex-direction: column; gap: 8px; transition: right 0.35s var(--slide); }
+.tools { position: absolute; right: calc(var(--cover-r) + 16px); bottom: 60px; z-index: 5; display: flex; flex-direction: column; gap: 8px; transition: right 0.35s var(--slide); }
 .tools > * { border-radius: 16px; background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
 .tools button { display: grid; place-items: center; width: 46px; height: 46px; }
 .tools button:hover { background: var(--tint); }
@@ -330,7 +330,8 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .wide .title h1 { font-size: 20px; }
   .wide .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 8px; }
   .wide .chips button { flex: none; }
-  .wide .tools { bottom: 40px; }
+  /* Between the list and a card there is only room for the pin and the credits. */
+  .wide:has(.card) .tools { display: none; }
   .wide .word { top: 14px; }
   .wide .hero { top: 58px; transform: none; }
   .wide .hero h1 { font-size: 30px; }

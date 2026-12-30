@@ -165,6 +165,10 @@ test("a route seen only in the public list needs its way back seen too", () => {
   const list = new Map<string, Pair[]>([["UAL1", [["SFO", "SIN"]]], ["UAL3", [["SFO", "MNL"]]]]);
   const { proven } = count([flight("UAL1", "SFO", "SIN", { how: "list" }), flight("UAL2", "SIN", "SFO"), flight("UAL3", "SFO", "MNL", { how: "list" })], list);
   expect([...proven].sort()).toEqual(["SFO-SIN UAL", "SIN-SFO UAL"]);
+  // Nobody has a receiver at Bogotá, so neither way is ever seen at both ends.
+  const bogota = new Map<string, Pair[]>([["AAL915", [["MIA", "BOG"]]], ["AAL916", [["BOG", "MIA"]]], ["AAL7", [["MIA", "CLO"]]]]);
+  const both = count([flight("AAL915", "MIA", "BOG", { how: "list" }), flight("AAL916", "BOG", "MIA", { how: "list" }), flight("AAL7", "MIA", "CLO", { how: "list" })], bogota);
+  expect([...both.proven].sort()).toEqual(["BOG-MIA AAL", "MIA-BOG AAL"]);
 });
 
 test("an airline nobody has classed is reported, and a private jet isn't", () => {

@@ -837,13 +837,17 @@ for (const answer of ["nothing", "limit", "limit halfway", "refused", "blocked"]
 }
 
 test("an answer that comes too late doesn't bring the panel back", async ({ page }) => {
+  await page.clock.install();
   await googleWorks(page, "late");
   await page.goto("/?in=tuscany-it");
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
   const panel = page.getByRole("group", { name: "Rating and photos" });
   await expect(panel).toBeVisible();
-  await expect(panel).toHaveCount(0, { timeout: 11_000 });
-  await page.waitForTimeout(1500);
+  // Both the search and the details have been asked for. The card waits 10 seconds, and the answer takes 11.
+  await expect.poll(async () => (await asked(page))?.length).toBe(2);
+  await page.clock.fastForward(10_000);
+  await expect(panel).toHaveCount(0);
+  await page.clock.fastForward(1500);
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole("region", { name: "AC Hotel Firenze" }).getByRole("link", { name: "Google Maps" })).toBeVisible();
 });

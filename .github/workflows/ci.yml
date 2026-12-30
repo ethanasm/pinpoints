@@ -41,10 +41,20 @@ jobs:
       - run: npm ci --prefer-offline
       - run: npm run build
 
+  # One machine per project in web/playwright.config.ts. A project missing here doesn't run in CI.
   e2e:
-    name: E2E
+    name: E2E (${{ matrix.project }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { project: phone, browser: chromium }
+          - { project: desktop, browser: chromium }
+          - { project: webkit-phone, browser: webkit }
+          - { project: webkit-desktop, browser: webkit }
+          - { project: firefox-desktop, browser: firefox }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -55,20 +65,20 @@ jobs:
       - name: Playwright version
         id: pw
         run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-      - name: Cache the browsers
+      - name: Cache the browser
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-browsers-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - run: npx playwright install --with-deps --only-shell chromium webkit firefox
+          key: playwright-${{ matrix.browser }}-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - run: npx playwright install --with-deps --only-shell ${{ matrix.browser }}
       # Firefox needs a screen and software drawing for the map.
-      - run: xvfb-run --auto-servernum npm run e2e
+      - run: xvfb-run --auto-servernum npm run e2e -- --project=${{ matrix.project }}
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.project }}
           path: |
             test-results/
             playwright-report/

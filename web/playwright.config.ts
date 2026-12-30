@@ -14,6 +14,8 @@ export default defineConfig({
   timeout: 30_000,
   fullyParallel: true,
   forbidOnly: isCI,
+  // GitHub's machines have four cores. Playwright would use two of them.
+  workers: isCI ? 4 : undefined,
   retries: isCI ? 2 : 0,
   reporter: isCI ? [["list"], ["html", { open: "never", outputFolder: "../playwright-report" }]] : [["list"]],
   outputDir: "../test-results",
@@ -22,6 +24,7 @@ export default defineConfig({
     trace: isCI ? "on-all-retries" : "off",
     screenshot: "only-on-failure",
   },
+  // CI runs each of these on its own machine: add new ones to .github/workflows/ci.yml too.
   projects: [
     {
       name: "phone",

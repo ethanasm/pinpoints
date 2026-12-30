@@ -238,12 +238,29 @@ test("the support page opens from the credits, and says how to reach us", async 
   await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
 });
 
+test("the privacy policy opens from the start screen, and shows only a name and an email address", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Privacy policy" }).click();
+  await expect(page).toHaveURL("/privacy");
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "pinpoints@ethanasm.me" }).first()).toHaveAttribute("href", "mailto:pinpoints@ethanasm.me");
+  // Nothing left to fill in, and no other address.
+  const text = await page.locator("body").innerText();
+  expect(text).not.toContain("[");
+  expect(new Set(text.match(/\S+@[\w.]*\w/g))).toEqual(new Set(["pinpoints@ethanasm.me"]));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
   test("the support page can still be read", async ({ page }) => {
     await page.goto("/support");
     await expect(page.getByRole("heading", { level: 1, name: "Support" })).toBeVisible();
     await expect(page.getByRole("link", { name: "pinpoints@ethanasm.me" })).toBeVisible();
+  });
+  test("so can the privacy policy", async ({ page }) => {
+    await page.goto("/privacy");
+    await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
   });
 });
 

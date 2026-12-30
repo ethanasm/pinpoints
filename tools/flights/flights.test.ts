@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { expect, test } from "vitest";
-import { weekly, type Week } from "../../shared/flights.ts";
+import { weekly, type AirportsFile, type FlightsFile, type Week } from "../../shared/flights.ts";
 import { findDay, places, untar } from "./archive.ts";
 import { findEnds, type Airport, type Pair, finder } from "./ends.ts";
 import { changes, problems, wholeDay } from "./gates.ts";
@@ -270,4 +270,17 @@ test("a plane lost on the way down goes to the big airport, one seen on the grou
   expect(near(-1.322, 36.814, 0, true, [])).toBe("WIL");
   expect(near(-1.33, 36.83, 6500, false, ["WIL"])).toBe("WIL");
   expect(near(-3, 36.8, 6500, false, [])).toBeUndefined();
+});
+
+// --- The data as it stands. The weekly job runs these on what it has just built. ---
+
+const data = <T>(name: string) => JSON.parse(readFileSync(new URL(`../../data/${name}`, import.meta.url), "utf8")) as T;
+
+test("the built data has routes that are always flown, none that never are, and nothing unnamed", () => {
+  const { weeks, routes, maybe } = data<FlightsFile>("flights.json");
+  const airports = new Set(data<AirportsFile>("airports.json").airports.map((a) => a[0]));
+  const shown = new Set(routes.filter((r) => weekly(weeks, r[3], r[4])).map((r) => r.slice(0, 3).join(" ")));
+  for (const route of ["SFO NRT UAL", "LHR JFK BAW", "JFK LAX DAL", "SIN LHR SIA", "BOG MDE AVA", "SYD MEL QFA"]) expect([route, shown.has(route)]).toEqual([route, true]);
+  for (const route of ["ICN ANC KAL", "MEL DXB AIC", "TPE ANC EVA"]) expect([route, shown.has(route)]).toEqual([route, false]);
+  expect([...routes, ...maybe].filter(([from, to, airline, counts]) => !airports.has(from) || !airports.has(to) || !airlines.airlines[airline] || counts.length !== weeks.length)).toEqual([]);
 });

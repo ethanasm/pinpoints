@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { named } from "../../shared/airports.ts";
 import { CHAINS } from "../../shared/chains.ts";
 import type { Hotel, Region } from "../../shared/data.ts";
-import { weekly, type AirportsFile, type FlightsFile } from "../../shared/flights.ts";
+import { routesShown, type AirportsFile, type FlightsFile } from "../../shared/flights.ts";
 import { km } from "../../shared/geo.ts";
 import type { AirportSpot, AirportSpots, FlightRow, NearFile, RoutesFile } from "../../shared/packed.ts";
 import { fold } from "../../shared/text.ts";
@@ -20,12 +20,10 @@ const FEW = 20;
 
 type Names = Record<string, [name: string, iata: string, ...also: string[]]>;
 
-export function packFlights({ weeks, routes }: FlightsFile, { airports }: AirportsFile, names: Names, hotels: Hotel[], regions: Region[], hotelRegions: Map<string, string[]>): Map<string, string> {
+export function packFlights(flights: FlightsFile, { airports }: AirportsFile, names: Names, hotels: Hotel[], regions: Region[], hotelRegions: Map<string, string[]>): Map<string, string> {
   const known = new Map(airports.map((a) => [a[0], a]));
-  const shown = routes.flatMap(([from, to, airline, counts, quiet]) => {
-    const n = weekly(weeks, counts, quiet);
-    return n && names[airline] && known.has(from) && known.has(to) ? [{ from, to, airline, n, quiet }] : [];
-  });
+  const { weeks } = flights;
+  const shown = routesShown(flights).filter((r) => names[r.airline] && known.has(r.from) && known.has(r.to));
   shown.sort((a, b) => (a.to < b.to ? -1 : a.to > b.to ? 1 : 0));
   const codes = [...new Set(shown.flatMap((r) => [r.from, r.to]))].sort();
   const airlines = [...new Set(shown.map((r) => r.airline))].sort();

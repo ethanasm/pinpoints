@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { expect, test } from "vitest";
-import { weekly, type AirportsFile, type FlightsFile, type Week } from "../../shared/flights.ts";
+import { routesShown, type AirportsFile, type FlightsFile, type RouteRow, type Week } from "../../shared/flights.ts";
 import { findDay, places, untar } from "./archive.ts";
 import { findEnds, type Airport, type Pair, finder } from "./ends.ts";
 import { changes, problems, wholeDay } from "./gates.ts";
@@ -246,18 +246,41 @@ test("an airline nobody has classed is reported, and a private jet isn't", () =>
 const week = (days = 7, flights = 700_000, from = "2026-12-21"): Week => ({ from, days, flights });
 const FULL = [week(), week(), week(), week()];
 
-test("a route needs four flights in four weeks and one in the last seven days", () => {
-  expect(weekly(FULL, [7, 7, 7, 8], 0)).toBe(8);
-  expect(weekly(FULL, [1, 1, 1, 1], 6)).toBe(1);
-  expect(weekly(FULL, [1, 1, 0, 1], 0)).toBe(0);
-  expect(weekly(FULL, [7, 7, 7, 0], 7)).toBe(0);
+/** What is shown of United between Portland and Redmond, from its flights there and back. */
+const shown = (weeks: Week[], there: number[], back: number[] = [], quiet = [0, 0], maybe = false) => {
+  const way: RouteRow[] = back.length ? [["RDM", "PDX", "UAL", back, quiet[1]!]] : [];
+  return routesShown({ weeks, routes: [["PDX", "RDM", "UAL", there, quiet[0]!], ...(maybe ? [] : way)], maybe: maybe ? way : [] }).map((r) => `${r.from}-${r.to} ${r.n}`);
+};
+
+test("a route was tracked both ways, six times in four weeks and once in the last seven days", () => {
+  expect(shown(FULL, [7, 7, 7, 8], [7, 7, 7, 7])).toEqual(["PDX-RDM 8", "RDM-PDX 7"]);
+  // Once a week, and with one missed each way.
+  expect(shown(FULL, [1, 1, 1, 1], [1, 1, 1, 1], [6, 6])).toEqual(["PDX-RDM 1", "RDM-PDX 1"]);
+  expect(shown(FULL, [1, 1, 0, 1], [1, 0, 1, 1])).toEqual(["PDX-RDM 1", "RDM-PDX 1"]);
+  expect(shown(FULL, [1, 1, 0, 1], [1, 0, 0, 1])).toEqual([]);
+  // The last one there was missed, but not the one back.
+  expect(shown(FULL, [1, 1, 1, 0], [1, 1, 1, 1], [8, 1])).toEqual(["PDX-RDM 1", "RDM-PDX 1"]);
+  expect(shown(FULL, [7, 7, 7, 0], [7, 7, 7, 0], [7, 8])).toEqual([]);
+});
+
+test("flights one way and none back aren't a route, unless it flies most days", () => {
+  // United at Redmond, Dec 20 and 21, 2026: fog sent planes to Portland, and they hopped over later.
+  expect(shown(FULL, [0, 0, 2, 1], [], [6])).toEqual([]);
+  expect(shown(FULL, [3, 4, 4, 4])).toEqual([]);
+  // Aeromexico really does fly Seoul to Mexico City and not back. Nothing is made up for the other way.
+  expect(shown(FULL, [5, 7, 7, 7])).toEqual(["PDX-RDM 7"]);
+  // Another airline's flights back don't count.
+  expect(routesShown({ weeks: FULL, routes: [["PDX", "RDM", "UAL", [2, 2, 2, 2], 0], ["RDM", "PDX", "ASA", [2, 2, 2, 2], 0]] })).toEqual([]);
+  // One way not yet known to be real is enough with the other. Two aren't.
+  expect(shown(FULL, [2, 2, 2, 2], [0, 1, 0, 0], [0, 16], true)).toEqual(["RDM-PDX 1", "PDX-RDM 2"]);
+  expect(routesShown({ weeks: FULL, routes: [], maybe: [["PDX", "RDM", "UAL", [7, 7, 7, 7], 0], ["RDM", "PDX", "UAL", [7, 7, 7, 7], 0]] })).toEqual([]);
 });
 
 test("a day the archive lacks doesn't take away a weekly route or shrink a daily one", () => {
   const short = [week(), week(), week(), week(6)];
-  expect(weekly(short, [1, 1, 1, 0], 7)).toBe(1);
-  expect(weekly(short, [7, 7, 7, 6], 0)).toBe(7);
-  expect(weekly([week(), week(0)], [7, 0], 0)).toBe(0);
+  expect(shown(short, [1, 1, 1, 0], [1, 1, 1, 0], [7, 7])).toEqual(["PDX-RDM 1", "RDM-PDX 1"]);
+  expect(shown(short, [7, 7, 7, 6], [7, 7, 7, 6])).toEqual(["PDX-RDM 7", "RDM-PDX 7"]);
+  expect(shown([week(), week(0)], [7, 0], [7, 0])).toEqual([]);
 });
 
 test("a week is refused when most of it is missing, or it is far from usual, or an airline is unknown", () => {
@@ -296,8 +319,8 @@ const data = <T>(name: string) => JSON.parse(readFileSync(new URL(`../../data/${
 test("the built data has routes that are always flown, none that never are, and nowhere unknown", () => {
   const { weeks, routes, maybe } = data<FlightsFile>("flights.json");
   const airports = new Set(data<AirportsFile>("airports.json").airports.map((a) => a[0]));
-  const shown = new Set(routes.filter((r) => weekly(weeks, r[3], r[4])).map((r) => r.slice(0, 3).join(" ")));
-  for (const route of ["SFO NRT UAL", "LHR JFK BAW", "JFK LAX DAL", "SIN LHR SIA", "BOG MDE AVA", "SYD MEL QFA"]) expect([route, shown.has(route)]).toEqual([route, true]);
-  for (const route of ["ICN ANC KAL", "MEL DXB AIC", "TPE ANC EVA"]) expect([route, shown.has(route)]).toEqual([route, false]);
+  const shows = new Set(routesShown({ weeks, routes, maybe }).map((r) => `${r.from} ${r.to} ${r.airline}`));
+  for (const route of ["SFO NRT UAL", "LHR JFK BAW", "JFK LAX DAL", "SIN LHR SIA", "BOG MDE AVA", "SYD MEL QFA"]) expect([route, shows.has(route)]).toEqual([route, true]);
+  for (const route of ["ICN ANC KAL", "MEL DXB AIC", "TPE ANC EVA"]) expect([route, shows.has(route)]).toEqual([route, false]);
   expect([...routes, ...maybe].filter(([from, to, , counts]) => !airports.has(from) || !airports.has(to) || counts.length !== weeks.length)).toEqual([]);
 });

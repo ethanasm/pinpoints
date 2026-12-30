@@ -6,8 +6,8 @@ export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocale
 /** Tracking misses a few flights, so big counts are rounded. */
 export const rounded = (n: number) => (n < 20 ? n : n < 100 ? 5 * Math.round(n / 5) : n < 1000 ? 10 * Math.round(n / 10) : 50 * Math.round(n / 50));
 export const aWeek = (n: number) => (n ? `about ${rounded(n).toLocaleString("en-US")} a week` : "");
-/** For a way that was mostly tracked in the other direction. */
-export const ONE_WAY = "Tracked mostly in the other direction";
+/** For an airline that flies there, where the count would be far too low. */
+export const UNCOUNTED = "Too few tracked to say how often";
 
 const short = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const date = (iso: string) => short.format(new Date(`${iso}T00:00:00Z`));

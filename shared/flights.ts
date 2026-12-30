@@ -29,19 +29,45 @@ export interface AirportsFile {
   airports: AirportRow[];
 }
 
-/** Flights in four weeks that make a route, and the days it can go unseen and still be shown. */
-const ENOUGH = 4;
+/** Flights in four weeks that make a route, both ways together, and the days it can go unseen and still be shown. */
+const ENOUGH = 6;
 const RECENT = 7;
+/** Flights in four weeks that make a route nobody was tracked flying back on: five a week. */
+const ONE_WAY = 20;
+
+/** One airline one way, as shown. `n` is flights a week. */
+export interface Shown {
+  from: string;
+  to: string;
+  airline: string;
+  n: number;
+  quiet: number;
+}
 
 /**
- * The flights a week to show for a route, or 0 if it isn't one: seen at least four times in four
- * weeks and at least once in the last seven days. Days the archive lacks loosen both.
+ * The routes to show: tracked both ways, six times in four weeks, and at least once in the last
+ * seven days. That keeps a flight that goes once a week, even when tracking missed one each way.
+ * Days the archive lacks loosen the numbers.
+ *
+ * Both ways, because a few flights there and none back are something else: planes that fog sent to the wrong
+ * airport and that hopped over the next day, or empty ones being moved. In October 2026, US airlines'
+ * own records had 3 of the 30 routes like that. Some long routes do go one way only, such as Seoul
+ * to Mexico City. Those fly most days, and only the way they were tracked is shown.
  */
-export function weekly(weeks: Week[], counts: number[], quiet: number): number {
-  const last = weeks.length - 1;
-  if (!weeks[last]?.days) return 0;
-  const days = weeks.reduce((sum, w) => sum + w.days, 0);
-  const total = counts.reduce((sum, n) => sum + n, 0);
-  if (total < Math.max(2, Math.floor((ENOUGH * days) / 28)) || quiet >= RECENT + (7 - weeks[last]!.days)) return 0;
-  return Math.max(1, Math.round((counts[last]! * 7) / weeks[last]!.days));
+export function routesShown({ weeks, routes, maybe = [] }: Pick<FlightsFile, "weeks" | "routes"> & Partial<FlightsFile>): Shown[] {
+  const last = weeks.at(-1);
+  if (!last?.days) return [];
+  const part = weeks.reduce((sum, w) => sum + w.days, 0) / 28;
+  const total = (row?: RouteRow) => row?.[3].reduce((sum, n) => sum + n, 0) ?? 0;
+  const known = new Set(routes);
+  const all = new Map([...maybe, ...routes].map((r) => [`${r[0]}-${r[1]} ${r[2]}`, r]));
+  return [...all.values()].flatMap((row): Shown[] => {
+    const [from, to, airline, counts, quiet] = row;
+    const back = all.get(`${to}-${from} ${airline}`);
+    // One way of the two has to be a flight that is known to be real.
+    if (!total(row) || !(known.has(row) || (back && known.has(back)))) return [];
+    const both = total(back) ? total(row) + total(back) >= Math.max(2, Math.round(ENOUGH * part)) : total(row) >= ONE_WAY * part;
+    if (!both || Math.min(quiet, total(back) ? back![4] : quiet) >= RECENT + (7 - last.days)) return [];
+    return [{ from, to, airline, n: Math.max(1, Math.round((counts.at(-1)! * 7) / last.days)), quiet }];
+  });
 }

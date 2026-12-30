@@ -166,8 +166,10 @@ export function searchFlights(net: Net, index: FlightIndex, typed: string, now: 
   const [, back] = (onward && !NAMED.test(said) && /^\s*from\s+(.+)/i.exec(said)) || [];
   if (onward && back) {
     const found = rank(index, searchKey(back), "spot").slice(0, 5);
-    const ways = found[0] && overlap(found[0].entry.spot!, onward) ? [] : found.filter(({ entry }) => !overlap(entry.spot!, onward)).map(({ entry, tier }) => ({ tier, hit: routeHit(net, entry.spot!, onward, chain, flying) })).filter(({ hit, tier }, i) => !i || tier > 4 || hit.right !== NONSTOP_NONE);
-    if (ways.length) return unique(net, ways.map(({ hit }) => hit)).slice(0, limit);
+    // The picked airport by its own name is that airport again.
+    const same = found[0] && overlap(found[0].entry.spot!, onward) ? [spotHit(net, found[0].entry.spot!, chain)] : [];
+    const ways = found.filter(({ entry }) => !overlap(entry.spot!, onward)).map(({ entry, tier }) => ({ tier, hit: routeHit(net, entry.spot!, onward, chain, flying) })).filter(({ hit, tier }, i) => (!i && !same.length) || tier > 4 || hit.right !== NONSTOP_NONE);
+    if (found.length) return unique(net, [...same, ...ways.map(({ hit }) => hit)]).slice(0, limit);
   }
   const text = plain(index, said);
   // "SFO to Tokyo", "SFO-NRT", "from San Francisco to Tokyo". searchKey() would lose the marks between.

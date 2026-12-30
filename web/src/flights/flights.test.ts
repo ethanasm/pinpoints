@@ -113,7 +113,7 @@ test("a city's airports are searched together, without flights between them", ()
   expect(pairs.find((p) => p.to.code === "NRT")!.legs.map((l) => l.airline.name).sort()).toEqual(["ANA", "Japan Airlines", "United", "ZIPAIR"]);
 });
 
-test("a route tracked only one way shows both ways, without a count", () => {
+test("a way that was hardly tracked shows without a count", () => {
   const [back] = net.between(spot("LOS"), spot("LHR"));
   expect(back!.legs.every((leg) => leg.n === 0)).toBe(true);
   expect(net.between(spot("LHR"), spot("LOS"))[0]!.n).toBeGreaterThan(0);

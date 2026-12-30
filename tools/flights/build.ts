@@ -8,8 +8,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import type { AirportsFile, FlightsFile, RouteRow, Week } from "../../shared/flights.ts";
-import { weekly } from "../../shared/flights.ts";
+import { routesShown, type AirportsFile, type FlightsFile, type RouteRow, type Week } from "../../shared/flights.ts";
 import { findEnds, km } from "./ends.ts";
 import { changes, FEWEST_DAYS, problems, wholeDay } from "./gates.ts";
 import { fromLine } from "./legs.ts";
@@ -110,7 +109,7 @@ const real = ([from, to, airline]: RouteRow) => proven.has(`${from}-${to} ${airl
 const [routes, maybe] = [rows.filter(real), rows.filter((r) => !real(r))];
 
 // --- What a person should look at ---
-const shown = routes.map((r) => ({ from: r[0], to: r[1], airline: r[2], n: weekly(history, r[3], r[4]) })).filter((r) => r.n);
+const shown = routesShown({ weeks: history, routes, maybe });
 const by = new Map(shown.map((r) => [`${r.from}-${r.to} ${r.airline}`, r.n]));
 const spot = new Map(places.map((a) => [a.code, a]));
 const far = (r: { from: string; to: string }) => { const [a, b] = [spot.get(r.from)!, spot.get(r.to)!]; return km(a.lat, a.lon, b.lat, b.lon); };

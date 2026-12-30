@@ -83,7 +83,7 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
     map.setPaintProperty("routes", "line-opacity", scene.bold ? 1 : some ? 0.16 : look.curved ? ["+", many ? 0.1 : 0.32, ["*", many ? 0.22 : 0.45, ["get", "weight"]]] : 1);
     map.setFilter("lit", ["any", ...ids.map((id) => ["in", `|${id}|`, ["get", "on"]] as ExpressionSpecification)]);
     map.setPaintProperty("dots", "circle-color", ["case", ["get", "main"], MARKS.route.picked, here, MARKS.route.picked, ["!=", ["get", "color"], ""], ["get", "color"], scene.color ?? (night ? route.end : plain)]);
-    map.setPaintProperty("dots", "circle-stroke-color", night ? "#0b3f45" : "#ffffff");
+    map.setPaintProperty("dots", "circle-stroke-color", night && !scene.color ? BRAND.teal : "#ffffff");
     map.setPaintProperty("dots", "circle-stroke-width", ["case", ["get", "main"], 1.5, scene.lines || (!!tracks && !scene.bold) ? 0.6 : 1]);
     map.setPaintProperty("dots", "circle-opacity", some ? ["case", ["any", ["get", "main"], here], 1, 0.35] : 1);
     map.setPaintProperty("dots", "circle-stroke-opacity", some ? ["case", ["any", ["get", "main"], here], 1, 0.35] : 1);
@@ -127,12 +127,14 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
   /** Names wherever one fits without touching another, the ones that matter most first. */
   function name(): void {
     unname();
+    // The words at the foot of a phone's start screen are where the names would be.
+    if (!moves && phone()) return;
     const open = stage.open();
     const most = phone() ? 7 : 18;
     const floor = open.bottom - (phone() ? 32 : 34);
     const taken: [number, number, number, number][] = [];
     const some = lit().length > 0;
-    const sorted = scene.dots.filter((d) => !stage.behind(d.place.lon, d.place.lat) && (!some || d.main || isLit(d))).sort((a, b) => Number(!!b.main) - Number(!!a.main) || b.weight - a.weight);
+    const sorted = scene.dots.filter((d) => !stage.behind(d.place.lon, d.place.lat) && d.place.id !== hovered && (!some || d.main || isLit(d))).sort((a, b) => Number(!!b.main) - Number(!!a.main) || b.weight - a.weight);
     const at = (dot: Dot) => map.project([dot.place.lon, dot.place.lat]);
     for (const p of sorted.filter((d) => d.main).map(at)) taken.push([p.x - 6, p.y - 6, p.x + 6, p.y + 6]);
     const cities = new Set<string>();

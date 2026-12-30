@@ -54,6 +54,12 @@ export const MinusIcon = () => (
 export const MoonIcon = () => (
   <svg class="icon" width="20" height="20" viewBox="0 0 20 20" stroke-width="2" {...line}><path d="M16.500 12A7 7 0 0 1 8 3.500 7 7 0 1 0 16.500 12z" /></svg>
 );
+export const PersonIcon = () => (
+  <svg class="icon" width="20" height="20" viewBox="0 0 20 20" stroke-width="2" {...line}><circle cx="10" cy="6.500" r="3.500" /><path d="M3 17.500c.8-3.500 3.500-5 7-5s6.200 1.500 7 5" /></svg>
+);
+export const LeaveIcon = () => (
+  <svg class="icon" width="20" height="20" viewBox="0 0 20 20" stroke-width="2" {...line}><path d="M8 3H4.500A1.500 1.500 0 0 0 3 4.500v11A1.500 1.500 0 0 0 4.500 17H8M13 6l4 4-4 4M17 10H8" /></svg>
+);
 export const SunIcon = () => (
   <svg class="icon" width="20" height="20" viewBox="0 0 20 20" stroke-width="2" {...line}><circle cx="10" cy="10" r="3.500" /><path d="M10 1.500v2M10 16.500v2M1.500 10h2M16.500 10h2M4 4l1.400 1.400M14.600 14.600L16 16M16 4l-1.400 1.400M5.400 14.600L4 16" /></svg>
 );

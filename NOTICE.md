@@ -8,9 +8,6 @@ may read, use, change and share them for any purpose except a product that
 competes with Pinpoints or with anything its owner makes from it. The license
 itself is what counts. Third-party materials, datasets and trademarks keep their own terms.
 
-Versions published before this license was added were under the MIT License, and
-stay under it.
-
 ## Trademarks
 
 Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood and their

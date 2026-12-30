@@ -15,7 +15,7 @@ export interface Packed {
 /** A station's name, with one that shouts written like the rest. */
 export function stationName(name: string): string {
   const text = name.replace(/\s+/g, " ").trim();
-  return /\p{L}{4}/u.test(text) && text === text.toUpperCase() ? titleCase(text).replace(/\.\p{L}/gu, (c) => c.toUpperCase()).replace(/ Av$/, " AV") : text;
+  return /\p{L}{4}/u.test(text) && text === text.toUpperCase() ? titleCase(text).replace(/\.\p{L}/gu, (c) => c.toUpperCase()).replace(/ Av$/, " AV").replace(/^Bwi\b/, "BWI") : text;
 }
 
 export function pack(feed: Feed, timetable: Timetable, week: string, read: string, countryAt: (lat: number, lon: number) => string | undefined): Packed {

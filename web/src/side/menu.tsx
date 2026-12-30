@@ -10,7 +10,7 @@ export function DropButton({ text, on, open, onClick }: { text: string; on: bool
   return <button type="button" class={on || open ? "drop on" : "drop"} aria-haspopup="dialog" aria-expanded={open} onClick={onClick}><span>{text}</span><DownIcon /></button>;
 }
 
-export interface Choice { key: string; name: string; count: number; before?: ComponentChildren; off?: boolean }
+export interface Choice { key: string; name: string; count?: number; before?: ComponentChildren; off?: boolean }
 
 export function PickMenu({ title, any, unit, find, now, choices, right = false, onChoose, onClose }: {
   title: string;
@@ -33,7 +33,7 @@ export function PickMenu({ title, any, unit, find, now, choices, right = false, 
   const shown = choices.filter((c) => ` ${fold(c.name)}`.includes(` ${asked}`));
   const option = ({ key, name, count, before, off }: Choice, bold = false) => (
     <button type="button" class="option" role="radio" key={key} aria-checked={now === key} disabled={!!off && now !== key} onClick={() => onChoose(key)}>
-      <span class="box round"><TickIcon /></span>{before}<span class={bold ? "name bold" : "name"}>{name}</span>{!!key && <span class="sub">{count.toLocaleString("en-US")}</span>}
+      <span class="box round"><TickIcon /></span>{before}<span class={bold ? "name bold" : "name"}>{name}</span>{!!key && count !== undefined && <span class="sub">{count.toLocaleString("en-US")}</span>}
     </button>
   );
   return (

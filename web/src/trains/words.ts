@@ -34,7 +34,7 @@ export const day = (iso: string) => date.format(new Date(`${iso}T00:00:00Z`));
 export const fullDay = (iso: string) => full.format(new Date(`${iso}T00:00:00Z`));
 
 /** "SNCF, Eurostar and 2 more". */
-export function names(all: Company[]): string {
+export function names(all: Pick<Company, "name">[]): string {
   const n = all.map((c) => c.name);
   if (n.length < 3) return n.join(" and ");
   return n.length === 3 ? `${n[0]}, ${n[1]} and ${n[2]}` : `${n[0]}, ${n[1]} and ${n.length - 2} more`;

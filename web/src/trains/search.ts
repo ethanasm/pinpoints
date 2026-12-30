@@ -2,17 +2,19 @@
 import { searchKey } from "../../../shared/text.ts";
 import type { Offer } from "../side/box.tsx";
 import { weekly, type Company, type Net, type Spot } from "./net.ts";
+import { namedServices, servicesOf, type Service } from "./service.ts";
 import { START, writeTrains, type View } from "./view.ts";
 import { count, often } from "./words.ts";
 
 export interface Hit extends Offer {
-  kind: "city" | "station" | "company" | "route" | "missing";
+  kind: "city" | "station" | "train" | "company" | "route" | "missing";
   go: View;
 }
 
 interface Entry {
   spot?: Spot;
   company?: Company;
+  service?: Service;
   names: string[];
   /** Every word it can be found by, each after a space. */
   words: string;
@@ -30,7 +32,7 @@ const TOWN_ALSO: Record<string, string[]> = { "new-york-us": ["NYC", "NY"], "was
 
 export function buildTrainIndex(net: Net): TrainIndex {
   const out: TrainIndex = [];
-  const add = (what: { spot?: Spot; company?: Company }, names: string[], where: string, weight: number) => {
+  const add = (what: { spot?: Spot; company?: Company; service?: Service }, names: string[], where: string, weight: number) => {
     const keys = [...new Set(names.map(searchKey).filter(Boolean))];
     out.push({ ...what, names: keys, words: ` ${[...keys, searchKey(where)].join(" ")}`, weight });
   };
@@ -52,6 +54,8 @@ export function buildTrainIndex(net: Net): TrainIndex {
     }
   }
   for (const [company, n] of run) add({ company }, [company.name, ...(ALSO[company.id] ?? [])], "", Math.log10(n + 1) + 0.6);
+  // Only those with a name of their own. The others are found as a route between two cities.
+  for (const service of namedServices(net)) add({ service }, [service.name, `${service.company.name} ${service.name}`], "", Math.log10(service.n + 1) + 0.9);
   return out;
 }
 
@@ -81,13 +85,15 @@ export function spotHit(net: Net, spot: Spot, chain: View["chain"]): Hit {
 }
 export function companyHit(net: Net, company: Company, chain: View["chain"], from?: Spot): Hit {
   if (from) return { kind: "company", title: `${company.name} from ${from.label}`, sub: "Train company from one place", right: count(net.destinations(from, company.id).length, "place"), go: { ...START, chain, company: company.id, from: from.id } };
-  return { kind: "company", title: company.name, sub: "Train company", right: count(net.whole(company.id).towns.length, "place"), go: { ...START, chain, company: company.id } };
+  return { kind: "company", title: company.name, sub: "Train company", right: count(servicesOf(net, company.id).length, "route"), go: { ...START, chain, company: company.id } };
 }
 export function routeHit(net: Net, from: Spot, to: Spot, chain: View["chain"]): Hit {
   const n = weekly(net.rides(from, to));
   const whole = net.allDirect(from, to);
   return { kind: "route", title: `${from.label} to ${to.label}`, sub: "Route", right: !n ? (whole ? NONE : UNSURE) : whole ? often(n) : "Direct", go: { ...START, chain, from: from.id, to: to.id } };
 }
+
+export const serviceHit = (s: Service, chain: View["chain"]): Hit => ({ kind: "train", title: s.name, sub: `${s.company.name}, ${s.endNames.join(" to ")}`, right: often(s.n), go: { ...START, chain, company: s.company.id, line: s.id } });
 
 /** The busiest routes from a place, for when only its name is typed. */
 export const busiest = (net: Net, from: Spot, chain: View["chain"], limit: number): Hit[] => net.destinations(from).sort((a, b) => b.n * Math.min(b.best, 120) - a.n * Math.min(a.best, 120)).slice(0, limit).map((d) => routeHit(net, from, net.spot(d.town.id)!, chain));
@@ -149,7 +155,7 @@ export function searchTrains(net: Net, index: TrainIndex, typed: string, now: Vi
       else if (start.entry.spot && entry.spot && !sameTown(start.entry.spot, entry.spot)) hits.push(routeHit(net, start.entry.spot, entry.spot, chain));
     }
   }
-  for (const { entry } of best.slice(0, limit)) hits.push(entry.spot ? spotHit(net, entry.spot, chain) : companyHit(net, entry.company!, chain));
+  for (const { entry } of best.slice(0, limit)) hits.push(entry.spot ? spotHit(net, entry.spot, chain) : entry.service ? serviceHit(entry.service, chain) : companyHit(net, entry.company!, chain));
   // A city alone: show that routes can be searched too.
   const top = best[0];
   if (!onward && top?.entry.spot && top.tier >= 3) hits.splice(Math.min(hits.length, 5), 0, ...busiest(net, top.entry.spot, chain, 2));

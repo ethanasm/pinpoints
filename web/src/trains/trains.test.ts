@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { packCommittedTrains } from "../../../tools/site/trains.ts";
+import { namedServices, servicesAt, servicesOf } from "./service.ts";
 import { Net, overnight, stretches, weekly, type Spot } from "./net.ts";
 import { buildTrainIndex, searchTrains } from "./search.ts";
 import { readTrains, START, writeTrains } from "./view.ts";
@@ -153,7 +154,7 @@ test("what's missing or old is said", () => {
 test("searches find a company, a city by any name, a station and a route", () => {
   const index = buildTrainIndex(net);
   const find = (text: string, now = START) => searchTrains(net, index, text, now).map((h) => `${h.kind} ${h.title}, ${h.right}`);
-  expect(find("rail")[0]).toBe("company Rail, 3 places");
+  expect(find("rail")[0]).toBe("company Rail, 1 route");
   expect(find("alfa")[0]).toBe("city Alpha, 2 places");
   expect(find("alpha west")[0]).toBe("station Alpha West, 1 place");
   expect(find("omega")[0]).toBe("city Delta, 0 places");
@@ -164,6 +165,33 @@ test("searches find a company, a city by any name, a station and a route", () =>
   expect(find("rail alpha")[0]).toBe("company Rail from Alpha, 2 places");
 });
 
+test("a company's trains make routes, named by the railway or by their ends", () => {
+  // Amtrak's kinds are names. This one splits at Beta for Gamma and Delta, and each half has a line of its own.
+  const us = new Net(towns, [file([
+    ["Amtrak", "Builder", [0, 2, 1], [60, 5, 200], [[420, EVERY, "7"]], ""], ["Amtrak", "Builder", [0, 2, 2], [60, 5, 90], [[420, EVERY, "27"]], ""], ["Amtrak", "Builder", [3, -1, -2], [200, 5, 60], [[420, 3, "8"]], ""],
+    // Elsewhere the ends name it, a shorter train on the way is part of it, and one that passes Beta by adds no line of its own.
+    ["Rail", "Fast", [0, 2, 2], [60, 5, 60], [[420, EVERY, "1"], [600, EVERY, "3"]], ""], ["Rail", "Fast", [0, 2], [60], [[500, 1, "5"]], ""], ["Rail", "Fast", [4, -4], [110], [[900, EVERY, "2"]], ""],
+  ])], "2026-12-30");
+  const [builder, ...none] = servicesOf(us, "amtrak");
+  expect([builder!.id, builder!.name, builder!.n, builder!.ends.map((t) => t.name), builder!.also.map((t) => t.name), none.length]).toEqual(["builder", "Builder", 7, ["Alpha", "Gamma"], ["Delta"], 0]);
+  expect(builder!.ways.map((w) => w.length)).toEqual([2, 1]);
+  const [fast, ...rest] = servicesOf(us, "rail");
+  expect([fast!.id, fast!.name, fast!.kind, fast!.n, fast!.best, rest.length]).toEqual(["fast-alpha-delta", "Alpha to Delta", "Fast", 14, 110, 0]);
+  expect([fast!.total, fast!.through]).toEqual([15, 14]);
+  expect(fast!.track.map((ends) => ends.map((s) => s.label))).toEqual([["Alpha East", "Beta"], ["Beta", "Delta"]]);
+  expect(servicesAt(us, us.spot("beta-fr")!).map((s) => [s.service.name, s.n])).toEqual([["Alpha to Delta", 15], ["Builder", 7]]);
+  expect(servicesAt(us, us.spot("gamma-at")!).map((s) => s.service.name)).toEqual(["Builder"]);
+  expect(searchTrains(us, buildTrainIndex(us), "build", START)[0]).toMatchObject({ kind: "train", title: "Builder", sub: "Amtrak, Alpha to Gamma", right: "1 a day", go: { company: "amtrak", line: "builder" } });
+});
+
+test("a branch isn't put into a route that only one odd train ties it to", () => {
+  // Alpha to Delta has one train a week by way of Beta. Alpha to Beta is still a route.
+  const rail = new Net(towns, [file([
+    ["Rail", "", [0, 4], [100], [[420, EVERY, "1"], [600, EVERY, "3"]], ""], ["Rail", "", [0, 2, 2], [60, 5, 60], [[800, 1, "5"]], ""], ["Rail", "", [0, 2], [60], [[500, EVERY, "7"]], ""],
+  ])], "2026-12-30");
+  expect(servicesOf(rail, "rail").map((s) => [s.name, s.n, s.oneWay])).toEqual([["Alpha to Delta", 15, true], ["Alpha to Beta", 7, true]]);
+});
+
 test("a very long paste doesn't hang the page", () => {
   const from = performance.now();
   searchTrains(net, buildTrainIndex(net), " from".repeat(2000), START);
@@ -171,7 +199,7 @@ test("a very long paste doesn't hang the page", () => {
 });
 
 test("addresses come back as they were", () => {
-  for (const url of ["?train", "?train=paris-fr", "?train=paris-fr.gare-du-nord", "?train=paris-fr~lyon-fr&day=sun", "?rail=amtrak", "?train=paris-fr&rail=sncf&chain=hyatt", "?train=paris-fr&by=station"]) expect(writeTrains(readTrains(url))).toBe(url);
+  for (const url of ["?train", "?train=paris-fr", "?train=paris-fr.gare-du-nord", "?train=paris-fr~lyon-fr&day=sun", "?rail=amtrak", "?train=paris-fr&rail=sncf&chain=hyatt", "?train=paris-fr&by=station", "?train=paris-fr&by=route", "?rail=amtrak&by=place", "?rail=amtrak&line=coast-starlight&back&day=sun"]) expect(writeTrains(readTrains(url))).toBe(url);
   expect(readTrains("?train=a<b~lyon-fr").from).toBe("");
 });
 
@@ -187,7 +215,7 @@ test("the committed data makes a network with every country in it", () => {
   // Each credit reads whole, with no address cut out of a sentence.
   for (const f of real.feeds) expect(credit([f]), f.id).toMatch(/^(?!.*(?:https?:|from$)).{3,}$/);
   // Every name in the search leads to a page.
-  expect(buildTrainIndex(real).every((e) => e.company || e.spot)).toBe(true);
+  expect(buildTrainIndex(real).every((e) => e.company || e.spot || e.service)).toBe(true);
   expect(real.covered.size).toBeGreaterThanOrEqual(23);
   const [paris, lyon] = [real.spot("paris-fr")!, real.spot("lyon-fr")!];
   expect(paris.stations.map((s) => s.name)).toContain("Gare de Lyon");
@@ -201,6 +229,22 @@ test("the committed data makes a network with every country in it", () => {
   }
   expect([["london-gb", "edinburgh-gb"], ["london-gb", "manchester-gb"], ["leeds-gb", "carlisle-gb"], ["london-gb", "peterborough-gb"], ["gloucester-gb", "plymouth-gb"]].map(([x, y]) => real.allDirect(real.spot(x!)!, real.spot(y!)!))).toEqual([true, true, false, false, false]);
   expect(real.rides(real.spot("los-angeles-us")!, real.spot("burbank-us")!).length).toBeGreaterThan(0);
+  // Every train is in one route, and each route's address is its own.
+  for (const id of real.companies.keys()) {
+    const services = servicesOf(real, id);
+    expect(services.reduce((n, s) => n + s.lines.length, 0), id).toBe(real.lines.filter((l) => l.company.id === id).length);
+    expect(new Set(services.map((s) => s.id)).size, id).toBe(services.length);
+  }
+  expect(servicesOf(real, "amtrak").map((s) => s.name)).toEqual(expect.arrayContaining(["Coast Starlight", "Empire Builder", "California Zephyr", "Acela"]));
+  expect(servicesOf(real, "via-rail").map((s) => s.name)).toEqual(expect.arrayContaining(["The Canadian", "The Ocean"]));
+  // Half of Avanti's Manchester trains don't go by way of Birmingham, so Birmingham is a route of its own.
+  const manchester = servicesOf(real, "avanti-west-coast").find((s) => s.name === "London to Manchester")!;
+  expect(servicesOf(real, "avanti-west-coast").map((s) => s.name)).toEqual(expect.arrayContaining(["London to Birmingham"]));
+  expect(manchester.through / manchester.total).toBeGreaterThan(0.5);
+  expect(servicesOf(real, "via-rail").map((s) => s.name)).toContain("Maple Leaf");
+  expect(servicesOf(real, "amtrak").find((s) => s.id === "amtrak-cascades")!.endNames).toEqual(["Portland", "Vancouver, Canada"]);
+  // What a search looks through has every route with a name, whichever companies it skips.
+  expect(namedServices(real).length).toBe([...real.companies.keys()].flatMap((id) => servicesOf(real, id)).filter((s) => s.named).length);
   // Both ends of the scale: next door, and three nights.
   expect(Math.max(...real.lines.map((l) => l.arrives.at(-1)!))).toBeLessThan(6 * 1440);
   expect(real.lines.every((l) => l.arrives.every((t, i) => l.leaves[i]! >= t && (!i || t >= l.leaves[i - 1]!)))).toBe(true);

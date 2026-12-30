@@ -25,8 +25,8 @@ the same for train companies, cities and routes, with every long-distance train 
 **Trains: everywhere from Paris without a change, and Paris to Lyon**
 
 <p>
-  <img src="docs/trains-desktop.webp" height="380" alt="The Trains side on a computer: the 261 places with a direct train from Paris, listed by how long they take and drawn on a map.">
-  <img src="docs/trains-phone.webp" height="380" alt="Paris to Lyon on a phone: about 36 direct trains a day beside about 5 flights, and the companies that run them.">
+  <img src="docs/trains-desktop.webp" height="380" alt="The Trains side on a computer: Amtrak's 45 routes, listed and drawn on a map.">
+  <img src="docs/trains-phone.webp" height="380" alt="The Coast Starlight on a phone: its line from Los Angeles to Seattle, how often it runs and every stop.">
 </p>
 
 It is a static site on GitHub Pages at https://pinpoints.ethanasm.me, with no

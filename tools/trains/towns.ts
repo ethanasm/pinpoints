@@ -21,7 +21,7 @@ const NOT_TOWNS = new Set(["ES/Barcelones", "DE/Stadtbezirk 6"]);
 const TOWN = 40_000;
 
 const bare = (name: string) => name.replace(/^(?:Δήμος|Dimos|Ville de|Stadt|Gemeente|Comune di|Municipality of|Town of) /, "").replace(/s? (?:Kommune|kommun|Kommunn?a?|Municipality|kunta|stad|Capital Region)$/i, "").replace(/(?:-si|-gun|-gu)$/, "");
-const END = / (?:stasjon|station|railway|bahnhof|hbf\.?|hauptbahnhof|hlavn[íé] n[áa]dra[žz][íi]|hl\. ?n\.|st\.?|bf|centraal|centrale|centralstation|gł[óo]wn[ya]|gare|halt|amtrak|asema|h)$/i;
+const END = / (?:stasjon|station|railway|bahnhof|hbf\.?|hauptbahnhof|hlavn[íé] n[áa]dra[žz][íi]|hl\. ?n\.|st\.?|bf|centraal|centrale|centralstation|gł[óo]wn[ya]|gare|halt|amtrak auto train|amtrak|asema|h)$/i;
 
 /** A station's name as a town's: without what kind of station it is. */
 export function stationTown(name: string): string {

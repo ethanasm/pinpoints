@@ -33,12 +33,15 @@ export interface Dot {
 export interface Scene {
   /** Changes when the map should move to show it all. */
   key: string;
-  routes: [Place, Place][];
+  /** `on` is what runs there, to light it up while its row is pointed at, or to open it from the map. */
+  routes: [from: Place, to: Place, on?: { id: string; name: string }[]][];
   dots: Dot[];
   /** The colour of the dots, when a hotel chain is picked. */
   color?: string;
   /** One route, drawn thicker. */
   bold?: boolean;
+  /** The lines are what it is about, so the dots stay small. */
+  lines?: boolean;
 }
 
 /** What differs between the sides: the credit for the lines, and whether they curve over the globe. */
@@ -66,7 +69,7 @@ export function createLineMap(container: HTMLElement, phone: () => boolean, look
   const way = (a: Place, b: Place): [number, number][] => (look.curved ? arc(a, b) : [[a.lon, a.lat], [b.lon, b.lat]]);
   const lines = () => ({
     type: "FeatureCollection" as const,
-    features: scene.routes.map(([a, b]) => ({ type: "Feature" as const, properties: { a: a.id, b: b.id }, geometry: { type: "LineString" as const, coordinates: way(a, b) } })),
+    features: scene.routes.map(([a, b, on]) => ({ type: "Feature" as const, properties: { a: a.id, b: b.id, on: on ? `|${on.map((o) => o.id).join("|")}|` : "" }, geometry: { type: "LineString" as const, coordinates: way(a, b) } })),
   });
   const dots = () => ({
     type: "FeatureCollection" as const,
@@ -76,11 +79,12 @@ export function createLineMap(container: HTMLElement, phone: () => boolean, look
   function paint(): void {
     if (!map.getSource("routes")) return;
     const many = scene.routes.length > 300;
-    map.setPaintProperty("routes", "line-width", scene.bold ? 3 : ["interpolate", ["linear"], ["zoom"], 1, many ? 0.6 : 1, 5, many ? 1.2 : 1.8]);
-    map.setPaintProperty("routes", "line-opacity", scene.bold ? 1 : many ? 0.28 : 0.42);
+    map.setPaintProperty("routes", "line-width", scene.bold ? 3 : scene.lines ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 5, 2.4] : ["interpolate", ["linear"], ["zoom"], 1, many ? 0.6 : 1, 5, many ? 1.2 : 1.8]);
+    map.setPaintProperty("routes", "line-opacity", scene.bold ? 1 : scene.lines ? 0.75 : many ? 0.28 : 0.42);
     map.setPaintProperty("dots", "circle-color", ["case", ["get", "main"], INK, ["!=", ["get", "color"], ""], ["get", "color"], scene.color ?? TEAL]);
-    map.setPaintProperty("dots", "circle-radius", ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 5.5, ["+", many ? 1.6 : 2.4, ["*", many ? 3 : 2.4, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 4, ["*", 4, ["get", "weight"]]]]]);
-    map.setFilter("lit", ["any", ["==", ["get", "a"], hovered], ["==", ["get", "b"], hovered]]);
+    map.setPaintProperty("dots", "circle-stroke-width", scene.lines ? 0.6 : 1.2);
+    map.setPaintProperty("dots", "circle-radius", scene.lines ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 3, ["+", 1.4, ["*", 1.6, ["get", "weight"]]], 6, ["+", 3, ["*", 3, ["get", "weight"]]]] : ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 5.5, ["+", many ? 1.6 : 2.4, ["*", many ? 3 : 2.4, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 4, ["*", 4, ["get", "weight"]]]]]);
+    map.setFilter("lit", ["any", ["==", ["get", "a"], hovered], ["==", ["get", "b"], hovered], ["in", `|${hovered}|`, ["get", "on"]]]);
   }
 
   /** A new background clears what was on it, so this runs again after each. */
@@ -187,22 +191,41 @@ export function createLineMap(container: HTMLElement, phone: () => boolean, look
     const off = (f: (typeof found)[number]) => { const [lon, lat] = (f.geometry as unknown as { coordinates: [number, number] }).coordinates; const p = map.project([lon, lat]); return Math.hypot(p.x - point.x, p.y - point.y); };
     return (found.sort((a, b) => off(a) - off(b))[0]?.properties["id"] as string | undefined) ?? "";
   };
+  /** What runs along the line under the pointer. */
+  const running = (point: { x: number; y: number }): { id: string; name: string }[] => {
+    if (!map.getLayer("routes") || !scene.routes.some(([, , on]) => on)) return [];
+    const reach = phone() ? 10 : 5;
+    const ids = new Set(map.queryRenderedFeatures([[point.x - reach, point.y - reach], [point.x + reach, point.y + reach]], { layers: ["routes"] }).flatMap((f) => String(f.properties["on"] ?? "").split("|").filter(Boolean)));
+    return [...new Map(scene.routes.flatMap(([, , on]) => on ?? []).map((o) => [o.id, o])).values()].filter((o) => ids.has(o.id));
+  };
+  function say(text: string, at: { lng: number; lat: number }): void {
+    const element = document.createElement("div");
+    element.className = "tag main";
+    element.setAttribute("aria-hidden", "true");
+    element.textContent = text;
+    tip = new Marker({ element, anchor: "bottom", offset: [0, -10] }).setLngLat(at).addTo(map);
+  }
   function hover(id: string): void {
     if (id === hovered) return;
     hovered = id;
     tip?.remove();
+    tip = undefined;
     const dot = scene.dots.find((d) => d.place.id === id);
     tip = dot && new Marker({ element: nameTag(dot, true), anchor: "bottom", offset: [0, -10] }).setLngLat([dot.place.lon, dot.place.lat]).addTo(map);
     paint();
   }
   map.on("mousemove", (event) => {
     const id = under(event.point);
-    map.getCanvas().style.cursor = id ? "pointer" : "";
-    hover(id);
+    const on = id ? [] : running(event.point);
+    map.getCanvas().style.cursor = id || on.length === 1 ? "pointer" : "";
+    hover(id || (on.length === 1 ? on[0]!.id : ""));
+    if (!id) tip?.remove();
+    if (on.length) say(on.length < 3 ? on.map((o) => o.name).join(" and ") : `${on[0]!.name} and ${on.length - 1} more`, event.lngLat);
   });
   map.on("mouseout", () => hover(""));
   map.on("click", (event) => {
-    const id = under(event.point);
+    const on = running(event.point);
+    const id = under(event.point) || (on.length === 1 ? on[0]!.id : "");
     if (id) events.pick(id);
   });
 

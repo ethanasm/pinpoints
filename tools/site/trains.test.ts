@@ -25,6 +25,14 @@ test("stations are gathered in towns, with the hotels a mile around each", () =>
   ]);
 });
 
+test("a town's outer stations, too far from each other, are joined by the one between them", () => {
+  const [a, b, c] = [[48, "Alpha South"], [48.4, "Alpha"], [48.8, "Alpha North"]] as [number, string][];
+  const row = (lat: number) => [lat, 2, "Alpha", "", "FR", []] as StationsFile["stations"][number];
+  const all = new Map([["fr", file("FR", { stations: [a!, c!, b!].map(([lat, name]) => at(name, lat, 2)), trains: [["Rail", "Fast", [0, 1, 2], [0, 0, 60, 65, 200, 200], [[480, 127, "1"]]]] })]]);
+  const { towns } = JSON.parse(packTrains(all, { ...stations, stations: [row(48), row(48.4), row(48.8)] }, [], "2026-12-30").get("towns.json")!) as TownsFile;
+  expect(towns.map(([id, , , , , stops]) => [id, stops.length])).toEqual([["alpha-fr", 3]]);
+});
+
 test("a town whose name has no Latin letters still gets an id", () => {
   const cyrillic: StationsFile = { ...stations, stations: stations.stations.map((s) => (s[2] === "Alpha" ? [s[0], s[1], "Злочів", "", "FR", []] : s)) };
   const { towns } = JSON.parse(packTrains(files, cyrillic, [], "2026-12-30").get("towns.json")!) as TownsFile;

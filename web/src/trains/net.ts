@@ -81,7 +81,7 @@ export interface Destination {
 }
 
 /** One train on one day. Times are minutes after midnight UTC on that day, so the clock at a station is those plus its `ahead`. */
-export interface Trip extends Ride { run: Run; leaves: number; arrives: number }
+export interface Trip extends Ride { run: Run; leaves: number; arrives: number; /** Kinds of train coupled to it, such as an ICE and a TGV out of Paris. */ also: string[] }
 
 export interface Change { first: Trip; then: Trip; wait: number; total: number }
 
@@ -212,9 +212,13 @@ export class Net {
   private main(line: Line, stops: number[]): number {
     return stops.reduce((a, b) => ((this.busy.get(line.stops[b]!) ?? 0) > (this.busy.get(line.stops[a]!) ?? 0) ? b : a));
   }
+  /** Where to get on for stop `j`. A train that comes back to a station is caught the last time. */
+  private boards(line: Line, own: number[], j: number): number {
+    return this.main(line, own.filter((i) => i < j).reverse());
+  }
   private ride(line: Line, own: number[], ends: number[]): Ride {
     const j = this.main(line, ends);
-    return { line, i: this.main(line, own.filter((i) => i < j)), j };
+    return { line, i: this.boards(line, own, j), j };
   }
 
   /** Where trains from here go without a change, by town. */
@@ -267,16 +271,20 @@ export class Net {
   /** Those of one weekday (0 is Monday), as the clock at the first station has it, in order. */
   tripsOn(rides: Ride[], day: number): Trip[] {
     const out: Trip[] = [];
-    const seen = new Set<string>();
+    const seen = new Map<string, Trip>();
     for (const { line, i, j } of rides) for (const run of line.runs) {
       const leaves = run.leaves + line.leaves[i]!;
       const by = Math.floor((leaves + line.stops[i]!.ahead) / DAY);
       if (!(later(run.days, by) & (1 << day))) continue;
-      const trip: Trip = { line, i, j, run, leaves: leaves - by * DAY, arrives: run.leaves + line.arrives[j]! - by * DAY };
-      // Two that leave coupled together are one train to whoever rides it.
-      const key = `${line.company.id} ${line.stops[i]!.id} ${trip.leaves} ${line.stops[j]!.id} ${trip.arrives}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const trip: Trip = { line, i, j, run, leaves: leaves - by * DAY, arrives: run.leaves + line.arrives[j]! - by * DAY, also: [] };
+      // Two that leave coupled together are one train to whoever rides it, two companies' as well.
+      const key = `${line.stops[i]!.id} ${trip.leaves} ${line.stops[j]!.id} ${trip.arrives}`;
+      const one = seen.get(key);
+      if (one) {
+        if (line.kind !== one.line.kind && !one.also.includes(line.kind)) one.also.push(line.kind);
+        continue;
+      }
+      seen.set(key, trip);
       out.push(trip);
     }
     return out.sort((a, b) => a.leaves - b.leaves || a.arrives - b.arrives);
@@ -312,7 +320,7 @@ export class Net {
         const stop = line.stops[j]!;
         const next = canLeave(line, j) && into.get(stop.town);
         // The same train can be joined at more than one station here.
-        if (!next || this.main(line, starts.get(line)!.filter((i) => i < j)) !== first.i) continue;
+        if (!next || this.boards(line, starts.get(line)!, j) !== first.i) continue;
         const there = start + line.arrives[j]!;
         for (const ride of next) {
           const at = ride.line.stops[ride.i]!;
@@ -326,7 +334,7 @@ export class Net {
             const arrives = other.leaves + ride.line.arrives[ride.j]! + by * DAY;
             const now = best.get(key);
             if (now && (now.then.arrives < arrives || (now.then.arrives === arrives && (Number(now.same) - Number(at === stop) || now.wait - wait) >= 0))) continue;
-            best.set(key, { first: { line, i: first.i, j, run, leaves: first.leaves, arrives: there }, then: { ...ride, run: other, leaves: off + by * DAY, arrives }, wait, total: arrives - first.leaves, same: at === stop });
+            best.set(key, { first: { line, i: first.i, j, run, leaves: first.leaves, arrives: there, also: [] }, then: { ...ride, run: other, leaves: off + by * DAY, arrives, also: [] }, wait, total: arrives - first.leaves, same: at === stop });
           }
         }
       }
@@ -382,7 +390,7 @@ export function weekly(rides: Ride[]): number {
     const leaves = run.leaves + line.leaves[i]!;
     const by = Math.floor(leaves / DAY);
     const days = later(run.days, by);
-    const key = `${line.company.id} ${line.stops[i]!.id} ${leaves - by * DAY} ${line.stops[j]!.id} ${run.leaves + line.arrives[j]! - by * DAY}`;
+    const key = `${line.stops[i]!.id} ${leaves - by * DAY} ${line.stops[j]!.id} ${run.leaves + line.arrives[j]! - by * DAY}`;
     const before = seen.get(key) ?? 0;
     n += daysIn(days & ~before);
     seen.set(key, before | days);

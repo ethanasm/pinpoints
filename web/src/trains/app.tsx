@@ -260,7 +260,7 @@ const nonstop = (n: number) => (n ? count(n, "stop") : "Nonstop");
 const keyOf = (t: Trip) => `${t.leaves} ${t.line.stops[t.i]!.id} ${t.line.company.id} ${t.run.number} ${t.line.stops[t.j]!.id} ${t.arrives}`;
 const leavesAt = (t: Trip) => clock(t.leaves, t.line.stops[t.i]!.ahead);
 const arrivesAt = (t: Trip) => clock(t.arrives, t.line.stops[t.j]!.ahead);
-const named = ({ line, run }: Trip) => [line.kind, run.number].filter(Boolean).join(" ");
+const named = ({ line, run, also }: Trip) => [[line.kind, run.number].filter(Boolean).join(" "), ...also].join(" with ");
 
 /** Every stop of one train, with the time at each. */
 function Stops({ trip }: { trip: Trip }) {

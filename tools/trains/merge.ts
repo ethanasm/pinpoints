@@ -46,7 +46,7 @@ export interface Merged {
 }
 
 /** A name without the words that only some sources add. */
-const plain = (name: string) => fold(name.replace(/\([A-Z]{2}\)/, "")).replace(/\b(?:hbf|hauptbahnhof|bahnhof|bf|gare|station|estacion|railway|train|amtrak|centraal|central|centrale|hl n|hlavni nadrazi|gl|hall|de|la|le|du|di|the|at)\b|\d+| /g, "");
+const plain = (name: string) => fold(name.replace(/\([A-Z]{2}\)/, "")).replace(/\b(?:hbf|hauptbahnhof|bahnhof|bf|gare|station|stasjon|estacion|railway|train|amtrak|centraal|central|centrale|hl n|hlavni nadrazi|gl|hall|de|la|le|du|di|the|at)\b|\d+| /g, "");
 
 interface Spot { feed: string; name: string; plain: string; lat: number; lon: number; ahead: number; clock: Set<number> }
 

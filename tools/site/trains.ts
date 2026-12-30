@@ -72,10 +72,10 @@ function townsOf(places: Place[], used: Set<number>, stations: StationsFile): { 
     const spot = spotOf(place, spots);
     const [town, where, country, alias] = spot ? [spot[2] || place.names[0]!.name, spot[3], spot[4], spot[5]] : [place.names[0]!.name, "", "", []];
     const same = groups.get(`${country} ${town}`) ?? [];
-    const near = same.find((g) => g.places.some((p) => km(places[p]!, place) < APART));
-    if (near) { near.places.push(i); for (const a of alias) near.alias.add(a); }
-    else same.push({ town, where, country, alias: new Set(alias), places: [i] });
-    groups.set(`${country} ${town}`, same);
+    // One station can be near two groups that aren't near each other: then all three are one town.
+    const near = same.filter((g) => g.places.some((p) => km(places[p]!, place) < APART));
+    const all = { town, where, country, ...near[0], alias: new Set([...near.flatMap((g) => [...g.alias]), ...alias]), places: [...near.flatMap((g) => g.places), i] };
+    groups.set(`${country} ${town}`, [...same.filter((g) => !near.includes(g)), all]);
   });
   const ids = new Set<string>();
   const out: { row: TownRow; places: number[] }[] = [];

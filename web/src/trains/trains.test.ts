@@ -96,6 +96,17 @@ test("a train that stops twice in a town goes by the busier station, not the fir
   expect(edge.oneChange(edge.spot("beta-fr")!, edge.spot("delta-fr")!, 0).map((w) => w.first.line.stops[w.first.j]!.name)).toEqual(["East"]);
 });
 
+test("a train that comes back to a station is caught the last time it leaves", () => {
+  const back = new Net(towns, [file([["Rail", "Fast", [0, 1, -1, 2], [10, 1, 10, 1, 30], [[420, EVERY, "1"]], ""]])], "2026-12-30");
+  expect(back.rides(back.spot("alpha-fr.east")!, back.spot("beta-fr")!).map(({ i, j }) => [i, j])).toEqual([[2, 3]]);
+});
+
+test("two companies' trains that leave coupled are one, with both names", () => {
+  const pair = new Net(towns, [file([["Rail", "TGV", [0, 2], [60], [[420, EVERY, "1"]], ""], ["Other", "ICE", [0, 2, 2], [60, 5, 60], [[420, 1, "2"]], ""]])], "2026-12-30");
+  const rides = pair.rides(pair.spot("alpha-fr")!, pair.spot("beta-fr")!);
+  expect([weekly(rides), pair.tripsOn(rides, 0).map((t) => [t.line.kind, t.also]), pair.tripsOn(rides, 1).map((t) => t.also)]).toEqual([7, [["TGV", ["ICE"]]], [[]]]);
+});
+
 test("a country whose timetables leave some out is never said to have no train", () => {
   const au = new Net(towns, [file([], { id: "vic", country: "AU" }), file([], { id: "es", country: "ES" }), file([])], "2026-12-30");
   expect(["AU", "ES", "FR", "GB"].map((cc) => [au.complete(cc), au.everyPlace(cc)])).toEqual([[false, false], [false, true], [true, true], [false, false]]);

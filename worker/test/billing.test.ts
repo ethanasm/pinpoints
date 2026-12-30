@@ -332,6 +332,25 @@ describe("what RevenueCat says", () => {
     d1.sqlite.exec("DELETE FROM subscriptions");
     expect(await see(paid({ store: "app_store" }))).toBe(true);
   });
+  it("keeps the real trial for someone who only made Apple's test purchases in live", async () => {
+    const used = () => d1.sqlite.prepare("SELECT COUNT(*) AS n FROM used_trials").get();
+    env.BILLING_MODE = "live";
+    env.STRIPE_SECRET_KEY = "rk_live_1";
+    expect(await see(paid({ store: "app_store", period_type: "trial" }))).toBe(true);
+    expect(used()).toEqual({ n: 0 });
+    expect(await see(paid({ store: "app_store", period_type: "trial", is_sandbox: false }))).toBe(true);
+    expect(used()).toEqual({ n: 1 });
+  });
+  it("keeps a real Apple purchase apart from a test one of the same account", async () => {
+    env.BILLING_MODE = "live";
+    env.STRIPE_SECRET_KEY = "rk_live_1";
+    setPurchase("pinpoints_yearly", paid({ store: "app_store", is_sandbox: false, expires_date: iso(now + 300 * DAY) }));
+    setPurchase("pinpoints_monthly", paid({ store: "app_store", expires_date: iso(now + DAY) }));
+    expect(await look()).toBe(true);
+    now += 2 * DAY;
+    expect(await look()).toBe(true);
+    expect(d1.sqlite.prepare("SELECT product_id, sandbox FROM subscriptions ORDER BY sandbox").all()).toEqual([{ product_id: "pinpoints_yearly", sandbox: 0 }, { product_id: "pinpoints_monthly", sandbox: 1 }]);
+  });
   it("ends access at a refund", async () => {
     expect(await see(paid({ store: "app_store", refunded_at: iso(now - 60) }))).toBe(false);
   });

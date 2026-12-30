@@ -100,7 +100,8 @@ export class BillingStore {
    * row saved from a later answer is left alone, which is why a moved one is ended and not deleted.
    */
   async save(userId: string, o: { found: Subscription[]; missing: Subscription[]; moved: Subscription[]; notices: Notice[] }, now: number, readAt: number, checkedAt = now): Promise<void> {
-    const trials = o.found.some((s) => s.isTrial) ? await this.identityHashes(userId) : [];
+    // Apple's test purchases open Pinpoints in live, but someone who only tested keeps their real trial.
+    const trials = o.found.some((s) => s.isTrial && !(this.mode === "live" && s.sandbox)) ? await this.identityHashes(userId) : [];
     const change = (set: string, s: Subscription, ...values: number[]) =>
       this.db.prepare(`UPDATE subscriptions SET ${set} WHERE user_id = ? AND store = ? AND sandbox = ? AND product_id = ? AND read_at <= ?`)
         .bind(...values, userId, s.store, Number(s.sandbox), s.productId, readAt);

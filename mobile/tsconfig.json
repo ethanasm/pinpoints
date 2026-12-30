@@ -4,7 +4,11 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "allowImportingTsExtensions": true,
-    "types": ["expo/types", "react-native"]
+    "types": ["expo/types", "react-native"],
+    // The site's basemap.ts takes a type from it. This is where that type comes from.
+    "paths": { "maplibre-gl": ["./node_modules/@maplibre/maplibre-gl-style-spec"] }
   },
-  "include": ["app", "src", "app.config.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": ["app", "src", "app.config.ts", ".expo/types/**/*.ts", "expo-env.d.ts"],
+  // Vitest is the site's, so the tsconfig one folder up checks these.
+  "exclude": ["src/**/*.test.ts"]
 }

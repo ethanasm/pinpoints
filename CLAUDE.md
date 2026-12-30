@@ -35,6 +35,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   station) are generated too. `airlines.json` is kept by hand: airline names, which ones are
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
+- `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
 - `scripts/` `setup-repo.sh` applies and prints the GitHub settings
 
 ## Design and plan

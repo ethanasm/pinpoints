@@ -38,7 +38,7 @@ export function Menu({ net }: { net: Net }) {
     choose = (key) => { tweak({ chain: key as ChainId | "" }); close(); };
   } else if (menu === "from") {
     [title, any, now] = [`Where ${net.airlines.get(view.airline)?.name ?? "it"} flies from`, "From anywhere", view.from];
-    choices = net.whole(view.airline).airports.map(({ airport, places }) => ({ key: airport.code, name: `${airport.label} ${airport.code}`, count: places }));
+    choices = net.whole(view.airline).airports.filter((a) => a.places).map(({ airport, places }) => ({ key: airport.code, name: `${airport.label} ${airport.code}`, count: places }));
     choose = (key) => go({ from: key });
   } else {
     choices = from && to

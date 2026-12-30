@@ -17,7 +17,7 @@ import { chainText, Drop, Menu } from "./menu.tsx";
 import { bestNear, nearOf, Net, type Airport, type Destination, type Leg, type Spot } from "./net.ts";
 import { destinationsFrom, examples, getFlights, go, goStart, loadFlights, openAbout, openFind, setFlights, takesFocus, tweak } from "./store.ts";
 import { START } from "./view.ts";
-import { age, aWeek, count, daysBefore, gap, holiday, names, ONE_WAY, span } from "./words.ts";
+import { age, aWeek, count, daysBefore, gap, holiday, names, span, UNCOUNTED } from "./words.ts";
 import "./flights.css";
 
 /** How near its airport a hotel has to be to count, in miles. tools/site/flights.ts counts them. */
@@ -120,7 +120,7 @@ function Row({ code, name, tag, sub, right, under, strong, onClick }: { code?: s
 const Head = ({ text, right }: { text: string; right?: string }) => <h2 class="chain"><span>{text}</span><span class="sub">{right}</span></h2>;
 
 const place = (d: Destination, onClick: () => void, chain: ChainId | "", airline: string) => (
-  <Row key={d.to.code} code={d.to.code} name={d.to.label} tag={d.to.code} sub={airline ? (d.n ? "" : ONE_WAY) : d.n ? names(d.legs) : `${names(d.legs)}. ${ONE_WAY.toLowerCase()}`} {...(chain ? { right: `${nearOf(d.to, chain)} ${shortChain(chain)}`, under: aWeek(d.n), strong: true } : { right: aWeek(d.n) })} onClick={onClick} />
+  <Row key={d.to.code} code={d.to.code} name={d.to.label} tag={d.to.code} sub={airline ? (d.n ? "" : UNCOUNTED) : d.n ? names(d.legs) : `${names(d.legs)}. ${UNCOUNTED.toLowerCase()}`} {...(chain ? { right: `${nearOf(d.to, chain)} ${shortChain(chain)}`, under: aWeek(d.n), strong: true } : { right: aWeek(d.n) })} onClick={onClick} />
 );
 
 function Note({ airports }: { airports: Airport[] }) {
@@ -238,7 +238,7 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
   const others = !legs.length && airline ? net.between(from, to).length : 0;
   const many = from.airports.length > 1 || to.airports.length > 1;
   const heading = (p: (typeof pairs)[number]) => (from.airports.length > 1 ? `${p.from.label} to ${p.to.label}` : `To ${p.to.label}`);
-  const flier = (l: Leg) => <Row key={l.airline.code} name={l.airline.name} sub={l.n ? `Last seen ${daysBefore(net.to, l.quiet)}` : ONE_WAY} right={aWeek(l.n)} onClick={() => go({ ...START, airline: l.airline.code, chain: view.chain })} />;
+  const flier = (l: Leg) => <Row key={l.airline.code} name={l.airline.name} sub={l.n ? `Last seen ${daysBefore(net.to, l.quiet)}` : UNCOUNTED} right={aWeek(l.n)} onClick={() => go({ ...START, airline: l.airline.code, chain: view.chain })} />;
   const mains = legs.length ? [...new Set(pairs.flatMap((p) => [p.from, p.to]))] : [from.airports[0]!, to.airports[0]!];
   const hubs = [...new Set(stops.map((s) => s.hub))];
   const fliers = new Set(stops.map((s) => s.airline)).size;
@@ -276,6 +276,7 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
   };
 }
 
+const leaving = (places: number) => (places ? count(places, "destination") : "Arrivals only");
 function airlinePage(net: Net, code: string): Page {
   const { chain } = getFlights().view;
   const airline = net.airlines.get(code)!;
@@ -296,7 +297,7 @@ function airlinePage(net: Net, code: string): Page {
         <Head text={chain ? `Most ${word} hotels first` : "Most destinations first"} />
         {!list.length && <div class="empty"><p role="status">None of them.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {count(airports.length, "airport")}</button></div></div>}
         {(chain ? [...list].sort((a, b) => nearOf(b.airport, chain) - nearOf(a.airport, chain)) : list).map(({ airport, places }) => (
-          <Row key={airport.code} code={airport.code} name={airport.label} tag={airport.code} {...(chain ? { right: `${nearOf(airport, chain)} ${word}`, under: count(places, "destination"), strong: true } : { right: count(places, "destination") })} onClick={() => go({ from: airport.code })} />
+          <Row key={airport.code} code={airport.code} name={airport.label} tag={airport.code} {...(chain ? { right: `${nearOf(airport, chain)} ${word}`, under: leaving(places), strong: true } : { right: leaving(places) })} onClick={() => go({ from: airport.code, ...(!places && { airline: "" }) })} />
         ))}
       </>
     ),

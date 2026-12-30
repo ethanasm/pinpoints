@@ -26,7 +26,7 @@ export interface Airline {
   also: string[];
 }
 
-/** One airline from one airport to another. `n` is flights a week, or 0 when they were mostly tracked the other way. */
+/** One airline from one airport to another. `n` is flights a week, or 0 when too few were tracked to say how many. */
 export interface Leg {
   from: Airport;
   to: Airport;
@@ -92,12 +92,9 @@ export class Net {
         }
       }
     });
-    // An airline that flies there flies back, so a way that was tracked badly is shown without a count.
-    for (const [key, leg] of [...legs]) {
-      const way = `${leg.to.code}${leg.from.code}${key.slice(6)}`;
-      const back = legs.get(way);
-      if (!back) legs.set(way, { from: leg.to, to: leg.from, airline: leg.airline, n: 0, quiet: leg.quiet });
-      else if (back.n && leg.n < back.n * LOPSIDED && back.n > 4) leg.n = 0;
+    for (const [key, leg] of legs) {
+      const back = legs.get(`${leg.to.code}${leg.from.code}${key.slice(6)}`);
+      if (back?.n && leg.n < back.n * LOPSIDED && back.n > 4) leg.n = 0;
     }
     for (const leg of legs.values()) {
       const list = this.out.get(leg.from.code);
@@ -164,7 +161,7 @@ export class Net {
     return [...best.values()].sort((x, y) => Math.min(y.first, y.then) - Math.min(x.first, x.then) || x.far - y.far).map(({ far: _, ...stop }) => stop);
   }
 
-  /** Every airport an airline flies from, most destinations first, and each of its routes once. */
+  /** Every airport an airline flies to, those it flies to the most places from first, and each of its routes once. */
   whole(airline: string): { airports: { airport: Airport; places: number }[]; routes: Leg[] } {
     const airports: { airport: Airport; places: number }[] = [];
     const routes: Leg[] = [];
@@ -172,8 +169,12 @@ export class Net {
       const own = legs.filter((leg) => leg.airline.code === airline);
       if (!own.length) continue;
       airports.push({ airport: this.airports.get(code)!, places: own.length });
-      routes.push(...own.filter((leg) => leg.from.code < leg.to.code));
+      // Each pair once, whichever way it's flown.
+      routes.push(...own.filter((leg) => leg.from.code < leg.to.code || !this.out.get(leg.to.code)?.some((back) => back.to === leg.from && back.airline === leg.airline)));
     }
+    // A few long routes go one way only, and then an airport can have arrivals alone.
+    const listed = new Set(airports.map((a) => a.airport));
+    for (const { to } of routes) if (!listed.has(to)) airports.push({ airport: to, places: 0 }), listed.add(to);
     return { airports: airports.sort((a, b) => b.places - a.places || (a.airport.label < b.airport.label ? -1 : 1)), routes };
   }
 }

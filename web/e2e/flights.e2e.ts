@@ -92,7 +92,7 @@ test("a hotel chain narrows the places, and a route ends at its hotels", async (
 test("missing flights are owned up to, and a way tracked badly has no count", async ({ page }) => {
   await page.goto("/?fly=LOS");
   await expect(page.getByRole("note")).toContainText("Most flights at Lagos are missing");
-  await expect(list(page).getByRole("button", { name: /^London Heathrow.*tracked mostly in the other direction/ })).toBeVisible();
+  await expect(list(page).getByRole("button", { name: /^London Heathrow.*too few tracked to say how often/ })).toBeVisible();
   await expect(list(page).getByRole("button", { name: /^London Heathrow.*a week/ })).toHaveCount(0);
 });
 

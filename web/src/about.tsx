@@ -34,7 +34,7 @@ export function About() {
       {HAS_FLIGHTS && (
         <>
           <h3>Where the flights come from</h3>
-          <p>From the signals planes send as they fly, collected by volunteers. A route is shown when an airline was tracked on it at least four times in four weeks and at least once in the last seven days. Regional airlines count as the airline that sells the ticket: SkyWest flying as United Express is United. This is not a timetable, and it misses flights where few volunteers listen, such as much of China and Africa. Check with the airline before you plan around a route.</p>
+          <p>From the signals planes send as they fly, collected by volunteers. A route is shown when an airline was tracked on it both ways, at least six times in four weeks and at least once, either way, in the last seven days. Flights one way only count when there are about five a week. Regional airlines count as the airline that sells the ticket: SkyWest flying as United Express is United. This is not a timetable, and it misses flights where few volunteers listen, such as much of China and Africa. Check with the airline before you plan around a route.</p>
           <ul>
             <li>Contains information from <Out to="https://www.adsb.lol/">adsb.lol</Out>, which is made available under the <Out to="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License (ODbL)</Out></li>
             <li>Airports: <Out to="https://whatflieswhere.com/data">WhatFliesWhere</Out> (CC BY 4.0), shortened, with some names changed</li>

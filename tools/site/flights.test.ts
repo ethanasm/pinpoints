@@ -21,7 +21,7 @@ test("only routes flown often and lately, by airlines in the list, are packed", 
   const { codes, airlines, routes, week } = read<RoutesFile>("routes.json");
   expect(codes).toEqual(["AAA", "BBB"]);
   expect(airlines).toEqual([["UAL", "United", "UA"]]);
-  expect(routes).toEqual([[[0, 1, 6, 0]], []]);
+  expect(routes).toEqual([[[0, 1, 6, 0]], [[0, 0, 1, 2]]]);
   expect(week).toEqual(["2026-12-21", "2026-12-27", 7]);
 });
 

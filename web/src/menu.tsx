@@ -1,11 +1,12 @@
-// The Chain and Brand menus.
+// The Chain and Brand menus, where several can be ticked. side/menu.tsx has the ones that pick one thing.
 import type { ChainId } from "../../shared/chains.ts";
 import { fold } from "../../shared/text.ts";
 import { useState } from "preact/hooks";
 import { Dialog } from "./dialog.tsx";
 import { brandChoices, chainChoices, chainName, matches, toggleBrand, toggleChain, type Choice } from "./filter.ts";
-import { DownIcon, SearchIcon, TickIcon } from "./icons.tsx";
+import { CloseIcon, SearchIcon, TickIcon } from "./icons.tsx";
 import { Logo, Swatch } from "./logo.tsx";
+import { DropButton } from "./side/menu.tsx";
 import { allHotels, countIn, getState, placeOf, set, setFilters } from "./store.ts";
 import { hotels, inside } from "./text.ts";
 
@@ -14,11 +15,9 @@ export const brandName = (key: string) => key.slice(key.indexOf("/") + 1);
 export function MenuButton({ menu }: { menu: "chain" | "brand" }) {
   const { filters, menu: open } = getState();
   const picked = menu === "chain" ? [...filters.chains].map(chainName) : [...filters.brands].map(brandName);
-  const text = !picked.length ? `All ${menu}s` : picked.length === 1 ? picked[0] : `${picked.length} ${menu}s`;
+  const text = !picked.length ? `All ${menu}s` : picked.length === 1 ? picked[0]! : `${picked.length} ${menu}s`;
   return (
-    <button type="button" class={picked.length || open === menu ? "drop on" : "drop"} aria-haspopup="dialog" aria-expanded={open === menu} onClick={() => set({ menu, finding: false, query: "" })}>
-      <span>{text}</span><DownIcon />
-    </button>
+    <DropButton text={text} on={!!picked.length} open={open === menu} onClick={() => set({ menu, finding: false, query: "" })} />
   );
 }
 
@@ -54,10 +53,10 @@ export function Menu() {
     : { key: "", name: "All brands", count: all.filter((h) => !filters.chains.size || filters.chains.has(h.chain)).length, on: !filters.brands.size };
 
   return (
-    <Dialog label={chains ? "Chains" : "Brands"} class={`menu at-${menu}`} onClose={close}>
+    <Dialog label={chains ? "Chains" : "Brands"} class={phone ? "menu up" : "menu"} hangs={!phone} onClose={close}>
       {/* On a phone the title takes the focus, so the keyboard doesn't cover the choices. */}
-      {phone && <h2 tabIndex={-1} autofocus>{chains ? "Chains" : "Brands"}</h2>}
-      <div class="field small">
+      {phone && <div class="head"><h2 tabIndex={-1} autofocus>{chains ? "Chains" : "Brands"}</h2><button type="button" class="shut" aria-label="Close" onClick={close}><CloseIcon /></button></div>}
+      <div class="field">
         <SearchIcon />
         <input type="text" autocomplete="off" spellcheck={false} aria-label={chains ? "Search chains" : "Search brands"} placeholder={chains ? "Search chains" : "Search brands"} value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
       </div>

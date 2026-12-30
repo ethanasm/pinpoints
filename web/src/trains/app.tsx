@@ -318,7 +318,7 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
   const rides = net.rides(from, to, view.company);
   const day = dayShown();
   // Whether what is here is all there is, and whether each company's own trains at least are.
-  const whole = net.complete(from.town.cc) && net.complete(to.town.cc);
+  const whole = net.allDirect(from, to);
   const counted = net.covered.has(from.town.cc) && net.covered.has(to.town.cc);
   const spots = [from, to];
   const tab = `${from.label} to ${to.label} by train`;

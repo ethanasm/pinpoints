@@ -59,6 +59,8 @@ export function remarks(net: Net, spots: Spot[], feeds: Feed[]): Remark[] {
     const more = net.gaps(cc);
     if (more.length && net.covered.has(cc)) out.push({ title: `Some trains in ${the(country)} are missing.`, text: more.join(" ") });
   }
+  const [from, to] = spots;
+  if (from && to && net.local(from, to)) out.push({ title: "Local trains aren't included.", text: "There may be more trains between these two than the ones here." });
   // On every page about that country, even one with no train to show.
   for (const f of net.feeds) if (f.asOf && (feeds.includes(f) || open.some(([cc]) => cc === f.country))) out.push({ title: `Timetable from ${fullDay(f.asOf)}.`, text: "Nobody has published a newer one, so check with the railway." });
   const old = late(net, feeds);

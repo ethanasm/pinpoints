@@ -7,7 +7,9 @@ import { displayName } from "../data/regions.ts";
 /** Regions that are one city, which the source gives as the region alone. */
 const CITIES = new Set(["AT/Vienna", "BE/Brussels", "CZ/Prague", "DE/Berlin", "DE/Hamburg", "DE/Bremen", "HU/Budapest", "LV/Riga", "NO/Oslo", "KR/Seoul", "KR/Busan", "KR/Daegu", "KR/Incheon", "KR/Gwangju", "KR/Daejeon", "KR/Ulsan", "KR/Sejong", "UA/Kyiv"]);
 /** Stations outside the city they are for, by country and part of the name. */
-const FOR: [country: string, name: RegExp, town: string][] = [["AU", /^East Perth\b/, "Perth"], ["US", /^Albany-Rensselaer/, "Albany"], ["FR", /^N[iî]mes[- ]Pont/, "Nîmes"], ["DE", /^D-Flughafen/, "Düsseldorf"]];
+const FOR: [country: string, name: RegExp, town: string][] = [["AU", /^East Perth\b/, "Perth"], ["US", /^Albany-Rensselaer/, "Albany"], ["FR", /^N[iî]mes[- ]Pont/, "Nîmes"], ["DE", /^D-Flughafen/, "Düsseldorf"], ["GB", /^Haymarket$/, "Edinburgh"], ["GB", /^Deansgate$/, "Manchester"], ["GB", /^University$/, "Birmingham"], ["GB", /^Meadowhall$/, "Sheffield"]];
+/** British towns whose stations have the town in their names, but where the source has no such town. */
+const BRITISH = /^(Ashford|Birmingham|Bristol|Burnley|Cambridge|Canterbury|Dumbarton|Exeter|Fishguard|Gainsborough|Glasgow|Grimsby|Harwich|Helensburgh|Inverness|Lincoln|London|Oxford|Pontefract|Port Talbot|Redcar|Retford|Smethwick|Southampton|Stourbridge|Tamworth|Telford|Warwick|Watford|Worcester|Yeovil)(?:shire Parkway)?(?= |$)/;
 /** Countries whose big cities are given as counties, and how many people one has. Any smaller can be a town with villages. */
 const COUNTIES = new Set(["DE", "DK", "SE", "NO", "GR"]);
 const CITY = 200_000;
@@ -48,8 +50,11 @@ export function townOf(names: string[], lat: number, lon: number, around: Divisi
   }
   const special = FOR.find(([code, name]) => code === country && names.some((n) => name.test(n)));
   if (special) return row(special[2]);
+  const british = country === "GB" ? names.map((n) => BRITISH.exec(n)?.[1]).find(Boolean) : undefined;
+  if (british) return row(british);
   const towns = shown.filter((s) => ["locality", "localadmin", "county"].includes(s.d.subtype) && !NOT_TOWNS.has(`${country}/${fold(s.name).replace(/^./, (c) => c.toUpperCase())}`));
-  const said = names.map((name) => ` ${fold(name)} `);
+  // Britain puts the county in brackets, "Newtown (Powys)", which isn't the town.
+  const said = names.map((name) => ` ${fold(country === "GB" ? name.replace(/ \([^)]*\)/g, "") : name)} `);
   // The town in the station's own name, the biggest first: "Köln Hbf" is in Köln, not in its centre's district.
   const level = { locality: 2, localadmin: 1, county: 0 } as Record<string, number>;
   const named = towns.filter((s) => [s.name, ...s.alias].some((n) => fold(n).length > 1 && said.some((text) => text.includes(` ${fold(n)} `))));

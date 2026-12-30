@@ -110,6 +110,12 @@ test("two companies' trains that leave coupled are one, with both names", () => 
 test("a country whose timetables leave some out is never said to have no train", () => {
   const au = new Net(towns, [file([], { id: "vic", country: "AU" }), file([], { id: "es", country: "ES" }), file([])], "2026-12-30");
   expect(["AU", "ES", "FR", "GB"].map((cc) => [au.complete(cc), au.everyPlace(cc)])).toEqual([[false, false], [false, true], [true, true], [false, false]]);
+  // Under 100 km, Britain's local trains are left out, so what is here may not be all.
+  const row = (id: string, lat: number): TownsFile["towns"][number] => [id, id, "", "GB", [], [["", lat, 0, 0]]];
+  const gb = new Net({ ...towns, towns: [row("a", 51), row("b", 51.5), row("c", 53)] }, [file([["LNER", "LNER", [0, 1, 1], [40, 5, 60], [[480, 127, ""]], ""]], { id: "gb", country: "GB" })], "2026-12-30");
+  const [a, b, c] = ["a", "b", "c"].map((id) => gb.spot(id)!);
+  expect([gb.allDirect(a!, b!), gb.allDirect(a!, c!)]).toEqual([false, true]);
+  expect([[a!, b!], [a!, c!], [a!]].map((s) => remarks(gb, s, []).map((r) => r.title))).toEqual([["Local trains aren't included."], [], []]);
   expect(au.gaps("AU").join(" ")).toContain("New South Wales");
 });
 
@@ -180,7 +186,7 @@ test("the committed data makes a network with every country in it", () => {
   for (const f of real.feeds) expect(credit([f]), f.id).toMatch(/^(?!.*(?:https?:|from$)).{3,}$/);
   // Every name in the search leads to a page.
   expect(buildTrainIndex(real).every((e) => e.company || e.spot)).toBe(true);
-  expect(real.covered.size).toBeGreaterThanOrEqual(22);
+  expect(real.covered.size).toBeGreaterThanOrEqual(23);
   const [paris, lyon] = [real.spot("paris-fr")!, real.spot("lyon-fr")!];
   expect(paris.stations.map((s) => s.name)).toContain("Gare de Lyon");
   expect(weekly(real.rides(paris, lyon))).toBeGreaterThan(150);
@@ -195,4 +201,5 @@ test("the committed data makes a network with every country in it", () => {
   // Both ends of the scale: next door, and three nights.
   expect(Math.max(...real.lines.map((l) => l.arrives.at(-1)!))).toBeLessThan(6 * 1440);
   expect(real.lines.every((l) => l.arrives.every((t, i) => l.leaves[i]! >= t && (!i || t >= l.leaves[i - 1]!)))).toBe(true);
-});
+// It reads every timetable, which is slow on a small machine.
+}, 30_000);

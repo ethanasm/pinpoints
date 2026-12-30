@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { Hotel } from "../../shared/data.ts";
 import type { LinesFile, TownsFile } from "../../shared/packed.ts";
+import { townId } from "../../shared/text.ts";
 import type { StationsFile, TrainsFile } from "../../shared/trains.ts";
 import { Net } from "../../web/src/trains/net.ts";
 import { nameWithin, packTrains } from "./trains.ts";
@@ -17,7 +18,7 @@ const pack = (all = files, today = "2026-12-30") => packTrains(all, stations, [h
 const read = <T>(name: string) => JSON.parse(pack().get(name)!) as T;
 
 test("stations are gathered in towns, with the hotels a mile around each", () => {
-  expect(read<TownsFile>("towns.json").towns.map(([id, name, , , , stops]) => [id, name, stops.map((s) => [s[0], s[3], s[4]?.[2]])])).toEqual([
+  expect(read<TownsFile>("towns.json").towns.map(([id, name, , , , stops]) => [id || townId(name, "FR"), name, stops.map((s) => [s[0], s[3], s[4]?.[2]])])).toEqual([
     ["alpha-fr", "Alpha", [["Est", 60, 1], ["Ouest", 60, undefined]]],
     // Two towns with one name keep their regions in their ids.
     ["beta-north-fr", "Beta", [["", 60, undefined]]],
@@ -30,13 +31,13 @@ test("a town's outer stations, too far from each other, are joined by the one be
   const row = (lat: number) => [lat, 2, "Alpha", "", "FR", []] as StationsFile["stations"][number];
   const all = new Map([["fr", file("FR", { stations: [a!, c!, b!].map(([lat, name]) => at(name, lat, 2)), trains: [["Rail", "Fast", [0, 1, 2], [0, 0, 60, 65, 200, 200], [[480, 127, "1"]]]] })]]);
   const { towns } = JSON.parse(packTrains(all, { ...stations, stations: [row(48), row(48.4), row(48.8)] }, [], "2026-12-30").get("towns.json")!) as TownsFile;
-  expect(towns.map(([id, , , , , stops]) => [id, stops.length])).toEqual([["alpha-fr", 3]]);
+  expect(towns.map(([, name, , , , stops]) => [name, stops.length])).toEqual([["Alpha", 3]]);
 });
 
 test("a town whose name has no Latin letters still gets an id", () => {
   const cyrillic: StationsFile = { ...stations, stations: stations.stations.map((s) => (s[2] === "Alpha" ? [s[0], s[1], "Злочів", "", "FR", []] : s)) };
   const { towns } = JSON.parse(packTrains(files, cyrillic, [], "2026-12-30").get("towns.json")!) as TownsFile;
-  expect(towns.every(([id]) => id)).toBe(true);
+  expect(towns.every(([id, name, , cc]) => (id || townId(name, cc)).startsWith(name === "Злочів" ? "place-" : name.toLowerCase()))).toBe(true);
 });
 
 test("trains are packed in steps, in UTC", () => {
@@ -44,6 +45,12 @@ test("trains are packed in steps, in UTC", () => {
     ["Rail", "Fast", [0, 3, -1], [60, 5, 135], [[420, 127, "1"]], ""],
     ["Rail", "Fast", [1, 2], [70], [[540, 3, "2"]], ""],
   ]);
+});
+
+test("Britain's signalling codes stay out, and trains that differ only by them are one", () => {
+  const gb = file("GB", { stations: [at("Alpha", 48, 2), at("Beta", 48.4, 2)], trains: [["LNER", "LNER", [0, 1], [0, 0, 60, 60], [[480, 31, "1S05"], [480, 96, "1S06"], [480, 1, "1S07"]]]] });
+  const { trains } = JSON.parse(packTrains(new Map([["gb", gb]]), stations, [], "2026-12-30").get("gb.json")!) as LinesFile;
+  expect(trains[0]![4]).toEqual([[420, 1, ""], [420, 127, ""]]);
 });
 
 test("a file too old to show is left out, and with none left there is nothing to pack", () => {

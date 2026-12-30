@@ -1,0 +1,44 @@
+import { expect, test } from "vitest";
+import { buttonText, hidesEmail, mapAddress, type Prices, standing, type Subscription, terms } from "./words.ts";
+
+const usd: Prices = { currency: "usd", taxIncluded: false, monthly: 199, yearly: 1999 };
+const eur: Prices = { currency: "eur", taxIncluded: true, monthly: 249, yearly: 2299 };
+const NOW = Date.UTC(2027, 0, 15, 12) / 1000;
+const DAY = 86_400;
+const sub = (over: Partial<Subscription> = {}): Subscription => ({ store: "stripe", plan: "monthly", trial: false, expiresAt: NOW + 10 * DAY, graceUntil: null, willRenew: true, paymentProblem: false, ...over });
+
+test("the button says that it leads to paying, and how much", () => {
+  expect(buttonText(usd, "monthly", true)).toBe("Start free trial, then $1.99 a month");
+  expect(buttonText(eur, "yearly", false)).toBe("Subscribe and pay €22.99 a year");
+});
+
+test("the terms give the date and amount of the first payment, and tax the way each place does", () => {
+  const us = terms(usd, "monthly", true, NOW).join(" ");
+  expect(us).toContain("Free until January 29, 2027. Your first payment of $1.99, plus tax where it applies, is on that day. It renews every month until you cancel.");
+  expect(us).not.toMatch(/VAT|withdraw/);
+  const eu = terms(eur, "yearly", false, NOW).join(" ");
+  expect(eu).toContain("You pay €22.99 today, VAT included. It renews every year until you cancel.");
+  expect(eu).toContain("withdraw from the contract here within 14 days");
+  expect(eu).toContain("email before each yearly renewal");
+  expect(eu).not.toContain("trial");
+});
+
+test("a subscription says where it stands", () => {
+  expect(standing(sub(), NOW)).toBe("Monthly plan, paid on this website. Renews on January 25, 2027.");
+  expect(standing(sub({ trial: true, plan: "yearly", store: "app_store" }), NOW)).toBe("Yearly plan, paid through Apple. Your free trial ends on January 25, 2027, and your first payment is on that day.");
+  expect(standing(sub({ willRenew: false }), NOW)).toContain("Cancelled. You can use Pinpoints until January 25");
+  expect(standing(sub({ paymentProblem: true, graceUntil: NOW + 12 * DAY }), NOW)).toContain("Fix it by January 27, 2027");
+  expect(standing(sub({ expiresAt: NOW - 60 }), NOW)).toContain("Renewing now");
+  expect(standing(sub({ expiresAt: NOW - 2 * DAY }), NOW)).toContain("It ended on January 13");
+});
+
+test("only someone whose address Apple may hide is asked about Google", () => {
+  expect(hidesEmail([{ provider: "apple", email: "x@privaterelay.appleid.com" }])).toBe(true);
+  expect(hidesEmail([{ provider: "apple", email: "a@gmail.com" }])).toBe(false);
+  expect(hidesEmail([{ provider: "apple", email: null }, { provider: "google", email: "a@gmail.com" }])).toBe(false);
+});
+
+test("the way back to the map keeps the place", () => {
+  expect(mapAddress("?in=maui-us-hi&signin=new")).toBe("/?in=maui-us-hi");
+  expect(mapAddress("?subscribe=done")).toBe("/");
+});

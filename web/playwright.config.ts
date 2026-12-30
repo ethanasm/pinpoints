@@ -7,6 +7,16 @@ const isCI = !!process.env.CI;
 // Software WebGL, for the map.
 const chromium = { args: ["--enable-unsafe-swiftshader"], ...(process.env.PW_CHROMIUM && { executablePath: process.env.PW_CHROMIUM }) };
 
+/** Built from the small fixed set in e2e/data/, into its own folder so it is never deployed. */
+const site = (port: number, folder: string, env: Record<string, string> = {}) => ({
+  command: `npx vite build --outDir ${folder} && npx vite preview --outDir ${folder} --port ${port} --strictPort --bypass-lock`,
+  env: { PINPOINTS_DATA: join(import.meta.dirname, "e2e/data"), PINPOINTS_TODAY: "2026-12-30", PINPOINTS_GOOGLE_KEY: "test-key", ...env },
+  cwd: import.meta.dirname,
+  url: `http://localhost:${port}`,
+  reuseExistingServer: false,
+  timeout: 60_000,
+});
+
 // Runs against the production build, at phone and desktop size, in all three browser engines. No network beyond localhost.
 export default defineConfig({
   testDir: "e2e",
@@ -35,13 +45,5 @@ export default defineConfig({
     // Without a graphics card, Firefox only has WebGL in a window. CI gives it one on a virtual screen.
     { name: "firefox-desktop", use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 }, headless: !isCI, launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } } } },
   ],
-  webServer: {
-    // Built from the small fixed set in e2e/data/, into its own folder so it is never deployed.
-    command: "npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e --port 5180 --strictPort",
-    env: { PINPOINTS_DATA: join(import.meta.dirname, "e2e/data"), PINPOINTS_TODAY: "2026-12-30", PINPOINTS_GOOGLE_KEY: "test-key" },
-    cwd: import.meta.dirname,
-    url: "http://localhost:5180",
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  webServer: [site(5180, "dist-e2e"), site(5181, "dist-e2e-paid", { PINPOINTS_PAID: "1" })],
 });

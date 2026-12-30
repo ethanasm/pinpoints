@@ -1,0 +1,83 @@
+// What the account page says about money and dates. Every price here came from Stripe through our
+// server, so the page and the checkout can't disagree.
+
+export type Plan = "monthly" | "yearly";
+export type Provider = "google" | "apple";
+
+export interface Prices {
+  currency: "usd" | "eur" | "gbp";
+  taxIncluded: boolean;
+  /** In cents or pence. */
+  monthly: number;
+  yearly: number;
+}
+
+export interface Subscription {
+  store: "app_store" | "stripe";
+  plan: Plan | null;
+  trial: boolean;
+  expiresAt: number;
+  graceUntil: number | null;
+  willRenew: boolean;
+  paymentProblem: boolean;
+}
+
+export const TRIAL_DAYS = 14;
+export const DAY = 86_400;
+const EVERY: Record<Plan, string> = { monthly: "month", yearly: "year" };
+
+export const day = (unix: number) => new Date(unix * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+export const money = (amount: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount / 100);
+export const priceOf = (prices: Prices, plan: Plan) => `${money(prices[plan], prices.currency)} a ${EVERY[plan]}`;
+
+/** The law in the EU and UK wants the button itself to say that it leads to paying. */
+export const buttonText = (prices: Prices, plan: Plan, trial: boolean) => `${trial ? "Start free trial, then" : "Subscribe and pay"} ${priceOf(prices, plan)}`;
+
+/** What someone agrees to by pressing the button. It stands right above it. */
+export function terms(prices: Prices, plan: Plan, trial: boolean, now: number): string[] {
+  const amount = money(prices[plan], prices.currency);
+  const tax = prices.taxIncluded ? "VAT included" : "plus tax where it applies";
+  const end = day(now + TRIAL_DAYS * DAY);
+  const lines = trial
+    ? [`Free until ${end}. Your first payment of ${amount}, ${tax}, is on that day. It renews every ${EVERY[plan]} until you cancel.`, `Cancel any time here, under Manage subscription. If you cancel before ${end}, you pay nothing.`]
+    : [`You pay ${amount} today, ${tax}. It renews every ${EVERY[plan]} until you cancel.`, "Cancel any time here, under Manage subscription. You keep Pinpoints until the time you paid for ends."];
+  if (prices.taxIncluded) {
+    lines.push(
+      `You can also withdraw from the contract here within ${TRIAL_DAYS} days of subscribing, of the first payment and of each yearly renewal. It ends at once and you get that payment back in full.`,
+      `You'll get an email ${trial ? "before the trial ends and " : ""}${plan === "yearly" ? "before each yearly renewal" : "about every six months"}, to remind you that it renews.`,
+    );
+  }
+  lines.push("Link, a Stripe company, takes the payment. Your statement will show LINK.COM.");
+  return lines;
+}
+
+/** Where a subscription stands. */
+export function standing(s: Subscription, now: number): string {
+  const plan = s.plan === "yearly" ? "Yearly plan" : s.plan === "monthly" ? "Monthly plan" : "Subscription";
+  const from = `${plan}, paid ${s.store === "app_store" ? "through Apple" : "on this website"}.`;
+  const until = Math.max(s.expiresAt, s.graceUntil ?? 0);
+  if (s.paymentProblem) return `${from} The last payment didn't go through.${until > now ? ` Fix it by ${day(until)} to keep access.` : ""}`;
+  // The server keeps them in for a day while the store takes the next payment.
+  if (until <= now && s.willRenew && now - until < DAY) return `${from} Renewing now.`;
+  if (until <= now) return `${from} It ended on ${day(until)}.`;
+  if (!s.willRenew) return `${from} Cancelled. You can use Pinpoints until ${day(until)}.`;
+  return s.trial ? `${from} Your free trial ends on ${day(until)}, and your first payment is on that day.` : `${from} Renews on ${day(until)}.`;
+}
+
+export const SIGN_IN_RESULT: Record<string, string> = {
+  cancelled: "Sign-in was cancelled.",
+  expired: "That sign-in took too long. Please try again.",
+  failed: "Sign-in didn't work. Please try again.",
+  connected: "Both sign-ins now open this account.",
+  "two-accounts": "That sign-in already has its own subscription, so the two accounts can't be joined.",
+};
+
+/** Apple hides the address of anyone who asks, so it can't be matched with a Google account. */
+export const hidesEmail = (identities: { provider: Provider; email: string | null }[]) => identities.every((i) => i.provider === "apple" && (!i.email || i.email.endsWith("@privaterelay.appleid.com")));
+
+/** Leaves only what the map's address needs. */
+export function mapAddress(search: string): string {
+  const params = new URLSearchParams(search);
+  for (const name of ["signin", "subscribe"]) params.delete(name);
+  return params.size ? `/?${params}` : "/";
+}

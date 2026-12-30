@@ -17,17 +17,19 @@
     "flights:day": "NODE_USE_ENV_PROXY=1 node tools/flights/day.ts",
     "trains": "NODE_USE_ENV_PROXY=1 node tools/trains/build.ts",
     "trains:private": "node tools/trains/private.ts",
-    "thumbs": "NODE_USE_ENV_PROXY=1 node tools/site/thumbs.ts"
+    "thumbs": "NODE_USE_ENV_PROXY=1 node tools/site/thumbs.ts",
+    "dev:worker": "PINPOINTS_PAID=1 vite build web && wrangler d1 migrations apply ACCOUNTS --local -c worker/wrangler.jsonc && wrangler dev -c worker/wrangler.jsonc"
   },
   "license": "SEE LICENSE IN LICENSE",
   "devDependencies": {
     "@duckdb/node-api": "^2.0.1-r.2",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
+    "@types/supercluster": "^7.1.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
-    "@types/supercluster": "^7.1.3"
+    "wrangler": "^4.177.0"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^6.0.0",

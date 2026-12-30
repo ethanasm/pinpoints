@@ -14,5 +14,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["shared", "tools", "web/src", "web/e2e", "web/*.ts", "mobile/src/*.test.ts", "vitest.config.ts"]
+  "include": ["shared", "tools", "worker", "web/src", "web/e2e", "web/*.ts", "mobile/src/*.test.ts", "vitest.config.ts"]
 }

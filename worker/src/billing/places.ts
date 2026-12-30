@@ -1,0 +1,19 @@
+// What depends on where someone is: the currency they pay in, and the rules that come with it.
+
+const EU = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "));
+/** Places outside the EU with the same rule about asking before a page loads somebody else's code. */
+const SAME_PRIVACY = new Set(["GB", "NO", "IS", "LI", "CH"]);
+
+export type Currency = "usd" | "eur" | "gbp";
+
+/** Cloudflare's guess at the visitor's country, from their address. "XX" and "T1" (Tor) mean it doesn't know. */
+export const countryOf = (request: Request): string => (request.headers.get("cf-ipcountry") ?? "").toUpperCase();
+
+/** Euros in all of the EU, also where the money is another: Stripe would otherwise add VAT on top of the dollar price. */
+export const currencyFor = (country: string): Currency => (country === "GB" ? "gbp" : EU.has(country) ? "eur" : "usd");
+
+/** Whether the EU's and UK's rules on ending a contract apply to a purchase. */
+export const canWithdraw = (country: string | null, currency: string): boolean => (country !== null && (country === "GB" || EU.has(country))) || currency === "eur" || currency === "gbp";
+
+/** Whether to ask before Google's panel loads. An unknown country is asked too. */
+export const asksFirst = (country: string): boolean => !/^[A-Z]{2}$/.test(country) || country === "XX" || EU.has(country) || SAME_PRIVACY.has(country);

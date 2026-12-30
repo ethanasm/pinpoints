@@ -1,0 +1,299 @@
+// Signing in, subscribing and the account. The Worker shows this page at / to anyone without a
+// subscription, and it is always at /account. What anyone may do is decided by the server.
+import type { ComponentChildren } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { chainColor } from "../../../shared/chains.ts";
+import type { FeaturedPlace } from "../../../shared/featured.ts";
+import { buttonText, day, DAY, hidesEmail, mapAddress, money, type Plan, type Prices, priceOf, type Provider, SIGN_IN_RESULT, standing, type Subscription, terms, TRIAL_DAYS } from "./words.ts";
+
+declare const __FEATURED__: FeaturedPlace[];
+
+interface SignedIn {
+  signedIn: true;
+  providers: Provider[];
+  identities: { provider: Provider; email: string | null }[];
+  access: boolean;
+  free: boolean;
+  subscriptions: Subscription[];
+  trialUsed: boolean;
+  canSubscribe: boolean;
+}
+type Account = SignedIn | { signedIn: false; providers: Provider[] };
+type Withdrawal = { until: number | null; refund?: { amount: number; currency: string } | null };
+interface Withdrawn { at: number; refund: { amount: number; currency: string } | null; emailed: boolean }
+
+const NAME: Record<Provider, string> = { google: "Google", apple: "Apple" };
+const APPLE_SUBSCRIPTIONS = "https://apps.apple.com/account/subscriptions";
+const HELP = "pinpoints@ethanasm.me";
+const now = () => Date.now() / 1000;
+
+const send = (path: string, method = "POST", body?: object) => fetch(path, { method, cache: "no-store", signal: AbortSignal.timeout(30_000), ...(body && { body: JSON.stringify(body) }) });
+async function read<T>(path: string): Promise<T> {
+  const res = await send(path, "GET");
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  return (await res.json()) as T;
+}
+
+/** Where the map was, to go back there after paying. Kept for this tab only. */
+const PLACE = "pinpoints-place";
+const keepPlace = () => { try { sessionStorage.setItem(PLACE, mapAddress(location.search)); } catch { /* Then it opens at the start. */ } };
+function mapPlace(): string {
+  try {
+    const kept = sessionStorage.getItem(PLACE);
+    if (location.pathname === "/account" && kept?.startsWith("/?")) return kept;
+  } catch { /* The same. */ }
+  return location.pathname === "/" ? mapAddress(location.search) : "/";
+}
+
+const Logo = ({ of }: { of: Provider }) => of === "google"
+  ? <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
+  : <svg viewBox="0 0 814 1000" aria-hidden="true"><path fill="currentColor" d="M788 341c-6 4-108 62-108 190 0 149 130 201 134 202-1 3-21 72-69 142-43 62-87 123-155 123s-86-40-164-40c-76 0-103 41-165 41s-106-57-155-127C49 790 0 663 0 541c0-194 126-297 250-297 66 0 121 43 163 43 39 0 101-46 176-46 29 0 131 3 199 100zM554 160c31-37 53-88 53-139 0-7-1-14-2-20-51 2-111 34-147 76-28 32-55 83-55 135 0 8 1 16 2 18 3 1 8 1 14 1 45 0 102-30 135-71z" /></svg>;
+
+/** Links, not buttons: signing in is a trip to Google's or Apple's own page. */
+const SignIn = ({ providers, connect = false }: { providers: Provider[]; connect?: boolean }) => (
+  <div class="ways">
+    {providers.map((p) => (
+      <a key={p} class={`way ${p}`} href={`/api/auth/${p}?${new URLSearchParams({ return: connect ? "/account" : location.pathname + mapAddress(location.search).slice(1), ...(connect && { connect: "1" }) })}`}>
+        <Logo of={p} />{connect ? `Add ${NAME[p]} sign-in` : `Continue with ${NAME[p]}`}
+      </a>
+    ))}
+  </div>
+);
+
+/** A button that says it is working, and says so when it fails. */
+function Act({ children, does, failed, class: name = "quiet", onFail }: { children: ComponentChildren; does: () => Promise<void>; failed: string; class?: string; onFail: (text: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const press = async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await does(); } catch { onFail(failed); }
+    setBusy(false);
+  };
+  // Not `disabled`: a browser takes the focus off a button that is.
+  return <button type="button" class={name} aria-disabled={busy} aria-busy={busy} onClick={() => void press()}>{children}</button>;
+}
+
+const Still = ({ place }: { place: FeaturedPlace }) => (
+  <figure class="still">
+    <span class="shot">
+      <img src={`/places/${place.id}.webp`} alt="" width="652" height="404" />
+      {place.dots.map(([left, top, chain]) => <i key={`${left},${top}`} style={{ left: `${left}%`, top: `${top}%`, background: chainColor(chain) }} />)}
+    </span>
+    <figcaption>{place.count} hotels in {place.name}</figcaption>
+  </figure>
+);
+
+function Pitch({ prices, children }: { prices: Prices | null; children: ComponentChildren }) {
+  return (
+    <>
+      <h1>Hotels, flights and trains on one map</h1>
+      <p class="lead">Find the Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood hotels in the place you're going. See which airlines fly there nonstop, and where long-distance trains go.</p>
+      {__FEATURED__[0] && <Still place={__FEATURED__[0]} />}
+      {prices && <p>Try it free for {TRIAL_DAYS} days. After that it's {priceOf(prices, "monthly")} or {priceOf(prices, "yearly")}{prices.taxIncluded ? ", VAT included" : ", plus tax where it applies"}. One subscription works on the website and on iPhone.</p>}
+      {children}
+    </>
+  );
+}
+
+function Plans({ account, prices, say, reload }: { account: SignedIn; prices: Prices | null; say: (text: string) => void; reload: () => Promise<void> }) {
+  const [plan, setPlan] = useState<Plan>("monthly");
+  const trial = !account.trialUsed;
+  const problem = account.subscriptions.find((s) => s.paymentProblem);
+  const buy = async () => {
+    const res = await send("/api/billing/checkout", "POST", { plan, trial, currency: prices!.currency, amount: prices![plan] });
+    if (res.status === 409) {
+      await reload();
+      return say("Something changed since this page opened. This is how it stands now.");
+    }
+    if (!res.ok) throw new Error();
+    keepPlace();
+    location.assign(((await res.json()) as { url: string }).url);
+  };
+  return (
+    <>
+      <h1 tabIndex={-1}>{trial ? `Try Pinpoints free for ${TRIAL_DAYS} days` : "Subscribe to Pinpoints"}</h1>
+      {problem && <div class="note"><p>{standing(problem, now())}</p><Manage of={problem} say={say} /></div>}
+      {!account.canSubscribe || !prices
+        ? <p>We can't take new subscriptions right now. Please try again later.</p>
+        : (
+          <>
+            <fieldset class="plans">
+              <legend>Choose a plan</legend>
+              {(["monthly", "yearly"] as const).map((p) => (
+                <label key={p} class={p === plan ? "on" : ""}>
+                  <input type="radio" name="plan" value={p} checked={p === plan} onChange={() => setPlan(p)} />
+                  <b>{p === "yearly" ? "Yearly" : "Monthly"}</b><span>{priceOf(prices, p)}</span>
+                </label>
+              ))}
+            </fieldset>
+            <div class="terms">{terms(prices, plan, trial, now()).map((line) => <p key={line}>{line}</p>)}<p>By subscribing you agree to the <a href="/terms">terms</a>. The <a href="/privacy">privacy policy</a> says what we keep about you.</p></div>
+            <Act class="solid wide" does={buy} failed="We couldn't open the payment page. Please try again." onFail={say}>{buttonText(prices, plan, trial)}</Act>
+          </>
+        )}
+      <h2>Already subscribed?</h2>
+      {hidesEmail(account.identities) && account.providers.includes("google")
+        ? <><p>Apple may be hiding your email address from us, so we can't tell if you also use Pinpoints with Google. If you do, add it here and both open the same account.</p><SignIn providers={["google"]} connect /></>
+        : <p>You may have used your other sign-in. Sign out and try that one.</p>}
+      <p>On iPhone, open Pinpoints and sign in there with this same account.</p>
+    </>
+  );
+}
+
+function Manage({ of, say }: { of: Subscription; say: (text: string) => void }) {
+  if (of.store === "app_store") return <a class="quiet" href={APPLE_SUBSCRIPTIONS} target="_blank" rel="noopener noreferrer">Manage subscription with Apple</a>;
+  const open = async () => {
+    const res = await send("/api/billing/portal");
+    if (!res.ok) throw new Error();
+    location.assign(((await res.json()) as { url: string }).url);
+  };
+  return <Act does={open} failed="We couldn't open the page. Please try again." onFail={say}>Manage subscription</Act>;
+}
+
+function Withdraw({ say, done }: { say: (text: string) => void; done: (what: Withdrawn) => void }) {
+  const [offer, setOffer] = useState<Withdrawal | null>(null);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => { read<Withdrawal>("/api/billing/withdrawal").then(setOffer, () => say(`We couldn't check whether you can withdraw from the contract. Reload the page, or email ${HELP}.`)); }, []);
+  if (!offer?.until) return null;
+  const { refund } = offer;
+  const last = day(offer.until - DAY);
+  const act = async () => {
+    const res = await send("/api/billing/withdrawal");
+    if (!res.ok) throw new Error();
+    done((await res.json()) as Withdrawn);
+  };
+  return asking
+    ? (
+      <div class="note">
+        <p><b>Withdraw from your contract?</b> Your subscription ends now, and so does your access. {refund ? `You get your last payment of ${money(refund.amount, refund.currency)} back in full.` : "You haven't been charged, so there is nothing to give back."} We'll email you a confirmation.</p>
+        <div class="acts">
+          <Act class="solid" does={act} failed={`That may not have worked. Reload the page to see how it stands, or email ${HELP}.`} onFail={say}>Confirm withdrawal</Act>
+          <button type="button" class="quiet" onClick={() => setAsking(false)}>Keep my subscription</button>
+        </div>
+      </div>
+    )
+    : <p><button type="button" class="plain" onClick={() => setAsking(true)}>Withdraw from contract here</button><br /><span class="soft">Until {last}</span></p>;
+}
+
+function Yours({ account, say, done }: { account: SignedIn; say: (text: string) => void; done: (what: Withdrawn) => void }) {
+  return (
+    <>
+      <h1 tabIndex={-1}>Your account</h1>
+      <p><a class="solid" href={mapPlace()}>Open Pinpoints</a></p>
+      <h2>Subscription</h2>
+      {account.free && <p>This account doesn't need one.</p>}
+      {account.subscriptions.map((s) => <div class="note" key={s.store}><p>{standing(s, now())}</p><Manage of={s} say={say} /></div>)}
+      {account.subscriptions.length > 1 && <p>You have two subscriptions. Either one opens Pinpoints everywhere, so you can cancel the other.</p>}
+      {account.subscriptions.some((s) => s.store === "stripe") && <Withdraw say={say} done={done} />}
+    </>
+  );
+}
+
+function You({ account, say }: { account: SignedIn; say: (text: string) => void }) {
+  const [asking, setAsking] = useState(false);
+  const missing = account.providers.filter((p) => !account.identities.some((i) => i.provider === p));
+  const signOut = async () => {
+    if (!(await send("/api/auth/sign-out")).ok) throw new Error();
+    location.replace("/");
+  };
+  const remove = async () => {
+    if (!(await send("/api/account", "DELETE")).ok) throw new Error();
+    location.replace("/");
+  };
+  return (
+    <>
+      <h2>Sign-in</h2>
+      <ul class="signed">{account.identities.map((i) => <li key={i.provider}><b>{NAME[i.provider]}</b> {i.email ?? "Email not shared"}</li>)}</ul>
+      {account.access && missing.length > 0 && <SignIn providers={missing} connect />}
+      <div class="acts">
+        <Act does={signOut} failed="We couldn't sign you out. Please try again." onFail={say}>Sign out</Act>
+        {!asking && <button type="button" class="plain" onClick={() => setAsking(true)}>Delete my account</button>}
+      </div>
+      {asking && (
+        <div class="note">
+          <p><b>Delete your account?</b> This can't be undone. A subscription bought on this website ends at once.</p>
+          <p>One bought through Apple goes on until you cancel it with Apple, so <a href={APPLE_SUBSCRIPTIONS} target="_blank" rel="noopener noreferrer">do that first</a>.</p>
+          <p>We keep a code made from your sign-in, which doesn't show who you are, so that the free trial is used once.</p>
+          <div class="acts">
+            <Act class="solid" does={remove} failed="Your account may not have been deleted. Check your connection and try again." onFail={say}>Delete my account</Act>
+            <button type="button" class="quiet" onClick={() => setAsking(false)}>Keep my account</button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function AccountPage() {
+  const [account, setAccount] = useState<Account | "loading" | "failed" | "off">("loading");
+  const [prices, setPrices] = useState<Prices | null>(null);
+  const [said, setSaid] = useState("");
+  const [paying, setPaying] = useState(false);
+  const [withdrawn, setWithdrawn] = useState<Withdrawn | null>(null);
+  const status = useRef<HTMLParagraphElement>(null);
+
+  const load = async (): Promise<void> => {
+    try {
+      const res = await send("/api/account", "GET");
+      // Payment is switched off on this server.
+      if (res.status === 404) return setAccount("off");
+      if (!res.ok) throw new Error();
+      const next = (await res.json()) as Account;
+      if (!next.signedIn || (!next.access && next.canSubscribe)) setPrices(await read<Prices>("/api/billing/prices").catch(() => null));
+      // They paid in another tab or on an iPhone since the server chose this page.
+      if (next.signedIn && next.access && location.pathname === "/") return location.replace(mapAddress(location.search));
+      setAccount(next);
+    } catch {
+      setAccount("failed");
+    }
+  };
+
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    const [signin, subscribe] = [query.get("signin"), query.get("subscribe")];
+    if (signin || subscribe) history.replaceState(null, "", location.pathname + mapAddress(location.search).slice(1));
+    if (signin && Object.hasOwn(SIGN_IN_RESULT, signin)) setSaid(SIGN_IN_RESULT[signin]!);
+    if (subscribe === "cancelled") setSaid("You haven't been charged.");
+    if (subscribe !== "done" && subscribe !== "checking") return void load();
+    // The address can say anything, so only the server's answer decides what is said about money.
+    let stop = false;
+    void (async () => {
+      setPaying(true);
+      for (let i = 0; i < 10 && !stop; i++) {
+        const res = await send("/api/billing/refresh").catch(() => null);
+        if (res?.status === 401) break;
+        if (res?.ok && ((await res.json()) as { access: boolean }).access) {
+          setSaid("You're subscribed. Thank you!");
+          break;
+        }
+        if (i === 9) setSaid(`If you paid, your subscription should appear here within a few minutes. Don't pay again. If it doesn't appear, email ${HELP}.`);
+        else await new Promise((r) => setTimeout(r, 6000));
+      }
+      await load();
+      setPaying(false);
+    })();
+    return () => { stop = true; };
+  }, []);
+  // What was just said may be far from the button that led to it.
+  useEffect(() => { if (said) status.current?.scrollIntoView({ block: "nearest" }); }, [said]);
+
+  const out = () => {
+    if (withdrawn) {
+      const { at, refund, emailed } = withdrawn;
+      return (
+        <>
+          <h1 tabIndex={-1}>You've withdrawn from the contract</h1>
+          <p>We received your withdrawal on {new Date(at * 1000).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })}. Your subscription has ended.</p>
+          <p>{refund ? `Your last payment of ${money(refund.amount, refund.currency)} is on its way back. Your bank may take 5 to 10 days to show it.` : "You hadn't been charged, so there is nothing to give back."}</p>
+          <p>{emailed ? "We've emailed you a confirmation." : "We'll email you a confirmation soon."}</p>
+        </>
+      );
+    }
+    if (paying) return <><h1>Checking your payment</h1><p>This usually takes a few seconds. You can leave this page open.</p></>;
+    if (account === "loading") return <p class="soft">Loading…</p>;
+    if (account === "off") return <><h1>Pinpoints is free right now</h1><p><a class="solid" href="/">Open Pinpoints</a></p></>;
+    if (account === "failed") return <><h1>We couldn't load your account</h1><p>Check your connection and try again.</p><button type="button" class="solid" onClick={() => { setAccount("loading"); void load(); }}>Try again</button></>;
+    if (!account.signedIn) return <Pitch prices={prices}><p>Sign in to start, or to use the subscription you already have.</p><SignIn providers={account.providers} /></Pitch>;
+    return <>{account.access ? <Yours account={account} say={setSaid} done={setWithdrawn} /> : <Plans account={account} prices={prices} say={setSaid} reload={load} />}<You account={account} say={setSaid} /></>;
+  };
+  return <><p class="said" role="status" ref={status} hidden={!said}>{said}</p>{out()}</>;
+}

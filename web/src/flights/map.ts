@@ -93,8 +93,8 @@ export function createFlightMap(container: HTMLElement, phone: () => boolean, ev
     const { clientWidth: width, clientHeight: height } = container;
     const most = phone() ? 7 : 16;
     // On a phone the credits take one line or two.
-    const credits = container.querySelector(".maplibregl-ctrl-attrib")?.getBoundingClientRect().top;
-    const floor = Math.min(height - (phone() ? 52 : 30), (credits ?? Infinity) - container.getBoundingClientRect().top - 4);
+    const top = container.querySelector(".maplibregl-ctrl-attrib")?.getBoundingClientRect().top;
+    const floor = Math.min(height - (phone() ? 52 : 30), (top ?? Infinity) - container.getBoundingClientRect().top - 4);
     const taken: [number, number, number, number][] = [];
     const sorted = [...scene.dots].sort((a, b) => Number(!!b.main) - Number(!!a.main) || b.weight - a.weight);
     const at = (dot: Dot) => {
@@ -123,6 +123,9 @@ export function createFlightMap(container: HTMLElement, phone: () => boolean, ev
     }
   }
   map.on("moveend", name);
+  // The credits grow to two lines once the map's own sources load, after the names are first placed.
+  const credits = container.querySelector(".maplibregl-ctrl-attrib");
+  if (credits) new ResizeObserver(name).observe(credits);
   map.on("resize", () => { if (still) fit(); else name(); });
 
   // --- Moving ---

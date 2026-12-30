@@ -69,7 +69,7 @@ interface RawSubscription {
   trial_end?: number | null;
   cancellation_details?: { reason?: string | null } | null;
   metadata?: Record<string, string>;
-  items?: { data?: { current_period_start?: number; current_period_end?: number; price?: { lookup_key?: string | null } }[] };
+  items?: { data?: { current_period_start?: number; current_period_end?: number; price?: { id?: string; product?: string; lookup_key?: string | null } }[] };
 }
 
 const toSubscription = (s: RawSubscription): StripeSubscription => {
@@ -128,6 +128,15 @@ interface RawInvoice {
   status_transitions?: { paid_at?: number | null };
 }
 
+/** A subscription, an invoice or a charge, as a webhook has it. */
+interface RawEvent {
+  id: string;
+  status: string;
+  metadata?: Record<string, string>;
+  customer?: string | { id: string } | null;
+  parent?: { subscription_details?: { subscription?: string | { id: string }; metadata?: Record<string, string> | null } | null } | null;
+}
+
 /** The day itself doesn't count, so the last day is a whole one. */
 const WITHDRAWAL_SECONDS = (WITHDRAWAL_DAYS + 1) * 86_400;
 const OVER = new Set(["canceled", "incomplete_expired"]);
@@ -136,13 +145,12 @@ export const isOpen = (s: Pick<StripeSubscription, "status">) => s.status === "a
 /** Whether it is over for good, so that nothing can be charged for it any more. */
 export const isOver = (s: Pick<StripeSubscription, "status">) => OVER.has(s.status);
 
-/** What a webhook says has happened to one of our subscriptions. */
-export interface StripeNews {
-  subscription: string;
-  userId: string;
-  /** It has just been bought. */
-  bought: boolean;
-}
+/** What a webhook says has happened: to one of our subscriptions, or to somebody's payment. */
+export type StripeNews =
+  /** `bought` is whether it has just been bought. */
+  | { subscription: string; userId: string; bought: boolean }
+  /** Whether the customer is one of ours isn't known yet. */
+  | { refundedTo: string };
 
 export class Stripe {
   constructor(private readonly config: StripeConfig, private readonly fetchImpl: typeof fetch) {}
@@ -207,7 +215,7 @@ export class Stripe {
 
   /**
    * Both plans in one currency. The page shows these and Checkout charges them, so they are never
-   * worked out here. In euros and pounds the law wants VAT inside the price, so one without is refused.
+   * worked out here. Outside the US the law wants VAT inside the price, so one without is refused.
    */
   async prices(currency: Currency): Promise<Record<Plan, Price>> {
     const { data } = await this.call<{ data: RawPrice[] }>("GET", "/prices", {
@@ -248,7 +256,14 @@ export class Stripe {
   async history(customer: string): Promise<StripeSubscription[]> {
     try {
       const { data } = await this.call<{ data: RawSubscription[] }>("GET", "/subscriptions", { customer, status: "all", limit: "100" });
-      return data.map(toSubscription);
+      const found = data.map(toSubscription);
+      if (found.every((s) => s.product)) return found;
+      // A price loses its name when a newer one takes it. Its product still tells what was bought.
+      const names = await this.catalog();
+      return found.map((s, i) => {
+        const price = data[i]!.items?.data?.[0]?.price;
+        return { ...s, product: s.product ?? names.get(price?.id ?? "") ?? names.get(price?.product ?? "") ?? null };
+      });
     } catch (err) {
       // The customer was deleted, and its subscriptions with it.
       if (err instanceof StripeError && err.code === "resource_missing") return [];
@@ -417,12 +432,21 @@ export class Stripe {
     // More than one while a signing secret is being replaced.
     const checks = await Promise.all(parts.filter(([k]) => k === "v1").map(([, v]) => hexMacMatches(this.config.webhookSecret, `${at}.${body}`, v ?? "")));
     if (!checks.includes(true)) return null;
-    const event = JSON.parse(body) as { type?: string; data?: { object?: RawSubscription; previous_attributes?: { status?: string } } };
-    const s = event.data?.object;
+    const { type, data } = JSON.parse(body) as { type?: string; data?: { object?: RawEvent; previous_attributes?: { status?: string } } };
+    const o = data?.object;
+    if (type === "charge.refunded" && o) {
+      const customer = typeof o.customer === "string" ? o.customer : o.customer?.id;
+      return customer ? { refundedTo: customer } : "other";
+    }
+    const isSubscription = type?.startsWith("customer.subscription.");
+    if (!o || !(isSubscription || type === "invoice.paid")) return "other";
+    // An invoice carries a copy of its subscription's metadata.
+    const about = o.parent?.subscription_details;
+    const [id, metadata] = isSubscription ? [o.id, o.metadata] : [typeof about?.subscription === "string" ? about.subscription : about?.subscription?.id, about?.metadata];
     // Every endpoint hears about every subscription, from the other apps and from other test servers.
-    if (!event.type?.startsWith("customer.subscription.") || s?.metadata?.app !== APP || s.metadata.server !== this.config.server || !s.metadata.app_user_id) return "other";
+    if (!id || metadata?.app !== APP || metadata.server !== this.config.server || !metadata.app_user_id) return "other";
     // One without a trial starts as "incomplete", until its first payment has gone through.
-    const bought = isOpen(s) && (event.type === "customer.subscription.created" || event.data?.previous_attributes?.status === "incomplete");
-    return { subscription: s.id, userId: s.metadata.app_user_id, bought };
+    const bought = isSubscription === true && isOpen(o) && (type === "customer.subscription.created" || data?.previous_attributes?.status === "incomplete");
+    return { subscription: id, userId: metadata.app_user_id, bought };
   }
 }

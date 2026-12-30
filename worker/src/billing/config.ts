@@ -38,6 +38,11 @@ export interface BillingEnv extends AccountsEnv {
    * request, because `wrangler dev` gives every machine the public site's address there.
    */
   BILLING_SERVER?: string;
+  /**
+   * Of an endpoint at /api/billing/webhooks/stripe that gets customer.subscription.created, .updated and .deleted,
+   * invoice.paid and charge.refunded. Never checkout.session.completed, which makes the buyer wait for us, or
+   * invoice.created, which holds up the renewals of all four apps when one of them is down.
+   */
   STRIPE_WEBHOOK_SECRET?: string;
   /** The customer portal's settings for this app (bpc_…). */
   STRIPE_PORTAL_CONFIGURATION?: string;

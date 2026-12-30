@@ -6,7 +6,7 @@ import { chainColor } from "../../../shared/chains.ts";
 import type { FeaturedPlace } from "../../../shared/featured.ts";
 import { forgetPaying, wentToPay } from "./bought.ts";
 import { Thanks, toThank } from "./thanks.tsx";
-import { buttonText, day, DAY, hidesEmail, mapAddress, money, type Plan, type Prices, priceOf, type Provider, runs, SIGN_IN_RESULT, standing, type Subscription, terms, TRIAL_DAYS } from "./words.ts";
+import { buttonText, day, DAY, mapAddress, money, type Plan, type Prices, priceOf, type Provider, runs, SIGN_IN_RESULT, standing, type Subscription, terms, TRIAL_DAYS } from "./words.ts";
 
 declare const __FEATURED__: FeaturedPlace[];
 
@@ -63,12 +63,6 @@ const SignIn = ({ providers }: { providers: Provider[] }) => (
     ))}
   </div>
 );
-
-/**
- * Only for a sign-in that the server can't match by its email address: hidden, different, or one that
- * Google doesn't vouch for. Everyone else's opens the same account by itself.
- */
-const Connect = ({ provider }: { provider: Provider }) => <a href={`/api/auth/${provider}?${new URLSearchParams({ return: "/account", connect: "1" })}`}>Add {NAME[provider]} sign-in</a>;
 
 /** A button that says it is working, and says so when it fails. */
 function Act({ children, does, failed, class: name = "quiet", onFail }: { children: ComponentChildren; does: () => Promise<void>; failed: string; class?: string; onFail: (text: string) => void }) {
@@ -158,9 +152,7 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
           </>
         )}
       <h2>Already subscribed?</h2>
-      {hidesEmail(account.identities) && account.providers.includes("google")
-        ? <p>Apple may be hiding your email address from us, so we can't tell if you also use Pinpoints with Google. If you do, both can open the same account: <Connect provider="google" />.</p>
-        : <p>You may have used your other sign-in. Sign out and try that one.</p>}
+      <p>If you signed in another way the first time, sign out and use that one.</p>
       <p>On iPhone, open Pinpoints and sign in there with this same account.</p>
     </>
   );
@@ -220,7 +212,6 @@ function Yours({ account, say, ...withdrawing }: Withdrawing & { account: Signed
 function You({ account, canWithdraw, say }: { account: SignedIn; canWithdraw: boolean; say: (text: string) => void }) {
   const [asking, setAsking] = useState(false);
   const back = useRef(false);
-  const missing = account.providers.filter((p) => !account.identities.some((i) => i.provider === p));
   const signOut = async () => {
     if (!(await send("/api/auth/sign-out")).ok) throw new Error();
     forgetPaying();
@@ -235,7 +226,6 @@ function You({ account, canWithdraw, say }: { account: SignedIn; canWithdraw: bo
     <>
       <h2>Sign-in</h2>
       <ul class="signed">{account.identities.map((i) => <li key={i.provider}><b>{NAME[i.provider]}</b> {i.email ?? "Email not shared"}</li>)}</ul>
-      {account.access && missing.map((p) => <p class="soft" key={p}>Does {NAME[p]} open a separate account? <Connect provider={p} /> to this one.</p>)}
       <div class="acts">
         <Act does={signOut} failed="We couldn't sign you out. Please try again." onFail={say}>Sign out</Act>
         {!asking && <button type="button" class="plain" ref={back.current ? focus : null} onClick={() => setAsking(true)}>Delete my account</button>}

@@ -254,57 +254,13 @@ describe("the test site's list of people", () => {
 });
 
 describe("a second way to sign in", () => {
-  const apple = { sub: "a1", email: "hidden@privaterelay.appleid.com", email_verified: "true", hd: undefined };
-  it("adds Apple to a Google account", async () => {
+  it("can't be added by hand, and opens an account of its own when no email matches", async () => {
     const b = browser(env);
     await b.signIn("google");
-    b.state.who = apple;
-    expect(await b.signIn("apple", "?connect=1")).toBe("/?signin=connected");
-    expect((await b.account()).identities?.map((i) => i.provider)).toEqual(["apple", "google"]);
-    expect(count("users")).toBe(1);
-  });
-  it("needs a signed-in account to add it to", async () => {
-    expect(await browser(env).signIn("google", "?connect=1")).toBe("/?signin=expired");
-  });
-  it("isn't added once the account has signed out", async () => {
-    const b = browser(env);
-    await b.signIn("google");
-    const start = await b.send("/api/auth/google?connect=1");
-    const to = new URL(start.headers.get("location")!);
-    const kept = b.jar.get("__Host-pp-sign-in")!;
-    await b.send("/api/auth/sign-out", { method: "POST", headers: { origin: ORIGIN } });
-    expect(b.jar.has("__Host-pp-sign-in")).toBe(false);
-    b.jar.set("__Host-pp-sign-in", kept);
-    b.state.nonce = to.searchParams.get("nonce")!;
-    b.state.who = { ...b.state.who, sub: "someone-else" };
-    const back = await b.send(`/api/auth/callback/google?code=abc&state=${to.searchParams.get("state")}`);
-    expect(back.headers.get("location")).toBe("/?signin=expired");
-    expect(count("identities")).toBe(1);
-  });
-  it("joins two accounts into the one with a subscription, and stays signed in", async () => {
-    const phone = browser(env);
-    phone.state.who = apple;
-    await phone.signIn("apple");
-    const paid = (d1.sqlite.prepare("SELECT id FROM users").get() as { id: string }).id;
-    const web = browser(env, { inUse: async (id) => id === paid });
-    await web.signIn("google");
+    b.state.who = { sub: "a1", email: "hidden@privaterelay.appleid.com", email_verified: "true", hd: undefined };
+    expect(await b.signIn("apple", "?connect=1")).toBe("/?signin=new");
     expect(count("users")).toBe(2);
-    web.state.who = apple;
-    expect(await web.signIn("apple", "?connect=1")).toBe("/?signin=connected");
-    expect(count("users")).toBe(1);
-    expect((d1.sqlite.prepare("SELECT id FROM users").get() as { id: string }).id).toBe(paid);
-    expect((await web.account()).identities).toHaveLength(2);
-    expect((await phone.account()).identities).toHaveLength(2);
-  });
-  it("won't join two accounts that both have a subscription", async () => {
-    const phone = browser(env);
-    phone.state.who = apple;
-    await phone.signIn("apple");
-    const web = browser(env, { inUse: async () => true });
-    await web.signIn("google");
-    web.state.who = apple;
-    expect(await web.signIn("apple", "?connect=1")).toBe("/?signin=two-accounts");
-    expect(count("users")).toBe(2);
+    expect((await b.account()).identities?.map((i) => i.provider)).toEqual(["apple"]);
   });
 });
 

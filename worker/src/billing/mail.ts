@@ -1,5 +1,6 @@
 // The emails that only we can send. Receipts and the last reminder before a payment come from Link,
 // which sells the website's subscriptions for us.
+import { money } from "../../../web/src/account/words.ts";
 import { WITHDRAWAL_DAYS } from "./config.ts";
 import type { Renewal } from "./stripe.ts";
 
@@ -28,7 +29,6 @@ export async function sendMail(mail: MailConfig, to: string, { subject, text }: 
 
 const moment = (unix: number) => `${new Date(unix * 1000).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC`;
 const day = (unix: number) => new Date(unix * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-export const money = (amount: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount / 100);
 
 const END = "\n\nQuestions? Reply to this email.\n\nPinpoints\nhttps://pinpoints.ethanasm.me/account";
 

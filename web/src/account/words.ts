@@ -5,9 +5,10 @@ export type Plan = "monthly" | "yearly";
 export type Provider = "google" | "apple";
 
 export interface Prices {
-  currency: "usd" | "eur" | "gbp";
+  /** As Stripe writes it, such as "usd". */
+  currency: string;
   taxIncluded: boolean;
-  /** In cents or pence. */
+  /** In hundredths. */
   monthly: number;
   yearly: number;
 }
@@ -27,7 +28,13 @@ export const DAY = 86_400;
 const EVERY: Record<Plan, string> = { monthly: "month", yearly: "year" };
 
 export const day = (unix: number) => new Date(unix * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-export const money = (amount: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount / 100);
+/**
+ * `amount` is in hundredths, as Stripe counts every currency we charge. Forints and crowns are written
+ * without them when there are none.
+ */
+export const money = (amount: number, currency: string) => new Intl.NumberFormat("en-US", {
+  style: "currency", currency, ...(amount % 100 === 0 && !["usd", "eur", "gbp"].includes(currency.toLowerCase()) && { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+}).format(amount / 100);
 export const priceOf = (prices: Prices, plan: Plan) => `${money(prices[plan], prices.currency)} a ${EVERY[plan]}`;
 
 /** The law in the EU and UK wants the button itself to say that it leads to paying. */
@@ -84,12 +91,7 @@ export const SIGN_IN_RESULT: Record<string, string> = {
   cancelled: "Sign-in was cancelled.",
   expired: "That sign-in took too long. Please try again.",
   failed: "Sign-in didn't work. Please try again.",
-  connected: "Both sign-ins now open this account.",
-  "two-accounts": "That sign-in already has its own subscription, so the two accounts can't be joined.",
 };
-
-/** Apple hides the address of anyone who asks, so it can't be matched with a Google account. */
-export const hidesEmail = (identities: { provider: Provider; email: string | null }[]) => identities.every((i) => i.provider === "apple" && (!i.email || i.email.endsWith("@privaterelay.appleid.com")));
 
 /** Leaves only what the map's address needs. */
 export function mapAddress(search: string): string {

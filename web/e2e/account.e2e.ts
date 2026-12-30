@@ -199,10 +199,15 @@ test("deleting the account asks first, and a failure says so", async ({ page }) 
   expect(asked.filter((a) => a.method === "DELETE")).toHaveLength(2);
 });
 
-test("someone whose address Apple hides is asked about Google", async ({ page }) => {
-  await server(page, { account: { ...PERSON, identities: [{ provider: "apple", email: "x1@privaterelay.appleid.com" }] } });
+test("nobody is asked to connect sign-ins, only to use the first one", async ({ page }) => {
+  let account: object = { ...PERSON, identities: [{ provider: "apple", email: "x1@privaterelay.appleid.com" }] };
+  await server(page, { account: () => account });
   await page.goto(`${SITE}/account`);
-  await expect(page.getByRole("link", { name: "Add Google sign-in" })).toHaveAttribute("href", "/api/auth/google?return=%2Faccount&connect=1");
+  await expect(page.getByText("If you signed in another way the first time, sign out and use that one.")).toBeVisible();
+  account = PAID();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+  await expect(page.locator('a[href*="/api/auth/"]')).toHaveCount(0);
 });
 
 test("the paid map links to the account, and isn't called free", async ({ page }) => {

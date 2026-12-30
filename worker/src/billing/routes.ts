@@ -44,27 +44,14 @@ const describeOne = (s: Saved, now: number) => ({
 });
 
 /** What the account routes need to know about payment. */
-export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = {}): Pick<AccountDeps, "inUse" | "afterJoin" | "describe" | "beforeDelete"> {
+export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = {}): Pick<AccountDeps, "describe" | "beforeDelete"> {
   const deps = { ...defaults, ...overrides };
   const billing = () => {
     const accounts = accountsConfig(env);
     if (!accounts) throw new Error("switched off");
     return new Billing(accounts, billingConfig(env, accounts), deps);
   };
-  /** Turns at opening a payment page, held while two accounts are joined. */
-  const held: { billing: Billing; userId: string; at: number }[] = [];
   return {
-    async inUse(userId) {
-      const b = billing();
-      const at = deps.now();
-      if (!(await b.store.takeTurn(userId, "checkout_at", CHECKOUT_SECONDS, at))) throw new Error("a payment page is opening");
-      held.push({ billing: b, userId, at });
-      return b.inUse(userId, at);
-    },
-    async afterJoin() {
-      // A turn that can't be handed back runs out by itself, so the join still counts.
-      await Promise.allSettled(held.splice(0).map((h) => h.billing.store.endTurn(h.userId, "checkout_at", h.at)));
-    },
     beforeDelete: (userId) => billing().close(userId, deps.now()),
     async describe(userId) {
       const b = billing();
@@ -224,8 +211,8 @@ async function checkout(userId: string, price: Price, promised: boolean, billing
       if ((await billing.access(userId, now)).until !== null) return json({ error: "already subscribed" }, 409);
       throw new Error("Stripe has a subscription that RevenueCat doesn't");
     }
-    if (running.some((s) => s.status === "past_due")) return json({ error: "payment failed" }, 409);
-    // Stripe has stopped trying, or its first payment never went through. It could still be paid beside the new one.
+    if (running.some((s) => s.status === "past_due" && !s.ends)) return json({ error: "payment failed" }, 409);
+    // They cancelled it, Stripe has stopped trying, or its first payment never went through. It could still be paid beside the new one.
     for (const s of running) await stripe.cancel(s.id);
   }
   const trial = !(await billing.store.trialUsed(userId));
@@ -263,7 +250,8 @@ async function stripeWebhook(request: Request, billing: Billing, mode: AccountsC
   const news = body === null ? null : await billing.stripe.webhookNews(request, body, now);
   if (!news) return json({ error: "not from Stripe" }, 400);
   // Anything that fails is a 503, and Stripe sends it again.
-  if (news !== "other") {
+  if (news !== "other" && "refundedTo" in news) await billing.refundedTo(news.refundedTo, now);
+  else if (news !== "other") {
     await billing.follow(news.userId, news.subscription, now);
     // Gone when the account was deleted meanwhile, which undoes the sale.
     if (news.bought && await billing.store.exists(news.userId)) {

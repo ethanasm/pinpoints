@@ -7,7 +7,8 @@ import { isOpen, isOver, type StripeSubscription } from "./stripe.ts";
 /** The one that a purchase on `product` is about: one that is paid for, then one that isn't over, then the newest. */
 function choose(product: string, subs: StripeSubscription[]): StripeSubscription | undefined {
   const newest = (from: StripeSubscription[]) => [...from].sort((a, b) => b.created - a.created)[0];
-  const ours = subs.filter((s) => s.product !== null && isOurProduct(s.product));
+  // One whose first payment never came through was never anything.
+  const ours = subs.filter((s) => s.product !== null && isOurProduct(s.product) && !s.status.startsWith("incomplete"));
   const same = ours.filter((s) => s.product === product);
   // Paid for on the other plan, when the news of a switch is late.
   return newest(same.filter(isOpen)) ?? newest(ours.filter(isOpen)) ?? newest(same.filter((s) => !isOver(s))) ?? newest(same);
@@ -16,12 +17,12 @@ function choose(product: string, subs: StripeSubscription[]): StripeSubscription
 /**
  * `s` corrected by what Stripe has: `subs` are all the subscriptions of its customer. A failed payment
  * ends access at the end of the days that were paid for or promised, and it comes back once paid.
- * `was` is the stored row.
+ * `was` is the stored row. Null when Stripe has nothing that this could be about.
  */
-export function asStripeSays(s: Subscription, was: Subscription | undefined, subs: StripeSubscription[], now: number): Subscription {
+export function asStripeSays(s: Subscription, was: Subscription | undefined, subs: StripeSubscription[], now: number): Subscription | null {
   const sub = choose(s.productId, subs);
-  const refundedAt = sub && s.refundedAt && sub.created <= s.refundedAt ? s.refundedAt : null;
-  if (!sub) return { ...s, expiresAt: Math.min(s.expiresAt, now), willRenew: false, problemSince: null, cancelledAt: null };
+  if (!sub) return null;
+  const refundedAt = s.refundedAt && sub.created <= s.refundedAt ? s.refundedAt : null;
   const until = (at: number) => Math.min(at, refundedAt ?? at);
   const about = { ...s, productId: sub.product!, startedAt: sub.created, refundedAt };
   if (isOpen(sub)) {
@@ -36,9 +37,10 @@ export function asStripeSays(s: Subscription, was: Subscription | undefined, sub
   const isTrial = sub.trialEndsAt !== null && sub.startedAt <= sub.trialEndsAt;
   // Stripe has already moved on to the period that isn't paid for, so its start is the end of what was.
   const end = failed ? sub.startedAt : Math.min(sub.endsAt, sub.endedAt ?? now);
+  // Stripe tries a "past_due" one again, and nothing else.
   return {
     ...about, isTrial, expiresAt: Math.min(until(end), now),
     periodStartedAt: isTrial ? sub.created : Math.min(was?.periodStartedAt ?? s.periodStartedAt, sub.startedAt),
-    problemSince: failed ? was?.problemSince ?? now : null, willRenew: !over && !sub.ends, cancelledAt: null,
+    problemSince: failed ? was?.problemSince ?? now : null, willRenew: sub.status === "past_due" && !sub.ends, cancelledAt: null,
   };
 }

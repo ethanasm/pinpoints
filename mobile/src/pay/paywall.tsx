@@ -60,7 +60,7 @@ export function Paywall() {
         <>
           <Text style={T.text}>Pinpoints opens again as soon as it's paid.</Text>
           {failed.some((f) => f.store === "app_store") && <Button link onPress={() => void Linking.openURL(APPLE_SUBSCRIPTIONS)}>Fix the payment with Apple</Button>}
-          {failed.some((f) => f.store === "stripe") && <Text style={T.text}>You subscribed on the web, so fix the payment there.</Text>}
+          {failed.some((f) => f.store === "stripe") && <Text style={T.text}>{`You subscribed on the web, so fix the payment there.${account ? "" : " Then sign in again below."}`}</Text>}
           <Button quiet onPress={() => void pay.check()}>Check again</Button>
         </>
       )}
@@ -75,7 +75,6 @@ export function Paywall() {
   );
 }
 
-/** Paid, with no account: Apple doesn't let an app insist on one, so it is offered. */
 /** What was just bought, in a line. */
 const Started = () => {
   const [one] = usePay().memory.apple?.subscriptions ?? [];
@@ -99,7 +98,7 @@ export function Thanks() {
   );
 }
 
-/** The same thanks for someone without an account, with the offer of one. */
+/** The same thanks for someone without an account. Apple doesn't let an app insist on one, so it is offered. */
 export function Welcome() {
   const { pay } = usePay();
   return (

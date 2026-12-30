@@ -27,8 +27,15 @@ class World {
   calls: string[] = [];
   changed: (answer: AppleAnswer) => void = () => {};
 
+  /** What RevenueCat remembers for five minutes, without asking. */
+  cache: { who: string | null; answer: AppleAnswer } | null = null;
+
   net() { if (!online) throw new Error("offline"); }
-  mine = (): AppleAnswer => ({ at: now, subscriptions: this.owned.get(this.user) ?? [] });
+  mine = (): AppleAnswer => {
+    const answer = { at: now, subscriptions: this.owned.get(this.user) ?? [] };
+    this.cache = { who: this.user, answer };
+    return answer;
+  };
   /** "Transfer to new App User ID". */
   take(): AppleAnswer {
     const all = [...this.owned.entries()].filter(([who]) => who !== this.user).flatMap(([who, subs]) => { this.owned.set(who, []); return subs; });
@@ -49,7 +56,8 @@ class World {
     },
     restore: async () => { this.net(); this.calls.push("restore"); return this.take(); },
     move: async () => { this.net(); this.calls.push("move"); return this.take(); },
-    purchases: async () => { this.net(); return this.mine(); },
+    purchases: async () => { this.net(); return this.cache?.who === this.user && now - this.cache.answer.at < 300 ? this.cache.answer : this.mine(); },
+    fresh: async () => { this.net(); return this.mine(); },
     account: async () => this.user,
     signIn: async (account) => {
       this.net();
@@ -191,6 +199,73 @@ test("a purchase approved later opens the app by itself", async () => {
   pay.later();
   world.changed({ at: now, subscriptions: [sub()] });
   expect(pay.get().thanks).toBeNull();
+});
+
+test("one approved while the app looks is thanked for as well, once", async () => {
+  for (const look of ["refresh", "restore"] as const) {
+    world = new World();
+    world.buying = "pending";
+    const pay = world.open();
+    await pay.start();
+    await pay.buy("monthly");
+    world.owned.set(null, [sub()]);
+    await pay[look]();
+    expect(pay.get()).toMatchObject({ status: "open", thanks: "offer" });
+    pay.later();
+    world.changed({ at: now, subscriptions: [sub()] });
+    expect(pay.get().thanks).toBeNull();
+  }
+});
+
+test("signing out forgets a purchase that was waiting", async () => {
+  world.buying = "pending";
+  const pay = world.open();
+  await pay.start();
+  await pay.signIn("google");
+  await pay.buy("monthly");
+  await pay.signOut();
+  world.changed({ at: now, subscriptions: [sub()] });
+  expect(pay.get()).toMatchObject({ status: "open", thanks: null });
+});
+
+test("a website payment that failed isn't forgotten with the session", async () => {
+  const failed = sub({ store: "stripe", expiresAt: now - 60, paymentProblem: true });
+  const { account } = world.server;
+  world.server.account = async (token) => { const answer = await account(token); return answer && { ...answer, access: !world.web.some((s) => s.paymentProblem) }; };
+  world.kept.token = "t";
+  world.web = [failed];
+  const pay = world.open();
+  await pay.start();
+  world.signedIn = false;
+  await pay.buy("monthly");
+  await pay.buy("monthly");
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("Sign in again") });
+  const later = world.open();
+  await later.start();
+  await later.check();
+  expect(later.get().said).toContain("Sign in again");
+  await later.buy("monthly");
+  expect(world.calls).toEqual([]);
+  // The store gave up, so there is nothing left to pay twice.
+  now += 61 * DAY;
+  await later.buy("monthly");
+  expect(world.calls).toEqual(["buy monthly as null"]);
+  later.later();
+  await later.signIn("google");
+  expect(later.get().memory.unpaid).toEqual([]);
+});
+
+test("a payment fixed with Apple counts even when our server can't be reached", async () => {
+  world.kept.token = "t";
+  const pay = world.open();
+  world.owned.set("a", [sub({ expiresAt: now - 60, paymentProblem: true })]);
+  await pay.start();
+  world.server.account = async () => { throw new Error("down"); };
+  await pay.check();
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("couldn't check your account") });
+  world.owned.set("a", [sub()]);
+  await pay.check();
+  expect(pay.get()).toMatchObject({ status: "open", said: "" });
 });
 
 test("restoring finds a purchase, or says that there is none", async () => {

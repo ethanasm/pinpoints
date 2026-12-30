@@ -34,6 +34,6 @@ test("base64 for an address", () => expect(urlSafe("a+b/c==")).toBe("a-b_c"));
 
 test("the thanks say when the first charge is, or when it renews", () => {
   const s = { store: "app_store", plan: "yearly", trial: true, expiresAt: Date.UTC(2027, 0, 13, 20) / 1000, graceUntil: null, willRenew: true, paymentProblem: false } as const;
-  expect(started(s)).toBe("Your free trial has started. The first charge is on January 13, 2027, unless you cancel before then.");
+  expect(started(s)).toBe("Your free trial has started. It ends on January 13, 2027, and then the first charge is made. To pay nothing, cancel at least a day before.");
   expect(started({ ...s, trial: false })).toBe("Your subscription is running and renews on January 13, 2027.");
 });

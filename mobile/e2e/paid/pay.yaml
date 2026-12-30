@@ -154,8 +154,11 @@ name: pay
     direction: DOWN
 - tapOn: "Restore purchases"
 - extendedWaitUntil:
-    visible: "Your payment didn't go through"
+    visible: "We found your subscription, but.*"
     timeout: 20000
+- scrollUntilVisible:
+    element: "Your payment didn't go through"
+    direction: UP
 - assertVisible: "Fix the payment with Apple"
 - assertNotVisible: "Start free trial, then .*"
 - waitForAnimationToEnd

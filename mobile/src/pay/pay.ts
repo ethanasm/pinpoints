@@ -1,6 +1,6 @@
 // Paying, signing in and what each changes. Everything outside is handed in, so the tests can run all of it.
 import { type Plan, type Provider, SIGN_IN_RESULT } from "../../../web/src/account/words.ts";
-import { type AppleAnswer, appleOpen, isOpen, type Memory, NOTHING, readMemory, retrying } from "./pass.ts";
+import { type AppleAnswer, appleOpen, isOpen, type Memory, NOTHING, readMemory, retrying, unpaid } from "./pass.ts";
 import type { Server } from "./server.ts";
 import type { Offer } from "./words.ts";
 
@@ -14,7 +14,10 @@ export interface Shop {
   restore(): Promise<AppleAnswer>;
   /** Moves what this phone bought to whoever is signed in, without asking for anything. */
   move(): Promise<AppleAnswer>;
+  /** Can be an answer from a few minutes ago. */
   purchases(): Promise<AppleAnswer>;
+  /** Asked now, for when a payment may just have been fixed. */
+  fresh(): Promise<AppleAnswer>;
   /** The account that purchases are recorded under, or null for none. */
   account(): Promise<string | null>;
   signIn(account: string): Promise<AppleAnswer>;
@@ -69,13 +72,14 @@ export interface Pay {
 const PATIENCE = 10_000;
 const AGAIN = 10 * 60;
 const SIGNED_OUT = "You've been signed out. Sign in again to use your account.";
+const SIGN_IN_TO_FIX = "You've been signed out, and the last payment for your website subscription hadn't gone through. Sign in again to see whether it's paid.";
 
 export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; server: Server; login: Login; keep: Keep; now: () => number; wait: (ms: number) => Promise<void> }): Pay {
   let state: PayState = { status: "starting", memory: NOTHING, offers: "loading", thanks: null, doing: null, said: "" };
   let started: Promise<void> | undefined;
   let refreshing: Promise<void> | undefined;
   let lastTry = -Infinity;
-  /** Bought here, but Apple hadn't let it through yet. */
+  /** Bought here and not thanked for yet. Apple may let it through only later. */
   let ordered = false;
   const listeners = new Set<() => void>();
 
@@ -91,23 +95,23 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
   /** Opens or shuts the app by what is known now. Opening leaves the pay screen, and what it said, behind. */
   const decide = () => {
     const status = isOpen(state.memory, now()) ? "open" : "shut";
-    set({ status, ...(status === "open" && state.status === "shut" && { said: "" }) });
+    const thank = ordered && appleOpen(state.memory, now());
+    if (thank) ordered = false;
+    set({ status, ...(status === "open" && state.status === "shut" && { said: "" }), ...(thank && { thanks: state.memory.account ? "done" : "offer" }) });
   };
 
-  const thank = () => {
-    ordered = false;
-    set({ thanks: state.memory.account ? "done" : "offer" });
-  };
+  /** Signed out, with a website payment that failed and is still being tried. */
+  const owed = () => !state.memory.account && retrying(state.memory, now()).some((s) => s.store === "stripe");
 
   /**
    * Makes RevenueCat record purchases under whoever is signed in. What this phone bought before that
    * goes along, unless the account already had such a purchase once: then it has to be moved.
    */
-  async function settle(): Promise<void> {
+  async function settle(fresh = false): Promise<void> {
     const id = state.memory.customer ?? null;
     const current = await shop.account();
     let answer: AppleAnswer;
-    if (id === current) answer = await shop.purchases();
+    if (id === current) answer = await (fresh ? shop.fresh() : shop.purchases());
     else if (id === null) answer = await shop.signOut();
     else {
       // Only from nobody. From another account it is theirs, until someone asks to restore it here.
@@ -122,10 +126,10 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
 
   async function readAccount(token: string): Promise<boolean> {
     const account = await server.account(token);
-    if (account) remember({ account, customer: account.id });
+    if (account) remember({ account, customer: account.id, unpaid: [] });
     else {
       await keep.setToken(null);
-      remember({ account: null });
+      remember({ account: null, unpaid: unpaid(state.memory) });
     }
     return !!account;
   }
@@ -147,14 +151,14 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       token = await keep.token();
       if (token) {
         if (!(await readAccount(token))) set({ said: SIGNED_OUT });
-      } else if (state.memory.account) remember({ account: null });
+      } else if (state.memory.account) remember({ account: null, unpaid: unpaid(state.memory) });
     } catch (error) {
       console.warn(error);
       failed = true;
     }
     try {
       const { moving } = state.memory;
-      await settle();
+      await settle(!isOpen(state.memory, now()));
       if (token && moving && state.memory.account) await tell(token);
     } catch (error) {
       console.warn(error);
@@ -191,8 +195,9 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
 
   /** Signed out on this phone, whatever the server and RevenueCat can be told right now. */
   async function leave(): Promise<void> {
+    ordered = false;
     await keep.setToken(null);
-    remember({ account: null, apple: null, customer: null, moving: false });
+    remember({ account: null, apple: null, customer: null, moving: false, unpaid: [] });
     // Tried again at the next look when it fails.
     await settle().catch(console.warn);
   }
@@ -210,7 +215,6 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
         shop.start(state.memory.customer ?? null, (apple) => {
           if (state.doing || refreshing) return;
           remember({ apple });
-          if (ordered && appleOpen(state.memory, now())) thank();
           decide();
         });
         await Promise.race([refresh(), wait(PATIENCE)]);
@@ -239,11 +243,12 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
           console.warn(error);
           return "We couldn't check your account, so nothing was bought. Check your connection and try again.";
         }
-        if (!known) return "You've been signed out, so nothing was bought. Sign in again first, or press the button once more to subscribe without signing in.";
+        if (!known) return owed() ? SIGN_IN_TO_FIX : "You've been signed out, so nothing was bought. Sign in again first, or press the button once more to subscribe without signing in.";
       }
       // Under the wrong name the purchase would be recorded for somebody else.
-      await settle();
+      await settle(true);
       if (isOpen(state.memory, now())) return "You're already subscribed.";
+      if (owed()) return SIGN_IN_TO_FIX;
       if (retrying(state.memory, now()).length) return "You already have a subscription, and its last payment didn't go through. Fix that payment instead, so that you don't pay twice.";
       if (!token && state.memory.customer) {
         // Their session ran out, and they chose to go on without it.
@@ -252,13 +257,11 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       }
       const answer = await shop.buy(plan);
       if (answer === "cancelled") return "You haven't been charged.";
-      ordered = answer === "pending";
+      ordered = true;
       if (answer === "pending") return "Your purchase is waiting for approval. Pinpoints opens once it's approved.";
       remember({ apple: answer });
-      ordered = !appleOpen(state.memory, now());
-      if (ordered) return "Apple took your order, but it hasn't come through yet. Don't buy again. Press “Restore purchases” in a few minutes.";
+      if (!appleOpen(state.memory, now())) return "Apple took your order, but it hasn't come through yet. Don't buy again. Press “Restore purchases” in a few minutes.";
       if (token) await tell(token);
-      thank();
       return "";
     }),
     restore: () => act("restoring", "We couldn't reach the App Store. Check your connection and try again.", async () => {
@@ -271,10 +274,19 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       return isOpen(state.memory, now()) ? "There's no subscription with Apple to restore. The one from our website is what opens Pinpoints here." : "We found no active subscription for the Apple Account on this iPhone. If you subscribed on the website, sign in instead.";
     }),
     check: () => act("checking", "We couldn't check your payment. Check your connection and try again.", async () => {
-      const token = await keep.token();
-      if (token && !(await readAccount(token))) return SIGNED_OUT;
-      await settle();
-      return isOpen(state.memory, now()) ? "" : "The payment hasn't gone through yet. It can take a few minutes after you fix it.";
+      // Either may be the one that was paid, so both are asked, whatever the first one does.
+      let problem = "";
+      try {
+        const token = await keep.token();
+        if (token && !(await readAccount(token))) problem = SIGNED_OUT;
+      } catch (error) {
+        console.warn(error);
+        problem = "We couldn't check your account. Check your connection and try again.";
+      }
+      await settle(true);
+      if (isOpen(state.memory, now())) return "";
+      if (owed()) return SIGN_IN_TO_FIX;
+      return problem || "The payment hasn't gone through yet. It can take a few minutes after you fix it.";
     }),
     signIn: (provider) => act("signing in", "Sign-in didn't work. Check your connection and try again.", async () => {
       const answer = await login(provider);

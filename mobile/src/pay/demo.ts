@@ -12,7 +12,7 @@ const bought = (plan: "monthly" | "yearly"): Subscription => ({ store: "app_stor
 
 export function demo(): { shop: Shop; server: Server; login: Login; keep: Keep } {
   let mine: Subscription[] = [];
-  /** After signing out, restoring finds a subscription whose payment failed. It is paid by the next look. */
+  /** After signing out, restoring finds a subscription whose payment failed. It is paid by the next time that is checked. */
   let failed = false;
   let user: string | null = null;
   let token: string | null = null;
@@ -27,7 +27,8 @@ export function demo(): { shop: Shop; server: Server; login: Login; keep: Keep }
         if (failed) mine = [{ ...bought("yearly"), trial: false, expiresAt: now() - 60, paymentProblem: true }];
         return answer();
       },
-      purchases() {
+      purchases: answer,
+      fresh() {
         if (mine.some((s) => s.paymentProblem)) mine = [{ ...bought("yearly"), trial: false }];
         return answer();
       },

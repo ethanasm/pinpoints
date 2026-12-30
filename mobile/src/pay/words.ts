@@ -29,7 +29,7 @@ export function terms(o: Offer): string[] {
 /** Said once, right after subscribing. */
 export const THANKS = "Thank you for subscribing";
 export const started = (s: Subscription) =>
-  s.trial ? `Your free trial has started. The first charge is on ${day(s.expiresAt)}, unless you cancel before then.` : `Your subscription is running and renews on ${day(s.expiresAt)}.`;
+  s.trial ? `Your free trial has started. It ends on ${day(s.expiresAt)}, and then the first charge is made. To pay nothing, cancel at least a day before.` : `Your subscription is running and renews on ${day(s.expiresAt)}.`;
 
 const DAYS: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
 

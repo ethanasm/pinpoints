@@ -20,6 +20,8 @@ export interface Memory {
   customer?: string | null;
   /** A purchase made before signing in still has to be moved to the account. */
   moving?: boolean;
+  /** Website subscriptions whose payment failed, kept when a session runs out, so that nobody pays twice. */
+  unpaid?: Subscription[];
 }
 
 export const NOTHING: Memory = { apple: null, account: null };
@@ -48,11 +50,14 @@ export const isOpen = (memory: Memory, now: number) => appleOpen(memory, now) ||
 /** Everything to show on the account screen, one from each store. The phone knows best about Apple's. */
 export function subscriptionsOf(memory: Memory): Subscription[] {
   const apple = memory.apple?.subscriptions ?? [];
-  return [...apple, ...(memory.account?.subscriptions ?? []).filter((s) => s.store !== "app_store" || !apple.length)];
+  return [...apple, ...(memory.account?.subscriptions ?? memory.unpaid ?? []).filter((s) => s.store !== "app_store" || !apple.length)];
 }
 
 /** Payments that failed and that the store still tries. Buying again meanwhile could charge twice, so they have to be fixed instead. */
 export const retrying = (memory: Memory, now: number) => subscriptionsOf(memory).filter((s) => s.paymentProblem && s.willRenew && now < s.expiresAt + RETRIES);
+
+/** What to keep of an account whose session ran out. */
+export const unpaid = (memory: Memory) => (memory.account?.subscriptions ?? memory.unpaid ?? []).filter((s) => s.store === "stripe" && s.paymentProblem && s.willRenew);
 
 /** One of RevenueCat's subscriptions, with only the parts used here. */
 export interface RevenueCatSubscription {
@@ -92,7 +97,7 @@ export function applePurchases(all: RevenueCatSubscription[], at: number): Apple
 export function readMemory(text: string | null): Memory {
   try {
     const kept = JSON.parse(text ?? "") as Memory;
-    if (kept && [kept.apple, kept.account].every((a) => !a || (typeof a.at === "number" && Array.isArray(a.subscriptions)))) return { ...NOTHING, ...kept };
+    if (kept && [kept.apple, kept.account].every((a) => !a || (typeof a.at === "number" && Array.isArray(a.subscriptions))) && Array.isArray(kept.unpaid ?? [])) return { ...NOTHING, ...kept };
   } catch {
     // Nothing kept yet, or a damaged file. The next answer replaces it.
   }

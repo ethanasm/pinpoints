@@ -79,5 +79,5 @@ test("the account screen shows one subscription from each store", () => {
 test("what was kept is read back, and damage counts as nothing", () => {
   const memory = { apple: { at: NOW, subscriptions: [sub()] }, account: null };
   expect(readMemory(JSON.stringify(memory))).toEqual(memory);
-  for (const bad of [null, "", "{", "null", "3", '{"apple":{}}', '{"account":{"at":1}}']) expect(readMemory(bad)).toEqual(NOTHING);
+  for (const bad of [null, "", "{", "null", "3", '{"apple":{}}', '{"account":{"at":1}}', '{"unpaid":3}']) expect(readMemory(bad)).toEqual(NOTHING);
 });

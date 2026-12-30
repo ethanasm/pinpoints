@@ -22,6 +22,7 @@ export default defineConfig({
     trace: isCI ? "on-all-retries" : "off",
     screenshot: "only-on-failure",
   },
+  // CI runs each of these on its own machine, listed in .github/workflows/ci.yml.
   projects: [
     {
       name: "phone",

@@ -117,9 +117,9 @@ name: launch
     timeout: 20000
 - inputText: "Arezzo"
 - extendedWaitUntil:
-    visible: "Arezzo, Tuscany.*"
+    visible: "Arezzo, City in Tuscany.*"
     timeout: 20000
-- tapOn: "Arezzo, Tuscany.*"
+- tapOn: "Arezzo, City in Tuscany.*"
 - extendedWaitUntil:
     visible:
       id: "pin"

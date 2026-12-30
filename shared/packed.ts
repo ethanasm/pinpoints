@@ -62,7 +62,7 @@ export type NearFile = Record<string, (number | string)[]>;
 /** Its name inside its town, or "" when that says nothing more, lat, lon, minutes ahead of UTC, and the hotels of each chain within a mile, in the order of CHAINS, if there are any. */
 export type StopRow = [name: string, lat: number, lon: number, ahead: number, near?: number[]];
 
-/** Id, name, state or region, country code, other names, stations, and the bigger city it is the nearest station to, if it is known for that. */
+/** Id ("" when it is townId() of the name), name, state or region, country code, other names, stations, and the bigger city it is the nearest station to, if it is known for that. */
 export type TownRow = [id: string, name: string, where: string, country: string, alias: string[], stops: StopRow[], nearest?: string];
 
 export interface TownsFile {

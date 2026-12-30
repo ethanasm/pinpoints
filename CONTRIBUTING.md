@@ -32,5 +32,8 @@ npm run e2e           # Playwright, phone and desktop
   say where it comes from and under what terms, and list it in
   [`NOTICE.md`](NOTICE.md).
 
-Contributions are made under the [MIT License](LICENSE). Identify material
-from other sources and keep its terms and attribution in [NOTICE.md](NOTICE.md).
+The code is under the [PolyForm Shield License](LICENSE), which rules out
+competing products. By sending a pull request, you let Ethan Smith use, change,
+share, sell and relicense your contribution, in Pinpoints or anything made from
+it, without payment and for good. You keep your copyright. Identify material from other sources and keep
+its terms and attribution in [NOTICE.md](NOTICE.md).

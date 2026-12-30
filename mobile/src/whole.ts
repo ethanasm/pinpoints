@@ -8,10 +8,20 @@ export interface Slot {
   replace(other: Slot): void;
 }
 
+/** One that can't be read counts as none, so that it never stands in the way. */
+function textOf(slot: Slot): string | null {
+  try {
+    return slot.read();
+  } catch (error) {
+    console.warn(error);
+    return null;
+  }
+}
+
 /** The main file is only ever swapped for a whole one, never written to. */
 export function writeWhole(main: Slot, spare: Slot, text: string): void {
   // A swap that was cut short is finished first, as the spare is then the only whole one.
-  if (main.read() === null && spare.read() !== null) spare.replace(main);
+  if (textOf(main) === null && textOf(spare) !== null) spare.replace(main);
   spare.write(text);
   spare.replace(main);
 }
@@ -19,13 +29,9 @@ export function writeWhole(main: Slot, spare: Slot, text: string): void {
 /** The spare counts only when the swap was cut short, after the old one went and before the new one came. */
 export function readWhole<T>(main: Slot, spare: Slot, parse: (text: string) => T | null): T | null {
   for (const slot of [main, spare]) {
-    try {
-      const text = slot.read();
-      const value = text === null ? null : parse(text);
-      if (value !== null) return value;
-    } catch (error) {
-      console.warn(error);
-    }
+    const text = textOf(slot);
+    const value = text === null ? null : parse(text);
+    if (value !== null) return value;
   }
   return null;
 }

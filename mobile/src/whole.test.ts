@@ -52,5 +52,9 @@ test("reads past a file that can't be read", () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   const { main, spare } = phone();
   spare.write(list("a"));
-  expect(readWhole({ ...main, read: () => { throw new Error("no"); } }, spare, readSaved)?.[0]?.name).toBe("a");
+  const broken = { ...main, read: () => { throw new Error("no"); } };
+  expect(readWhole(broken, spare, readSaved)?.[0]?.name).toBe("a");
+  // And it can still be replaced.
+  writeWhole(broken, spare, list("b"));
+  expect(readWhole(main, spare, readSaved)?.[0]?.name).toBe("b");
 });

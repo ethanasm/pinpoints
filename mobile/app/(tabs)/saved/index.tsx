@@ -40,7 +40,10 @@ function useSaid<N>(net: N | undefined, items: Saved[], kind: Kind, line: (net: 
   const next = net && items.find((s) => kindOf(s.at) === kind && said[s.at] === undefined)?.at;
   useEffect(() => {
     if (!net || !next) return;
-    const timer = setTimeout(() => setMade((was) => ({ net, all: { ...(was.net === net && was.all), [next]: line(net, next) } })), 20);
+    const timer = setTimeout(() => {
+      const own = line(net, next);
+      setMade((was) => ({ net, all: { ...(was.net === net && was.all), [next]: own } }));
+    }, 20);
     return () => clearTimeout(timer);
   }, [net, next]);
   return said;

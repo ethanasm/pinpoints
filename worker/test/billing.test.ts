@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountStore } from "../src/accounts/store.ts";
 import { handleAccounts } from "../src/accounts/routes.ts";
 import type { BillingEnv } from "../src/billing/config.ts";
+import { renewsMail } from "../src/billing/mail.ts";
 import { accountHooks, type BillingDeps, handleBilling } from "../src/billing/routes.ts";
 import { BillingStore } from "../src/billing/store.ts";
 import { hourly } from "../src/hourly.ts";
@@ -19,7 +20,7 @@ const DAY = 86_400;
 const iso = (s: number) => new Date(s * 1000).toISOString();
 
 type Purchase = Record<string, unknown>;
-interface Sub { id: string; status: string; created: number; product: string; customer: string; ends?: boolean }
+interface Sub { id: string; status: string; created: number; product: string; customer: string; ends?: boolean; next?: number }
 
 let d1: ReturnType<typeof testD1>;
 let env: BillingEnv;
@@ -29,7 +30,7 @@ let ticks: number;
 let userId: string;
 let token: string;
 /** RevenueCat and Stripe, played by the test. */
-let rc: { customers: Map<string, Record<string, Purchase>>; posted: { user: string; subscription: string }[]; down: boolean; deleted: string[]; onPost: (user: string) => Promise<void> | void; onRead: (user: string) => Promise<void> | void; stripeName: string };
+let rc: { customers: Map<string, Record<string, Purchase>>; posted: { user: string; subscription: string }[]; down: boolean; receiptsDown: boolean; deleted: string[]; onPost: (user: string) => Promise<void> | void; onRead: (user: string) => Promise<void> | void; stripeName: string };
 let stripe: { subs: Sub[]; sessions: Record<string, unknown>[]; expired: string[]; calls: { method: string; path: string; form: URLSearchParams; headers: Headers }[]; customers: number; gone: Set<string>; down: boolean; archived: boolean; onExpire: () => Promise<void> | void };
 
 /** What Stripe has as invoices and finished checkouts, and what was sent and given back. */
@@ -63,6 +64,7 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
   const path = url.pathname.replace("/v1", "");
   if (url.hostname === "api.revenuecat.com") {
     if (rc.down) return new Response("", { status: 503 });
+    if (path === "/receipts" && rc.receiptsDown) return new Response("", { status: 503 });
     if (path === "/receipts") {
       expect(headers.get("x-platform")).toBe("stripe");
       expect(headers.get("authorization")).toBe("Bearer strp_public");
@@ -105,7 +107,7 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
   }
   if (path === "/subscriptions") {
     return Response.json({ data: stripe.subs.filter((s) => s.customer === form.get("customer") && s.status !== "canceled")
-      .map((s) => ({ id: s.id, status: s.status, created: s.created, cancel_at_period_end: s.ends ?? false, currency: invoices.find((i) => i.subscription === s.id)?.currency ?? (buyer.country === "US" ? "usd" : "eur"), items: { data: [{ price: { lookup_key: s.product } }] } })) });
+      .map((s) => ({ id: s.id, status: s.status, created: s.created, cancel_at_period_end: s.ends ?? false, currency: invoices.find((i) => i.subscription === s.id)?.currency ?? (buyer.country === "US" ? "usd" : "eur"), items: { data: [{ current_period_end: s.next, price: { lookup_key: s.product } }] } })) });
   }
   if (path === "/invoices" && form.get("subscription") === invoicesDown) return Response.json({ error: { type: "api_error" } }, { status: 500 });
   if (path === "/invoices") return Response.json({ data: invoices.filter((i) => i.subscription === form.get("subscription") && form.get("status") === "paid") });
@@ -125,6 +127,11 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
   if (path.startsWith("/subscriptions/")) {
     const sub = stripe.subs.find((s) => s.id === path.slice(15) && s.status !== "canceled");
     if (!sub) return Response.json({ error: { code: "resource_missing" } }, { status: 404 });
+    if (form.has("expand[0]")) {
+      expect(form.get("expand[0]")).toBe("items.data.price.currency_options");
+      const currency_options = Object.fromEntries(Object.entries(AMOUNTS[sub.product]!).map(([c, unit_amount]) => [c, { unit_amount }]));
+      return Response.json({ id: sub.id, currency: buyer.country === "US" ? "usd" : buyer.country === "GB" ? "gbp" : "eur", items: { data: [{ current_period_end: sub.next, price: { lookup_key: sub.product, currency: "usd", unit_amount: 1999, currency_options } }] } });
+    }
     if (method === "GET") return Response.json({ id: sub.id, status: sub.status, created: sub.created, items: { data: [{ price: { lookup_key: sub.product } }] } });
     if (cancelsDown) return Response.json({ error: { type: "api_error" } }, { status: 500 });
     sub.status = "canceled";
@@ -194,7 +201,7 @@ beforeEach(async () => {
     STRIPE_SECRET_KEY: "rk_test_1", STRIPE_WEBHOOK_SECRET: "whsec_1", STRIPE_PORTAL_CONFIGURATION: "bpc_1", BILLING_SERVER: SERVER,
     REVENUECAT_SECRET_KEY: "sk_1", REVENUECAT_STRIPE_PUBLIC_KEY: "strp_public", REVENUECAT_WEBHOOK_AUTH: "rc-auth", REVENUECAT_WEBHOOK_SIGNING_SECRET: "rc-signing", RESEND_API_KEY: "re_1",
   };
-  rc = { customers: new Map(), posted: [], down: false, deleted: [], onPost: () => {}, onRead: () => {}, stripeName: "prod" };
+  rc = { customers: new Map(), posted: [], down: false, receiptsDown: false, deleted: [], onPost: () => {}, onRead: () => {}, stripeName: "prod" };
   ticks = 0;
   invoices = [];
   buyer = { email: "buyer@example.com", country: "DE" };
@@ -1027,6 +1034,48 @@ describe("withdrawing from the contract", () => {
     await run();
     expect(d1.sqlite.prepare("SELECT COUNT(*) AS n FROM withdrawals WHERE ended_at IS NULL").get()).toEqual({ n: 0 });
   });
+  it("tells RevenueCat again until it has heard that everything is done", async () => {
+    await subscribed({ created: now - 14 * DAY });
+    invoices = [charge(now)];
+    const told = () => (d1.sqlite.prepare("SELECT told_at AS at FROM withdrawals").get() as { at: number | null }).at;
+    rc.receiptsDown = true;
+    expect(await (await post("/api/billing/withdrawal")).json()).toEqual({ at: now, refund: { amount: 249, currency: "eur" }, emailed: true });
+    expect([refunds, stripe.subs[0]!.status, told()]).toEqual([["pi_in_1"], "canceled", null]);
+    await run();
+    expect(lines).toContainEqual({ event: "withdrawal_untold", error: expect.stringContaining("503") as string });
+    rc.receiptsDown = false;
+    await run();
+    await run();
+    expect(rc.posted).toEqual([{ user: userId, subscription: "sub_1" }]);
+    expect(told()).toBe(now);
+    expect(mails).toHaveLength(1);
+  });
+  it("tells RevenueCat of the end at once, and again after a refund that came later", async () => {
+    await subscribed({ created: now - 14 * DAY });
+    invoices = [charge(now)];
+    refundsDown = true;
+    await post("/api/billing/withdrawal");
+    expect(rc.posted).toHaveLength(1);
+    await run();
+    expect(rc.posted).toHaveLength(1);
+    refundsDown = false;
+    await run();
+    await run();
+    expect(rc.posted).toEqual([1, 2].map(() => ({ user: userId, subscription: "sub_1" })));
+  });
+  it("tells RevenueCat nothing about an account that is gone", async () => {
+    await subscribed({ created: now - 14 * DAY });
+    invoices = [charge(now)];
+    refundsDown = true;
+    await post("/api/billing/withdrawal");
+    expect((await send("/api/account", { method: "DELETE", headers: { origin: ORIGIN } })).status).toBe(200);
+    refundsDown = false;
+    let asked = 0;
+    rc.onRead = () => void asked++;
+    await run();
+    expect(refunds).toEqual(["pi_in_1"]);
+    expect([rc.posted.length, asked]).toEqual([1, 0]);
+  });
   it("never takes a payment it can't read for one already given back", async () => {
     await subscribed({ created: now - 14 * DAY });
     invoices = [charge(now)];
@@ -1225,6 +1274,104 @@ describe("the hourly run", () => {
     await look();
     await run();
     expect(mails).toHaveLength(1);
+  });
+  describe("before a yearly payment", () => {
+    const yearly = async (next: number, o: { trial?: boolean; country?: string } = {}) => {
+      customer();
+      buyer.country = o.country ?? "GB";
+      const started = o.trial ? next - 14 * DAY : next - 365 * DAY;
+      stripe.subs = [bought({ product: "pinpoints_yearly", status: o.trial ? "trialing" : "active", created: started, next })];
+      if (!o.trial) invoices = [{ id: "in_1", subscription: "sub_1", amount_paid: 1799, currency: "gbp", created: started }];
+      setPurchase("pinpoints_yearly", paid({ period_type: o.trial ? "trial" : "normal", purchase_date: iso(started), expires_date: iso(next) }));
+      await look();
+    };
+    it("reminds them once, 35 days ahead, with all that the law wants said", async () => {
+      const next = now + 35 * DAY + 60;
+      await yearly(next);
+      await run();
+      expect(mails).toEqual([]);
+      now += HOUR;
+      await run();
+      await run();
+      expect(mails).toHaveLength(1);
+      expect(mails[0]!.subject).toBe("Reminder: your Pinpoints subscription renews on 19 February 2027");
+      for (const part of ["charged £19.99, VAT included", "last payment was £17.99, so this one is £2.00 more", "next payment would be on 19 February 2028", "cancel before 19 February 2027 at 08:01 UTC", "pinpoints.ethanasm.me/account"]) expect(mails[0]!.text).toContain(part);
+      now += 20 * DAY;
+      await run();
+      expect(mails).toHaveLength(1);
+    });
+    it("reminds them in a trial too, ten days ahead", async () => {
+      await yearly(now + 11 * DAY, { trial: true });
+      await run();
+      expect(mails).toEqual([]);
+      now += DAY;
+      await run();
+      expect(mails.map((m) => m.subject)).toEqual(["Reminder: your Pinpoints subscription starts charging on 26 January 2027"]);
+      expect(mails[0]!.text).not.toContain("last payment");
+    });
+    it("leaves out other countries, the monthly plan and those who cancelled", async () => {
+      await yearly(now + 20 * DAY, { country: "US" });
+      invoices = [];
+      await run();
+      d1.sqlite.exec("DELETE FROM notices");
+      buyer.country = "GB";
+      d1.sqlite.exec("UPDATE subscriptions SET product_id = 'pinpoints_monthly'");
+      await run();
+      d1.sqlite.exec("UPDATE subscriptions SET product_id = 'pinpoints_yearly', will_renew = 0");
+      await run();
+      expect(mails).toEqual([]);
+      expect(d1.sqlite.prepare("SELECT * FROM notices").all()).toEqual([]);
+    });
+    it("waits when only Stripe knows they cancelled, and reminds them if they change their mind", async () => {
+      await yearly(now + 20 * DAY);
+      stripe.subs[0]!.ends = true;
+      await run();
+      expect(mails).toEqual([]);
+      stripe.subs[0]!.ends = false;
+      await run();
+      expect(mails).toHaveLength(1);
+    });
+    it("doesn't compare a price without tax to a payment with it", async () => {
+      await yearly(now + 20 * DAY);
+      buyer.country = "US";
+      invoices = [{ ...invoices[0]!, amount_paid: 2379, currency: "usd" }];
+      await run();
+      expect(mails).toEqual([]);
+      // Someone in Germany who subscribed from the US.
+      const renewal = { at: now, amount: 1999, currency: "usd", trial: false, last: 2379 };
+      expect(renewsMail(renewal).text).toContain("charged $19.99 plus tax where it applies, unless you cancel first. Your last payment was $23.79, with any tax.");
+      expect(renewsMail({ ...renewal, currency: "eur", last: 2299 }).text).toContain("so this one is €3.00 less");
+    });
+    it("knows the last day of February", () => {
+      const at = Date.UTC(2028, 1, 29, 12) / 1000;
+      expect(renewsMail({ at, amount: 1999, currency: "gbp", trial: false, last: 1999 }).text).toContain("next payment would be on 28 February 2029");
+    });
+    it("finds the yearly plan of somebody who has a newer monthly one too", async () => {
+      await yearly(now + 20 * DAY);
+      stripe.subs.push(bought({ id: "sub_2", next: now + 5 * DAY }));
+      await run();
+      expect(mails.map((m) => m.subject)).toEqual(["Reminder: your Pinpoints subscription renews on 4 February 2027"]);
+    });
+    it("keeps trying until the payment", async () => {
+      await yearly(now + 20 * DAY);
+      mailDown = true;
+      await run();
+      d1.sqlite.exec("UPDATE notices SET tries = 200");
+      await run();
+      mailDown = false;
+      await run();
+      expect(mails).toHaveLength(1);
+    });
+    it("says nothing once the payment is over", async () => {
+      await yearly(now + 20 * DAY);
+      mailDown = true;
+      await run();
+      mailDown = false;
+      stripe.subs[0]!.next = now + 385 * DAY;
+      await run();
+      expect(mails).toEqual([]);
+      expect(d1.sqlite.prepare("SELECT COUNT(*) AS n FROM notices WHERE sent_at IS NULL").get()).toEqual({ n: 0 });
+    });
   });
   it("keeps what it can't send, and says so without an address", async () => {
     customer();

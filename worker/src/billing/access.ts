@@ -3,8 +3,8 @@
 import type { AccountsConfig } from "../accounts/config.ts";
 import { reason } from "../accounts/http.ts";
 import type { Log } from "../axiom.ts";
-import { type BillingConfig, isOurProduct, PRODUCTS, TRIAL_DAYS } from "./config.ts";
-import { cancelledMail, chargedMail, type Mail, sendMail, withdrawnMail } from "./mail.ts";
+import { type BillingConfig, isOurProduct, PRODUCTS, REMIND_DAYS, REMIND_TRIAL_DAYS, TRIAL_DAYS } from "./config.ts";
+import { cancelledMail, chargedMail, type Mail, renewsMail, sendMail, withdrawnMail } from "./mail.ts";
 import { canWithdraw } from "./places.ts";
 import { counts, deleteCustomer, postStripePurchase, purchasesOf, toSubscription } from "./revenuecat.ts";
 import { accessUntil, BillingStore, type Notice, type Saved, type Subscription, type Waiting, type Withdrawn } from "./store.ts";
@@ -267,7 +267,7 @@ export class Billing {
     if (!all.length) {
       const found = await this.withdrawable(userId, now);
       if (!found) return null;
-      all = found.parts.map((p) => ({ ...p, userId, at: now, email: found.email, tries: 0, endedAt: null, refundedAt: p.invoice ? null : now }));
+      all = found.parts.map((p) => ({ ...p, userId, at: now, email: found.email, tries: 0, endedAt: null, refundedAt: p.invoice ? null : now, toldAt: null }));
       await this.store.startWithdrawal(userId, now, all, this.deps.clock());
     }
     let emailed = true;
@@ -306,7 +306,10 @@ export class Billing {
         this.deps.log(JSON.stringify({ event: w.tries + 1 >= MAX_TRIES ? "refund_abandoned" : "refund_failed", error: reason(err) }));
       }
     }
-    if (w.endedAt !== null) return true;
+    if (w.endedAt !== null) {
+      if (refunded && w.toldAt === null) await this.tell(w, true, now);
+      return true;
+    }
     let charge: Charge | undefined;
     try {
       await this.stripe.cancel(w.subscription);
@@ -321,14 +324,38 @@ export class Billing {
     const back = total(later ? [w, { ...w, ...later }] : [w]);
     const notice = { key: `withdrawn:${w.subscription}`, body: withdrawnMail(w.at, back, refunded && !later, w.tooLate === 1).text };
     await this.store.endWithdrawal(w, later, notice, now);
+    await this.tell(w, refunded, now);
+    return this.send({ ...notice, userId: w.userId, kind: "withdrawn", aboutAt: w.at, endsAt: null, email: w.email, tries: 0 }, now);
+  }
+
+  /**
+   * Has RevenueCat read a subscription again, which it does when it is posted. Otherwise it can take two
+   * hours to notice, and the iPhone app stays open. `all` is whether the refund is done too: if not,
+   * it is told again after that. Never throws, and the hourly run tries again.
+   */
+  private async tell(w: Withdrawn, all: boolean, now: number): Promise<void> {
     try {
-      // RevenueCat reads the subscription again when it is posted.
-      await postStripePurchase(this.config.stripe!, w.userId, w.subscription, this.deps.fetch);
+      // Posting or asking makes a customer, and RevenueCat has to stay without one for a deleted account.
+      if (!(await this.store.exists(w.userId))) return;
+      // A payment made after the withdrawal is written down with its invoice behind the subscription.
+      await postStripePurchase(this.config.stripe!, w.userId, w.subscription.split(" ")[0]!, this.deps.fetch);
+      if (!(await this.store.exists(w.userId))) return await deleteCustomer(this.config.revenueCat!, w.userId, this.deps.fetch);
+      if (all) await this.store.told(w.subscription, now);
+    } catch (err) {
+      if (all) await this.store.triedWithdrawal(w.subscription);
+      this.deps.log(JSON.stringify({ event: "withdrawal_untold", error: reason(err) }));
+      return;
+    }
+    try {
       await this.refresh(w.userId, now);
     } catch (err) {
       this.deps.log(JSON.stringify({ event: "subscription_check_failed", error: reason(err) }));
     }
-    return this.send({ ...notice, userId: w.userId, kind: "withdrawn", aboutAt: w.at, endsAt: null, email: w.email, tries: 0 }, now);
+  }
+
+  /** Notes the reminders that are due before a yearly payment. */
+  async remind(now: number): Promise<void> {
+    await this.store.remind(PRODUCTS.yearly, REMIND_DAYS, REMIND_TRIAL_DAYS, now);
   }
 
   /** Sends one email, or finds that nobody needs it. False means it is tried again later. */
@@ -340,21 +367,26 @@ export class Billing {
         await this.store.triedToSend(n.key);
         return false;
       }
+      if (mail === "drop") {
+        await this.store.dropNotice(n.key);
+        return true;
+      }
       if (mail) {
         if (!mail.to) throw new Error("no address to send to");
         await sendMail(this.config.mail, mail.to, mail, n.key, this.deps.fetch);
       }
       return await this.settle(n.key, now);
     } catch (err) {
-      const last = n.tries + 1 >= MAX_TRIES;
+      // A reminder is worth sending until the payment.
+      const last = n.kind === "renews" ? now >= n.aboutAt : n.tries + 1 >= MAX_TRIES;
       await (last ? this.store.settled(n.key, now) : this.store.triedToSend(n.key));
       this.deps.log(JSON.stringify({ event: last ? "email_abandoned" : "email_failed", kind: n.kind, error: reason(err) }));
       return false;
     }
   }
 
-  /** Null when there is nothing to say after all: they live elsewhere, or it isn't true any more. */
-  private async mailFor(n: Waiting, now: number): Promise<(Mail & { to: string | null }) | "later" | null> {
+  /** Null when there is nothing to say after all: they live elsewhere, or it isn't true any more. "drop" when it may be true again. */
+  private async mailFor(n: Waiting, now: number): Promise<(Mail & { to: string | null }) | "later" | "drop" | null> {
     if (n.kind === "withdrawn") return { ...withdrawnMail(n.aboutAt, null, true, false), text: n.body ?? "", to: n.email };
     const customer = await this.store.stripeCustomer(n.userId);
     if (!customer || !this.stripe) return null;
@@ -364,6 +396,14 @@ export class Billing {
       // They may have changed their mind, or withdrawn, since.
       const currency = await this.stripe.ending(customer);
       return currency && canWithdraw(country, currency) ? { ...cancelledMail(n.aboutAt, n.endsAt!), to } : null;
+    }
+    if (n.kind === "renews") {
+      const next = await this.stripe.renewal(customer);
+      // Cancelled, and RevenueCat hasn't heard. They can still change their mind.
+      if (!next) return "drop";
+      if (!canWithdraw(country, next.currency)) return null;
+      // Too late: that payment is over, and this is the one a year on.
+      return next.at > now + (REMIND_DAYS + 1) * DAY ? null : { ...renewsMail(next), to };
     }
     const contracts = await this.stripe.contracts(customer);
     if (!canWithdraw(country, contracts[0]?.currency ?? "")) return null;

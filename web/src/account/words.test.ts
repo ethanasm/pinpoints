@@ -19,8 +19,9 @@ test("the terms give the date and amount of the first payment, and tax the way e
   const eu = terms(eur, "yearly", false, NOW).join(" ");
   expect(eu).toContain("You pay €22.99 today, VAT included. It renews every year until you cancel.");
   expect(eu).toContain("withdraw from the contract here within 14 days");
-  expect(eu).toContain("email before each yearly renewal");
+  expect(eu).toContain("two emails to remind you before each yearly renewal, the first about 35 days ahead");
   expect(eu).not.toContain("trial");
+  expect(terms(eur, "yearly", true, NOW).join(" ")).toContain("two emails to remind you before the trial ends, the first about 10 days ahead, and two before each yearly renewal, the first about 35 days ahead");
 });
 
 test("a subscription says where it stands", () => {

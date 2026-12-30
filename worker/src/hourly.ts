@@ -1,5 +1,5 @@
 // What runs every hour: finish withdrawals that failed halfway, ask about payments nobody has asked
-// about for a day, send waiting emails and count.
+// about for a day, send reminders and other waiting emails, and count.
 import { accountsConfig } from "./accounts/config.ts";
 import { reason } from "./accounts/http.ts";
 import type { Log } from "./axiom.ts";
@@ -18,8 +18,9 @@ const WITHDRAWALS = 1;
 const CHECKS = 20;
 const CHECKS_UNTIL = 26;
 const AT_ONCE = 5;
-/** Each takes 3 or 4. */
+/** Each takes 3 to 5. */
 const EMAILS = 4;
+const EMAIL_REQUESTS = 5;
 const HOUR = 3_600;
 const DAY = 24 * HOUR;
 
@@ -57,7 +58,8 @@ export async function hourly(env: BillingEnv, deps: { fetch: typeof fetch; now: 
     }
     if (failed) deps.log(JSON.stringify({ event: "subscription_check_failed", accounts: failed, error }));
 
-    if (billing.config.mail) for (const notice of await billing.store.waiting(EMAILS)) if (used <= REQUESTS - 4) await billing.send(notice, now);
+    if (billing.stripe) await billing.remind(now);
+    if (billing.config.mail) for (const notice of await billing.store.waiting(EMAILS)) if (used <= REQUESTS - EMAIL_REQUESTS) await billing.send(notice, now);
     const waiting = await billing.store.waitingCount();
     if (waiting) deps.log(JSON.stringify({ event: billing.config.mail ? "emails_waiting" : "email_misconfigured", waiting }));
 

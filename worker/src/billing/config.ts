@@ -13,6 +13,16 @@ export const TRIAL_DAYS = 14;
 /** How long someone in the EU or UK can end the contract and get the last payment back. */
 export const WITHDRAWAL_DAYS = 14;
 
+/**
+ * UK law wants two reminders before a payment for a whole year, the first one after a trial too. Link
+ * sends the later one: before a trial ends, and 15 days before the subscription has lasted 12 months. If that
+ * counts from the start of the trial, it is about 29 days before the renewal, and ours still comes first.
+ * Link promises nothing for later years, so by January 2029 the later one has to be ours too, unless
+ * Stripe says otherwise. "Upcoming renewals" stays off: it is one switch for all four apps.
+ */
+export const REMIND_DAYS = 35;
+export const REMIND_TRIAL_DAYS = 10;
+
 export interface BillingEnv extends AccountsEnv {
   /**
    * A restricted key for this app: rk_test_… or rk_live_…, matching BILLING_MODE. It can write

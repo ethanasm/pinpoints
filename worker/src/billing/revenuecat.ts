@@ -65,10 +65,10 @@ export function toSubscription(product: string, p: Purchase & { store: Store }, 
   };
 }
 
-async function call(path: string, key: string, init: RequestInit, fetchImpl: typeof fetch): Promise<Response> {
+async function call(path: string, key: string, init: RequestInit, fetchImpl: typeof fetch, timeout = TIMEOUT_MS): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("authorization", `Bearer ${key}`);
-  return fetchImpl(`${API}${path}`, { ...init, headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return fetchImpl(`${API}${path}`, { ...init, headers, signal: AbortSignal.timeout(Math.min(timeout, TIMEOUT_MS)) });
 }
 
 /** Everything RevenueCat knows this account has bought. */
@@ -95,12 +95,12 @@ export class RevenueCatError extends Error {
 }
 
 /** Tells RevenueCat about a Stripe subscription. It ignores the ones nobody posts, which keeps the four apps apart. */
-export async function postStripePurchase(stripe: StripeConfig, userId: string, subscriptionId: string, fetchImpl: typeof fetch): Promise<void> {
+export async function postStripePurchase(stripe: StripeConfig, userId: string, subscriptionId: string, fetchImpl: typeof fetch, timeout?: number): Promise<void> {
   const res = await call("/receipts", stripe.revenueCatKey, {
     method: "POST",
     headers: { "content-type": "application/json", "x-platform": "stripe" },
     body: JSON.stringify({ app_user_id: userId, fetch_token: subscriptionId }),
-  }, fetchImpl);
+  }, fetchImpl, timeout);
   if (res.ok) return;
   const answer = (await res.json().catch(() => null)) as { code?: number | string } | null;
   throw new RevenueCatError(res.status, String(answer?.code ?? "unknown"), Number(res.headers.get("retry-after")) || 0);

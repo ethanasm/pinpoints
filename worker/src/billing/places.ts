@@ -14,13 +14,13 @@ export type Currency = "usd" | "eur" | "gbp" | (typeof OWN_MONEY)[keyof typeof O
 /** Cloudflare's guess at the visitor's country, from their address. "XX" and "T1" (Tor) mean it doesn't know. */
 export const countryOf = (request: Request): string => (request.headers.get("cf-ipcountry") ?? "").toUpperCase();
 
-/** Where the website sells. Other places expect other tax in the price, or have rules we haven't looked at. */
-const SELLS = new Set(["US", "GB", ...EU]);
 /**
- * Whether someone there can subscribe. Those who already have can use, manage and end it anywhere.
+ * Whether someone there can subscribe: in the US, and with `europe` in the EU and UK too. Other places expect
+ * other tax in the price, or have rules we haven't looked at. Those who already have can use, manage and end it anywhere.
  * No country at all means there is no Cloudflare in front, as on a developer's machine.
  */
-export const sellsIn = (country: string, mode: "test" | "live"): boolean => SELLS.has(country) || (country === "" && mode === "test");
+export const sellsIn = (country: string, mode: "test" | "live", europe: boolean): boolean =>
+  country === "US" || (europe && (country === "GB" || EU.has(country))) || (country === "" && mode === "test");
 /** Where the law wants emails that only we send. */
 export const needsMail = (country: string): boolean => country === "GB" || EU.has(country);
 

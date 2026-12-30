@@ -79,7 +79,7 @@ export async function handleBilling(request: Request, env: BillingEnv, overrides
 
 /** Why nobody can subscribe from there now, or null when they can. */
 function notSold(country: string, mode: AccountsConfig["mode"], billing: Billing, log: Log): Response | null {
-  if (!sellsIn(country, mode)) return json({ error: "not sold there" }, 403);
+  if (!sellsIn(country, mode, billing.config.europe)) return json({ error: "not sold there" }, 403);
   if (billing.stripe && (billing.config.mail || !needsMail(country))) return null;
   if (billing.stripe) log(JSON.stringify({ event: "email_misconfigured" }));
   return json({ error: "not for sale here" }, 503);
@@ -206,7 +206,9 @@ async function checkout(userId: string, price: Price, promised: boolean, billing
   } else {
     await stripe.expireOpenSessions(customer);
     const running = await stripe.subscriptions(customer);
-    const paid = running.find(isOpen);
+    // One whose payment was given back opens nothing, and ends below if Stripe couldn't end it before.
+    const refunded = await billing.store.refunds(userId);
+    const paid = running.find((s) => isOpen(s) && !refunded.has(s.id));
     if (paid) {
       // The news never reached us.
       await billing.follow(userId, paid.id, now);
@@ -261,7 +263,7 @@ async function stripeWebhook(request: Request, billing: Billing, mode: AccountsC
       // before the first charge. Only here, as the return page would say it twice.
       const sold = await billing.stripe.soldTo(news.subscription);
       if (!sold) throw new Error("Stripe doesn't say yet where a buyer lives");
-      if (!sellsIn(sold, mode)) log(JSON.stringify({ event: "sold_elsewhere", account: news.userId, country: sold }));
+      if (!sellsIn(sold, mode, billing.config.europe)) log(JSON.stringify({ event: "sold_elsewhere", account: news.userId, country: sold }));
     }
   }
   return json({ received: true });

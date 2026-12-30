@@ -7,7 +7,7 @@ name: Deploy the test site
 # The Worker's own secrets are set in Cloudflare: TEST_PEOPLE, by hand, and the ones
 # scripts/test-site-keys.sh asks for: GOOGLE_CLIENT_SECRET, APPLE_PRIVATE_KEY, STRIPE_SECRET_KEY,
 # STRIPE_WEBHOOK_SECRET, REVENUECAT_SECRET_KEY, REVENUECAT_WEBHOOK_AUTH, REVENUECAT_WEBHOOK_SIGNING_SECRET
-# and RESEND_API_KEY. Each has to be of the type Secret, because a deploy deletes plain ones.
+# and, once it sells in Europe, RESEND_API_KEY. Each has to be of the type Secret, because a deploy deletes plain ones.
 # ACCOUNTS_SECRET is made here.
 #
 # The token can edit Workers, their routes and D1 (the script opens a form with those filled in). It can

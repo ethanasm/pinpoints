@@ -100,7 +100,7 @@ if wanted APPLE_PRIVATE_KEY; then
   done
 fi
 
-ask STRIPE_SECRET_KEY rk_test_ "$STRIPE/apikeys/create?name=Pinpoints%20test%20site&permissions[]=rak_checkout_session_write&permissions[]=rak_customer_write&permissions[]=rak_customer_portal_write&permissions[]=rak_subscription_write&permissions[]=rak_charge_write&permissions[]=rak_product_read&permissions[]=rak_plan_read&permissions[]=rak_invoice_read&permissions[]=rak_payment_intent_read" \
+ask STRIPE_SECRET_KEY rk_test_ "$STRIPE/apikeys/create?name=Pinpoints%20test%20site&permissions[]=rak_checkout_session_write&permissions[]=rak_customer_write&permissions[]=rak_customer_portal_write&permissions[]=rak_subscription_write&permissions[]=rak_charge_read&permissions[]=rak_product_read&permissions[]=rak_plan_read&permissions[]=rak_invoice_read&permissions[]=rak_payment_intent_read" \
   'Stripe, test mode: the form is filled in. Press "Create key" and copy it.'
 ask STRIPE_WEBHOOK_SECRET whsec_ "$STRIPE/workbench/webhooks/we_1UsRD3LcfKewUaLqbHsBV36M" \
   'Stripe again: reveal the "Signing secret" and copy it.'
@@ -120,13 +120,14 @@ if wanted REVENUECAT_WEBHOOK_AUTH; then
 fi
 ask REVENUECAT_WEBHOOK_SIGNING_SECRET "" "$HOOK" \
   "Same page: turn on HMAC signing and copy the secret, which it shows once."
-ask RESEND_API_KEY re_ "https://resend.com/api-keys" \
+# Only the EU and UK need it, and SELL_IN_EUROPE is off.
+[ "$ONLY" = "  " ] || ask RESEND_API_KEY re_ "https://resend.com/api-keys" \
   'Resend: make a key called "Pinpoints test site" with sending access only, and copy it.'
 
 have=$(wrangler secret list)
 left=
 for name in $NAMES; do
-  if missing "$name"; then left="$left $name"; fi
+  if [ "$name" != RESEND_API_KEY ] && missing "$name"; then left="$left $name"; fi
 done
 echo
 if [ -n "$left" ]; then echo "Still missing:$left. Run this again to add them."; else echo "All set."; fi

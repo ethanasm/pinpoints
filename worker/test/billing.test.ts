@@ -253,7 +253,7 @@ beforeEach(async () => {
   env = {
     BILLING_MODE: "test", TEST_PEOPLE: "*", ACCOUNTS: d1.db, ACCOUNTS_SECRET: "s".repeat(32),
     STRIPE_SECRET_KEY: "rk_test_1", STRIPE_WEBHOOK_SECRET: "whsec_1", STRIPE_PORTAL_CONFIGURATION: "bpc_1", BILLING_SERVER: SERVER,
-    REVENUECAT_SECRET_KEY: "sk_1", REVENUECAT_STRIPE_PUBLIC_KEY: "strp_public", REVENUECAT_WEBHOOK_AUTH: "rc-auth", REVENUECAT_WEBHOOK_SIGNING_SECRET: "rc-signing", RESEND_API_KEY: "re_1",
+    REVENUECAT_SECRET_KEY: "sk_1", REVENUECAT_STRIPE_PUBLIC_KEY: "strp_public", REVENUECAT_WEBHOOK_AUTH: "rc-auth", REVENUECAT_WEBHOOK_SIGNING_SECRET: "rc-signing", RESEND_API_KEY: "re_1", SELL_IN_EUROPE: "on",
   };
   rc = { customers: new Map(), posted: [], down: false, receiptsDown: false, busy: () => null, deleted: [], onPost: () => {}, onRead: () => {}, stripeName: "prod" };
   ticks = 0;
@@ -976,6 +976,47 @@ describe("webhooks", () => {
       expect(stripe.subs.map((s) => s.status)).toEqual(["canceled", "active"]);
       expect(await hasAccess()).toBe(true);
     });
+    it("leaves no customer at RevenueCat when the account goes meanwhile", async () => {
+      refunds = ["pi_in_1"];
+      rc.onPost = () => void d1.sqlite.exec("DELETE FROM users");
+      expect((await stripeWebhook(refunded("cus_1"))).status).toBe(200);
+      expect(rc.deleted).toEqual([userId]);
+    });
+    it("is done with one that RevenueCat won't take", async () => {
+      refunds = ["pi_in_1"];
+      rc.busy = () => Response.json({ code: 7103 }, { status: 400 });
+      expect((await stripeWebhook(refunded("cus_1"))).status).toBe(200);
+      expect((await stripeWebhook(news({ type: "deleted", status: "canceled" }))).status).toBe(200);
+      expect([await hasAccess(), untold()]).toEqual([false, 0]);
+    });
+    it("lets one that Stripe can't end hold up nobody else", async () => {
+      const add = d1.sqlite.prepare("INSERT INTO web_subscriptions (subscription, user_id, refunded_at, untold_at) VALUES (?, ?, ?, ?)");
+      for (const [i, id] of ["sub_1", "sub_2", "sub_3"].entries()) add.run(id, userId, i < 2 ? now : null, i + 1);
+      stripe.subs.push(bought({ id: "sub_2" }), bought({ id: "sub_3" }));
+      cancelsDown = true;
+      await run();
+      await run();
+      expect(rc.posted.map((p) => p.subscription)).toEqual(["sub_3"]);
+    });
+    it("sells again at the first try, even if Stripe couldn't end the refunded one", async () => {
+      refunds = ["pi_in_1"];
+      cancelsDown = true;
+      await stripeWebhook(refunded("cus_1"));
+      cancelsDown = false;
+      expect((await post("/api/billing/checkout", { plan: "monthly" })).status).toBe(200);
+      expect(stripe.subs[0]!.status).toBe("canceled");
+    });
+    it("doesn't close what was bought while it was looking", async () => {
+      refunds = ["pi_in_1"];
+      const store = BillingStore.prototype;
+      const real = store.noteRefund;
+      vi.spyOn(store, "noteRefund").mockImplementation(async function (this: BillingStore, ...a) {
+        await real.apply(this, a);
+        stripe.subs.push(bought({ id: "sub_2", status: "active", created: now, start: now, end: now + 30 * DAY }));
+      });
+      expect((await stripeWebhook(refunded("cus_1"))).status).toBe(200);
+      expect(await hasAccess()).toBe(true);
+    });
     it("tells RevenueCat one thing at a time", async () => {
       let at = 0;
       let most = 0;
@@ -1172,6 +1213,26 @@ describe("prices", () => {
     }
     // A developer's machine, with no Cloudflare in front.
     expect(await seen("")).toMatchObject({ currency: "usd" });
+  });
+  it("are for the US alone until Europe is switched on", async () => {
+    for (const off of [undefined, "", "off"]) {
+      env.SELL_IN_EUROPE = off;
+      for (const place of ["DE", "SE", "RE", "GB"]) {
+        expect(await seen(place), place).toEqual({ error: "not sold there" });
+        expect((await post("/api/billing/checkout", { plan: "monthly", currency: "eur", amount: 249 })).status).toBe(403);
+      }
+      // No email service is needed.
+      env.RESEND_API_KEY = undefined;
+      expect(await seen("US")).toMatchObject({ currency: "usd" });
+    }
+    // Somebody who got past that: no emails are left waiting, and nothing is promised that we can't do.
+    paidMonth();
+    stripe.subs[0]!.product = "pinpoints_yearly";
+    stripe.subs[0]!.ends = true;
+    expect((await stripeWebhook(news({ status: "active" }))).status).toBe(503);
+    await run();
+    expect(d1.sqlite.prepare("SELECT * FROM notices").all()).toEqual([]);
+    expect(await (await send("/api/billing/withdrawal")).json()).toEqual({ until: null });
   });
   it("aren't shown or charged where the website doesn't sell", async () => {
     for (const place of ["AU", "NO", "CH", "CA", "XX", "T1"]) {

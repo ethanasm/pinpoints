@@ -33,7 +33,7 @@ export const CHECKOUT_SECONDS = 60;
 
 /** How long to wait before telling RevenueCat again when it is busy, in milliseconds. */
 const BUSY_WAITS = [1_000, 3_000];
-/** All the waiting for RevenueCat ends after this, or Stripe stops waiting for us. */
+/** Telling RevenueCat takes no longer than this, or a second more, so that Stripe still waits for our answer. */
 const POST_MS = 10_000;
 /** A little more than one request to RevenueCat can take. */
 const POST_TURN_MS = 10_000;
@@ -165,7 +165,7 @@ export class Billing {
       history = await this.historyOf(userId);
     }
     // Stripe's news of a refund got lost, perhaps. It says how much was given back.
-    const refunds = purchases.some(([, p]) => p.store === "stripe" && p.refunded_at) ? await this.noteRefunds(history, now) : [];
+    const refunds = purchases.some(([, p]) => p.store === "stripe" && p.refunded_at) ? await this.noteRefunds(userId, history, now) : false;
 
     const withdrawnAt = await this.store.withdrawnAt(userId);
     const over = (s: Subscription) => withdrew(s, withdrawnAt);
@@ -203,10 +203,10 @@ export class Billing {
     for (const s of missing) consider(s);
     const kept = new Set<Subscription>(missing.filter((s) => best.get(slot(s)) === s));
     const found = [...best.values()].filter((s) => !kept.has(s));
-    const notices = found.flatMap((s) => (over(s) ? [] : noticesFor(userId, s, stored.filter((was) => was.store === s.store), now)));
-    await this.store.save(userId, { found, missing: [...kept], moved, notices, refunds }, now, readAt);
+    const notices = found.flatMap((s) => (over(s) || !this.config.europe ? [] : noticesFor(userId, s, stored.filter((was) => was.store === s.store), now)));
+    await this.store.save(userId, { found, missing: [...kept], moved, notices }, now, readAt);
     // The hourly run does it otherwise.
-    if (refunds.length) await this.tellUntold(userId).catch((err: unknown) => this.deps.log(JSON.stringify({ event: "refund_untold", error: reason(err) })));
+    if (refunds) await this.tellUntold(userId).catch((err: unknown) => this.deps.log(JSON.stringify({ event: "refund_untold", error: reason(err) })));
     return answer;
   }
 
@@ -218,13 +218,14 @@ export class Billing {
     return history.map((s) => ({ ...s, refundedAt: refunds.get(s.id) ?? null }));
   }
 
-  /** Looks which running ones had their payment given back since, notes it in `history`, and returns their ids. */
-  private async noteRefunds(history: StripeSubscription[], now: number): Promise<string[]> {
-    const found: string[] = [];
+  /** Looks which running ones had their payment given back since, and writes that down for good. True when there are any. */
+  private async noteRefunds(userId: string, history: StripeSubscription[], now: number): Promise<boolean> {
+    let found = false;
     for (const s of history) {
       if (isOver(s) || s.refundedAt !== null || !(await this.stripe!.givenBack(s))) continue;
+      await this.store.noteRefund(userId, s.id, now, this.deps.clock());
       s.refundedAt = now;
-      found.push(s.id);
+      found = true;
     }
     return found;
   }
@@ -245,11 +246,11 @@ export class Billing {
   private async withoutRevenueCat(userId: string, stored: Saved[], now: number, readAt: number): Promise<void> {
     const mine = stored.filter((s) => s.store === "stripe");
     // It still has to be asked.
-    if (mine.length && this.stripe) await this.saveStripe(userId, await this.historyOf(userId), stored, now, readAt, { checkedAt: Math.min(...mine.map((s) => s.checkedAt)) });
+    if (mine.length && this.stripe) await this.saveStripe(userId, await this.historyOf(userId), stored, now, readAt, Math.min(...mine.map((s) => s.checkedAt)));
   }
 
   /** Saves what was bought here as Stripe has it, a first purchase too. */
-  private async saveStripe(userId: string, history: StripeSubscription[], stored: Saved[], now: number, readAt: number, o: { refunds?: string[]; checkedAt?: number } = {}): Promise<void> {
+  private async saveStripe(userId: string, history: StripeSubscription[], stored: Saved[], now: number, readAt: number, checkedAt = now): Promise<void> {
     const withdrawnAt = await this.store.withdrawnAt(userId);
     const mine = stored.filter((s) => s.store === "stripe");
     let found = mine.map((s) => this.settleStripe(s, s, history, withdrawnAt, now));
@@ -264,8 +265,8 @@ export class Billing {
       if (!asStripeSays(first, undefined, history, now)) return;
       found = [this.settleStripe(first, undefined, history, withdrawnAt, now)];
     }
-    const notices = found.flatMap((s) => (withdrew(s, withdrawnAt) ? [] : noticesFor(userId, s, mine, now)));
-    await this.store.save(userId, { found, missing: [], moved: [], notices, refunds: o.refunds }, now, readAt, o.checkedAt);
+    const notices = found.flatMap((s) => (withdrew(s, withdrawnAt) || !this.config.europe ? [] : noticesFor(userId, s, mine, now)));
+    await this.store.save(userId, { found, missing: [], moved: [], notices }, now, readAt, checkedAt);
   }
 
   /**
@@ -286,8 +287,7 @@ export class Billing {
       // Nothing can be saved for an account that went a moment ago.
       if (await this.store.exists(userId)) throw err;
     }
-    // Asking about an account that went a moment ago made RevenueCat a customer again.
-    if (!(await this.store.exists(userId))) await (bought ? this.undo(userId, subscription) : deleteCustomer(this.config.revenueCat!, userId, this.deps.fetch));
+    if (bought && !(await this.store.exists(userId))) await this.undo(userId, subscription);
   }
 
   private async followOn(userId: string, subscription: string, bought: StripeSubscription | null, now: number): Promise<void> {
@@ -295,17 +295,8 @@ export class Billing {
     const readAt = this.deps.clock();
     const history = await this.historyOf(userId);
     await this.saveStripe(userId, history, stored, now, readAt);
-    // Its payment was given back, and it only has to be ended.
-    if (history.some((s) => s.id === subscription && s.refundedAt !== null)) return this.tellOf(userId, subscription);
-    if (!bought) {
-      try {
-        // It hears of an ended one within two hours by itself, and of one that is posted at once.
-        return await this.post(userId, subscription);
-      } catch (err) {
-        if (!(err instanceof RevenueCatError && err.final)) throw err;
-        return this.deps.log(JSON.stringify({ event: "ending_untold", error: reason(err) }));
-      }
-    }
+    // RevenueCat hears of an ended one within two hours by itself, and of one that is posted at once.
+    if (!bought || history.some((s) => s.id === subscription && s.refundedAt !== null)) return this.tellOf(userId, subscription);
     // RevenueCat refuses one whose payment failed.
     if (!isOpen(bought)) return;
     const customer = await this.store.stripeCustomer(userId);
@@ -330,12 +321,14 @@ export class Billing {
   async refundedTo(customer: string, now: number): Promise<void> {
     const userId = await this.store.holderOf(customer);
     if (!userId || !this.stripe) return;
-    const stored = await this.store.subscriptions(userId);
-    const history = await this.historyOf(userId);
-    const refunds = await this.noteRefunds(history, now);
-    if (refunds.length) await this.saveStripe(userId, history, stored, now, this.deps.clock(), { refunds });
+    const running = (await this.historyOf(userId)).filter((s) => !isOver(s));
+    // Written down when it was tried before, too.
+    if (await this.noteRefunds(userId, running, now) || running.some((s) => s.refundedAt !== null)) {
+      // Read again, from after that was written down: whoever read before it can't overwrite this.
+      const readAt = this.deps.clock();
+      await this.saveStripe(userId, await this.historyOf(userId), await this.store.subscriptions(userId), now, readAt);
     // Part of a payment, or an older one. We only ever give back all of it, so somebody has to look.
-    else if (history.some((s) => !isOver(s) && s.refundedAt === null)) this.deps.log(JSON.stringify({ event: "refund_left_alone", account: userId }));
+    } else if (running.length) this.deps.log(JSON.stringify({ event: "refund_left_alone", account: userId }));
     await this.tellUntold(userId);
   }
 
@@ -346,8 +339,24 @@ export class Billing {
 
   /** Tells RevenueCat about one subscription, and first ends one whose payment was given back, or Stripe would charge again. */
   async tellOf(userId: string, subscription: string): Promise<void> {
-    if ((await this.store.refunds(userId)).has(subscription)) await this.stripe!.cancel(subscription);
-    await this.post(userId, subscription);
+    if ((await this.store.refunds(userId)).has(subscription)) {
+      try {
+        await this.stripe!.cancel(subscription);
+      } catch (err) {
+        // Behind the others that wait, or it could keep them waiting for good.
+        await this.store.markUntold(userId, subscription, this.deps.clock());
+        throw err;
+      }
+    }
+    try {
+      await this.post(userId, subscription);
+    } catch (err) {
+      if (!(err instanceof RevenueCatError && err.final)) throw err;
+      this.deps.log(JSON.stringify({ event: "purchase_refused", error: reason(err) }));
+    } finally {
+      // Posting made RevenueCat a customer again if the account went a moment ago.
+      if (!(await this.store.exists(userId))) await deleteCustomer(this.config.revenueCat!, userId, this.deps.fetch);
+    }
   }
 
   /**
@@ -370,7 +379,7 @@ export class Billing {
         }
         let pause: number;
         try {
-          await postStripePurchase(this.config.stripe!, userId, subscription, this.deps.fetch);
+          await postStripePurchase(this.config.stripe!, userId, subscription, this.deps.fetch, Math.max(end - at, 1_000));
           await this.store.clearUntold(subscription, at);
           return;
         } catch (err) {
@@ -395,7 +404,7 @@ export class Billing {
    */
   async withdrawable(userId: string, now: number): Promise<Withdrawable | null> {
     const customer = await this.store.stripeCustomer(userId);
-    if (!customer || !this.stripe || (await this.store.unended(userId)).length) return null;
+    if (!this.config.europe || !customer || !this.stripe || (await this.store.unended(userId)).length) return null;
     const contracts = await this.stripe.contracts(customer);
     const until = Math.max(0, ...contracts.map((c) => c.until));
     if (until <= now) return null;
@@ -509,7 +518,7 @@ export class Billing {
 
   /** Notes the reminders that are due before a yearly payment. */
   async remind(now: number): Promise<void> {
-    await this.store.remind(PRODUCTS.yearly, REMIND_DAYS, REMIND_TRIAL_DAYS, now);
+    if (this.config.europe) await this.store.remind(PRODUCTS.yearly, REMIND_DAYS, REMIND_TRIAL_DAYS, now);
   }
 
   /** Sends one email, or finds that nobody needs it. False means it is tried again later. */

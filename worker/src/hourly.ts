@@ -14,13 +14,13 @@ import { logUsage } from "./usage.ts";
 const REQUESTS = 40;
 /** A withdrawal takes 10: the payment, refund, cancellation, invoices, RevenueCat twice, Stripe's products twice, its subscriptions and the email. */
 const WITHDRAWALS = 1;
+/** Purchases that RevenueCat hasn't heard of. Each takes up to 4: ending a refunded one, and three tries. */
+const UNTOLD = 2;
 /**
- * At most this many. Someone who pays on the website takes two requests, RevenueCat and Stripe, so a run
+ * At most this many. When nothing else is waiting, someone who pays on the website takes two requests, RevenueCat and Stripe, so a run
  * reaches 15 of those, or 10 after a withdrawal: at least 240 a day. The rest are asked about when they open Pinpoints.
  */
 const CHECKS = 20;
-/** Purchases that RevenueCat hasn't heard of. Each takes up to 4: ending a refunded one, and three tries. */
-const UNTOLD = 2;
 const CHECKS_UNTIL = 26;
 const AT_ONCE = 5;
 /** Each takes 3 to 5. */

@@ -61,7 +61,10 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-browsers-${{ runner.os }}-${{ steps.pw.outputs.version }}
       - run: npx playwright install --with-deps --only-shell chromium webkit firefox
-      - run: npm run e2e
+      # Firefox needs a screen and software drawing for the map.
+      - run: xvfb-run --auto-servernum npm run e2e
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

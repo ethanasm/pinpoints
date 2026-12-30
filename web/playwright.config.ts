@@ -31,7 +31,8 @@ export default defineConfig({
     // Playwright's own builds of the engines in Safari and Firefox, which aren't quite those browsers.
     { name: "webkit-phone", use: { ...devices["iPhone 15"], viewport: { width: 390, height: 844 } } },
     { name: "webkit-desktop", use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } } },
-    { name: "firefox-desktop", use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 } } },
+    // Without a graphics card, Firefox only has WebGL in a window. CI gives it one on a virtual screen.
+    { name: "firefox-desktop", use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 }, headless: !isCI, launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } } } },
   ],
   webServer: {
     // Built from the small fixed set in e2e/data/, into its own folder so it is never deployed.

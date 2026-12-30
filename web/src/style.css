@@ -304,6 +304,8 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .total { min-height: 48px; padding-block: 2px; }
   .results > .card { bottom: 26px; max-height: calc(100% - 92px); }
   .menu { top: 8px; max-height: calc(100dvh - 16px); }
-  /* The card beside it has the name, which would cover the zoom buttons. */
-  .pin.on.lit::after { display: none; }
+}
+/* On a phone, which has no hover, the card beside the pin has the name, which would cover the zoom buttons. */
+@media (min-width: 760px) and (max-height: 500px) and (pointer: coarse) {
+  .pin.lit::after { display: none; }
 }

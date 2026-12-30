@@ -425,7 +425,12 @@ test("a phone on its side keeps everything clear of its camera and corners", asy
   expect(await hidden(".start :is(h1, h2, p, button, .field)")).toEqual([]);
   await page.goto("/?in=tuscany-it");
   await expect(page.locator(".pin").first()).toBeVisible();
-  expect(await hidden("header :is(button, .field), .side :is(h1, h2, .row, .swatch), .maplibregl-ctrl button")).toEqual([]);
+  expect(await hidden(".pin .dot, header :is(button, .field), .side :is(h1, h2, .row, .swatch), .maplibregl-ctrl button")).toEqual([]);
+  await page.goto("/?in=maui-us-hi");
+  await expect(page.locator(".pin").first()).toBeVisible();
+  expect(await hidden(".pin .dot")).toEqual([]);
+  await page.goto("/?in=tuscany-it");
+  await expect(page.locator(".pin").first()).toBeVisible();
   // The map itself still reaches the edge.
   const map = (await page.locator(".map").boundingBox())!;
   expect(map.x + map.width).toBe(width);
@@ -471,6 +476,44 @@ test("a page that turns or widens after it loads keeps its pins in view", async 
   await expect(page.locator(".pin.lit")).toBeInViewport();
   await page.setViewportSize({ width: 874, height: 330 });
   await expect.poll(() => page.evaluate(() => document.querySelector(".pin.lit .dot")!.getBoundingClientRect().left > document.querySelector(".card")!.getBoundingClientRect().right)).toBe(true);
+});
+
+test("a resize leaves the map on a group opened after a hotel", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?in=tuscany-it");
+  await page.getByRole("button", { name: /^La Roqqa/ }).and(page.locator(".pin")).click();
+  await expect(page.locator(".pin.lit")).toHaveCount(1);
+  const biggest = Math.max(...(await page.locator(".pin.many .dot").allTextContents()).map(Number));
+  await page.locator(".pin.many", { hasText: String(biggest) }).dispatchEvent("click"); // a phone's card can be over it
+  // The hotel is far from the group, and stays off the map.
+  await expect(page.locator(".pin.lit")).toHaveCount(0);
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width, height: height - 60 });
+  await page.waitForTimeout(500);
+  await expect(page.locator(".pin.lit")).toHaveCount(0);
+});
+
+test("an upright tablet has room for the open hotel's name", async ({ page }) => {
+  test.skip(phone(page), "not for phones");
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const pin = page.locator(".pin.lit:not(.many)");
+  await expect(pin).toHaveCount(1);
+  await expect.poll(() => pin.evaluate((el) => {
+    const { left, width } = el.getBoundingClientRect();
+    return left + width / 2 + parseFloat(getComputedStyle(el, "::after").width) / 2 < innerWidth;
+  })).toBe(true);
+});
+
+test("hovering names a pin in a short window too", async ({ page }) => {
+  test.skip(phone(page), "phones have no hover");
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await page.goto("/?in=tuscany-it");
+  await expect(page.locator(".pin").first()).toBeVisible();
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).hover();
+  await expect(page.locator(".pin.lit")).toHaveCount(1);
+  expect(await page.locator(".pin.lit").evaluate((pin) => getComputedStyle(pin, "::after").display)).not.toBe("none");
 });
 
 test("nothing behind a dialog has a color that Safari would leave behind the clock", async ({ page }) => {

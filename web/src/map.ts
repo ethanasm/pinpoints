@@ -172,6 +172,8 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       if (count <= LISTABLE || apart > MAX_ZOOM) return events.group(inside.sort((a, b) => a.name.localeCompare(b.name)));
       const [west, south, east, north] = boundsOf(inside)!;
       const view = map.cameraForBounds([[west, south], [east, north]], { padding: edges(), maxZoom: MAX_ZOOM });
+      // The person's own move, which a later resize leaves alone.
+      bring = null;
       const { top, bottom } = edges();
       map.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: Math.max(view?.zoom ?? 0, apart), offset: [0, (top - bottom) / 2], animate: !calm(), duration: 600 });
     });
@@ -320,9 +322,9 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
 
   /** Room around what's shown. On a phone that leaves the lowest pin clear of the credits. */
   const edges = () => {
-    if (!phone()) return { top: 64, left: 64, right: 64, bottom: 64 };
+    if (!phone()) return { top: 64, left: 64, right: 64 + inset(), bottom: 64 };
     const height = container.clientHeight;
-    return { top: Math.min(34, height * 0.12), left: 34, right: 34, bottom: Math.min(credits() + 24, height * 0.6) };
+    return { top: Math.min(34, height * 0.12), left: 34, right: 34 + inset(), bottom: Math.min(credits() + 24, height * 0.6) };
   };
 
   /** A move the map had no room for. It happens once there is some. */
@@ -393,8 +395,10 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
     // On a phone, the middle of what is left uncovered, with room for the hotel's name above its pin.
     const y = phone() ? Math.max(56, (height - bottom) / 2) : height / 2;
     const outside = at.x < 50 || at.y < (phone() ? 54 : 60) || at.x > width - 50 || at.y > height - bottom - (phone() ? 24 : 50);
-    // Halfway between the card and the edge, or as near as a narrow map allows.
-    const x = Math.min((card().left + width) / 2, width - 24);
+    // A low map has the pin beside the card: halfway to the edge, or as near as there is room for. A
+    // tall one has it above the card, where a narrow map keeps it nearer the middle, for its name.
+    const beside = y > height - card().bottom;
+    const x = beside ? Math.min((card().left + width) / 2, width - 24) : (clientWidth + Math.min(card().left, clientWidth / 2)) / 2;
     if (zoom !== map.getZoom() || covered || outside) map.easeTo({ center: pin, zoom, offset: [x - clientWidth / 2, y - height / 2], animate: !calm(), duration: 600 }, { own: true });
   }
 

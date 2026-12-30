@@ -77,8 +77,7 @@ jobs:
           BROWSER: ${{ matrix.browser }}
         run: |
           install() { timeout "$1" npx playwright install --with-deps --only-shell "$BROWSER"; }
-          (until pgrep -x dpkg > /dev/null; do sleep 0.1; done; sleep 1; sudo pkill -x 'apt-get|dpkg') &
-          install 90 && exit
+          install 60 && exit
           echo "::warning::Installing $BROWSER failed or took too long. Trying again with Ubuntu's own mirror."
           sudo pkill -x 'apt-get|dpkg' || true
           while pgrep -x 'apt-get|dpkg' > /dev/null; do sleep 1; done

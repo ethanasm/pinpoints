@@ -53,7 +53,7 @@ const HotelList = memo(({ shown, picked }: { shown: Hotel[]; picked: string }) =
 
 /** The programs here, each a tap to show it alone or with others. */
 function Programs({ all }: { all: Hotel[] }) {
-  const { filters } = getState();
+  const { filters, menu } = getState();
   const chains = chainChoices(all, filters).filter((c) => c.count || c.on);
   const one = filters.chains.size === 1 || filters.brands.size > 0;
   const brands = one ? brandChoices(all, filters).flatMap((g) => g.choices) : [];

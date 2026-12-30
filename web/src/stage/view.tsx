@@ -10,6 +10,8 @@ let stage: Stage | null = null;
 const ground = document.createElement("div");
 ground.className = "ground";
 let opening = false;
+/** What the screen on show wants of the map, which may not be the screen that began to load it. */
+let wanted: { ground: Ground; cover: Cover; credit: string };
 const waiting = new Set<(stage: Stage) => void>();
 /** What didn't arrive, such as a side's code for the map. "Try again" is for these too. */
 const broken = new Set<() => void>();
@@ -42,15 +44,14 @@ export function useOnStage<T extends { destroy(): void }>(make: (stage: Stage) =
 /** `quiet` keeps trouble with the map to itself, on the start screen, where it is only a picture. */
 export function StageView({ ground: look, cover, credit, label, quiet }: { ground: Ground; cover: Cover; credit: string; label: string; quiet: boolean }) {
   const box = useRef<HTMLElement>(null);
-  const now = useRef({ ground: look, cover, credit });
-  now.current = { ground: look, cover, credit };
+  wanted = { ground: look, cover, credit };
   const { mapProblem, phone } = getState();
   const open = () => {
     if (stage || opening) return;
     opening = true;
     import("./stage.ts").then(({ openStage }) => {
-      const own = openStage(ground, now.current, (mapProblem) => { if (mapProblem || !broken.size) set({ mapProblem }); });
-      own.credit(now.current.credit);
+      const own = openStage(ground, wanted, (mapProblem) => { if (mapProblem || !broken.size) set({ mapProblem }); });
+      own.credit(wanted.credit);
       stage = own;
       ground.classList.add("here");
       if (getState().mapProblem === "map") set({ mapProblem: "" });

@@ -4,7 +4,7 @@ import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.
 import { FLIGHT_STILLS } from "../../../shared/featured.ts";
 import { areaBox } from "../../../shared/geo.ts";
 import { Net } from "./net.ts";
-import { airlinePage, airportPage, hotelsAt, legWords, placeWords, routePage, stillOf } from "./page.ts";
+import { airlinePage, airportPage, chipsOf, hotelsAt, legWords, opened, placeWords, routePage, stillOf } from "./page.ts";
 import { readFlights } from "./view.ts";
 
 // The browser tests' small fixed set.
@@ -67,4 +67,27 @@ test("an airline's page has its whole map, and the stills have something on them
   expect(page.list).toHaveLength(page.total);
   expect(page.scene.routes).toHaveLength(net.whole("UAL").routes.length);
   expect(stillOf(net, FLIGHT_STILLS[0]!).path).toMatch(/^M/);
+});
+
+test("the chips are the airlines with the most destinations, and always the one picked", () => {
+  const { who } = airportPage(net, spot("SFO"), readFlights("?fly=SFO"));
+  const { few, more } = chipsOf(who, "", 3);
+  expect(few).toHaveLength(3);
+  expect(more).toBe(who.length - 3);
+  expect(few[0]!.places).toBe(Math.max(...who.map((w) => w.places)));
+  const last = [...who].sort((a, b) => b.places - a.places).at(-1)!.airline.code;
+  expect(chipsOf(who, last, 3).few.map((w) => w.airline.code)).toContain(last);
+  expect(chipsOf(who, "", 99)).toMatchObject({ more: 0 });
+});
+
+test("an open route is marked among the others from there, and one with a stop has a map of its own", () => {
+  const from = airportPage(net, spot("SFO"), readFlights("?fly=SFO"));
+  const direct = opened(from, routePage(net, spot("SFO"), spot("TYO"), readFlights("?fly=SFO~TYO")), () => from);
+  expect(direct.scene).toBe(from.scene);
+  expect(direct.picked.sort()).toEqual(["HND", "NRT"]);
+  // The hotel chain can hide the very place that is open.
+  const none = { ...from, scene: { ...from.scene, dots: [] } };
+  expect(opened(none, routePage(net, spot("SFO"), spot("TYO"), readFlights("")), () => from).scene).toBe(from.scene);
+  const stop = routePage(net, spot("SFO"), spot("ATH"), readFlights(""));
+  expect(opened(from, stop, () => from)).toEqual({ scene: stop.scene, picked: [] });
 });

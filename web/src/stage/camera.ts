@@ -23,6 +23,13 @@ export function viewOf([west, south, east, north]: Box, size: { width: number; h
   return { center: [(west + east) / 2 + (((right - left) / 2) * 360) / world, latAt((down(south) + down(north)) / 2 + (bottom - top) / 2 / world)], zoom };
 }
 
+/** The other way round: how many pixels from its middle to its edge the globe looks at this zoom. */
+export function lookOfGlobe(zoom: number, lat: number, height: number): number {
+  const far = 1.5 * height;
+  const radius = (512 * 2 ** zoom) / (2 * Math.PI * Math.cos(lat * RAD));
+  return (far * radius) / Math.sqrt(far * far + 2 * far * radius);
+}
+
 /** The zoom at which the globe looks this many pixels from its middle to its edge, seen from above this latitude on a map this high. */
 export function zoomOfGlobe(look: number, lat: number, height: number): number {
   // MapLibre looks from one and a half times the map's height above the ground, and from there the edge of a globe hides behind its bulge.

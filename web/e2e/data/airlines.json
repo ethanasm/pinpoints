@@ -1,0 +1,56 @@
+{
+ "airlines": {
+  "AAL": [
+   "American",
+   "AA"
+  ],
+  "ANA": [
+   "ANA",
+   "NH",
+   "All Nippon Airways"
+  ],
+  "ASA": [
+   "Alaska",
+   "AS",
+   "Hawaiian Airlines"
+  ],
+  "BAW": [
+   "British Airways",
+   "BA"
+  ],
+  "DAL": [
+   "Delta",
+   "DL"
+  ],
+  "DLH": [
+   "Lufthansa",
+   "LH"
+  ],
+  "JAL": [
+   "Japan Airlines",
+   "JL",
+   "JAL",
+   "J-Air"
+  ],
+  "SIA": [
+   "Singapore Airlines",
+   "SQ"
+  ],
+  "SWA": [
+   "Southwest",
+   "WN"
+  ],
+  "TZP": [
+   "ZIPAIR",
+   "ZG"
+  ],
+  "UAL": [
+   "United",
+   "UA"
+  ],
+  "VIR": [
+   "Virgin Atlantic",
+   "VS"
+  ]
+ }
+}

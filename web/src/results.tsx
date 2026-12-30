@@ -13,6 +13,7 @@ import { Logo, Swatch } from "./logo.tsx";
 import { GooglePanel, HAS_GOOGLE, LIFT, lifted, photosOpen } from "./google.tsx";
 import { hoverPin, MapView } from "./mapview.tsx";
 import { brandName, Menu, MenuButton } from "./menu.tsx";
+import { SideSwitch } from "./switch.tsx";
 import { clearFilters, closeCard, countIn, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, shownHotels, showPlace, shutSearch, takesFocus } from "./store.ts";
 import { brandAndChain, confirmed, googleMaps, hotels, inside, missingBrand, website } from "./text.ts";
 
@@ -207,6 +208,7 @@ export function Results() {
     <main class={`results${tall && !open ? " tall" : ""}${hotel && lifted() ? " lifted" : ""}`} style={{ "--lift": `${LIFT}px` }}>
       <header>
         <button type="button" class="brand" aria-label="Pinpoints, start again" onClick={goHome}>Pinpoints</button>
+        <SideSwitch />
         {phone
           ? <button type="button" class="field where" aria-label={`Places: ${names.join(", ")}. Add or remove`} onClick={openSearch}><SearchIcon /><span>{joined(names)}</span><b>Add</b></button>
           : <Finder hint="Add another place" />}

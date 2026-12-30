@@ -1,10 +1,8 @@
 // The live map: MapLibre for the ground, and ordinary buttons for the pins. This file loads after
 // the page, because MapLibre is most of the download and the list doesn't need it.
-import { Map as GlMap, Marker, NavigationControl, setWorkerUrl, type PaddingOptions, type StyleSpecification } from "maplibre-gl";
-import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import "maplibre-gl/dist/maplibre-gl.css";
+import { Marker, type PaddingOptions } from "maplibre-gl";
 import Supercluster from "supercluster";
-import { BLANK, recolor, STYLE_URL } from "./basemap.ts";
+import { MAX_ZOOM, openGround } from "./ground.ts";
 import { LIFT, lifted } from "./google.tsx";
 import type { Hotel } from "./data.ts";
 import { CHAINS, chainColor, type ChainId } from "../../shared/chains.ts";
@@ -12,19 +10,14 @@ import { boundsOf, holds, type Box } from "../../shared/geo.ts";
 import type { Away, MapProblem } from "./store.ts";
 import { hotels as countHotels, shortName } from "./text.ts";
 
-setWorkerUrl(workerUrl);
-
 /** Pins closer than this many pixels become one numbered pin. */
 const RADIUS = 40;
-const MAX_ZOOM = 18;
 /** A numbered pin with this many hotels or fewer opens as a list. A bigger one zooms in. */
 const LISTABLE = 8;
 /** "Search here" is offered once this much of the map is new. */
 const NEW_GROUND = 0.4;
 /** The widest view that can be searched, in degrees. A wider one would download most of the world. */
 const WIDEST = 60;
-const STYLE_WAIT = 10_000;
-const TILE_WAIT = 15_000;
 
 export interface MapEvents {
   pick(hotel: Hotel): void;
@@ -64,55 +57,8 @@ export interface MapHandle {
 }
 
 export function createMap(container: HTMLElement, phone: () => boolean, events: MapEvents): MapHandle {
-  const map = new GlMap({
-    container,
-    style: BLANK,
-    center: [0, 25],
-    zoom: 1,
-    maxZoom: MAX_ZOOM,
-    dragRotate: false,
-    pitchWithRotate: false,
-    touchPitch: false,
-    // A phone has no room for the hotel credits here. They are under About on every screen.
-    attributionControl: phone() ? { compact: true } : { compact: false, customAttribution: "Hotels: All The Places, Overture Maps" },
-  });
-  map.touchZoomRotate.disableRotation();
-  map.keyboard.disableRotation();
-  map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-
-  // --- The ground ---
-  let tileSeen = false;
-  let timer = 0;
+  const { map, retry, destroy } = openGround(container, phone(), { wide: "Hotels: All The Places, Overture Maps" }, events.problem);
   let gone = false;
-  const tilesFailed = () => {
-    if (!gone && !tileSeen) events.problem("tiles");
-  };
-  async function loadGround(): Promise<void> {
-    tileSeen = false;
-    clearTimeout(timer);
-    try {
-      const response = await fetch(STYLE_URL, { signal: AbortSignal.timeout(STYLE_WAIT) });
-      if (!response.ok) throw new Error(String(response.status));
-      const style = recolor((await response.json()) as StyleSpecification);
-      if (gone) return;
-      map.setStyle(style, { diff: false });
-      timer = window.setTimeout(tilesFailed, TILE_WAIT);
-    } catch {
-      tilesFailed();
-    }
-  }
-  map.on("error", (event) => {
-    // Every failed tile lands here. One is no reason to say anything once others have arrived.
-    if ("sourceId" in event) tilesFailed();
-    else console.warn(event.error);
-  });
-  map.on("sourcedata", (event) => {
-    if (tileSeen || !event.tile || event.tile.state !== "loaded") return;
-    tileSeen = true;
-    clearTimeout(timer);
-    events.problem("");
-  });
-  void loadGround();
 
   // --- The pins ---
   const clusters = new Supercluster<{ hotel: Hotel }, Mix>({
@@ -438,12 +384,11 @@ export function createMap(container: HTMLElement, phone: () => boolean, events: 
       bring?.();
     },
     hover,
-    retry: () => void loadGround(),
+    retry,
     destroy() {
       gone = true;
-      clearTimeout(timer);
       clearTimeout(waiting);
-      map.remove();
+      destroy();
     },
   };
 }

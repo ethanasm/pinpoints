@@ -4,10 +4,14 @@ A free map for finding hotels by region and loyalty program. Pick a place,
 filter by chain or brand, and see what's there. It covers Marriott Bonvoy,
 Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood.
 
-It is a static site on GitHub Pages at https://pinpoints.ethanasm.me, with no
-backend, accounts or API keys. The hotel data is free and refreshes weekly.
+Its other side is flights: search an airline for its route map, an airport for
+everywhere it goes nonstop, or a route for who flies it and about how often.
 
-Pinpoints is not affiliated with, or endorsed by, any hotel company. See
+It is a static site on GitHub Pages at https://pinpoints.ethanasm.me, with no
+backend, accounts or API keys. The data is free and refreshes weekly.
+
+Pinpoints is not affiliated with, or endorsed by, any hotel company or
+airline. See
 [NOTICE.md](NOTICE.md) for data sources, licenses and trademarks.
 
 ## Run it
@@ -39,7 +43,7 @@ If the loss is real, run the workflow by hand with `accept_drop`.
 ## Flights
 
 Airline routes come from [adsb.lol](https://www.adsb.lol/)'s public archive of
-tracked flights. The site doesn't show them yet. A workflow reads the week every
+tracked flights, and show on the site's Flights side. A workflow reads the week every
 Tuesday: one job a day of tracking, about 4 GB each, read as it arrives and never
 stored. Regional airlines count as the airline that sells the flight, and freight
 and private flights are left out.

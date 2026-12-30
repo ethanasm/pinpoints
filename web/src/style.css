@@ -77,6 +77,13 @@ input::placeholder { color: var(--soft); opacity: 1; }
 .place > .sub { flex-shrink: 0; }
 mark { background: transparent; color: var(--teal); font-weight: 700; }
 
+/* Hotels or Flights */
+.seg { display: flex; flex-shrink: 0; padding: 3px; border: 1.5px solid var(--edge); border-radius: 28px; background: #fff; }
+.seg button { flex: 1; min-height: 44px; padding: 0 18px; border-radius: 24px; font-weight: 600; text-align: center; white-space: nowrap; }
+.seg button:hover { color: var(--teal); }
+.seg button[aria-pressed="true"] { background: var(--teal); color: #fff; }
+.top { display: flex; align-items: center; gap: 22px; }
+
 /* Start screen */
 .start { display: grid; grid-template-columns: minmax(380px, 540px) minmax(0, 668px); justify-content: space-between; gap: 32px 60px; max-width: 1440px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 48px max(72px, var(--right)) 24px max(72px, var(--left)); grid-template-rows: 1fr auto; }
 .start .ask { padding-top: clamp(40px, 16vh, 150px); }
@@ -104,6 +111,7 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .results { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / clamp(300px, 31vw, 440px) minmax(0, 1fr); padding-left: var(--left); }
 .results > header { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) clamp(130px, 17vw, 200px) clamp(130px, 17vw, 200px); align-items: center; gap: 12px; padding: 16px max(24px, var(--right)) 15px 24px; border-bottom: 1px solid var(--rule); }
 .results > header .brand { min-height: 48px; margin-right: 8px; }
+.results > header:has(.switch) { grid-template-columns: auto auto minmax(0, 1fr) clamp(130px, 17vw, 200px) clamp(130px, 17vw, 200px); }
 .drop { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; height: 56px; padding: 0 18px; border: 1.5px solid var(--edge); border-radius: 28px; background: #fff; font-weight: 600; }
 .drop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drop:hover, .drop.on { border-color: var(--teal); }
@@ -222,6 +230,9 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 @media (max-width: 1100px) {
   .start { gap: 32px 40px; padding: 32px max(32px, var(--right)) 20px max(32px, var(--left)); }
   .start h1 { font-size: 44px; }
+  /* No room for the name beside the switch. */
+  .results > header:has(.switch) { grid-template-columns: auto minmax(0, 1fr) clamp(130px, 17vw, 200px) clamp(130px, 17vw, 200px); }
+  .results > header:has(.switch) .brand { display: none; }
 }
 
 /* Phones, and any window as narrow as one */
@@ -242,7 +253,11 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 
   .results { grid-template: auto minmax(0, 1fr) minmax(min(280px, 45%), 40%) / minmax(0, 1fr); }
   .results > header { grid-template-columns: 1fr 1fr; gap: 8px; padding: max(12px, env(safe-area-inset-top)) max(16px, var(--right)) 12px 16px; border: 0; }
+  .results > header:has(.switch) { grid-template-columns: 1fr 1fr; }
   .results > header .brand { display: none; }
+  .results > header .switch { grid-column: 1 / -1; }
+  .start .switch { flex: 1; }
+  .top { gap: 14px; }
   .results > header .where { grid-column: 1 / -1; height: 52px; }
   .drop { height: 46px; padding: 0 12px; gap: 4px; }
   .map { grid-row: 2; margin-bottom: -20px; }
@@ -274,6 +289,15 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .done { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
 
+/* On a short phone the switch shares a line with the search, so that the map keeps its height. */
+@media (max-width: 759px) and (max-height: 760px) {
+  .results > header:has(.switch) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .results > header .switch { grid-column: span 5; }
+  .results > header .seg button { min-height: 42px; padding: 0 4px; font-size: 15px; }
+  .results > header:has(.switch) .where { grid-column: span 7; padding: 0 14px; gap: 8px; font-size: 16px; }
+  .results > header:has(.switch) .drop { grid-column: span 6; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; }
 }
@@ -282,6 +306,11 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 @media (min-width: 480px) and (max-width: 759px) and (max-height: 500px) {
   .results { grid-template: auto minmax(0, 1fr) / minmax(230px, 44%) minmax(0, 1fr); }
   .results > header { grid-column: 1 / -1; grid-template-columns: minmax(150px, 1fr) fit-content(180px) fit-content(180px); padding-block: 6px; }
+  .results > header:has(.switch) { grid-template-columns: auto minmax(70px, 1fr) fit-content(180px) fit-content(180px); }
+  .results > header .switch, .results > header:has(.switch) :is(.where, .drop) { grid-column: auto; }
+  .results > header .seg button { min-height: 40px; padding: 0 9px; }
+  .results > header:has(.switch) .where { padding: 0 12px; }
+  .results > header:has(.switch) .where :is(.icon, b) { display: none; }
   .drop { padding: 0 16px; gap: 10px; }
   .results > header .where { grid-column: auto; height: 46px; }
   .map { grid-column: 2; margin-bottom: 0; }
@@ -299,6 +328,9 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 /* A phone on its side */
 @media (min-width: 760px) and (max-height: 500px) {
   .results > header { grid-template-columns: auto minmax(0, 1fr) 168px clamp(130px, 17vw, 200px); padding: 6px max(16px, var(--right)) 6px 16px; }
+  .results > header:has(.switch) { grid-template-columns: auto minmax(0, 1fr) 150px clamp(130px, 17vw, 200px); }
+  .results > header:has(.switch) .brand { display: none; }
+  .results > header .seg button { min-height: 38px; }
   .results > header .field, .drop { height: 46px; }
   .drop { padding: 0 14px; gap: 6px; }
   .total { min-height: 48px; padding-block: 2px; }

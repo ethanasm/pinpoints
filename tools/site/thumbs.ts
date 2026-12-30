@@ -1,10 +1,10 @@
-// Draws the still maps for the start screen: `npm run thumbs`. Run it after changing
+// Draws the still maps for the start screens: `npm run thumbs`, or `npm run thumbs -- fly-sfo` for some. Run it after changing
 // shared/featured.ts. Needs the network and a Chromium (PW_CHROMIUM, as for the browser tests).
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import type { StyleSpecification } from "maplibre-gl";
-import { FEATURED, STILL } from "../../shared/featured.ts";
+import { FEATURED, FLIGHT_STILLS, STILL } from "../../shared/featured.ts";
 import { recolor, STYLE_URL } from "../../web/src/basemap.ts";
 
 const root = join(import.meta.dirname, "../..");
@@ -23,11 +23,14 @@ try {
   });
   await tab.goto("http://stills.test/");
   const style = recolor((await (await fetch(STYLE_URL)).json()) as StyleSpecification);
-  for (const view of FEATURED) {
+  const asked = process.argv.slice(2);
+  for (const view of [...FEATURED, ...FLIGHT_STILLS].filter((v) => !asked.length || asked.includes(v.id))) {
+    // Routes go over the flight ones, with no room left for names.
+    const bare = view.id.startsWith("fly-") ? { ...style, layers: style.layers.filter((layer) => layer.type !== "symbol") } : style;
     // A string, because it runs in the page and imports from there.
     const image = await tab.evaluate(`(async () => {
       const { Map } = await import("/maplibre-gl.mjs");
-      const map = new Map({ container: "map", style: ${JSON.stringify(style)}, center: [${view.lon}, ${view.lat}], zoom: ${view.zoom}, interactive: false, attributionControl: false, fadeDuration: 0, canvasContextAttributes: { preserveDrawingBuffer: true } });
+      const map = new Map({ container: "map", style: ${JSON.stringify(bare)}, center: [${view.lon}, ${view.lat}], zoom: ${view.zoom}, interactive: false, attributionControl: false, fadeDuration: 0, canvasContextAttributes: { preserveDrawingBuffer: true } });
       await new Promise((done, failed) => { map.once("idle", done); map.once("error", (e) => failed(e.error)); });
       const data = map.getCanvas().toDataURL("image/webp", 0.82);
       map.remove();

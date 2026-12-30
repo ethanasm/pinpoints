@@ -1,7 +1,9 @@
-import { useEffect } from "preact/hooks";
+import type { ComponentType } from "preact";
+import { useEffect, useState } from "preact/hooks";
 import { chainColor } from "../../shared/chains.ts";
 import { About, FootNote } from "./about.tsx";
 import { Finder } from "./finder.tsx";
+import { SideSwitch } from "./switch.tsx";
 import { SearchIcon } from "./icons.tsx";
 import { FindScreen, Results } from "./results.tsx";
 import { addPlace, FEATURED, getState, openSearch, placeOf } from "./store.ts";
@@ -17,7 +19,7 @@ function Start() {
   return (
     <main class="start">
       <div class="lead">
-        <p class="brand">Pinpoints</p>
+        <div class="top"><p class="brand">Pinpoints</p><SideSwitch /></div>
         <div class="ask">
           <h1>Where are you headed?</h1>
           <p>See the Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood hotels there, all on one map.</p>
@@ -46,10 +48,30 @@ function Start() {
   );
 }
 
+/** The Flights side is its own download, for people who go there. */
+function FlightsSide() {
+  const [{ View, failed }, set] = useState<{ View?: ComponentType; failed?: boolean }>({});
+  const load = () => {
+    set({});
+    import("./flights/app.tsx").then(({ Flights }) => set({ View: Flights }), (error: unknown) => { console.warn(error); set({ failed: true }); });
+  };
+  useEffect(load, []);
+  if (View) return <View />;
+  return (
+    <main class="start wait">
+      <div class="lead"><div class="top"><p class="brand">Pinpoints</p><SideSwitch /></div>
+        {failed ? <div class="say" role="status"><p>We couldn't load the flights. Check your connection and try again.</p><button type="button" class="solid" onClick={load}>Try again</button></div> : <p class="say" role="status">Loading flights…</p>}
+      </div>
+    </main>
+  );
+}
+
 export function App() {
-  const { places, active, phone, finding, about } = getState();
+  const { side, places, active, phone, finding, about } = getState();
   const name = placeOf(active)?.name;
-  useEffect(() => { document.title = name ? `${name} hotels · Pinpoints` : "Pinpoints"; }, [name]);
+  // The Flights side names its own pages.
+  useEffect(() => { if (side === "hotels") document.title = name ? `${name} hotels · Pinpoints` : "Pinpoints"; }, [name, side]);
+  if (side === "flights") return <><FlightsSide />{about && <About />}</>;
   return (
     <>
       {places.length ? <Results /> : <Start />}

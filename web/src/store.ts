@@ -5,9 +5,13 @@ import { areaId, type Box } from "../../shared/geo.ts";
 import { Data, type Hotel, type Place } from "./data.ts";
 import { matches, type Filters } from "./filter.ts";
 import { buildIndex, search, type Index } from "./search.ts";
-import { readView, writeView } from "./url.ts";
+import type { ChainId } from "../../shared/chains.ts";
+import { isFlights, readView, writeView } from "./url.ts";
 
 declare const __FEATURED__: FeaturedPlace[];
+declare const __FLIGHTS__: string;
+/** Whether this build has flight data. Without it there is no Flights side to switch to. */
+export const HAS_FLIGHTS = !!__FLIGHTS__;
 export const FEATURED = __FEATURED__;
 
 export type Loaded = Hotel[] | "loading" | "failed";
@@ -17,6 +21,7 @@ export type Away = "" | "near" | "far";
 
 export interface State {
   phone: boolean;
+  side: "hotels" | "flights";
   data: Data | "loading" | "failed";
   /** Ids of the places picked, and the one on show. */
   places: string[];
@@ -46,13 +51,20 @@ const NOTHING_OPEN = { hotel: "", group: null, back: null } as const;
 const SEARCH_SHUT = { finding: false, query: "", row: -1 } as const;
 
 let state: State = {
-  phone: narrow.matches, data: "loading", places: [], active: "", hotels: {}, filters: { chains: new Set(), brands: new Set() },
+  phone: narrow.matches, side: "hotels", data: "loading", places: [], active: "", hotels: {}, filters: { chains: new Set(), brands: new Set() },
   ...NOTHING_OPEN, menu: "", about: false, ...SEARCH_SHUT, tall: false, mapProblem: "", away: "", lost: false,
 };
 let draw = () => {};
 let index: Index = [];
 
 export const getState = () => state;
+export const redraw = () => draw();
+
+/** What the Flights side does when the address changes. It sets this once it has loaded. */
+let onAddress = () => {};
+export const whenAddress = (work: () => void) => { onAddress = work; };
+/** Where each side was left, so that switching back returns to it. */
+const left = { hotels: "/", flights: "?fly" };
 
 export function set(patch: Partial<State>): void {
   const before = state;
@@ -71,11 +83,17 @@ export function set(patch: Partial<State>): void {
  * arriving doesn't: someone may already be typing.
  */
 function readAddress(back: boolean): void {
+  const side = HAS_FLIGHTS && isFlights(location.search) ? "flights" : "hotels";
+  if (side === "flights") {
+    state = { ...state, side, menu: "", ...SEARCH_SHUT, ...(back && { about: false }) };
+    onAddress();
+    return draw();
+  }
   const view = readView(location.search);
   const { data } = state;
   const known = data instanceof Data ? view.places.filter((id) => data.place(id)) : view.places;
   state = {
-    ...state, ...NOTHING_OPEN, ...(back && { ...SEARCH_SHUT, menu: "", tall: false }), ...(!known.length && { mapProblem: "", away: "" }),
+    ...state, side, ...NOTHING_OPEN, ...(back && { ...SEARCH_SHUT, menu: "", tall: false }), ...(!known.length && { mapProblem: "", away: "" }),
     places: known, active: known.includes(view.active) ? view.active : (known[0] ?? ""), hotel: view.hotel,
     filters: { chains: new Set(view.chains), brands: new Set(view.brands) }, lost: known.length < view.places.length,
   };
@@ -90,6 +108,19 @@ export function start(render: () => void): void {
   readAddress(false);
   loadPlaces();
 }
+
+/** Goes to an address on either side, as a step that Back undoes. */
+export function visit(url: string): void {
+  left[state.side] = location.search || "/";
+  history.pushState(null, "", url);
+  readAddress(true);
+}
+export const switchTo = (side: State["side"]) => { if (side !== state.side) visit(left[side]); };
+/** The hotel side, at one place. */
+export const visitHotels = (place: string, chain: ChainId | "") => {
+  focusNext = "list";
+  visit(writeView({ places: [place], active: place, chains: chain ? [chain] : [], brands: [], hotel: "" }));
+};
 
 export function loadPlaces(): void {
   set({ data: "loading" });

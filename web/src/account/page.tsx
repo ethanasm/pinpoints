@@ -54,15 +54,21 @@ const Logo = ({ of }: { of: Provider }) => of === "google"
   : <svg viewBox="0 0 814 1000" aria-hidden="true"><path fill="currentColor" d="M788 341c-6 4-108 62-108 190 0 149 130 201 134 202-1 3-21 72-69 142-43 62-87 123-155 123s-86-40-164-40c-76 0-103 41-165 41s-106-57-155-127C49 790 0 663 0 541c0-194 126-297 250-297 66 0 121 43 163 43 39 0 101-46 176-46 29 0 131 3 199 100zM554 160c31-37 53-88 53-139 0-7-1-14-2-20-51 2-111 34-147 76-28 32-55 83-55 135 0 8 1 16 2 18 3 1 8 1 14 1 45 0 102-30 135-71z" /></svg>;
 
 /** Links, not buttons: signing in is a trip to Google's or Apple's own page. */
-const SignIn = ({ providers, connect = false }: { providers: Provider[]; connect?: boolean }) => (
+const SignIn = ({ providers }: { providers: Provider[] }) => (
   <div class="ways">
     {providers.map((p) => (
-      <a key={p} class={`way ${p}`} href={`/api/auth/${p}?${new URLSearchParams({ return: connect ? "/account" : location.pathname + mapAddress(location.search).slice(1), ...(connect && { connect: "1" }) })}`}>
-        <Logo of={p} />{connect ? `Add ${NAME[p]} sign-in` : `Continue with ${NAME[p]}`}
+      <a key={p} class={`way ${p}`} href={`/api/auth/${p}?${new URLSearchParams({ return: location.pathname + mapAddress(location.search).slice(1) })}`}>
+        <Logo of={p} />Continue with {NAME[p]}
       </a>
     ))}
   </div>
 );
+
+/**
+ * Only for a sign-in that the server can't match by its email address: hidden, different, or one that
+ * Google doesn't vouch for. Everyone else's opens the same account by itself.
+ */
+const Connect = ({ provider }: { provider: Provider }) => <a href={`/api/auth/${provider}?${new URLSearchParams({ return: "/account", connect: "1" })}`}>Add {NAME[provider]} sign-in</a>;
 
 /** A button that says it is working, and says so when it fails. */
 function Act({ children, does, failed, class: name = "quiet", onFail }: { children: ComponentChildren; does: () => Promise<void>; failed: string; class?: string; onFail: (text: string) => void }) {
@@ -121,15 +127,6 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
     wentToPay();
     location.assign(((await res.json()) as { url: string }).url);
   };
-  const other = (
-    <>
-      <h2>Already subscribed?</h2>
-      {hidesEmail(account.identities) && account.providers.includes("google")
-        ? <><p>Apple may be hiding your email address from us, so we can't tell if you also use Pinpoints with Google. If you do, add it here and both open the same account.</p><SignIn providers={["google"]} connect /></>
-        : <p>You may have used your other sign-in. Sign out and try that one.</p>}
-      <p>On iPhone, open Pinpoints and sign in there with this same account.</p>
-    </>
-  );
   if (problem) {
     return (
       <>
@@ -137,7 +134,6 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
         <p>{standing(problem, now())}</p>
         <Manage of={problem} say={say} />
         {problem.store === "app_store" && <p>To pay here instead, cancel it with Apple first.</p>}
-        {other}
       </>
     );
   }
@@ -161,7 +157,11 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
             <Act class="solid wide" does={buy} failed="We couldn't open the payment page. Please try again." onFail={say}>{buttonText(prices, plan, trial)}</Act>
           </>
         )}
-      {other}
+      <h2>Already subscribed?</h2>
+      {hidesEmail(account.identities) && account.providers.includes("google")
+        ? <p>Apple may be hiding your email address from us, so we can't tell if you also use Pinpoints with Google. If you do, both can open the same account: <Connect provider="google" />.</p>
+        : <p>You may have used your other sign-in. Sign out and try that one.</p>}
+      <p>On iPhone, open Pinpoints and sign in there with this same account.</p>
     </>
   );
 }
@@ -235,7 +235,7 @@ function You({ account, canWithdraw, say }: { account: SignedIn; canWithdraw: bo
     <>
       <h2>Sign-in</h2>
       <ul class="signed">{account.identities.map((i) => <li key={i.provider}><b>{NAME[i.provider]}</b> {i.email ?? "Email not shared"}</li>)}</ul>
-      {account.access && missing.length > 0 && <SignIn providers={missing} connect />}
+      {account.access && missing.map((p) => <p class="soft" key={p}>Does {NAME[p]} open a separate account? <Connect provider={p} /> to this one.</p>)}
       <div class="acts">
         <Act does={signOut} failed="We couldn't sign you out. Please try again." onFail={say}>Sign out</Act>
         {!asking && <button type="button" class="plain" ref={back.current ? focus : null} onClick={() => setAsking(true)}>Delete my account</button>}

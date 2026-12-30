@@ -77,7 +77,7 @@ export const boughtHere = (subscriptions: Subscription[], now: number) => subscr
 /** What is said right after subscribing. */
 export const thanks = (s: Subscription): string[] => [
   s.trial ? `Your free trial has started. Your first payment is on ${day(s.expiresAt)}, unless you cancel before then.` : `Your subscription is running and renews on ${day(s.expiresAt)}.`,
-  "It opens Pinpoints on this website and in the iPhone app. You can see it or cancel it any time under Account.",
+  "One subscription opens Pinpoints on this website and in the iPhone app. You can see or cancel it any time under Account.",
 ];
 
 export const SIGN_IN_RESULT: Record<string, string> = {

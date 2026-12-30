@@ -42,6 +42,8 @@ let givenBack: number;
 let answerLost: boolean;
 let refundsDown: boolean;
 let cancelsDown: boolean;
+/** The subscription whose invoices can't be read. */
+let invoicesDown: string | null;
 let mails: { to: string[]; subject: string; text: string }[];
 let mailDown: boolean;
 let prices: BillingDeps["prices"];
@@ -105,6 +107,7 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
     return Response.json({ data: stripe.subs.filter((s) => s.customer === form.get("customer") && s.status !== "canceled")
       .map((s) => ({ id: s.id, status: s.status, created: s.created, cancel_at_period_end: s.ends ?? false, currency: invoices.find((i) => i.subscription === s.id)?.currency ?? (buyer.country === "US" ? "usd" : "eur"), items: { data: [{ price: { lookup_key: s.product } }] } })) });
   }
+  if (path === "/invoices" && form.get("subscription") === invoicesDown) return Response.json({ error: { type: "api_error" } }, { status: 500 });
   if (path === "/invoices") return Response.json({ data: invoices.filter((i) => i.subscription === form.get("subscription") && form.get("status") === "paid") });
   if (path === "/invoice_payments") {
     expect(form.get("expand[0]")).toBe("data.payment.payment_intent.latest_charge");
@@ -200,6 +203,7 @@ beforeEach(async () => {
   answerLost = false;
   refundsDown = false;
   cancelsDown = false;
+  invoicesDown = null;
   mails = [];
   mailDown = false;
   prices = new Map();
@@ -1009,6 +1013,19 @@ describe("withdrawing from the contract", () => {
     await run();
     expect(refunds).toEqual(["pi_in_1"]);
     expect(mails).toHaveLength(1);
+  });
+  it("doesn't let one that keeps failing hold up the others", async () => {
+    const row = d1.sqlite.prepare("INSERT INTO withdrawals (subscription, user_id, at, refunded_at) VALUES (?, ?, ?, 1)");
+    stripe.subs = [bought({ id: "sub_bad" }), bought({ id: "sub_good" })];
+    row.run("sub_bad", userId, now - 2 * HOUR);
+    row.run("sub_good", userId, now - HOUR);
+    invoicesDown = "sub_bad";
+    await run();
+    await run();
+    expect(d1.sqlite.prepare("SELECT subscription FROM withdrawals WHERE ended_at IS NOT NULL").all()).toEqual([{ subscription: "sub_good" }]);
+    invoicesDown = null;
+    await run();
+    expect(d1.sqlite.prepare("SELECT COUNT(*) AS n FROM withdrawals WHERE ended_at IS NULL").get()).toEqual({ n: 0 });
   });
   it("never takes a payment it can't read for one already given back", async () => {
     await subscribed({ created: now - 14 * DAY });

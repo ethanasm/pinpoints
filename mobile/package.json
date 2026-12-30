@@ -2,7 +2,7 @@
   "name": "pinpoints-mobile",
   "version": "0.1.0",
   "private": true,
-  "main": "expo-router/entry",
+  "main": "index.js",
   "scripts": {
     "data": "node ../tools/site/app.ts",
     "prestart": "npm run data",

@@ -219,3 +219,17 @@ export function searchFlights(net: Net, index: FlightIndex, typed: string, now: 
   if (!onward && !airline && top?.entry.spot && top.tier >= 3) hits.splice(Math.min(hits.length, 5), 0, ...busiest(net, top.entry.spot, chain, 2));
   return unique(net, hits).slice(0, limit);
 }
+
+/** What the search box offers: matches for what's typed, or somewhere to go from what's picked. */
+export function offersFor(net: Net, index: FlightIndex, query: string, view: View): Hit[] {
+  if (query.trim()) return searchFlights(net, index, query, view);
+  const from = net.spot(view.from);
+  if (from) return busiest(net, from, view.chain, 6);
+  return examples(net).filter((hit) => hit.go.airline !== view.airline || !view.airline);
+}
+
+/** One of each, to show what can be searched. */
+export function examples(net: Net): Hit[] {
+  const [sfo, tokyo, united] = [net.spot("SFO"), net.spot("TYO"), net.airlines.get("UAL")];
+  return [...(united ? [airlineHit(net, united, "")] : []), ...(sfo ? [spotHit(net, sfo, "")] : []), ...(sfo && tokyo ? [routeHit(net, sfo, tokyo, "")] : [])];
+}

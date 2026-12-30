@@ -19,7 +19,7 @@ interface SignedIn {
   canSubscribe: boolean;
 }
 type Account = SignedIn | { signedIn: false; providers: Provider[] };
-/** `unrefunded` is how many of the subscriptions were last paid for too long ago. */
+/** `unrefunded` is how many of the subscriptions can no longer have their last payment given back. */
 type Withdrawal = { until: number | null; refund?: { amount: number; currency: string } | null; subscriptions?: number; unrefunded?: number };
 interface Withdrawn { at: number; refund: { amount: number; currency: string } | null; emailed: boolean }
 interface Withdrawing { offer: Withdrawal | null; setOffer: (offer: Withdrawal) => void; done: (what: Withdrawn) => void }
@@ -174,7 +174,7 @@ function Withdraw({ offer, setOffer, say, done }: Withdrawing & { say: (text: st
   return asking
     ? (
       <div class="note">
-        <p ref={focus} tabIndex={-1}><b>Withdraw from your contract?</b> {subscriptions > 1 ? `You have ${subscriptions} subscriptions on this website. All of them end now, and so does your access.` : "Your subscription ends now, and so does your access."} {refund ? `You get your last payment of ${money(refund.amount, refund.currency)} back.` : "There is no payment to give back."}{unrefunded > 0 && ` ${unrefunded > 1 ? `${unrefunded} of them were` : "One of them was"} last paid for more than ${TRIAL_DAYS} days ago, and that money isn't given back.`} We'll email you a confirmation.</p>
+        <p ref={focus} tabIndex={-1}><b>Withdraw from your contract?</b> {subscriptions > 1 ? `You have ${subscriptions} subscriptions on this website. All of them end now, and so does your access.` : "Your subscription ends now, and so does your access."} {refund ? `You get your last payment of ${money(refund.amount, refund.currency)} back.` : "There is no payment to give back."}{unrefunded > 0 && ` For ${unrefunded > 1 ? `${unrefunded} of them` : "one of them"}, the time to get the last payment back is over.`} We'll email you a confirmation.</p>
         <div class="acts">
           <Act class="solid" does={act} failed={`That may not have worked. Reload the page to see how it stands, or email ${HELP}.`} onFail={say}>Confirm withdrawal</Act>
           <button type="button" class="quiet" onClick={keep}>Keep my subscription</button>

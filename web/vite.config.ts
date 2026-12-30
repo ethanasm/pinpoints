@@ -42,8 +42,8 @@ function packedData(): Plugin {
         // For the payment page.
         this.emitFile({ type: "asset", fileName: "icon.png", source: readFileSync(join(import.meta.dirname, "../mobile/assets/icon.png")) });
       }
-      // The iPhone app's own copy of the hotels.
-      for (const [fileName, source] of appFiles(hotels)) this.emitFile({ type: "asset", fileName, source });
+      // The iPhone app's own copies.
+      for (const [fileName, source] of appFiles({ hotels, flights })) this.emitFile({ type: "asset", fileName, source });
     },
   };
 }

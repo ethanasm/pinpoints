@@ -1,0 +1,62 @@
+// The results screen of the Flights and Trains tabs: the routes on the map, and a list in sections.
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Pressable, SectionList, Text, View } from "react-native";
+import { MAP_CREDIT, SheetHead, Stage, useListEnd } from "../stage.tsx";
+import { C, T } from "../theme.ts";
+import type { Scene } from "../../../web/src/side/scene.ts";
+import { LineMap } from "./lines.tsx";
+import { Head, Row, type RowWords } from "./rows.tsx";
+
+export interface Item extends RowWords {
+  key: string;
+  onPress: () => void;
+}
+export interface Section {
+  key: string;
+  title: string;
+  right?: string;
+  data: Item[];
+}
+
+interface Props {
+  name: string;
+  hint: string;
+  action: string;
+  onFind: () => void;
+  pills: ReactNode;
+  title: string;
+  onClear?: (() => void) | undefined;
+  scene: Scene;
+  curved: boolean;
+  closest: number;
+  /** Who the lines are from, before the map's own credits. */
+  credit: string;
+  onCredit: () => void;
+  onPick: (id: string) => void;
+  /** Changes when the list is of something else, so that it starts at the top. */
+  list: string;
+  before?: ReactElement | undefined;
+  sections: Section[];
+  after?: ReactElement | undefined;
+}
+
+export function Results({ name, hint, action, onFind, pills, title, onClear, scene, curved, closest, credit, onCredit, onPick, list, before, sections, after }: Props) {
+  const [stop, setStop] = useState(1);
+  const end = useListEnd();
+  const rows = useRef<SectionList<Item, Section>>(null);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    rows.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false });
+  }, [list]);
+  return (
+    <Stage name={name} hint={hint} action={action} onFind={onFind} pills={pills} at={stop} onStop={setStop} credit={`${credit}${MAP_CREDIT}`} onCredit={onCredit}
+      map={(top, bottom) => <LineMap scene={scene} curved={curved} closest={closest} top={top} bottom={bottom} onPick={onPick} />}
+      head={<SheetHead title={title}>{onClear && <Pressable accessibilityRole="button" hitSlop={12} onPress={onClear}><Text style={[T.bold, { color: C.teal }]}>Clear</Text></Pressable>}</SheetHead>}>
+      <SectionList<Item, Section> ref={rows} sections={sections} keyExtractor={(item) => item.key} contentContainerStyle={end} initialNumToRender={12}
+        ListHeaderComponent={before} ListFooterComponent={<View style={{ gap: 14 }}>{after}</View>}
+        renderSectionHeader={({ section }) => <Head text={section.title} right={section.right} />}
+        renderItem={({ item: { key: _, ...item } }) => <Row {...item} />} />
+    </Stage>
+  );
+}

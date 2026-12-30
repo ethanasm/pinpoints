@@ -25,11 +25,11 @@ export const Button = ({ children, quiet, link, onPress, style }: { children: st
 );
 
 /** A field that opens the search rather than being typed in. */
-export const FieldButton = ({ text, hint, onPress, style }: { text?: string; hint: string; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
+export const FieldButton = ({ text, hint, action = "Change", onPress, style }: { text?: string; hint: string; action?: string; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
   <Pressable accessibilityRole="search" accessibilityLabel={text ? `${text}. ${hint}` : hint} testID="field" onPress={onPress} style={(state) => [s.field, pressed(state), style]}>
     <Icon name="magnifyingglass" />
     <Text style={[text ? T.bold : T.text, s.fieldText, !text && { color: C.soft }]} numberOfLines={1}>{text || hint}</Text>
-    {!!text && <Text style={[T.bold, { color: C.teal }]}>Change</Text>}
+    {!!text && <Text style={[T.bold, { color: C.teal }]}>{action}</Text>}
   </Pressable>
 );
 

@@ -8,7 +8,7 @@ import { cancelledMail, chargedMail, type Mail, sendMail, withdrawnMail } from "
 import { canWithdraw } from "./places.ts";
 import { counts, deleteCustomer, postStripePurchase, purchasesOf, toSubscription } from "./revenuecat.ts";
 import { accessUntil, BillingStore, type Notice, type Saved, type Subscription, type Waiting, type Withdrawn } from "./store.ts";
-import { type CheckoutSession, Stripe } from "./stripe.ts";
+import { type Charge, type CheckoutSession, Stripe } from "./stripe.ts";
 
 const HOUR = 3_600;
 const DAY = 86_400;
@@ -307,15 +307,16 @@ export class Billing {
       }
     }
     if (w.endedAt !== null) return true;
+    let charge: Charge | undefined;
     try {
       await this.stripe.cancel(w.subscription);
+      // When this comes late, Stripe may have charged them in between.
+      if (now > w.at) charge = (await this.stripe.charges(w.subscription))[0];
     } catch (err) {
       // Counted once a run, so that others get their turn.
       if (refunded) await this.store.triedWithdrawal(w.subscription);
       throw err;
     }
-    // When this comes late, Stripe may have charged them in between.
-    const charge = now > w.at ? (await this.stripe.charges(w.subscription))[0] : undefined;
     const later = charge && charge.paidAt > w.at && charge.invoice !== w.invoice ? charge : null;
     const back = total(later ? [w, { ...w, ...later }] : [w]);
     const notice = { key: `withdrawn:${w.subscription}`, body: withdrawnMail(w.at, back, refunded && !later, w.tooLate === 1).text };

@@ -33,7 +33,7 @@ function readSaved(): StyleSpecification | undefined {
   }
 }
 
-function useMapStyle(): StyleSpecification {
+export function useMapStyle(): StyleSpecification {
   const [style, setStyle] = useState<StyleSpecification>(() => (known ??= readSaved()) ?? (BLANK as StyleSpecification));
   useEffect(() => {
     // It may have arrived for another map, since this one was drawn.

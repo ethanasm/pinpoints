@@ -34,7 +34,7 @@ const END = "\n\nQuestions? Reply to this email.\n\nPinpoints\nhttps://pinpoints
 export const withdrawnMail = (at: number, refund: { amount: number; currency: string } | null, refunded: boolean, tooLate: boolean): Mail => ({
   subject: "You withdrew from your Pinpoints subscription",
   text: `We received your withdrawal on ${moment(at)}. Your Pinpoints subscription ended then, and you won't be charged again.\n\n${
-    !refund ? (tooLate ? `Your last payment for it was more than ${WITHDRAWAL_DAYS} days before that, so it isn't refunded.` : "There was no payment to refund.")
+    !refund ? (tooLate ? "The time to get your last payment for it back was over, so it isn't refunded." : "There was no payment to refund.")
       : `${refunded ? `We refunded your last payment of ${money(refund.amount, refund.currency)}` : `Your refund of ${money(refund.amount, refund.currency)} is on its way`} to the card or account you paid with. Your bank may take 5 to 10 days to show it.`}${END}`,
 });
 

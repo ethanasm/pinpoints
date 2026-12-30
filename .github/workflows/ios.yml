@@ -10,6 +10,8 @@ on:
       - "shared/**"
       - "tools/site/**"
       - "web/src/*.ts"
+      - "web/src/flights/*.ts"
+      - "web/src/side/*.ts"
       - "web/public/places/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
@@ -87,7 +89,7 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl install "$udid" mobile/ios/build/Build/Products/Release-iphonesimulator/Pinpoints.app
           mkdir -p "$RUNNER_TEMP/shots"
-          maestro --device "$udid" test --debug-output "$RUNNER_TEMP/maestro" --test-output-dir "$RUNNER_TEMP/shots" mobile/e2e/launch.yaml
+          maestro --device "$udid" test --debug-output "$RUNNER_TEMP/maestro" --test-output-dir "$RUNNER_TEMP/shots" mobile/e2e/
       - name: Look for crash reports
         if: always()
         run: |

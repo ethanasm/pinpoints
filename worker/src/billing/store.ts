@@ -39,7 +39,7 @@ export interface Withdrawn {
   invoice: string | null;
   amount: number | null;
   currency: string | null;
-  /** 1 when something was paid, too long ago to give back. */
+  /** 1 when something was paid, and the time to get it back is over. */
   tooLate: number;
   email: string | null;
   tries: number;

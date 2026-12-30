@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { getState, type MapProblem } from "../store.ts";
-import type { LineMap, Look, Scene } from "./map.ts";
+import type { LineMap } from "./map.ts";
+import type { Look, Scene } from "./scene.ts";
 
 let handle: LineMap | null = null;
 /** Marks a place's routes while its row is hovered. Not state: nothing else on the page changes. */

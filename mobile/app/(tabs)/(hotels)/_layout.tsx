@@ -1,6 +1,9 @@
 import { Stack } from "expo-router";
 import { C } from "../../../src/theme.ts";
 
+/** What is under a place that was opened from another tab. */
+export const unstable_settings = { initialRouteName: "index" };
+
 export default function Hotels() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.white } }}>

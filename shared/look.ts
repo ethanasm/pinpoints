@@ -17,8 +17,8 @@ export interface Colors {
   hover: string;
 }
 
-export const LIGHT: Colors = { panel: "#ffffff", ink: "#10292d", soft: "#4f666a", line: "#dce6e5", edge: "#7d9194", deep: "#0b3f45", on: "#fff6e9", tint: "#e8f1ef", hover: "#f1f6f5" };
-export const DARK: Colors = { panel: "#0f343a", ink: "#f3f1ea", soft: "#a9c2c3", line: "#25525a", edge: "#6f9296", deep: "#fff6e9", on: "#0b3f45", tint: "#1b4b52", hover: "#153f46" };
+export const LIGHT: Colors = { panel: "#ffffff", ink: "#10292d", soft: "#4f666a", line: "#dce6e5", edge: "#76898c", deep: "#0b3f45", on: "#fff6e9", tint: "#e8f1ef", hover: "#f1f6f5" };
+export const DARK: Colors = { panel: "#0f343a", ink: "#f3f1ea", soft: "#a9c2c3", line: "#25525a", edge: "#7a989d", deep: "#fff6e9", on: "#0b3f45", tint: "#1b4b52", hover: "#153f46" };
 
 /** Teal, cream and coral, from the icon. Coral is for one thing at a time: what is picked, playing or being typed in. It is never a colour for text on white. */
 export const BRAND = { teal: "#0b3f45", cream: "#fff6e9", coral: "#ff6b4a" } as const;
@@ -40,7 +40,7 @@ export const MOTION = { quick: 180, slide: 360, curve: [0.2, 0.8, 0.2, 1] } as c
 
 /** The ground of the map. `night` is the globe, on the start screen and under flights. */
 export const GROUND = {
-  light: { land: "#f3f1ed", water: "#cbe0e4", green: "#dde8d3", built: "#ece9e3", building: "#e6e2db", road: "#ffffff", casing: "#e2ddd3", border: "#b9c6c8", label: "#5f6b7a", halo: "#ffffff" },
+  light: { land: "#f3f1ed", water: "#cbe0e4", green: "#dde8d3", built: "#ece9e3", building: "#e6e2db", road: "#ffffff", casing: "#e2ddd3", border: "#b9c6c8", label: "#56626f", halo: "#ffffff" },
   dark: { land: "#123b41", water: "#0a262b", green: "#15454a", built: "#143f45", building: "#1a4a51", road: "#23575e", casing: "#0f343a", border: "#3f7076", label: "#a9c2c3", halo: "#0a262b" },
   night: { land: "#185056", water: "#07272e", green: "#185056", built: "#185056", building: "#185056", road: "#1f5e62", casing: "#185056", border: "#2f6d70", label: "#a9c6c6", halo: "#07272e" },
 } as const;

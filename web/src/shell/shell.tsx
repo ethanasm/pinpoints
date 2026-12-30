@@ -34,7 +34,7 @@ export interface MapLook { ground: Ground; credit: string; label: string }
 
 const px = (vars: Record<string, number>) => Object.fromEntries(Object.entries(vars).map(([name, value]) => [name, `${Math.round(value)}px`]));
 
-function Frame({ size, cover, look, start, children }: { size: Size; cover: Cover; look: MapLook; start: boolean; children: ComponentChildren }) {
+function Frame({ size, cover, look, start, clear = {}, children }: { size: Size; cover: Cover; look: MapLook; start: boolean; clear?: Partial<Cover>; children: ComponentChildren }) {
   const { phone } = getState();
   const { panel, card } = widths(size);
   // The browser's own bars, in the colour of what is under them.
@@ -42,7 +42,7 @@ function Frame({ size, cover, look, start, children }: { size: Size; cover: Cove
   return (
     <div class={`shell ${phone ? "phone" : "wide"}${start ? " starting" : ""}`} data-ground={look.ground}
       style={px({ "--panel-w": panel, "--card-w": card, "--nav": navHeight(size), "--cover-l": start ? 0 : cover.left, "--cover-r": start ? size.safe.right : cover.right, "--cover-b": start ? (phone ? navHeight(size) : 0) : cover.bottom })}>
-      <StageView {...look} cover={cover} quiet={start} />
+      <StageView {...look} cover={{ top: cover.top + (clear.top ?? 0), right: cover.right + (clear.right ?? 0), bottom: cover.bottom + (clear.bottom ?? 0), left: cover.left + (clear.left ?? 0) }} quiet={start} />
       {children}
     </div>
   );
@@ -171,12 +171,14 @@ export interface ResultsProps {
   card?: ComponentChildren;
   /** On the map: a way back, what the colours mean, a trip to play. */
   over?: ComponentChildren;
+  /** How much of the map's edges `over` takes, so that what the map shows isn't under it. */
+  clear?: Partial<Cover>;
   /** What it is about, such as the address. When this changes the list starts from the top again. */
   about: string;
   onHome(): void;
 }
 
-export function Results({ look, said, title, sub, action, above, chips, children, foot, card, over, about, onHome }: ResultsProps) {
+export function Results({ look, said, title, sub, action, above, chips, children, foot, card, over, clear, about, onHome }: ResultsProps) {
   const { phone, sheet, theme } = getState();
   const size = useSize();
   const list = useRef<HTMLDivElement>(null);
@@ -187,7 +189,7 @@ export function Results({ look, said, title, sub, action, above, chips, children
   useLayoutEffect(() => { list.current?.scrollTo(0, 0); }, [about]);
   const home = <button type="button" class="home" aria-label="Pinpoints, start again" onClick={onHome}><Mark size={40} /></button>;
   return (
-    <Frame size={size} cover={coverOf(size, phone, sheet, !!card)} look={look} start={false}>
+    <Frame size={size} cover={coverOf(size, phone, sheet, !!card)} look={look} start={false} {...(clear && { clear })}>
       {/* The panel comes first for a keyboard and a screen reader. */}
       <main class="results">
         {phone && <div class="mtop"><Find said={said}>{home}</Find></div>}

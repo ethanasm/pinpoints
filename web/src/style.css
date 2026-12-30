@@ -4,7 +4,7 @@
   --ink: #10292d;
   --soft: #4f666a;
   --line: #dce6e5;
-  --edge: #7d9194;
+  --edge: #76898c;
   --deep: #0b3f45;
   --on: #fff6e9;
   --tint: #e8f1ef;
@@ -27,7 +27,7 @@
   --ink: #f3f1ea;
   --soft: #a9c2c3;
   --line: #25525a;
-  --edge: #6f9296;
+  --edge: #7a989d;
   --deep: #fff6e9;
   --on: #0b3f45;
   --tint: #1b4b52;
@@ -49,7 +49,7 @@ a { color: var(--deep); }
 button, input, select { font: inherit; color: inherit; }
 button { padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
-button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid var(--ring, var(--coral)); outline-offset: 2px; }
 h1:focus, h2:focus, input:focus, .options:focus { outline: none; }
 input { min-width: 0; border: 0; background: transparent; }
 input::placeholder { color: var(--soft); opacity: 1; }
@@ -150,7 +150,8 @@ mark { background: transparent; color: inherit; text-decoration: underline; text
 .tries { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .tries button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 15px; background: rgb(255 246 233 / 0.12); font-weight: 600; transition: background 0.18s, transform 0.18s; }
 .tries button:hover { background: rgb(255 246 233 / 0.22); transform: translateY(-2px); }
-.tries span { color: #b9d2d1; font-weight: 500; }
+.tries span { color: #c9dedd; font-weight: 500; }
+.tries button:hover span { color: var(--cream); }
 .foots { position: absolute; left: calc(56px + var(--safe-left)); bottom: 18px; width: min(560px, 46%); color: #a9c6c6; font-size: 13px; line-height: 1.5; }
 .foots a, .foots button { color: inherit; }
 
@@ -167,7 +168,7 @@ mark { background: transparent; color: inherit; text-decoration: underline; text
 .chips button:active { transform: scale(0.96); }
 .chips button[aria-pressed="true"], .chips button.on { background: var(--deep); color: var(--on); }
 .chips:has([aria-pressed="true"]) [aria-pressed="false"] { opacity: 0.68; }
-.chips .n { font-weight: 500; opacity: 0.8; }
+.chips .n { font-weight: 500; }
 .chips .n { margin-left: -3px; }
 /* One that opens a menu. */
 .chips .opens { max-width: 100%; }

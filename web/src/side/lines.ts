@@ -90,6 +90,11 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
     map.setPaintProperty("dots", "circle-radius", scene.lines
       ? ["interpolate", ["linear"], ["zoom"], 1, 1, 3, ["+", 1.4, ["*", 1.6, ["get", "weight"]]], 6, ["+", 3, ["*", 3, ["get", "weight"]]]]
       : ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 6, ["+", 1.6, ["*", 3, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 3.5, ["*", 4, ["get", "weight"]]]]]);
+    if (look.curved || scene.color || !scene.dots.some((d) => d.color)) return;
+    // Colours that say how long a train takes. The palest is lost on a light map without a dark rim.
+    const rim = ["case", ["get", "main"], "#ffffff", ground === "light" ? BRAND.teal : "#ffffff"] as ExpressionSpecification;
+    map.setPaintProperty("dots", "circle-stroke-color", rim);
+    map.setPaintProperty("dots", "circle-stroke-width", ["case", ["get", "main"], 1.5, 1]);
   }
 
   const none = collection<never>([]);

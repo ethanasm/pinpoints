@@ -3,14 +3,17 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AppState } from "react-native";
-import { load, refresh, useStore } from "../src/store.ts";
+// Here so that the flights are kept fresh before their tab is ever opened.
+import "../src/flights/store.ts";
+import { refresh } from "../src/source.ts";
+import { hotelSource, useStore } from "../src/store.ts";
 
 void SplashScreen.preventAutoHideAsync();
 
 export default function Root() {
   const { data } = useStore();
   useEffect(() => {
-    void load().then(refresh);
+    void hotelSource.load().then(refresh);
     const watch = AppState.addEventListener("change", (state) => { if (state === "active") void refresh(); });
     return () => watch.remove();
   }, []);

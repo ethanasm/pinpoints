@@ -2,7 +2,7 @@
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 import { redraw, set as setPage, visit, whenAddress, type MapProblem } from "../store.ts";
 import { Net, overlap, type Destination, type Spot } from "./net.ts";
-import { airlineHit, buildFlightIndex, busiest, routeHit, searchFlights, spotHit, type FlightIndex, type Hit } from "./search.ts";
+import { buildFlightIndex, offersFor, type FlightIndex, type Hit } from "./search.ts";
 import { sideOf } from "../url.ts";
 import { readFlights, START, writeFlights, type View } from "./view.ts";
 
@@ -89,20 +89,7 @@ export const shutFind = () => setFlights({ finding: false, query: "", row: -1 })
 export const openAbout = () => setPage({ about: true });
 
 /** What the search box offers: matches for what's typed, or somewhere to go from what's picked. */
-export function offers(): Hit[] {
-  const { net, query, view } = state;
-  if (!(net instanceof Net)) return [];
-  if (query.trim()) return searchFlights(net, index, query, view);
-  const from = net.spot(view.from);
-  if (from) return busiest(net, from, view.chain, 6);
-  return examples(net).filter((hit) => hit.go.airline !== view.airline || !view.airline);
-}
-
-/** One of each, to show what can be searched. */
-export function examples(net: Net): Hit[] {
-  const [sfo, tokyo, united] = [net.spot("SFO"), net.spot("TYO"), net.airlines.get("UAL")];
-  return [...(united ? [airlineHit(net, united, "")] : []), ...(sfo ? [spotHit(net, sfo, "")] : []), ...(sfo && tokyo ? [routeHit(net, sfo, tokyo, "")] : [])];
-}
+export const offers = (): Hit[] => (state.net instanceof Net ? offersFor(state.net, index, state.query, state.view) : []);
 
 /** The last answer, kept because the page asks again on every draw. */
 let last: { net: Net; key: string; list: Destination[] } | undefined;

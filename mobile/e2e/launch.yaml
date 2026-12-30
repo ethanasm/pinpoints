@@ -1,4 +1,4 @@
-# Run in a simulator by .github/workflows/ios.yml. It uses the real hotels and the real map, so
+# Run in a simulator by .github/workflows/ios.yml, with the other files here. It uses the real hotels and the real map, so
 # nothing here depends on an exact count.
 appId: me.ethanasm.pinpoints
 name: launch

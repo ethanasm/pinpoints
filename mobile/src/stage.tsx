@@ -1,0 +1,105 @@
+// A map, the search over it, and the list in a panel that slides over both. Every results screen is one.
+import { useNavigation, useRouter } from "expo-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Sheet } from "./sheet.tsx";
+import { C, FONT, T } from "./theme.ts";
+import { FieldButton, Round } from "./ui.tsx";
+
+const openOsm = () => void Linking.openURL("https://www.openstreetmap.org/copyright");
+
+/** The tab bar floats over the bottom of the screen. */
+export const TABS = 60;
+
+/** Room under a list, so that its last row clears the tab bar. */
+export const useListEnd = () => ({ paddingBottom: useSafeAreaInsets().bottom + TABS + 24 });
+
+/** Whether another screen like this one has slid over it. A map takes a lot of memory, so only the top one keeps its own. */
+function useCovered(): boolean {
+  const navigation = useNavigation();
+  const [covered, setCovered] = useState(false);
+  useEffect(() => {
+    const top = () => { const state = navigation.getState(); return state?.routes[state.index]; };
+    const own = top();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      clearTimeout(timer);
+      const now = top();
+      if (now?.key === own?.key) setCovered(false);
+      // Not before the new one is all the way in. The search in between leaves the map as it was.
+      else if (now?.name === own?.name) timer = setTimeout(() => setCovered(true), 700);
+    };
+    const stop = navigation.addListener("state" as never, look);
+    return () => { clearTimeout(timer); stop(); };
+  }, [navigation]);
+  return covered;
+}
+
+interface Props {
+  /** What was searched, and what a tap on it does. */
+  name: string;
+  hint: string;
+  /** The word at the end of the field. */
+  action?: string;
+  onFind: () => void;
+  pills: ReactNode;
+  /** Where the panel is: 0 covers the map, 1 is half way, 2 is almost all map. */
+  at: number;
+  onStop: (stop: number) => void;
+  /** Gets how much of the map is covered from above and below. */
+  map: (top: number, bottom: number) => ReactNode;
+  credit?: string;
+  onCredit?: () => void;
+  head: ReactNode;
+  children: ReactNode;
+}
+
+export function Stage({ name, hint, action, onFind, pills, at, onStop, map, credit = "", onCredit = openOsm, head, children }: Props) {
+  const router = useRouter();
+  const covered = useCovered();
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const under = insets.top + 8 + 52;
+  const stops: [number, number, number] = [under + 12, Math.round(height * 0.47), height - insets.bottom - TABS - 104];
+  return (
+    <View style={s.page}>
+      {!covered && map(under + 60, height - stops[Math.max(1, at)]!)}
+      <View style={[s.top, { top: insets.top + 8 }]} pointerEvents="box-none">
+        <View style={s.bar}>
+          <Round icon="chevron.left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
+          <FieldButton text={name} hint={hint} {...(action && { action })} onPress={onFind} style={[s.field, T.shadow]} />
+        </View>
+        {at > 0 && !!pills && <View style={s.pills}>{pills}</View>}
+      </View>
+      {at > 0 && !!credit && <Pressable accessibilityRole="link" hitSlop={10} onPress={onCredit} style={[s.credit, { top: stops[at]! - 26 }]}><Text style={s.creditText}>{credit}</Text></Pressable>}
+      <Sheet stops={stops} at={at} onStop={onStop} height={height} head={head}>{children}</Sheet>
+    </View>
+  );
+}
+
+export const MAP_CREDIT = "OpenFreeMap © OpenMapTiles © OpenStreetMap";
+
+/** What the panel shows, and a line under it. */
+export const SheetHead = ({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) => (
+  <View style={s.title}>
+    <View style={s.words}>
+      <Text accessibilityRole="header" testID="title" style={[T.head, s.big]} numberOfLines={3}>{title}</Text>
+      {!!sub && <Text style={T.sub}>{sub}</Text>}
+    </View>
+    {children}
+  </View>
+);
+
+const s = StyleSheet.create({
+  page: { flex: 1, backgroundColor: "#F3F1ED" },
+  top: { position: "absolute", left: 16, right: 16, gap: 10 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 10 },
+  field: { flex: 1 },
+  pills: { flexDirection: "row", gap: 8 },
+  credit: { position: "absolute", right: 10, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 9, backgroundColor: C.glass },
+  creditText: { fontFamily: FONT.text, fontSize: 11, lineHeight: 16, color: C.soft },
+  title: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingBottom: 10 },
+  words: { flex: 1, gap: 3 },
+  big: { fontSize: 23, lineHeight: 28 },
+});

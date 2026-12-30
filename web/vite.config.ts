@@ -33,8 +33,8 @@ function packedData(): Plugin {
     },
     generateBundle() {
       for (const { version, files } of sets) for (const [name, source] of files) this.emitFile({ type: "asset", fileName: `data/${version}/${name}`, source });
-      // The iPhone app's own copy of the hotels.
-      for (const [fileName, source] of appFiles(hotels)) this.emitFile({ type: "asset", fileName, source });
+      // The iPhone app's own copies.
+      for (const [fileName, source] of appFiles({ hotels, flights })) this.emitFile({ type: "asset", fileName, source });
     },
   };
 }

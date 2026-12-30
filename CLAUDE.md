@@ -14,15 +14,16 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   `src/`: `store.ts` holds all state and every change to it, `map.ts` is the MapLibre half (loaded
   after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
 - `web/src/flights/` and `web/src/trains/` the other two sides, each loaded only when someone opens it, with the
-  same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions.
+  same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions. `flights/page.ts` decides what each flight search shows, for the site and the app.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
   `web/src/side/` is what those two share: the map of lines, the search box, menus and rows.
   `web/src/ground.ts` is the map under all three
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build;
   `thumbs.ts` draws the start screen's still maps
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
-  and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the hotels
-  on the phone and fetches newer ones, `src/cluster.ts` and `src/fresh.ts` are pure functions with tests, `src/map.tsx` is the map
+  and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
+  on the phone and fetches newer copies, `src/source.ts` hands each kind to its screens, `src/map.tsx` is the hotel map, and `src/side/`
+  is what Flights and Trains share. `src/cluster.ts`, `src/fresh.ts` and `src/side/frame.ts` are pure functions with tests
 - `tools/data/` the data build: `atp.ts` and `overture.ts` read the sources, `merge.ts`,
   `fill.ts` and `regions.ts` are pure functions with tests, `build.ts` runs it all
 - `tools/flights/` the flight data build: `archive.ts` and `day.ts` turn a day of adsb.lol's tracking
@@ -62,7 +63,7 @@ there, not into this repo.
   note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on
   only with that chain's written permission.
 - **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.
-- **The app works with no connection.** The hotels ship inside it as one file (`shared/pack.ts`), and the site serves a newer one
+- **The app works with no connection.** The hotels and flights each ship inside it as one file (`shared/pack.ts`), and the site serves newer ones
   at the address in `/data/app.json`. Raise `FORMAT` when an older app could no longer read it.
 - **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one.
 - **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the

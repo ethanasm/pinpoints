@@ -9,6 +9,10 @@ export interface Filters {
 }
 
 export const chainName = (id: ChainId) => CHAINS.find((c) => c.id === id)!.name;
+/** Without the word that only makes it longer: "Marriott". */
+export const shortChain = (id: ChainId) => chainName(id).replace(" Bonvoy", "");
+/** "a Hyatt", "an IHG". */
+export const aChain = (id: ChainId) => `${/^[AI]/.test(chainName(id)) ? "an" : "a"} ${shortChain(id)}`;
 export const isFiltered = (f: Filters) => f.chains.size > 0 || f.brands.size > 0;
 
 const inChains = (h: Hotel, f: Filters) => !f.chains.size || f.chains.has(h.chain);

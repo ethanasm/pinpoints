@@ -1,0 +1,115 @@
+# The Flights tab, run the same way as launch.yaml. The flights change every week, so only routes
+# that are sure to last are named here.
+appId: me.ethanasm.pinpoints
+name: flights
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 90000
+- tapOn: "Flights"
+- extendedWaitUntil:
+    visible: "United.*, [0-9,]+ routes"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 20-flights-start
+
+# An airport, found by its code.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 21-flights-search
+- inputText: "sfo"
+- extendedWaitUntil:
+    visible: "San Francisco SFO.*|San Francisco, SFO.*"
+    timeout: 20000
+- takeScreenshot: 22-flights-found
+- tapOn: "San Francisco SFO.*|San Francisco, SFO.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ nonstop destinations"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 23-airport
+
+# Its airlines, then one of them.
+- tapOn: "Airlines"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines"
+    timeout: 20000
+- takeScreenshot: 24-airlines
+- tapOn: "United, .*"
+- extendedWaitUntil:
+    visible: "See all of United's routes"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- tapOn: "Hotel program"
+- extendedWaitUntil:
+    visible: "Hotels near the airport"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 25-programs
+
+# A program narrows the places, on the map too.
+- tapOn: "Hyatt, .*"
+- extendedWaitUntil:
+    visible: ".*have a Hyatt"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 26-hyatt
+
+# A route, its hotels, and the way to them on the other tab.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "sfo to haneda"
+- extendedWaitUntil:
+    visible: "San Francisco.* to .*Haneda.*"
+    timeout: 20000
+- tapOn: "San Francisco.* to .*Haneda.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 27-route
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "See .*hotels .*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: 28-route-hotels
+- tapOn: "See .*hotels .*"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels in .*"
+    timeout: 40000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 29-hotels
+
+# An airline's whole map, from the start screen.
+- tapOn: "Flights"
+- waitForAnimationToEnd
+- tapOn: "Flights"
+- extendedWaitUntil:
+    visible: "Where can you fly nonstop.*"
+    timeout: 20000
+- tapOn: "United.*, [0-9,]+ routes"
+- extendedWaitUntil:
+    visible: "[0-9]+ airports, [0-9,]+ routes"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 30-united

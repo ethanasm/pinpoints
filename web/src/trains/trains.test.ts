@@ -79,11 +79,21 @@ test("a town between two stations of another can be reached from the first, and 
   // Alpha East, Beta, Alpha West, Delta, then Beta's train on to Gamma from nowhere else.
   const loop = new Net(towns, [file([["Rail", "Loop", [0, 2, -1, 3], [30, 1, 30, 1, 30], [[420, EVERY, "1"]], ""], ["Rail", "Fast", [4, -1], [50], [[540, EVERY, "2"]], ""]])], "2026-12-30");
   const at = (id: string) => loop.spot(id)!;
-  expect(loop.destinations(at("alpha-fr")).map((d) => [d.town.name, d.best])).toEqual([["Beta", 30], ["Delta", 30]]);
+  expect(loop.destinations(at("alpha-fr")).map((d) => [d.town.name, d.best])).toEqual([["Beta", 30], ["Delta", 92]]);
   expect(loop.rides(at("alpha-fr"), at("beta-fr")).length).toBe(1);
   expect(loop.rides(at("beta-fr"), at("alpha-fr")).map(({ i, j }) => [i, j])).toEqual([[1, 2]]);
   const [way, ...rest] = loop.oneChange(at("alpha-fr"), at("gamma-at"), 0);
-  expect([way!.first.line.stops[way!.first.i]!.name, way!.first.line.stops[way!.first.j]!.town.name, way!.wait, rest.length]).toEqual(["West", "Delta", 28, 0]);
+  expect([way!.first.line.stops[way!.first.i]!.name, way!.first.line.stops[way!.first.j]!.town.name, way!.wait, rest.length]).toEqual(["East", "Delta", 28, 0]);
+});
+
+test("a train that stops twice in a town goes by the busier station, not the first", () => {
+  // Beta, Alpha West on the edge, then Alpha East where more trains call.
+  const edge = new Net(towns, [file([["Rail", "Fast", [2, -1, -1], [50, 2, 10], [[420, EVERY, "1"]], ""], ["Rail", "Local", [0, 4], [90], [[600, EVERY, "2"]], ""]])], "2026-12-30");
+  const [there] = edge.rides(edge.spot("beta-fr")!, edge.spot("alpha-fr")!);
+  expect([there!.line.stops[there!.j]!.name, edge.destinations(edge.spot("beta-fr")!)[0]!.best]).toEqual(["East", 62]);
+  // Asked for by name, the edge is still where it stops.
+  expect(edge.rides(edge.spot("beta-fr")!, edge.spot("alpha-fr.west")!)[0]!.j).toBe(1);
+  expect(edge.oneChange(edge.spot("beta-fr")!, edge.spot("delta-fr")!, 0).map((w) => w.first.line.stops[w.first.j]!.name)).toEqual(["East"]);
 });
 
 test("a country whose timetables leave some out is never said to have no train", () => {

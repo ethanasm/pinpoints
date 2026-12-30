@@ -44,7 +44,7 @@ test("a route is one search away, and says who runs it, how often and every trai
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/?train=paris-fr~lyon-fr");
   await expect(page).toHaveTitle("Paris to Lyon by train · Pinpoints");
-  await expect(title(page)).toContainText(phone(page) ? /About \d+ direct trains a day/ : "2 companies run direct trains from Paris to Lyon");
+  await expect(title(page)).toContainText(phone(page) ? /^(About )?\d+ direct trains a day/ : "2 companies run direct trains from Paris to Lyon");
   await expect(list(page).getByRole("button", { name: /^TGV INOUI SNCF.*from 1h 5\dm/ }).first()).toBeVisible();
   await expect(list(page).getByRole("heading", { name: /Every train on a Tuesday/ })).toBeVisible();
   const trips = list(page).locator(".trip > button");

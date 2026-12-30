@@ -116,6 +116,8 @@ export class Net {
   /** Countries whose own timetable is hidden because it hasn't been updated for too long. */
   readonly stale = new Set<string>();
   private through = new Map<Station, Line[]>();
+  /** How many trains a week stop at each station, those that start or end there twice. */
+  private busy = new Map<Station, number>();
 
   constructor(file: TownsFile, files: LinesFile[], today: string) {
     this.today = today;
@@ -153,6 +155,8 @@ export class Net {
         this.companies.set(id, company);
         const line: Line = { feeds: from, company, kind, stops, arrives, leaves, use, runs: runs.map(([l, days, number]) => ({ leaves: l, days, number })) };
         this.lines.push(line);
+        const week = perWeek(line);
+        stops.forEach((s, i) => this.busy.set(s, (this.busy.get(s) ?? 0) + (i && i < stops.length - 1 ? week : 2 * week)));
         for (const stop of new Set(stops)) {
           const list = this.through.get(stop);
           if (list) list.push(line);
@@ -204,19 +208,29 @@ export class Net {
     });
   }
 
+  /** Which of a town's stops on one line people mean: its busiest station, so Bergen and not Arna on its edge. */
+  private main(line: Line, stops: number[]): number {
+    return stops.reduce((a, b) => ((this.busy.get(line.stops[b]!) ?? 0) > (this.busy.get(line.stops[a]!) ?? 0) ? b : a));
+  }
+  private ride(line: Line, own: number[], ends: number[]): Ride {
+    const j = this.main(line, ends);
+    return { line, i: this.main(line, own.filter((i) => i < j)), j };
+  }
+
   /** Where trains from here go without a change, by town. */
   destinations(from: Spot, company = ""): Destination[] {
     const by = new Map<Town, Ride[]>();
     for (const { line, from: own } of this.departing(from, company)) {
-      const seen = new Set<Town>([from.town]);
+      const ends = new Map<Town, number[]>();
       for (let j = own[0]! + 1; j < line.stops.length; j++) {
         const { town } = line.stops[j]!;
-        if (seen.has(town) || !canLeave(line, j)) continue;
-        seen.add(town);
-        const i = lastBefore(own, j);
+        if (town !== from.town && canLeave(line, j)) ends.set(town, [...(ends.get(town) ?? []), j]);
+      }
+      for (const [town, js] of ends) {
         const list = by.get(town);
-        if (list) list.push({ line, i, j });
-        else by.set(town, [{ line, i, j }]);
+        const ride = this.ride(line, own, js);
+        if (list) list.push(ride);
+        else by.set(town, [ride]);
       }
     }
     return [...by].map(([town, rides]) => {
@@ -245,8 +259,8 @@ export class Net {
   rides(from: Spot, to: Spot, company = ""): Ride[] {
     const ends = new Set(to.stations);
     return this.departing(from, company).flatMap(({ line, from: own }) => {
-      const j = line.stops.findIndex((s, n) => n > own[0]! && ends.has(s) && canLeave(line, n));
-      return j < 0 ? [] : [{ line, i: lastBefore(own, j), j }];
+      const js = line.stops.flatMap((s, n) => (n > own[0]! && ends.has(s) && canLeave(line, n) ? [n] : []));
+      return js.length ? [this.ride(line, own, js)] : [];
     });
   }
 
@@ -276,29 +290,29 @@ export class Net {
     for (const line of this.at(to.stations)) {
       if (company && line.company.id !== company) continue;
       const towns = new Set<Town>([from.town, to.town]);
-      let j = -1;
+      const js: number[] = [];
       for (let i = line.stops.length - 1; i >= 0; i--) {
         const { town } = line.stops[i]!;
-        // The first stop there after getting on, which another town can come before.
-        if (ends.has(line.stops[i]!) && canLeave(line, i)) { j = i; towns.clear(); towns.add(from.town).add(to.town); }
-        if (j < 0 || towns.has(town) || !canBoard(line, i)) continue;
+        // Before each of its stations another town can come in between.
+        if (ends.has(line.stops[i]!) && canLeave(line, i)) { js.push(i); towns.clear(); towns.add(from.town).add(to.town); }
+        if (!js.length || towns.has(town) || !canBoard(line, i)) continue;
         towns.add(town);
-        into.set(town, [...(into.get(town) ?? []), { line, i, j }]);
+        into.set(town, [...(into.get(town) ?? []), { line, i, j: this.main(line, js) }]);
       }
     }
-    const best = new Map<string, Change>();
+    /** `same` is whether the change is within one station, the better of two that get there at once. */
+    const best = new Map<string, Change & { same: boolean }>();
     const boarding = this.departing(from, company).flatMap(({ line, from: own }) => own.map((i) => ({ line, i, j: line.stops.length - 1 })));
-    const own = new Set(from.stations);
+    const starts = new Map(this.departing(from, company).map((d) => [d.line, d.from]));
     for (const first of this.tripsOn(boarding, day)) {
       const { line, run } = first;
       const start = first.leaves - line.leaves[first.i]!;
       const key = `${first.leaves} ${line.stops[first.i]!.id}`;
       for (let j = first.i + 1; j < line.stops.length; j++) {
         const stop = line.stops[j]!;
-        // From here on it can be joined at this stop instead.
-        if (own.has(stop) && canBoard(line, j)) break;
         const next = canLeave(line, j) && into.get(stop.town);
-        if (!next) continue;
+        // The same train can be joined at more than one station here.
+        if (!next || this.main(line, starts.get(line)!.filter((i) => i < j)) !== first.i) continue;
         const there = start + line.arrives[j]!;
         for (const ride of next) {
           const at = ride.line.stops[ride.i]!;
@@ -311,8 +325,8 @@ export class Net {
             if (wait > LONGEST || !(later(other.days, -by) & (1 << day))) continue;
             const arrives = other.leaves + ride.line.arrives[ride.j]! + by * DAY;
             const now = best.get(key);
-            if (now && (now.then.arrives < arrives || (now.then.arrives === arrives && now.wait >= wait))) continue;
-            best.set(key, { first: { line, i: first.i, j, run, leaves: first.leaves, arrives: there }, then: { ...ride, run: other, leaves: off + by * DAY, arrives }, wait, total: arrives - first.leaves });
+            if (now && (now.then.arrives < arrives || (now.then.arrives === arrives && (Number(now.same) - Number(at === stop) || now.wait - wait) >= 0))) continue;
+            best.set(key, { first: { line, i: first.i, j, run, leaves: first.leaves, arrives: there }, then: { ...ride, run: other, leaves: off + by * DAY, arrives }, wait, total: arrives - first.leaves, same: at === stop });
           }
         }
       }
@@ -350,8 +364,6 @@ export class Net {
     };
   }
 }
-
-const lastBefore = (own: number[], j: number) => own.findLast((i) => i < j)!;
 
 /** The least time to change trains, and to get to another station of the same city, in minutes. */
 const CHANGE = 15;

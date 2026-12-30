@@ -64,7 +64,7 @@ function Programs({ all }: { all: Hotel[] }) {
       {brands.length > 1 && (
         <Chips label="Brands" small>
           {few.map((b) => <Chip key={b.key} name={b.name} count={b.count} on={b.on} onClick={() => setFilters(toggleBrand(filters, b.key))} />)}
-          {brands.length > few.length && <button type="button" aria-haspopup="dialog" onClick={() => set({ menu: "brand" })}>All {brands.length} brands</button>}
+          {brands.length > few.length && <button type="button" aria-haspopup="dialog" aria-expanded={menu === "brand"} onClick={() => set({ menu: "brand" })}>All {brands.length} brands</button>}
         </Chips>
       )}
     </>

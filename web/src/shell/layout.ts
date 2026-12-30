@@ -46,3 +46,12 @@ export function startGlobe({ width, height }: Size, phone: boolean): { cover: Co
   }
   return { cover: { top: height * 0.04, right: 0, bottom: 0, left: width * 0.47 }, radius: Math.min(height * 0.52, width * 0.34) };
 }
+
+/** Where a menu goes: under its button, or higher when there is little room left there. It never leaves the window. */
+export function hang(button: { left: number; bottom: number }, menu: { width: number; height: number }, { width, height }: { width: number; height: number }): { left: number; top: number; most: number } {
+  const least = 8;
+  const under = button.bottom + least;
+  const most = Math.round(Math.min(560, Math.max(height - EDGE - under, Math.min(400, height - 2 * least))));
+  const top = Math.min(under, height - least - Math.min(menu.height, most));
+  return { left: Math.round(Math.max(least, Math.min(button.left, width - least - menu.width))), top: Math.round(Math.max(least, top)), most };
+}

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { coverOf, navHeight, sheetHeight, startGlobe, type Size } from "./layout.ts";
+import { coverOf, hang, navHeight, sheetHeight, startGlobe, type Size } from "./layout.ts";
 
 const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
 const size = (width: number, height: number, safe = NONE): Size => ({ width, height, safe });
@@ -48,4 +48,22 @@ test("the start screen's globe leaves the words alone", () => {
   }
   const { cover, radius } = startGlobe(size(1440, 900), false);
   expect((cover.left + 1440) / 2 - radius).toBeGreaterThan(56 + 520);
+});
+
+const desktop = { width: 1440, height: 900 };
+
+test("a menu hangs under its button", () => {
+  expect(hang({ left: 40, bottom: 240 }, { width: 340, height: 500 }, desktop)).toEqual({ left: 40, top: 248, most: 560 });
+});
+
+test("near the bottom or the right it moves in, and never leaves the window", () => {
+  for (const window of [desktop, { width: 844, height: 390 }]) {
+    for (const button of [{ left: 40, bottom: window.height - 20 }, { left: window.width - 60, bottom: 100 }]) {
+      const { left, top, most } = hang(button, { width: 340, height: 700 }, window);
+      expect(left + 340).toBeLessThanOrEqual(window.width - 8);
+      expect(top).toBeGreaterThanOrEqual(8);
+      expect(top + most).toBeLessThanOrEqual(window.height);
+      expect(most).toBeGreaterThan(300);
+    }
+  }
 });

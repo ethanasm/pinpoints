@@ -3,7 +3,7 @@ import { fold } from "../../shared/text.ts";
 import { useState } from "preact/hooks";
 import { Dialog } from "./dialog.tsx";
 import { brandChoices, chainName, matches, toggleBrand, type Choice } from "./filter.ts";
-import { SearchIcon, TickIcon } from "./icons.tsx";
+import { CloseIcon, SearchIcon, TickIcon } from "./icons.tsx";
 import { Logo, Swatch } from "./logo.tsx";
 import { allHotels, countIn, getState, placeOf, set, setFilters } from "./store.ts";
 import { hotels, inside } from "./text.ts";
@@ -36,9 +36,9 @@ export function Menu() {
   const every: Choice = { key: "", name: "All brands", count: all.filter((h) => !filters.chains.size || filters.chains.has(h.chain)).length, on: !filters.brands.size };
 
   return (
-    <Dialog label="Brands" class="menu" onClose={close}>
+    <Dialog label="Brands" class={phone ? "menu up" : "menu"} hangs={!phone} onClose={close}>
       {/* On a phone the title takes the focus, so the keyboard doesn't cover the choices. */}
-      <h2 tabIndex={-1} autofocus={phone}>Brands</h2>
+      {phone && <div class="head"><h2 tabIndex={-1} autofocus>Brands</h2><button type="button" class="shut" aria-label="Close" onClick={close}><CloseIcon /></button></div>}
       <div class="field">
         <SearchIcon />
         <input type="text" autocomplete="off" spellcheck={false} aria-label="Search brands" placeholder="Search brands" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />

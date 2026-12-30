@@ -27,6 +27,9 @@ async function server(page: Page, o: { account: object | (() => object); prices?
   return asked;
 }
 
+// The last ones open the map.
+test.beforeEach(({ page }) => page.route(/openfreemap/, (route) => route.abort()));
+
 test("someone new sees what it costs and signs in, keeping the place they came for", async ({ page }) => {
   await server(page, { account: { signedIn: false, providers: ["google", "apple"] } });
   await page.goto(`${SITE}/account?in=maui-us-hi`);

@@ -57,7 +57,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
-- `scripts/` `setup-repo.sh` applies and prints the GitHub settings, `test-site-keys.sh` asks the maintainer for the test site's keys
+- `scripts/` `setup-repo.sh` applies and prints the GitHub settings; `ios-flows.sh` runs the app's simulator tests on GitHub, and once more if the simulator hangs, `test-site-keys.sh` asks the maintainer for the test site's keys
 
 ## Design and plan
 

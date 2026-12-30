@@ -27,8 +27,15 @@ class World {
   calls: string[] = [];
   changed: (answer: AppleAnswer) => void = () => {};
 
+  /** What RevenueCat remembers for five minutes, without asking. */
+  cache: { who: string | null; answer: AppleAnswer } | null = null;
+
   net() { if (!online) throw new Error("offline"); }
-  mine = (): AppleAnswer => ({ at: now, subscriptions: this.owned.get(this.user) ?? [] });
+  mine = (): AppleAnswer => {
+    const answer = { at: now, subscriptions: this.owned.get(this.user) ?? [] };
+    this.cache = { who: this.user, answer };
+    return answer;
+  };
   /** "Transfer to new App User ID". */
   take(): AppleAnswer {
     const all = [...this.owned.entries()].filter(([who]) => who !== this.user).flatMap(([who, subs]) => { this.owned.set(who, []); return subs; });
@@ -49,7 +56,8 @@ class World {
     },
     restore: async () => { this.net(); this.calls.push("restore"); return this.take(); },
     move: async () => { this.net(); this.calls.push("move"); return this.take(); },
-    purchases: async () => { this.net(); return this.mine(); },
+    purchases: async () => { this.net(); return this.cache?.who === this.user && now - this.cache.answer.at < 300 ? this.cache.answer : this.mine(); },
+    fresh: async () => { this.net(); return this.mine(); },
     account: async () => this.user,
     signIn: async (account) => {
       this.net();
@@ -96,10 +104,10 @@ test("nobody gets in without paying, and buying opens it and then offers an acco
   await pay.start();
   expect(pay.get().status).toBe("shut");
   await pay.buy("yearly");
-  expect(pay.get()).toMatchObject({ status: "open", welcome: true, doing: null, said: "" });
+  expect(pay.get()).toMatchObject({ status: "open", thanks: "offer", doing: null, said: "" });
   expect(world.calls).toEqual(["buy yearly as null"]);
   pay.later();
-  expect(pay.get()).toMatchObject({ status: "open", welcome: false });
+  expect(pay.get()).toMatchObject({ status: "open", thanks: null });
 });
 
 test("signing in after paying moves the purchase to the account and tells the website", async () => {
@@ -110,7 +118,7 @@ test("signing in after paying moves the purchase to the account and tells the we
   expect(world.owned.get("a")).toHaveLength(1);
   expect(world.calls).toEqual(["buy monthly as null", "recheck"]);
   expect(world.kept.token).toBe("t");
-  expect(pay.get()).toMatchObject({ status: "open", welcome: false, memory: { account: { id: "a", access: true }, moving: false } });
+  expect(pay.get()).toMatchObject({ status: "open", thanks: null, memory: { account: { id: "a", access: true }, moving: false } });
 });
 
 test("an account that already had a purchase merged in gets this one moved to it", async () => {
@@ -146,7 +154,7 @@ test("a website subscriber signs in and gets in, without being sold anything", a
   await pay.start();
   expect(pay.get().status).toBe("shut");
   await pay.signIn("google");
-  expect(pay.get()).toMatchObject({ status: "open", welcome: false });
+  expect(pay.get()).toMatchObject({ status: "open", thanks: null });
   expect(world.calls).toEqual([]);
 });
 
@@ -157,7 +165,7 @@ test("signed in with no subscription: it says so, and a purchase goes to the acc
   expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("no subscription") });
   await pay.buy("monthly");
   expect(world.calls).toEqual(["buy monthly as a", "recheck"]);
-  expect(pay.get()).toMatchObject({ status: "open", welcome: false });
+  expect(pay.get()).toMatchObject({ status: "open", thanks: "done" });
 });
 
 test("a sign-in that RevenueCat didn't hear of is put right before anything is bought", async () => {
@@ -178,7 +186,7 @@ test.each([["cancelled", "charged"], ["pending", "approval"], ["error", "Restore
   const pay = world.open();
   await pay.start();
   await pay.buy("monthly");
-  expect(pay.get()).toMatchObject({ status: "shut", welcome: false, doing: null, said: expect.stringContaining(says) });
+  expect(pay.get()).toMatchObject({ status: "shut", thanks: null, doing: null, said: expect.stringContaining(says) });
 });
 
 test("a purchase approved later opens the app by itself", async () => {
@@ -187,6 +195,78 @@ test("a purchase approved later opens the app by itself", async () => {
   await pay.start();
   await pay.buy("monthly");
   world.changed({ at: now, subscriptions: [sub()] });
+  expect(pay.get()).toMatchObject({ status: "open", thanks: "offer", said: "" });
+  pay.later();
+  world.changed({ at: now, subscriptions: [sub()] });
+  expect(pay.get().thanks).toBeNull();
+});
+
+test("one approved while the app looks is thanked for as well, once", async () => {
+  for (const look of ["refresh", "restore"] as const) {
+    world = new World();
+    world.buying = "pending";
+    const pay = world.open();
+    await pay.start();
+    await pay.buy("monthly");
+    world.owned.set(null, [sub()]);
+    await pay[look]();
+    expect(pay.get()).toMatchObject({ status: "open", thanks: "offer" });
+    pay.later();
+    world.changed({ at: now, subscriptions: [sub()] });
+    expect(pay.get().thanks).toBeNull();
+  }
+});
+
+test("signing out forgets a purchase that was waiting", async () => {
+  world.buying = "pending";
+  const pay = world.open();
+  await pay.start();
+  await pay.signIn("google");
+  await pay.buy("monthly");
+  await pay.signOut();
+  world.changed({ at: now, subscriptions: [sub()] });
+  expect(pay.get()).toMatchObject({ status: "open", thanks: null });
+});
+
+test("a website payment that failed isn't forgotten with the session", async () => {
+  const failed = sub({ store: "stripe", expiresAt: now - 60, paymentProblem: true });
+  const { account } = world.server;
+  world.server.account = async (token) => { const answer = await account(token); return answer && { ...answer, access: !world.web.some((s) => s.paymentProblem) }; };
+  world.kept.token = "t";
+  world.web = [failed];
+  const pay = world.open();
+  await pay.start();
+  world.signedIn = false;
+  await pay.buy("monthly");
+  await pay.buy("monthly");
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("Sign in again") });
+  const later = world.open();
+  await later.start();
+  await later.check();
+  expect(later.get().said).toContain("Sign in again");
+  await later.buy("monthly");
+  expect(world.calls).toEqual([]);
+  // The store gave up, so there is nothing left to pay twice.
+  now += 22 * DAY;
+  await later.refresh();
+  expect(later.get().memory.unpaid).toEqual([]);
+  await later.buy("monthly");
+  expect(world.calls).toEqual(["buy monthly as null"]);
+  later.later();
+  await later.signIn("google");
+  expect(later.get().memory.unpaid).toEqual([]);
+});
+
+test("a payment fixed with Apple counts even when our server can't be reached", async () => {
+  world.kept.token = "t";
+  const pay = world.open();
+  world.owned.set("a", [sub({ expiresAt: now - 60, paymentProblem: true })]);
+  await pay.start();
+  world.server.account = async () => { throw new Error("down"); };
+  await pay.check();
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("couldn't check your account") });
+  world.owned.set("a", [sub()]);
+  await pay.check();
   expect(pay.get()).toMatchObject({ status: "open", said: "" });
 });
 
@@ -200,17 +280,17 @@ test("restoring finds a purchase, or says that there is none", async () => {
   expect(pay.get().status).toBe("open");
 });
 
-test("with no connection a subscriber still gets in, for 16 days past a renewal and no longer", async () => {
+test("with no connection a subscriber still gets in, for a day past a renewal and no longer", async () => {
   await world.open().start();
   const pay = world.open();
   await pay.start();
   await pay.buy("monthly");
   online = false;
-  now += 31 * DAY;
+  now += 30.5 * DAY;
   const later = world.open();
   await later.start();
   expect(later.get().status).toBe("open");
-  now += 16 * DAY;
+  now += DAY;
   // Coming back to the app is enough to notice.
   await later.refresh();
   expect(later.get().status).toBe("shut");
@@ -243,6 +323,53 @@ test("a subscription that ended shuts the app at the next look", async () => {
   now += 3600;
   await pay.refresh();
   expect(pay.get().status).toBe("shut");
+});
+
+test("a renewal that fails shuts the app until it is paid, and nothing is sold meanwhile", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  pay.later();
+  world.calls = [];
+  world.owned.set(null, [sub({ expiresAt: now + 100, paymentProblem: true })]);
+  now += 60;
+  await pay.check();
+  // Paid for until then.
+  expect(pay.get().status).toBe("open");
+  now += 60;
+  await pay.refresh();
+  expect(pay.get().status).toBe("shut");
+  await pay.buy("monthly");
+  expect(pay.get().said).toMatch(/don't pay twice/);
+  await pay.restore();
+  expect(pay.get().said).toMatch(/last payment didn't go through/);
+  await pay.check();
+  expect(pay.get().status).toBe("shut");
+  expect(pay.get().said).toMatch(/hasn't gone through yet/);
+  expect(world.calls).toEqual(["restore"]);
+  world.owned.set(null, [sub()]);
+  await pay.check();
+  // Fixed, not newly subscribed, so no thanks.
+  expect(pay.get()).toMatchObject({ status: "open", thanks: null, said: "" });
+});
+
+test("a website payment that fails shuts the app too, sells nothing, and opens it once paid", async () => {
+  world.kept.token = "t";
+  const server = world.server.account;
+  world.server.account = async (token) => { const answer = await server(token); return answer && { ...answer, access: !world.web.some((s) => s.paymentProblem) }; };
+  world.web = [sub({ store: "stripe" })];
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("open");
+  world.web = [sub({ store: "stripe", expiresAt: now + 60, paymentProblem: true })];
+  now += 3600;
+  await pay.refresh();
+  expect(pay.get().status).toBe("shut");
+  await pay.buy("monthly");
+  expect(world.calls).toEqual([]);
+  world.web = [sub({ store: "stripe" })];
+  await pay.check();
+  expect(pay.get().status).toBe("open");
 });
 
 test("signing out forgets the account and shuts the app, also with no connection", async () => {
@@ -317,7 +444,7 @@ test("buying without signing in never goes to an account that was used here befo
   await later.start();
   await later.buy("monthly");
   expect(world.calls).toEqual(["buy monthly as null"]);
-  expect(later.get()).toMatchObject({ status: "open", welcome: true });
+  expect(later.get()).toMatchObject({ status: "open", thanks: "offer" });
 });
 
 test("nothing is sold to someone who paid on the website a moment ago", async () => {

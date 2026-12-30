@@ -20,30 +20,29 @@ export interface Memory {
   customer?: string | null;
   /** A purchase made before signing in still has to be moved to the account. */
   moving?: boolean;
+  /** Website subscriptions whose payment failed, kept when a session runs out, so that nobody pays twice. */
+  unpaid?: Subscription[];
 }
 
 export const NOTHING: Memory = { apple: null, account: null };
 
 const DAY = 86_400;
-/** A renewal can be reported late. The server allows the same. */
+/** A renewal can be reported late, or the phone has no connection to hear of it. The server allows the same. */
 const LATE = DAY;
-/** Someone travelling with no connection when it renews. As long as Apple gives a failed payment. */
-const OFFLINE = 16 * DAY;
+/** How long a store goes on trying to take a payment that failed. Stripe tries for two weeks, and its last try can come late. */
+const RETRIES: Record<Subscription["store"], number> = { app_store: 60 * DAY, stripe: 21 * DAY };
 
-/** Until when a subscription opens the app, by an answer from `at`. */
-export function openUntil(s: Subscription, at: number): number {
-  const end = s.expiresAt;
-  if (!s.willRenew || s.paymentProblem) return end;
-  // Asked since it ended, and it hadn't renewed. Or not asked, so nobody knows.
-  return end + (at >= end ? LATE : OFFLINE);
-}
+/** Until when a subscription opens the app. A payment that failed ends it with the days already paid for: there is no grace period. */
+export const openUntil = (s: Subscription) => s.expiresAt + (s.willRenew && !s.paymentProblem ? LATE : 0);
 
-export const appleOpen = (memory: Memory, now: number) => !!memory.apple?.subscriptions.some((s) => openUntil(s, memory.apple!.at) > now);
+export const appleOpen = (memory: Memory, now: number) => !!memory.apple?.subscriptions.some((s) => openUntil(s) > now);
 
 export function accountOpen({ account }: Memory, now: number): boolean {
   if (!account?.access) return false;
-  // What the server said holds for a day, whatever its reasons were.
-  return account.free || account.at + LATE > now || account.subscriptions.some((s) => openUntil(s, account.at) > now);
+  const { free, at, subscriptions } = account;
+  if (free || subscriptions.some((s) => openUntil(s) > now)) return true;
+  // What the server said holds for a day, whatever its reasons were, but not past a failed payment.
+  return at + LATE > now && !subscriptions.some((s) => s.paymentProblem);
 }
 
 export const isOpen = (memory: Memory, now: number) => appleOpen(memory, now) || accountOpen(memory, now);
@@ -51,8 +50,14 @@ export const isOpen = (memory: Memory, now: number) => appleOpen(memory, now) ||
 /** Everything to show on the account screen, one from each store. The phone knows best about Apple's. */
 export function subscriptionsOf(memory: Memory): Subscription[] {
   const apple = memory.apple?.subscriptions ?? [];
-  return [...apple, ...(memory.account?.subscriptions ?? []).filter((s) => s.store !== "app_store" || !apple.length)];
+  return [...apple, ...(memory.account?.subscriptions ?? memory.unpaid ?? []).filter((s) => s.store !== "app_store" || !apple.length)];
 }
+
+/** Payments that failed and that the store still tries. Buying again meanwhile could charge twice, so they have to be fixed instead. */
+export const retrying = (memory: Memory, now: number) => subscriptionsOf(memory).filter((s) => s.paymentProblem && s.willRenew && now < s.expiresAt + RETRIES[s.store]);
+
+/** What to keep of an account whose session ran out. */
+export const unpaid = (memory: Memory, now: number) => retrying(memory, now).filter((s) => s.store === "stripe");
 
 /** One of RevenueCat's subscriptions, with only the parts used here. */
 export interface RevenueCatSubscription {
@@ -61,8 +66,8 @@ export interface RevenueCatSubscription {
   expiresDate: string | null;
   refundedAt: string | null;
   billingIssuesDetectedAt: string | null;
+  unsubscribeDetectedAt: string | null;
   periodType: string;
-  willRenew: boolean;
 }
 
 const unix = (date: string | null) => (date ? Date.parse(date) / 1000 : null);
@@ -78,7 +83,8 @@ export function applePurchases(all: RevenueCatSubscription[], at: number): Apple
       plan: planOf(s.productIdentifier),
       trial: s.periodType === "TRIAL",
       expiresAt: refunded ?? unix(s.expiresDate)!,
-      willRenew: refunded === null && s.willRenew,
+      // Not RevenueCat's own word for it, which is no as soon as a payment fails, though Apple still tries.
+      willRenew: refunded === null && s.unsubscribeDetectedAt === null,
       paymentProblem: refunded === null && s.billingIssuesDetectedAt !== null,
     };
   });
@@ -90,7 +96,7 @@ export function applePurchases(all: RevenueCatSubscription[], at: number): Apple
 export function readMemory(text: string | null): Memory {
   try {
     const kept = JSON.parse(text ?? "") as Memory;
-    if (kept && [kept.apple, kept.account].every((a) => !a || (typeof a.at === "number" && Array.isArray(a.subscriptions)))) return { ...NOTHING, ...kept };
+    if (kept && [kept.apple, kept.account].every((a) => !a || (typeof a.at === "number" && Array.isArray(a.subscriptions))) && Array.isArray(kept.unpaid ?? [])) return { ...NOTHING, ...kept };
   } catch {
     // Nothing kept yet, or a damaged file. The next answer replaces it.
   }

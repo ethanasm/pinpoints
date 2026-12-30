@@ -9,7 +9,7 @@ declare const __PAID__: boolean;
 declare const __TRAIN_CREDITS__: [country: string, source: string, license: string][];
 
 export const FootNote = () => (
-  <footer class="foot">Not affiliated with, or endorsed by, any hotel company, airline or railway. <button type="button" onClick={() => set({ about: true })}>About and credits</button> <a href="/privacy">Privacy policy</a>{__PAID__ && <> <a href="/account">Account</a></>}</footer>
+  <footer class="foot">Not affiliated with, or endorsed by, any hotel company, airline or railway. <button type="button" onClick={() => set({ about: true })}>About and credits</button> <a href="/privacy">Privacy policy</a> <a href="/terms">Terms</a>{__PAID__ && <> <a href="/account">Account</a></>}</footer>
 );
 
 const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noopener noreferrer">{children}</a>;

@@ -15,8 +15,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
 - `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
   JavaScript, and has to stay open to everyone
-- `web/privacy.html` the privacy policy, made the same way. It is a promise in the maintainer's name: they approve every change to its
-  wording, and a change to what is collected changes it first
+- `web/privacy.html` and `web/terms.html` the privacy policy and the terms, made the same way. Each is a promise in the maintainer's name: they approve every change to the
+  wording, and a change to what is collected changes the policy first
 - `worker/` the server for the paid site (Cloudflare Worker, D1), switched off and deployed only as a private test site,
   https://pinpoints-next.ethanasm.me (`wrangler.test.jsonc`, `.github/workflows/deploy-test.yml`): `src/accounts/` signs people
   in with Google and Apple, `src/billing/` is Stripe, RevenueCat and who has access, `gate.ts` decides who gets the
@@ -90,7 +90,7 @@ there, not into this repo.
 - **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the
   day's limit is used up.
 - **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.
-- **Keep the `noindex` tag** in `web/index.html`, `web/support.html` and `web/privacy.html` until the maintainer says the
+- **Keep the `noindex` tag** in `web/index.html`, `web/support.html`, `web/privacy.html` and `web/terms.html` until the maintainer says the
   site is ready to share.
 - **Every data source is listed in `NOTICE.md`** with its license and credit,
   and credited on the site where its terms ask for it. Ask before adding one.

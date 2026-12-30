@@ -58,5 +58,5 @@ export default defineConfig({
   preview: { port: 4173 },
   // MapLibre is most of it, loads on its own after the page, and can't be split further.
   worker: { format: "es" },
-  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1200, rolldownOptions: { input: ["index.html", "support.html", "privacy.html", ...(PAID ? ["account.html"] : [])].map((page) => join(import.meta.dirname, page)) } },
+  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1200, rolldownOptions: { input: ["index.html", "support.html", "privacy.html", "terms.html", ...(PAID ? ["account.html"] : [])].map((page) => join(import.meta.dirname, page)) } },
 });

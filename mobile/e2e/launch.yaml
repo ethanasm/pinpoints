@@ -1,0 +1,152 @@
+# Run in a simulator by .github/workflows/ios.yml. It uses the real hotels and the real map, so
+# nothing here depends on an exact count.
+appId: me.ethanasm.pinpoints
+name: launch
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 90000
+- waitForAnimationToEnd
+- takeScreenshot: 1-start
+- tapOn: "About and credits"
+- extendedWaitUntil:
+    visible: "About Pinpoints"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 10-about
+- tapOn: "Back"
+
+# Search, and a place on the map.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "Tuscany"
+- extendedWaitUntil:
+    visible: "Tuscany, Italy.*"
+    timeout: 20000
+- takeScreenshot: 2-search
+- tapOn: "Tuscany, Italy.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels in Tuscany"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "pins"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 3-tuscany
+
+# A hotel from the list, then back to the list.
+- tapOn:
+    id: "row"
+    index: 0
+- extendedWaitUntil:
+    visible: "Directions"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 4-hotel
+- tapOn: "Close"
+- assertVisible: "[0-9]+ hotels in Tuscany"
+
+# A numbered pin on the map.
+- tapOn:
+    id: "pins"
+    index: 0
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 5-pins
+
+# The list can cover the map, and the filters narrow it.
+- tapOn: "Close"
+- tapOn: "Program"
+- extendedWaitUntil:
+    visible: "Programs"
+    timeout: 20000
+- tapOn: "Hyatt, .*"
+- waitForAnimationToEnd
+- takeScreenshot: 6-programs
+- tapOn: "Show [0-9]+ hotels?"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels with every program"
+    timeout: 20000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- takeScreenshot: 7-hyatt
+
+# A place across the date line, with the program still on.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "Fiji"
+- extendedWaitUntil:
+    visible: "Fiji, Country.*"
+    timeout: 20000
+- tapOn: "Fiji, Country.*"
+- extendedWaitUntil:
+    visible: ".*in Fiji.*"
+    timeout: 30000
+- runFlow:
+    when:
+      visible: "Show all .*"
+    commands:
+      - tapOn: "Show all .*"
+- waitForAnimationToEnd:
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "pins?"
+    timeout: 30000
+- takeScreenshot: 8-fiji
+
+# A place with one hotel opens on its neighbourhood, not its street.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "Arezzo"
+- extendedWaitUntil:
+    visible: "Arezzo, City in Tuscany.*"
+    timeout: 20000
+- tapOn: "Arezzo, City in Tuscany.*"
+- extendedWaitUntil:
+    visible:
+      id: "pin"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 9-arezzo
+
+# The most hotels of any place.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "United States"
+- extendedWaitUntil:
+    visible: "United States, Country.*"
+    timeout: 20000
+- tapOn: "United States, Country.*"
+- extendedWaitUntil:
+    visible: "[0-9,]+ hotels in the United States"
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: "pins"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 11-united-states

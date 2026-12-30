@@ -1,0 +1,4 @@
+# A GitHub-hosted Mac that this version of actionlint has not heard of yet.
+self-hosted-runner:
+  labels:
+    - xcode-27

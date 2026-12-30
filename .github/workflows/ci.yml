@@ -41,6 +41,26 @@ jobs:
       - run: npm ci --prefer-offline
       - run: npm run build
 
+  # The iPhone app without a Mac: its types, and that all of its code and data go into one bundle.
+  # ios.yml builds the real thing when the app changes.
+  mobile:
+    name: Check the iPhone app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --prefer-offline
+        working-directory: mobile
+      - run: npm run typecheck
+        working-directory: mobile
+      - run: npm run bundle
+        working-directory: mobile
+
   # One machine per project in web/playwright.config.ts. A unit test checks that none is missing.
   e2e:
     name: E2E (${{ matrix.project }})

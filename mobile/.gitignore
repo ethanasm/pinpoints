@@ -1,0 +1,8 @@
+node_modules/
+.expo/
+expo-env.d.ts
+dist/
+# Made by `npx expo prebuild`
+/ios/
+# Made by `npm run data`
+/assets/data/

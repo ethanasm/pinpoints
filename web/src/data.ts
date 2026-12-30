@@ -36,10 +36,13 @@ export interface Hotel {
   approx: boolean;
 }
 
-async function get<T>(name: string): Promise<T> {
+/** Gets one of the packed files. The iPhone app has its own, which reads them from the phone. */
+export type Get = (name: string) => Promise<unknown>;
+
+async function fromSite(name: string): Promise<unknown> {
   const response = await fetch(`${__DATA__}/${name}`);
   if (!response.ok) throw new Error(`${response.status} for ${name}`);
-  return (await response.json()) as T;
+  return response.json();
 }
 
 export class Data {
@@ -48,14 +51,14 @@ export class Data {
   private loading = new Map<number, Promise<void>>();
   private byId: Map<string, Place>;
 
-  private constructor(readonly built: string, readonly places: Place[], private shards: string[], private boxes: Box[]) {
+  private constructor(private get: Get, readonly built: string, readonly places: Place[], private shards: string[], private boxes: Box[]) {
     this.byId = new Map(places.map((p) => [p.id, p]));
   }
 
-  static async load(): Promise<Data> {
-    const file = await get<PlacesFile>("places.json");
+  static async load(get: Get = fromSite): Promise<Data> {
+    const file = (await get("places.json")) as PlacesFile;
     const places = file.places.map(([id, name, where, kind, alias, pop, count, shards], index): Place => ({ id, name, where, kind: KINDS[kind]!, alias, pop, count, index, shards }));
-    return new Data(file.built, places, file.shards, file.boxes);
+    return new Data(get, file.built, places, file.shards, file.boxes);
   }
 
   place(id: string): Place | undefined {
@@ -77,7 +80,8 @@ export class Data {
   private loadShard(shard: number): Promise<void> {
     let promise = this.loading.get(shard);
     if (!promise) {
-      promise = get<ShardFile>(`${this.shards[shard]}.json`).then((file) => {
+      promise = this.get(`${this.shards[shard]}.json`).then((body) => {
+        const file = body as ShardFile;
         const all: Hotel[] = [];
         this.byShard.set(shard, all);
         for (const [id, brand, name, street, area, lat, lon, web, seen, approx, places] of file.hotels) {

@@ -6,6 +6,8 @@ export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocale
 /** Tracking misses a few flights, so big counts are rounded. */
 export const rounded = (n: number) => (n < 20 ? n : n < 100 ? 5 * Math.round(n / 5) : n < 1000 ? 10 * Math.round(n / 10) : 50 * Math.round(n / 50));
 export const aWeek = (n: number) => (n ? `about ${rounded(n).toLocaleString("en-US")} a week` : "");
+/** The same where a line under the list says that counts are approximate. */
+export const weekly = (n: number) => aWeek(n).replace("about ", "");
 /** For an airline that flies there, where the count would be far too low. */
 export const UNCOUNTED = "Too few tracked to say how often";
 

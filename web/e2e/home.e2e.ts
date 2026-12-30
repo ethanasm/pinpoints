@@ -479,6 +479,7 @@ test("a page that turns or widens after it loads keeps its pins in view", async 
 });
 
 test("a resize leaves the map on a group opened after a hotel", async ({ page }) => {
+  await mapWorks(page);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?in=tuscany-it");
   await page.getByRole("button", { name: /^La Roqqa/ }).and(page.locator(".pin")).click();

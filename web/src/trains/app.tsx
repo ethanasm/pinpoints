@@ -25,7 +25,9 @@ import { START, type View } from "./view.ts";
 import { count, often, WEEKDAYS, type Remark } from "./words.ts";
 import "./trains.css";
 
-const CREDIT = "Timetables: the railways, under About and credits";
+/** A small map has no room for it, nor a small start screen for the list of countries. Both are under About and credits, and the list says whose times it has. */
+const small = () => getState().phone || window.innerWidth < 1100;
+const credit = () => (small() ? "" : "Timetables: the railways, under About and credits");
 
 // --- The start screen ---
 
@@ -53,8 +55,8 @@ function TrainStart({ lost }: { lost: string }) {
   }, [tracks]);
   return (
     <Start title="Where can you go by train?" lead="Search a train such as the Coast Starlight, a company for its routes, a city for everywhere it goes, or two cities for who runs between them." over={[-98, 36]}
-      look={{ credit: CREDIT, label: "The world, with the railways that long-distance trains run on" }} tries={tries} {...(lost && { lost })}
-      credit={ready && <p>Long-distance trains in {coveredList(ready)}.</p>}>
+      look={{ credit: credit(), label: "The world, with the railways that long-distance trains run on" }} tries={tries} {...(lost && { lost })}
+      credit={ready && <p>Long-distance trains in {small() ? `${ready.covered.size} countries` : coveredList(ready)}.</p>}>
       {net === "failed" ? <Failed /> : !ready && <p class="say" role="status">Loading trains…</p>}
     </Start>
   );
@@ -86,7 +88,7 @@ const Lists = ({ now, all, pick }: { now: string; all: [key: string, name: strin
 /** `runs` is how many trains there are each day, where a day without any can't be picked. */
 function DayPicker({ now = dayShown(), runs }: { now?: number; runs?: number[] }) {
   return (
-    <div class="pick" role="group" aria-label="Day">
+    <div class="pick days" role="group" aria-label="Day">
       {WEEKDAYS.map((name, i) => <button type="button" key={name} aria-label={name} aria-pressed={i === now} disabled={runs && !runs[i]} onClick={() => tweak({ day: i })}>{name.slice(0, getState().phone ? 1 : 3)}</button>)}
     </div>
   );
@@ -130,10 +132,18 @@ function PlaceList({ net, from, page, named, tracks }: { net: Net; from: Spot; p
   const own = by === "place" && !company && !chain ? named : [];
   const known = through.filter((t) => t.service.named);
   const others = through.filter((t) => !t.service.named);
+  const box = useRef<HTMLDivElement>(null);
+  // Bring the row of the card into view when it was picked on the map, or came with the address.
+  useLayoutEffect(() => {
+    const [row, scroller] = [to && box.current?.querySelector<HTMLElement>(".row.on"), box.current?.closest(".list")];
+    if (!row || !scroller) return;
+    const top = row.offsetTop - scroller.scrollTop;
+    if (top < 44 || top + row.offsetHeight > scroller.clientHeight) scroller.scrollTop = row.offsetTop - scroller.clientHeight / 3;
+  }, [to]);
   const wayTo = (d: Destination) => () => (tracks ? stretches(d.rides).map(([a, b]) => tracks.path(a, b)) : []);
   const routes = (list: PlacePage["through"], title: string) => !!list.length && <section><Head text={title} right={counted && list.some((t) => isWhole(t.service)) ? "Stopping here, each way" : ""} />{list.map((t) => <Row key={markOf(t.service)} id={markOf(t.service)} {...throughWords(t, counted)} onClick={() => openService(t.service)} />)}</section>;
   return (
-    <>
+    <div ref={box}>
       <Remarks all={page.remarks} />
       {from.id !== from.town.id && <button type="button" class="text more" onClick={() => go({ from: from.town.id, to: "" })}>See every station in {from.town.name}</button>}
       {company && <button type="button" class="text more" onClick={() => go({ from: "", to: "", by: "" })}>See all of {company.name}'s trains</button>}
@@ -152,7 +162,7 @@ function PlaceList({ net, from, page, named, tracks }: { net: Net; from: Spot; p
       {by === "station" && page.own.map((own) => <Row key={own.station.id} {...stationWords(own)} onClick={() => go({ from: own.station.id, by: "" })} />)}
       {by === "route" && <>{routes(known, "Trains with a name")}{routes(others, known.length ? "Other routes" : "Busiest first")}</>}
       <Fine page={page} />
-    </>
+    </div>
   );
 }
 
@@ -369,12 +379,12 @@ function Results({ net, asked }: { net: Net; asked: Asked }) {
   const { from, to, company: firm, line, back, chain, by } = view;
   const head = place ? { title: place.brief, sub: `${place.by === "place" && !view.company ? "From" : place.by === "place" ? `${net.companies.get(view.company)!.name}, from` : "Through"} ${all.from!.label}` }
     : company ? { title: company.company.name, sub: company.brief }
-      : service ? { title: service.service.name, sub: <>{[service.service.company.name, service.service.named ? service.service.endNames.join(" to ") : service.service.kind].filter(Boolean).join(", ")}<br />{service.facts.slice(1).map(([what, value]) => `${value} ${what.toLowerCase()}`).join(", ")}</> }
+      : service ? { title: service.service.name, sub: <>{[service.service.company.name, service.service.named ? service.service.endNames.join(" to ") : service.service.kind].filter(Boolean).join(", ")}<br />{service.facts.slice(1).map(([what, value]) => `${value} ${what.toLowerCase()}`).join(", ").replace(/^a/, "A")}</> }
         : { title: phone ? page.brief : page.title, sub: "" };
   const said = all.lost?.name ?? (route ? `${all.from!.label} to ${all.to!.label}` : all.from?.label ?? service?.service.name ?? company!.company.name);
   return (
     <>
-      <Screen look={{ ground: theme, credit: CREDIT, label: page.tab }} said={said} {...head} about={`${from} ${firm} ${line} ${back} ${chain} ${by} ${key}`} onHome={goStart}
+      <Screen look={{ ground: theme, credit: credit(), label: page.tab }} said={said} {...head} about={`${from} ${firm} ${line} ${back} ${chain} ${by} ${key}`} onHome={goStart}
         action={!route && page.clear ? <button type="button" class="text" onClick={() => tweak({ chain: "" })}>Clear</button> : undefined}
         chips={place ? (
           <>

@@ -61,7 +61,8 @@ export function useRide(trip: Trip | undefined, lines: Lines, tracks: Tracks | "
       if (over || now - told > TELL) {
         told = now;
         behind = ridden(ride, spotAt(ride, at));
-        set({ of: trip, t: at, on: !over });
+        // Unless it was paused or moved by hand since the last frame.
+        set((was) => (was.on && was.of === trip ? { of: trip, t: at, on: !over } : was));
       } else if (tracks !== "loading") way.current?.draw(behind, spotAt(ride, at).point);
       if (!over) id = requestAnimationFrame(step);
     });

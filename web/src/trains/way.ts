@@ -32,6 +32,8 @@ export function createWay({ map, lay }: Stage): Way {
   const takeOff = lay({
     sources: { way: { type: "geojson", data: feature([]) } },
     layers: [{ id: "way", type: "line", source: "way", layout: ROUND, paint: { "line-color": MARKS.rail.ridden, "line-width": ["interpolate", ["linear"], ["zoom"], 3, 3, 7, 4.5] } }],
+    // The background's own names of the same towns would show through.
+    namesFrom: 8.5,
   }, () => { feed(); order(); });
   return {
     draw(next, at) {

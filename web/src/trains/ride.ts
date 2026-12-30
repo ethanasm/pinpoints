@@ -72,8 +72,8 @@ export const playFor = ({ stops }: Ride) => Math.max(24, Math.min(75, stops.leng
 /** "At Dunsmuir", "Salinas to San Jose", and the clock there. */
 export function rideWords({ stops, minutes, start }: Ride, { stop, part }: Spot, t: number): { where: string; time: string } {
   const [here, next] = [stops[stop]!, stops[stop + 1]];
-  // Two stations of one town need their whole names.
-  const name = (s: Station, other = next) => (other && s.town === other.town ? s.label : s.town.name);
-  const where = t >= minutes ? `Arrived in ${here.town.name}` : part > 0 && next ? `${name(here)} to ${name(next, here)}` : `At ${name(here)}`;
+  // Where it stops twice in one town, those need their whole names.
+  const name = (s: Station) => (stops.some((other) => other !== s && other.town === s.town) ? s.label : s.town.name);
+  const where = t >= minutes ? `Arrived in ${name(here)}` : part > 0 && next ? `${name(here)} to ${name(next)}` : `At ${name(here)}`;
   return { where, time: clock(Math.floor(start + t), here.ahead) };
 }

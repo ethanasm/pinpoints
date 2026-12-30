@@ -244,6 +244,7 @@ test("the privacy policy opens from the start screen, and shows only a name and 
   await expect(page).toHaveURL("/privacy");
   await expect(page.getByRole("heading", { level: 1, name: "Privacy policy" })).toBeVisible();
   await expect(page.getByRole("link", { name: "pinpoints@ethanasm.me" }).first()).toHaveAttribute("href", "mailto:pinpoints@ethanasm.me");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
   // Nothing left to fill in, and no other address.
   const text = await page.locator("body").innerText();
   expect(text).not.toContain("[");

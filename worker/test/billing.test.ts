@@ -855,7 +855,7 @@ describe("prices", () => {
     expect(checkout()).toBeUndefined();
     country = "US";
     expect((await post("/api/billing/checkout", { plan: "yearly" })).status).toBe(200);
-    expect(checkout()!.form.has("currency")).toBe(false);
+    expect(checkout()!.form.get("currency")).toBe("usd");
   });
   it("aren't shown in euros without VAT inside", async () => {
     const eur = AMOUNTS.pinpoints_yearly!.eur!;

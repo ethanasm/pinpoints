@@ -217,8 +217,8 @@ export class Stripe {
       "managed_payments[enabled]": "true",
       "line_items[0][price]": o.price.id,
       "line_items[0][quantity]": "1",
-      // Dollars are what Stripe takes by itself.
-      ...(o.price.currency === "usd" ? {} : { currency: o.price.currency }),
+      // Dollars too, or Stripe picks a currency by where it thinks the buyer is.
+      currency: o.price.currency,
       customer: o.customer,
       client_reference_id: o.userId,
       payment_method_collection: "always",

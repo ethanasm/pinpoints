@@ -12,7 +12,7 @@ const FOR: [country: string, name: RegExp, town: string][] = [["AU", /^East Pert
 const COUNTIES = new Set(["DE", "DK", "SE", "NO", "GR"]);
 const CITY = 200_000;
 /** Cities the source has no English name for. */
-const ENGLISH: Record<string, string> = { "SE/Göteborg": "Gothenburg" };
+const ENGLISH: Record<string, string> = { "SE/Göteborg": "Gothenburg", "UA/Злочів": "Zolochiv" };
 /** Areas around a city that count as a place in it. */
 const NOT_TOWNS = new Set(["ES/Barcelones", "DE/Stadtbezirk 6"]);
 /** A town with fewer people than this isn't named for a station that is called something else. */

@@ -24,6 +24,12 @@ test("stations are gathered in towns, with the hotels a mile around each", () =>
   ]);
 });
 
+test("a town whose name has no Latin letters still gets an id", () => {
+  const cyrillic: StationsFile = { ...stations, stations: stations.stations.map((s) => (s[2] === "Alpha" ? [s[0], s[1], "Злочів", "", "FR", []] : s)) };
+  const { towns } = JSON.parse(packTrains(files, cyrillic, [], "2026-12-30").get("towns.json")!) as TownsFile;
+  expect(towns.every(([id]) => id)).toBe(true);
+});
+
 test("trains are packed in steps, in UTC", () => {
   expect(read<LinesFile>("fr.json").trains).toEqual([
     ["Rail", "Fast", [0, 3, -1], [60, 5, 135], [[420, 127, "1"]], ""],

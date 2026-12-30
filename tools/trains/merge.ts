@@ -312,9 +312,12 @@ export function between({ trains }: Merged, from: Set<number>, to: Set<number>):
     const j = t.calls.findIndex((c, n) => n > i && to.has(c.at) && c.use !== 1);
     if (i < 0 || j < 0) continue;
     const [on, off] = [t.calls[i]!, t.calls[j]!];
-    const key = `${t.railway} ${on.at} ${on.leaves} ${off.at} ${off.arrives}`;
-    const fresh = t.days & ~(seen.get(key) ?? 0);
-    seen.set(key, (seen.get(key) ?? 0) | t.days);
+    // Two halves can have set out on different days, so both go by the day they leave here.
+    const by = Math.floor(on.leaves / 1440);
+    const days = later(t.days, by);
+    const key = `${t.railway} ${on.at} ${on.leaves - by * 1440} ${off.at} ${off.arrives - by * 1440}`;
+    const fresh = days & ~(seen.get(key) ?? 0);
+    seen.set(key, (seen.get(key) ?? 0) | days);
     const row = out.get(t.railway) ?? { week: 0, fastest: Infinity };
     row.week += daysIn(fresh);
     row.fastest = Math.min(row.fastest, off.arrives - on.leaves);

@@ -8,7 +8,15 @@
 .swap:hover { border-color: var(--teal); }
 
 .seg.by { margin: 14px 16px 6px; }
+.seg.by { container-type: inline-size; }
 .seg.by button { min-height: 40px; }
+@container (max-width: 345px) {
+  .seg.by button { flex: auto; padding: 0 4px; font-size: 14px; }
+}
+/* The list beside the map on the smallest phone on its side. */
+@container (max-width: 270px) {
+  .seg.by button { padding: 0 2px; font-size: 12px; }
+}
 .row.split { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 .row .two { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .row .two.right { flex-shrink: 0; align-items: flex-end; text-align: right; }

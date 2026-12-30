@@ -92,13 +92,14 @@ export const openAbout = () => setPage({ about: true });
 /** The weekday on show, 0 for Monday. */
 export const dayShown = () => (state.view.day < 0 ? weekday() : state.view.day);
 
-/** A place with no trains here, told apart by whether its country has any. */
-export interface Lost { id: string; name: string; country: string; covered: boolean }
+/** A place with no trains here, told apart by whether its country's timetables are all here, so that it has none. */
+export interface Lost { id: string; name: string; country: string; cc: string; whole: boolean }
 export function lostPlace(net: Net, id: string): Lost | undefined {
   const place = placeOf(id);
   if (!place || place.box) return undefined;
   const country = place.kind === "country" ? place.name : place.where.split(", ").at(-1)!;
-  return { id, name: place.name, country, covered: [...net.covered].some((cc) => countryName(cc) === country) };
+  const cc = [...net.covered, ...net.stale].find((cc) => countryName(cc) === country) ?? "";
+  return { id, name: place.name, country, cc, whole: net.everyPlace(cc) };
 }
 
 /** Cities and countries without trains here, so that a search for one gets an answer. */
@@ -107,8 +108,8 @@ function missing(net: Net, query: string, found: Hit[]): Hit[] {
   const named = new Set([...net.towns.values()].map((t) => `${t.name} ${t.country}`));
   return placesNamed(query.replace(/^.*\bto\s+/i, "")).flatMap((p): Hit[] => {
     const lost = lostPlace(net, p.id)!;
-    if (named.has(`${lost.name} ${lost.country}`) || (p.kind === "country" && lost.covered)) return [];
-    return [{ kind: "missing", title: p.name, sub: p.where || "Country", right: lost.covered ? "No long-distance trains" : "No train data yet", go: { ...START, from: p.id } }];
+    if (named.has(`${lost.name} ${lost.country}`) || (p.kind === "country" && net.covered.has(lost.cc))) return [];
+    return [{ kind: "missing", title: p.name, sub: p.where || "Country", right: lost.whole ? "No long-distance trains" : net.stale.has(lost.cc) ? "Out of date" : "No train data yet", go: { ...START, from: p.id } }];
   }).slice(0, found.length > 3 ? 1 : 3);
 }
 

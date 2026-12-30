@@ -4,8 +4,9 @@ A free map for finding hotels by region and loyalty program. Pick a place,
 filter by chain or brand, and see what's there. It covers Marriott Bonvoy,
 Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood.
 
-Its other side is flights: search an airline for its route map, an airport for
-everywhere it goes nonstop, or a route for who flies it and about how often.
+It has two more sides. Flights: search an airline for its route map, an airport for
+everywhere it goes nonstop, or a route for who flies it and about how often. Trains:
+the same for train companies, cities and routes, with every long-distance train of a day.
 
 **Hotels: everything in Tuscany, by chain**
 
@@ -21,11 +22,18 @@ everywhere it goes nonstop, or a route for who flies it and about how often.
   <img src="docs/flights-phone.webp" height="380" alt="San Francisco to Tokyo on a phone: the four airlines that fly it nonstop, and about how often.">
 </p>
 
+**Trains: everywhere from Paris without a change, and Paris to Lyon**
+
+<p>
+  <img src="docs/trains-desktop.webp" height="380" alt="The Trains side on a computer: the 261 places with a direct train from Paris, listed by how long they take and drawn on a map.">
+  <img src="docs/trains-phone.webp" height="380" alt="Paris to Lyon on a phone: about 36 direct trains a day beside about 5 flights, and the companies that run them.">
+</p>
+
 It is a static site on GitHub Pages at https://pinpoints.ethanasm.me, with no
 backend, accounts or API keys. The data is free and refreshes weekly.
 
-Pinpoints is not affiliated with, or endorsed by, any hotel company or
-airline. See
+Pinpoints is not affiliated with, or endorsed by, any hotel company,
+airline or railway. See
 [NOTICE.md](NOTICE.md) for data sources, licenses and trademarks.
 
 ## Run it

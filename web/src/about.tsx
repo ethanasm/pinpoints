@@ -50,9 +50,10 @@ export function About() {
       {HAS_TRAINS && (
         <>
           <h3>Where the trains come from</h3>
-          <p>From timetables that railways and volunteers publish, read again every week. They show one ordinary week of long-distance trains; local and most regional trains are left out, and so are some railways. The same train in two timetables is counted once, and one that is cut at a border is joined up. Some names and times were corrected. Planned works and strikes aren't in it, so check with the railway before you plan around a train.</p>
+          <p>From timetables that railways and volunteers publish. All but one that nobody updates are read again every week. They show one ordinary week of long-distance trains; local and most regional trains are left out, and so are some railways. The same train in two timetables is counted once, and one that is cut at a border is joined up. Some names and times were corrected. Planned works and strikes aren't in it, so check with the railway before you plan around a train.</p>
           <ul>
             {__TRAIN_CREDITS__.map(([country, source, license]) => <li key={country + source}><Linked text={`${country}: ${source} (${license})`} /></li>)}
+            <li>Trains that cross from one of these into another are put together, and that file is under the ODbL.</li>
             <li>Which town each station is in: <Out to="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</Out>, <Out to="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</Out> (ODbL)</li>
           </ul>
         </>

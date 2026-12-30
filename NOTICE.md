@@ -87,6 +87,10 @@ are fixed.
 | `gr.json` | Greece | Hellenic Train, as converted by [jbb.ghsq.de](https://jbb.ghsq.de) | None stated. Used with credit, and taken down if they ask. | Hellenic Train and jbb.ghsq.de |
 | `gb.json` | Great Britain | [Network Rail](https://publicdatafeeds.networkrail.co.uk), and station positions from [NaPTAN](https://beta-naptan.dft.gov.uk) | [OGL 3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) | Contains information of Network Rail Infrastructure Limited licensed under the Open Government Licence. Contains public sector information licensed under the Open Government Licence v3.0. |
 
+The site also gets `joined.json`, made when it is built: trains that no single file has whole, put together from
+the Swiss, Czech, German, Dutch, French and Slovak files (whichever each train is in). Because `fr.json` is among
+them it is offered under the ODbL, with the credits of all of them.
+
 `data/trains/fr.json` is derived from an ODbL database, so it is offered under the ODbL.
 `data/stations.json` says what town each station is in. The positions, and the names of towns too small to
 be found, come from the files above. The rest comes from the same Overture divisions as

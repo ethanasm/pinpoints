@@ -82,7 +82,7 @@ function townsOf(places: Place[], used: Set<number>, stations: StationsFile): { 
   for (const same of groups.values()) for (const g of same) {
     const tail = `-${g.country.toLowerCase()}`;
     const [lat, lon] = [places[g.places[0]!]!.lat, places[g.places[0]!]!.lon];
-    const id = [slug(g.town) + tail, `${slug(g.town)}-${slug(g.where)}${tail}`, `${slug(g.town)}-${lat.toFixed(1)}-${lon.toFixed(1)}${tail}`].find((id, n) => (n || same.length === 1) && !id.startsWith("-") && !ids.has(id))!;
+    const id = [slug(g.town) + tail, `${slug(g.town)}-${slug(g.where)}${tail}`, `${slug(g.town)}-${lat.toFixed(1)}-${lon.toFixed(1)}${tail}`, `place-${lat.toFixed(3)}-${lon.toFixed(3)}${tail}`].find((id, n) => (n || same.length === 1) && !id.startsWith("-") && !ids.has(id))!;
     ids.add(id);
     // The station its own country calls the main one is nobody's to say, so they go by name.
     const named = g.places.map((p) => ({ p, name: called(places[p]!, g.town, [...g.alias], g.country) })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : places[a.p]!.lat - places[b.p]!.lat));
@@ -164,7 +164,7 @@ export function packCommittedTrains(folder = join(import.meta.dirname, "../../da
     const files = packTrains(sources, read<StationsFile>("stations.json"), read<{ hotels: Hotel[] }>("hotels.json").hotels, today);
     const hash = createHash("sha256");
     for (const [name, body] of files) hash.update(name).update(body);
-    const credits = new Map([...sources].filter(([id]) => files.has(`${id}.json`)).map(([, f]) => [`${f.country} ${f.source}`, [f.country, f.source, f.license] as TrainCredit]));
+    const credits = new Map([...sources].filter(([id]) => files.has(`${id}.json`)).map(([, f]) => [`${f.country} ${f.source}`, [f.country, f.asOf ? `${f.source}, from ${f.asOf} and not updated since` : f.source, f.license] as TrainCredit]));
     return { version: `trains-${hash.digest("hex").slice(0, 10)}`, files, credits: [...credits.values()] };
   } catch (error) {
     console.warn(`::warning::Built without trains: ${error instanceof Error ? error.message : error}`);

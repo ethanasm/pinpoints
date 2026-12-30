@@ -18,7 +18,7 @@ import { countryName, fastest, minutes, nearOf, nearTown, Net, stopsBetween, str
 import { planesBetween, type Planes } from "./plane.ts";
 import { dayShown, destinationsFrom, examples, getTrains, go, goStart, loadTrains, lostPlace, openAbout, openFind, setTrains, takesFocus, tweak, type Lost } from "./store.ts";
 import { START } from "./view.ts";
-import { clock, count, credit, day, dayLater, fullDay, list, long, names, often, remarks, the, WEEKDAYS } from "./words.ts";
+import { clock, count, credit, day, dayLater, fullDay, list, long, names, often, remarks, staleRemark, the, WEEKDAYS } from "./words.ts";
 import "../side/side.css";
 import "./trains.css";
 
@@ -145,7 +145,7 @@ function placePage(net: Net, from: Spot): Page {
   const all = destinationsFrom(net, from, id);
   const picked = chain ? all.filter((d) => nearTown(d, chain)) : all;
   const by = company || (view.by === "station" && from.stations.length < 2) ? "place" : view.by;
-  const whole = net.covered.has(from.town.cc);
+  const [whole, counted] = [net.everyPlace(from.town.cc), net.covered.has(from.town.cc)];
   const word = chain && shortChain(chain);
   const firms = net.companiesFrom(from);
   const own = from.stations.map((s) => ({ s, to: net.destinations(net.spot(s.id) ?? { ...from, stations: [s] }) })).filter((x) => x.to.length);
@@ -192,10 +192,10 @@ function placePage(net: Net, from: Spot): Page {
         {by === "place" && !!all.length && !picked.length && <div class="empty"><p role="status">None of these places has {a(word)} within a mile of the station.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {n}</button></div></div>}
         {by === "place" && [...groups].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0])).map(([name, ds]) => (
           <section key={name}><Head text={name} right={ds.length.toLocaleString("en-US")} />{ds.sort((x, y) => (chain ? nearTown(y, chain) - nearTown(x, chain) : y.n - x.n) || byLabel(x, y)).map((d) => (
-            <Row key={d.town.id} id={d.town.id} name={d.town.name} sub={names(d.companies)} right={chain ? `${nearTown(d, chain)} ${word}` : long(d.best)} under={chain ? long(d.best) : whole && net.covered.has(d.town.cc) ? often(d.n) : ""} strong onClick={() => toPlace(d.town.id)} />
+            <Row key={d.town.id} id={d.town.id} name={d.town.name} sub={names(d.companies)} right={chain ? `${nearTown(d, chain)} ${word}` : long(d.best)} under={chain ? long(d.best) : counted && net.covered.has(d.town.cc) ? often(d.n) : ""} strong onClick={() => toPlace(d.town.id)} />
           ))}</section>
         ))}
-        {by === "company" && firms.map((f) => <Row key={f.company.id} name={f.company.name} sub={f.kinds.slice(0, 3).filter((k) => k !== f.company.name).join(", ")} right={whole ? often(f.n) : ""} under={count(f.places, "place")} onClick={() => go({ company: f.company.id, by: "place" })} />)}
+        {by === "company" && firms.map((f) => <Row key={f.company.id} name={f.company.name} sub={f.kinds.slice(0, 3).filter((k) => k !== f.company.name).join(", ")} right={counted ? often(f.n) : ""} under={count(f.places, "place")} onClick={() => go({ company: f.company.id, by: "place" })} />)}
         {by === "station" && own.sort((x, y) => y.to.length - x.to.length).map(({ s, to }) => (
           <Row key={s.id} name={s.name} sub={`To ${[...to].sort((x, y) => worth(y) - worth(x)).slice(0, 3).map((d) => d.town.name).join(", ")}`} right={count(to.length, "place")} onClick={() => go({ from: s.id, by: "place" })} />
         ))}
@@ -257,7 +257,7 @@ function DayPicker() {
 }
 
 const nonstop = (n: number) => (n ? count(n, "stop") : "Nonstop");
-const keyOf = (t: Trip) => `${t.leaves} ${t.line.stops[t.i]!.id} ${t.line.company.id} ${t.run.number}`;
+const keyOf = (t: Trip) => `${t.leaves} ${t.line.stops[t.i]!.id} ${t.line.company.id} ${t.run.number} ${t.line.stops[t.j]!.id} ${t.arrives}`;
 const leavesAt = (t: Trip) => clock(t.leaves, t.line.stops[t.i]!.ahead);
 const arrivesAt = (t: Trip) => clock(t.arrives, t.line.stops[t.j]!.ahead);
 const named = ({ line, run }: Trip) => [line.kind, run.number].filter(Boolean).join(" ");
@@ -317,7 +317,9 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
   const company = net.companies.get(view.company);
   const rides = net.rides(from, to, view.company);
   const day = dayShown();
-  const whole = net.covered.has(from.town.cc) && net.covered.has(to.town.cc);
+  // Whether what is here is all there is, and whether each company's own trains at least are.
+  const whole = net.complete(from.town.cc) && net.complete(to.town.cc);
+  const counted = net.covered.has(from.town.cc) && net.covered.has(to.town.cc);
   const spots = [from, to];
   const tab = `${from.label} to ${to.label} by train`;
   const dayName = WEEKDAYS[day]!;
@@ -390,12 +392,12 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
                 const { line } = own[0]!;
                 const stops = own.map(stopsBetween);
                 const [few, many] = [Math.min(...stops), Math.max(...stops)];
-                return <Row key={`${line.company.id} ${line.kind}`} name={line.kind} sub={[line.kind !== line.company.name && line.company.name, few === many ? nonstop(few) : few ? `${few} to ${many} stops` : `Up to ${count(many, "stop")}`].filter(Boolean).join(". ")} right={whole ? often(n) : ""} under={`from ${long(Math.min(...own.map(minutes)))}`} onClick={() => go({ ...START, company: line.company.id, chain: view.chain })} />;
+                return <Row key={`${line.company.id} ${line.kind}`} name={line.kind} sub={[line.kind !== line.company.name && line.company.name, few === many ? nonstop(few) : few ? `${few} to ${many} stops` : `Up to ${count(many, "stop")}`].filter(Boolean).join(". ")} right={counted ? often(n) : ""} under={`from ${long(Math.min(...own.map(minutes)))}`} onClick={() => go({ ...START, company: line.company.id, chain: view.chain })} />;
               })}
             </section>
           );
         })}
-        <Head text={`Every train on a ${dayName}`} right={trips.length ? String(trips.length) : ""} />
+        <Head text={`${whole ? "Every train" : "Trains"} on a ${dayName}`} right={whole && trips.length ? String(trips.length) : ""} />
         <DayPicker />
         {trips.map((t) => <TripRow key={keyOf(t)} trip={t} open={t === opened} many={sorted.length > 1} />)}
         {!trips.length && <div class="empty"><p role="status">None on a {dayName}. Pick another day.</p></div>}
@@ -442,13 +444,15 @@ function companyPage(net: Net, id: string): Page {
 function lostPage(net: Net, lost: Lost): Page {
   const own = lost.name === lost.country;
   return {
-    title: lost.covered ? `No long-distance trains from ${lost.name} in our data` : own ? `We don't have train data for ${the(lost.country)} yet` : `We can't show trains from ${lost.name} yet`,
-    brief: lost.covered ? "No long-distance trains here" : "No train data here yet", tab: `Trains from ${lost.name}`, feeds: [], onPick: () => {},
+    title: lost.whole ? `No long-distance trains from ${lost.name} in our data` : net.stale.has(lost.cc) ? `We can't show trains from ${the(lost.name)} right now` : own ? `We don't have train data for ${the(lost.country)} yet` : `We can't show trains from ${lost.name} yet`,
+    brief: lost.whole ? "No long-distance trains here" : net.stale.has(lost.cc) ? "No train data right now" : "No train data here yet", tab: `Trains from ${lost.name}`, feeds: [], onPick: () => {},
     scene: { key: lost.id, routes: [], dots: [] },
     body: (
       <>
-        {lost.covered
+        {lost.whole
           ? <Note title="Only long-distance trains are here." text={`${lost.name} may still have local ones, or a station in the next town.`} />
+          : net.stale.has(lost.cc) ? <Note {...staleRemark(lost.country)} />
+          : net.covered.has(lost.cc) ? <Note title={`Some trains in ${the(lost.country)} are missing.`} text={net.gaps(lost.cc).join(" ")} />
           : <Note title={own ? "There may well be plenty of trains." : `We don't have train data for ${the(lost.country)} yet.`} text={`${own ? "" : "There may well be plenty of trains. "}We just haven't found a timetable we're allowed to publish.`} />}
         <div class="empty"><div>
           {!own && <button type="button" class="solid" onClick={() => visitHotels(lost.id, "")}>See hotels in {lost.name}</button>}
@@ -508,7 +512,7 @@ function Foot({ page: { feeds } }: { page: Page }) {
   const weeks = [...new Set(feeds.map((f) => f.week))].sort();
   return (
     <footer class="foot">
-      {!!feeds.length && `Long-distance trains only, in the ${weeks.length > 1 ? `weeks of ${day(weeks[0]!)} to ${day(weeks.at(-1)!)}` : `week of ${fullDay(weeks[0]!)}`}. Times are local. Check with the railway before you go. Timetables: ${credit(feeds)}. `.replace("..", ".")}
+      {!!feeds.length && `Long-distance trains only, in the ${weeks.length > 1 ? `weeks of ${day(weeks[0]!)} to ${day(weeks.at(-1)!)}` : `week of ${fullDay(weeks[0]!)}`}. Times are local. Check with the railway before you go. Timetables: ${credit(feeds)}. `}
       <button type="button" onClick={openAbout}>About and credits</button>
     </footer>
   );

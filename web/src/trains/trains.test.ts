@@ -64,6 +64,39 @@ test("one change leaves time to change, and skips what gets there no sooner", ()
   expect(net.oneChange(spot("alpha-fr.west"), spot("gamma-at"), 0)).toEqual([]);
 });
 
+test("two halves that set out on different days count once where they are coupled", () => {
+  const coupled = new Net(towns, [file([
+    // Alpha East on Monday, two nights to Beta; and Alpha West on Tuesday, one night. Together from Beta to Delta.
+    ["Rail", "Long", [0, 2, 2], [2880, 10, 60], [[600, 1, "1"]], ""],
+    ["Rail", "Long", [1, 1, 2], [1440, 10, 60], [[600, 2, "2"]], ""],
+  ])], "2026-12-30");
+  const rides = coupled.rides(coupled.spot("beta-fr")!, coupled.spot("delta-fr")!);
+  expect(weekly(rides)).toBe(1);
+  expect([0, 1, 2, 3, 4, 5, 6].map((d) => coupled.tripsOn(rides, d).length)).toEqual([0, 0, 1, 0, 0, 0, 0]);
+});
+
+test("a town between two stations of another can be reached from the first, and left for the second", () => {
+  // Alpha East, Beta, Alpha West, Delta, then Beta's train on to Gamma from nowhere else.
+  const loop = new Net(towns, [file([["Rail", "Loop", [0, 2, -1, 3], [30, 1, 30, 1, 30], [[420, EVERY, "1"]], ""], ["Rail", "Fast", [4, -1], [50], [[540, EVERY, "2"]], ""]])], "2026-12-30");
+  const at = (id: string) => loop.spot(id)!;
+  expect(loop.destinations(at("alpha-fr")).map((d) => [d.town.name, d.best])).toEqual([["Beta", 30], ["Delta", 30]]);
+  expect(loop.rides(at("alpha-fr"), at("beta-fr")).length).toBe(1);
+  expect(loop.rides(at("beta-fr"), at("alpha-fr")).map(({ i, j }) => [i, j])).toEqual([[1, 2]]);
+  const [way, ...rest] = loop.oneChange(at("alpha-fr"), at("gamma-at"), 0);
+  expect([way!.first.line.stops[way!.first.i]!.name, way!.first.line.stops[way!.first.j]!.town.name, way!.wait, rest.length]).toEqual(["West", "Delta", 28, 0]);
+});
+
+test("a country whose timetables leave some out is never said to have no train", () => {
+  const au = new Net(towns, [file([], { id: "vic", country: "AU" }), file([], { id: "es", country: "ES" }), file([])], "2026-12-30");
+  expect(["AU", "ES", "FR", "GB"].map((cc) => [au.complete(cc), au.everyPlace(cc)])).toEqual([[false, false], [false, true], [true, true], [false, false]]);
+  expect(au.gaps("AU").join(" ")).toContain("New South Wales");
+});
+
+test("a town whose id gained its region still answers to the short one", () => {
+  const two = new Net({ ...towns, towns: [["alpha-north-fr", "Alpha", "North", "FR", [], [["East", 48, 2, 60]]], ...towns.towns.slice(1)] }, [file([["Rail", "Fast", [0, 1], [60], [[420, EVERY, "1"]], ""]])], "2026-12-30");
+  expect([two.spot("alpha-fr")?.id, two.spot("alpha-fr.east")?.id, two.spot("alpha-de")]).toEqual(["alpha-north-fr", "alpha-north-fr.east", undefined]);
+});
+
 test("a map draws each stretch once", () => {
   expect(stretches(net.destinations(spot("alpha-fr")).flatMap((d) => d.rides)).length).toBe(3);
 });
@@ -72,6 +105,8 @@ test("a file too old to trust is left out, unless nobody updates it", () => {
   const later = new Net(towns, [file([["Rail", "Fast", [0, 2], [60], [[420, EVERY, "1"]], ""]]), file([["Alp", "EC", [2, 1], [200], [[500, EVERY, ""]], ""]], { id: "kr", country: "KR", asOf: "2026-11-01" })], "2027-03-01");
   expect(later.spot("alpha-fr")).toBeUndefined();
   expect([...later.companies.keys()]).toEqual(["alp"]);
+  expect([...later.stale]).toEqual(["FR"]);
+  expect(remarks(later, [later.spot("beta-fr")!], [])[0]!.title).toBe("Our timetable for France is out of date.");
 });
 
 test("a train put together from two files needs both", () => {
@@ -94,10 +129,16 @@ test("searches find a company, a city by any name, a station and a route", () =>
   expect(find("alpha west")[0]).toBe("station Alpha West, 1 place");
   expect(find("omega")[0]).toBe("city Delta, 0 places");
   for (const text of ["alpha to beta", "from alpha to beta", "alpha-beta", "alpha beta", "beta from alpha", "trains to beta from alpha", "Alpha → Beta"]) expect(find(text)[0], text).toBe("route Alpha to Beta, 9 a week");
-  expect(find("gamma", { ...START, from: "alpha-fr" })[0]).toBe("route Alpha to Gamma, No direct train");
+  expect(find("gamma", { ...START, from: "alpha-fr" })[0]).toBe("route Alpha to Gamma, None that we have");
   // Austria's own timetable isn't here, so a number would mislead.
   expect(find("beta to gamma")[0]).toBe("route Beta to Gamma, Direct");
   expect(find("rail alpha")[0]).toBe("company Rail from Alpha, 2 places");
+});
+
+test("a very long paste doesn't hang the page", () => {
+  const from = performance.now();
+  searchTrains(net, buildTrainIndex(net), " from".repeat(2000), START);
+  expect(performance.now() - from).toBeLessThan(500);
 });
 
 test("addresses come back as they were", () => {
@@ -114,10 +155,20 @@ test("counts, times and clocks read as people say them", () => {
 test("the committed data makes a network with every country in it", () => {
   const { files } = packCommittedTrains(undefined, "2026-12-30")!;
   const real = new Net(JSON.parse(files.get("towns.json")!) as TownsFile, [...files].filter(([n]) => n !== "towns.json").map(([, body]) => JSON.parse(body) as LinesFile), "2026-12-30");
+  // Every name in the search leads to a page.
+  expect(buildTrainIndex(real).every((e) => e.company || e.spot)).toBe(true);
   expect(real.covered.size).toBeGreaterThanOrEqual(22);
   const [paris, lyon] = [real.spot("paris-fr")!, real.spot("lyon-fr")!];
   expect(paris.stations.map((s) => s.name)).toContain("Gare de Lyon");
   expect(weekly(real.rides(paris, lyon))).toBeGreaterThan(150);
+  // What a page says a week is what its days add up to. One town in twelve, and Tucson, where two coupled trains come from two days.
+  for (const from of [real.spot("tucson-us")!, ...[...real.towns.keys()].filter((_, i) => i % 12 === 0).map((id) => real.spot(id)!)]) {
+    for (const d of real.destinations(from)) {
+      const rides = real.rides(from, real.spot(d.town.id)!);
+      expect([d.n, rides.length], `${from.id} ${d.town.id}`).toEqual([[0, 1, 2, 3, 4, 5, 6].reduce((n, day) => n + real.tripsOn(rides, day).length, 0), d.rides.length]);
+    }
+  }
+  expect(real.rides(real.spot("los-angeles-us")!, real.spot("burbank-us")!).length).toBeGreaterThan(0);
   // Both ends of the scale: next door, and three nights.
   expect(Math.max(...real.lines.map((l) => l.arrives.at(-1)!))).toBeLessThan(6 * 1440);
   expect(real.lines.every((l) => l.arrives.every((t, i) => l.leaves[i]! >= t && (!i || t >= l.leaves[i - 1]!)))).toBe(true);

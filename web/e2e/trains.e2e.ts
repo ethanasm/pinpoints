@@ -101,7 +101,7 @@ test("a train company lists its kinds of train and where it goes", async ({ page
 
 test("with no direct train it finds one change that really connects", async ({ page }) => {
   await page.goto("/?train=paris-fr~madrid-es&day=tue");
-  await expect(title(page)).toContainText("No direct trains");
+  await expect(title(page)).toContainText(phone(page) ? "No direct train that we have" : "We don't have a direct train from Paris to Madrid");
   await expect(list(page).getByText("iryo and Ouigo trains aren't included.")).toBeVisible();
   await expect(list(page).locator(".change").first()).toContainText(/to change at Barcelona Sants/);
 });
@@ -150,6 +150,27 @@ test("every timetable is credited", async ({ page }) => {
   const about = page.getByRole("dialog", { name: "About Pinpoints" });
   await expect(about.getByText(/^France: SNCF Voyageurs/)).toBeVisible();
   await expect(about.getByText(/^South Korea: Korail/)).toBeVisible();
+});
+
+test("the switch and the tabs hold their names at every size", async ({ page }) => {
+  const sizes = phone(page) ? [[390, 844], [390, 664], [375, 667], [360, 640], [320, 568], [568, 320], [667, 375]] : [[760, 900], [844, 390], [932, 430], [1024, 768], [1440, 900]];
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width: width!, height: height! });
+    for (const url of ["/?in=tuscany-it", "/?fly=sfo", "/?train=paris-fr", "/?train"]) {
+      await page.goto(url);
+      await expect(page.locator(".switch")).toBeVisible();
+      await expect(page.locator("h1").first()).toBeVisible();
+      const out = await page.evaluate(() => [...document.querySelectorAll(".seg")].flatMap((seg) => {
+        const box = seg.getBoundingClientRect();
+        return [...seg.querySelectorAll("button")].filter((b) => {
+          const own = b.getBoundingClientRect();
+          const text = [...b.querySelectorAll("span, .icon"), b].filter((e) => getComputedStyle(e).position !== "absolute" && e.scrollWidth > e.clientWidth + 1 && e.clientWidth);
+          return own.left < box.left || own.right > box.right + 0.5 || box.right > innerWidth || text.length || document.elementFromPoint(own.left + own.width / 2, own.top + own.height / 2)?.closest("button") !== b;
+        }).map((b) => b.textContent);
+      }));
+      expect(out, `${width}x${height} ${url}`).toEqual([]);
+    }
+  }
 });
 
 test("nothing on a phone is wider than the screen", async ({ page }) => {

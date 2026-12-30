@@ -44,21 +44,19 @@ export const list = (all: string[]) => new Intl.ListFormat("en-US").format(all);
 /** "the United States" but "Austria", inside a sentence. */
 export const the = (country: string) => (/^(United|Netherlands)/.test(country) ? `the ${country}` : country);
 
-/** Railways with no timetable we may use, by country. */
-const MISSING: Record<string, string> = {
-  ES: "iryo and Ouigo trains aren't included.",
-  AU: "Queensland's long-distance trains, the Ghan and the Indian Pacific aren't included.",
-};
-
 export interface Remark { title: string; text: string }
+
+/** For a country whose timetable is hidden for its age. */
+export const staleRemark = (country: string): Remark => ({ title: `Our timetable for ${the(country)} is out of date.`, text: "The weekly update hasn't come through, so its trains are hidden until it does." });
 
 /** What to say about places and files that aren't complete. */
 export function remarks(net: Net, spots: Spot[], feeds: Feed[]): Remark[] {
   const out: Remark[] = [];
   const open = [...new Map(spots.map(({ town }) => [town.cc, town.country])).entries()];
-  for (const [cc, country] of open) if (!net.covered.has(cc)) out.push({ title: `Many trains in ${the(country)} are missing.`, text: `We don't have its own timetable yet, only trains that other countries' timetables list.` });
+  for (const [cc, country] of open) if (net.stale.has(cc)) out.push(staleRemark(country));
+    else if (!net.covered.has(cc)) out.push({ title: `Many trains in ${the(country)} are missing.`, text: `We don't have its own timetable yet, only trains that other countries' timetables list.` });
   for (const [cc, country] of open) {
-    const more = [MISSING[cc], cc === "AU" && !net.feeds.some((f) => f.id === "nsw") ? "Neither are trains run by New South Wales." : ""].filter(Boolean);
+    const more = net.gaps(cc);
     if (more.length && net.covered.has(cc)) out.push({ title: `Some trains in ${the(country)} are missing.`, text: more.join(" ") });
   }
   // On every page about that country, even one with no train to show.
@@ -69,4 +67,4 @@ export function remarks(net: Net, spots: Spot[], feeds: Feed[]): Remark[] {
 }
 
 /** Who the timetables are from, for the line under a list. */
-export const credit = (feeds: Feed[]) => list(feeds.map((f) => f.source.replace(/,?\s*https?:\/\/[^\s,]+/g, "").replace(/^(?=\s*$)/, "opentransportdata.swiss")));
+export const credit = (feeds: Feed[]) => list(feeds.map((f) => f.source.replace(/,?\s*https?:\/\/[^\s,]+/g, "").replace(/^(?=\s*$)/, "opentransportdata.swiss"))).replace(/\.$/, "");

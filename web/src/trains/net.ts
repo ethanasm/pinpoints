@@ -91,6 +91,12 @@ const COUNTRY: Record<string, string> = { US: "United States", GB: "United Kingd
 export const countryName = (cc: string) => COUNTRY[cc] ?? names.of(cc) ?? cc;
 export const slug = (text: string) => fold(text).trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
+/** Railways with no timetable we may use, by country. */
+const MISSING: Record<string, string> = {
+  ES: "iryo and Ouigo trains aren't included.",
+  AU: "Queensland's long-distance trains, the Ghan and the Indian Pacific aren't included.",
+};
+
 /** Files for one railway, not for the country they come from. */
 const ONE_RAILWAY = new Set(["eurostar", "trenitalia-fr", "renfe-fr", "italo", "brightline", "overland", "joined"]);
 
@@ -107,6 +113,8 @@ export class Net {
   readonly lines: Line[] = [];
   /** Countries whose own timetable is here. Trains from others show only as far as they cross into one. */
   readonly covered = new Set<string>();
+  /** Countries whose own timetable is hidden because it hasn't been updated for too long. */
+  readonly stale = new Set<string>();
   private through = new Map<Station, Line[]>();
 
   constructor(file: TownsFile, files: LinesFile[], today: string) {
@@ -152,11 +160,27 @@ export class Net {
         }
       }
     }
+    for (const f of files) if (tooOld(f, today) && !ONE_RAILWAY.has(f.id) && !this.covered.has(f.country)) this.stale.add(f.country);
     // Towns that no train left here stops in.
     for (const [id, town] of this.towns) if (!town.stations.some((s) => this.through.has(s))) this.towns.delete(id);
   }
 
+  /** What a country's timetables leave out, in words. */
+  gaps(cc: string): string[] {
+    return [MISSING[cc] ?? "", cc === "AU" && !this.feeds.some((f) => f.id === "nsw") ? "Neither are trains run by New South Wales." : ""].filter(Boolean);
+  }
+  /** Whether every long-distance train there should be here, so that none here means there is none. */
+  readonly complete = (cc: string) => this.covered.has(cc) && !this.gaps(cc).length;
+  /** Whether every place with such trains should be. Spain's missing ones only go where Renfe does. */
+  readonly everyPlace = (cc: string) => this.covered.has(cc) && (cc === "ES" || !this.gaps(cc).length);
+
   spot(id: string): Spot | undefined {
+    const [own, station = ""] = id.split(".");
+    // A town's id gains its region when another of the same name turns up, and links to it as it was should still work.
+    const known = this.towns.has(own!) ? own! : [...this.towns.values()].filter((t) => `${slug(t.name)}-${t.cc.toLowerCase()}` === own).sort((a, b) => this.at(b.stations).length - this.at(a.stations).length)[0]?.id;
+    return known && known !== own ? this.exact(station ? `${known}.${station}` : known) : this.exact(id);
+  }
+  private exact(id: string): Spot | undefined {
     const town = this.towns.get(id);
     if (town) return { id, label: town.name, town, stations: town.stations };
     const station = this.stations.get(id);
@@ -168,25 +192,26 @@ export class Net {
     return stations.length === 1 ? (this.through.get(stations[0]!) ?? []) : [...new Set(stations.flatMap((s) => this.through.get(s) ?? []))];
   }
 
-  /** Each line from here, with the last stop here where people can get on. */
-  private departing({ stations }: Spot, company = ""): { line: Line; i: number }[] {
+  /** Each line from here, with every stop here where people can get on. Other towns can lie between two of them. */
+  private departing({ stations }: Spot, company = ""): { line: Line; from: number[] }[] {
     const own = new Set(stations);
     return this.at(stations).flatMap((line) => {
       if (company && line.company.id !== company) return [];
-      const i = line.stops.findLastIndex((s, n) => own.has(s) && n < line.stops.length - 1 && canBoard(line, n));
-      return i < 0 ? [] : [{ line, i }];
+      const from = line.stops.flatMap((s, n) => (own.has(s) && n < line.stops.length - 1 && canBoard(line, n) ? [n] : []));
+      return from.length ? [{ line, from }] : [];
     });
   }
 
   /** Where trains from here go without a change, by town. */
   destinations(from: Spot, company = ""): Destination[] {
     const by = new Map<Town, Ride[]>();
-    for (const { line, i } of this.departing(from, company)) {
+    for (const { line, from: own } of this.departing(from, company)) {
       const seen = new Set<Town>([from.town]);
-      for (let j = i + 1; j < line.stops.length; j++) {
+      for (let j = own[0]! + 1; j < line.stops.length; j++) {
         const { town } = line.stops[j]!;
         if (seen.has(town) || !canLeave(line, j)) continue;
         seen.add(town);
+        const i = lastBefore(own, j);
         const list = by.get(town);
         if (list) list.push({ line, i, j });
         else by.set(town, [{ line, i, j }]);
@@ -206,7 +231,7 @@ export class Net {
 
   companiesFrom(from: Spot): { company: Company; kinds: string[]; places: number; n: number }[] {
     const by = new Map<Company, { line: Line; i: number }[]>();
-    for (const d of this.departing(from)) by.set(d.line.company, [...(by.get(d.line.company) ?? []), d]);
+    for (const { line, from: own } of this.departing(from)) by.set(line.company, [...(by.get(line.company) ?? []), { line, i: own.at(-1)! }]);
     return [...by].map(([company, list]) => {
       const kinds = new Map<string, number>();
       for (const { line } of list) kinds.set(line.kind, (kinds.get(line.kind) ?? 0) + perWeek(line));
@@ -217,9 +242,9 @@ export class Net {
   /** The trains from one place to another without a change. */
   rides(from: Spot, to: Spot, company = ""): Ride[] {
     const ends = new Set(to.stations);
-    return this.departing(from, company).flatMap(({ line, i }) => {
-      const j = line.stops.findIndex((s, n) => n > i && ends.has(s) && canLeave(line, n));
-      return j < 0 ? [] : [{ line, i, j }];
+    return this.departing(from, company).flatMap(({ line, from: own }) => {
+      const j = line.stops.findIndex((s, n) => n > own[0]! && ends.has(s) && canLeave(line, n));
+      return j < 0 ? [] : [{ line, i: lastBefore(own, j), j }];
     });
   }
 
@@ -248,24 +273,28 @@ export class Net {
     const into = new Map<Town, { line: Line; i: number; j: number }[]>();
     for (const line of this.at(to.stations)) {
       if (company && line.company.id !== company) continue;
-      const j = line.stops.findIndex((s, n) => n > 0 && ends.has(s) && canLeave(line, n));
-      if (j < 0) continue;
       const towns = new Set<Town>([from.town, to.town]);
-      for (let i = j - 1; i >= 0; i--) {
+      let j = -1;
+      for (let i = line.stops.length - 1; i >= 0; i--) {
         const { town } = line.stops[i]!;
-        if (towns.has(town) || !canBoard(line, i)) continue;
+        // The first stop there after getting on, which another town can come before.
+        if (ends.has(line.stops[i]!) && canLeave(line, i)) { j = i; towns.clear(); towns.add(from.town).add(to.town); }
+        if (j < 0 || towns.has(town) || !canBoard(line, i)) continue;
         towns.add(town);
         into.set(town, [...(into.get(town) ?? []), { line, i, j }]);
       }
     }
     const best = new Map<string, Change>();
-    const boarding = this.departing(from, company).map(({ line, i }) => ({ line, i, j: line.stops.length - 1 }));
+    const boarding = this.departing(from, company).flatMap(({ line, from: own }) => own.map((i) => ({ line, i, j: line.stops.length - 1 })));
+    const own = new Set(from.stations);
     for (const first of this.tripsOn(boarding, day)) {
       const { line, run } = first;
       const start = first.leaves - line.leaves[first.i]!;
       const key = `${first.leaves} ${line.stops[first.i]!.id}`;
       for (let j = first.i + 1; j < line.stops.length; j++) {
         const stop = line.stops[j]!;
+        // From here on it can be joined at this stop instead.
+        if (own.has(stop) && canBoard(line, j)) break;
         const next = canLeave(line, j) && into.get(stop.town);
         if (!next) continue;
         const there = start + line.arrives[j]!;
@@ -320,6 +349,8 @@ export class Net {
   }
 }
 
+const lastBefore = (own: number[], j: number) => own.findLast((i) => i < j)!;
+
 /** The least time to change trains, and to get to another station of the same city, in minutes. */
 const CHANGE = 15;
 const ACROSS = 60;
@@ -333,10 +364,14 @@ export function weekly(rides: Ride[]): number {
   const seen = new Map<string, number>();
   let n = 0;
   for (const { line, i, j } of rides) for (const run of line.runs) {
-    const key = `${line.company.id} ${line.stops[i]!.id} ${run.leaves + line.leaves[i]!} ${line.stops[j]!.id} ${run.leaves + line.arrives[j]!}`;
+    // Two halves can have set out on different days, so both go by the day they leave here.
+    const leaves = run.leaves + line.leaves[i]!;
+    const by = Math.floor(leaves / DAY);
+    const days = later(run.days, by);
+    const key = `${line.company.id} ${line.stops[i]!.id} ${leaves - by * DAY} ${line.stops[j]!.id} ${run.leaves + line.arrives[j]! - by * DAY}`;
     const before = seen.get(key) ?? 0;
-    n += daysIn(run.days & ~before);
-    seen.set(key, before | run.days);
+    n += daysIn(days & ~before);
+    seen.set(key, before | days);
   }
   return n;
 }

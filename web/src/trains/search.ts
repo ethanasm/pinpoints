@@ -21,6 +21,9 @@ interface Entry {
 export type TrainIndex = Entry[];
 
 const NONE = "No direct train";
+/** When trains are known to be missing, none here isn\'t none. */
+const UNSURE = "None that we have";
+const direct = (hit: Hit) => hit.right !== NONE && hit.right !== UNSURE;
 /** What people call a railway, where that isn't its name here. */
 const ALSO: Record<string, string[]> = { "deutsche-bahn": ["DB"], sncb: ["NMBS", "Belgian Rail"], sbb: ["CFF", "FFS", "Swiss Rail"], "ceske-drahy": ["CD", "Czech Railways"], obb: ["OEBB", "Austrian Railways"], korail: ["KTX", "SRT"], "irish-rail": ["Iarnrod Eireann"], eurostar: ["Thalys"], ns: ["Dutch Railways"], "pkp-intercity": ["Polish Railways", "PKP"], "via-rail": ["VIA", "Via Rail Canada"], dsb: ["Danish Railways"], vr: ["Finnish Railways"], "journey-beyond": ["The Overland"], renfe: ["AVE", "Avlo"], sncf: ["TGV", "Ouigo", "Inoui"], trenitalia: ["Frecciarossa"] };
 const TOWN_ALSO: Record<string, string[]> = { "new-york-us": ["NYC", "NY"], "washington-district-of-columbia-us": ["DC", "Washington DC"], "los-angeles-us": ["LA"] };
@@ -74,7 +77,7 @@ export function spotHit(net: Net, spot: Spot, chain: View["chain"]): Hit {
   const station = spot.id !== town.id;
   const n = net.destinations(spot).length;
   const where = [town.where, town.country].filter(Boolean).join(", ");
-  return { kind: station ? "station" : "city", title: spot.label, sub: station ? `Station, ${town.country}` : town.nearest ? `Nearest long-distance station to ${town.nearest}` : where, right: net.covered.has(town.cc) ? count(n, "place") : "Some trains", go: { ...START, chain, from: spot.id } };
+  return { kind: station ? "station" : "city", title: spot.label, sub: station ? `Station, ${town.country}` : town.nearest ? `Nearest long-distance station to ${town.nearest}` : where, right: net.everyPlace(town.cc) ? count(n, "place") : "Some trains", go: { ...START, chain, from: spot.id } };
 }
 export function companyHit(net: Net, company: Company, chain: View["chain"], from?: Spot): Hit {
   if (from) return { kind: "company", title: `${company.name} from ${from.label}`, sub: "Train company from one place", right: count(net.destinations(from, company.id).length, "place"), go: { ...START, chain, company: company.id, from: from.id } };
@@ -82,8 +85,8 @@ export function companyHit(net: Net, company: Company, chain: View["chain"], fro
 }
 export function routeHit(net: Net, from: Spot, to: Spot, chain: View["chain"]): Hit {
   const n = weekly(net.rides(from, to));
-  const whole = net.covered.has(from.town.cc) && net.covered.has(to.town.cc);
-  return { kind: "route", title: `${from.label} to ${to.label}`, sub: "Route", right: !n ? NONE : whole ? often(n) : "Direct", go: { ...START, chain, from: from.id, to: to.id } };
+  const whole = net.complete(from.town.cc) && net.complete(to.town.cc);
+  return { kind: "route", title: `${from.label} to ${to.label}`, sub: "Route", right: !n ? (whole ? NONE : UNSURE) : whole ? often(n) : "Direct", go: { ...START, chain, from: from.id, to: to.id } };
 }
 
 /** The busiest routes from a place, for when only its name is typed. */
@@ -98,7 +101,7 @@ function unique(hits: Hit[]): Hit[] {
 function routes(net: Net, index: TrainIndex, left: string, right: string, chain: View["chain"]): Hit[] {
   const pick = (q: string, n: number) => rank(index, q, "spot").slice(0, n).map((r) => r.entry.spot!);
   const hits = pick(left, 2).flatMap((from) => (right ? pick(right, 6) : []).flatMap((to) => (sameTown(from, to) ? [] : [routeHit(net, from, to, chain)])));
-  return hits.sort((a, b) => Number(b.right !== NONE) - Number(a.right !== NONE));
+  return hits.sort((a, b) => Number(direct(b)) - Number(direct(a)));
 }
 
 const NAMED = /^\s*(?:from\s+)?(.+?)\s*(?:\s+to(?:\s+|$)|[–—→>/])\s*(.*)$/i;
@@ -119,7 +122,8 @@ function halves(index: TrainIndex, text: string): [string, string][] {
 export function searchTrains(net: Net, index: TrainIndex, typed: string, now: View, limit = 8): Hit[] {
   const { chain } = now;
   const onward = now.from && !now.to ? net.spot(now.from) : undefined;
-  const text = turned(useful(typed));
+  // Longer than any name, and the patterns are slow on a long paste.
+  const text = turned(useful(typed.slice(0, 100)));
   for (const [left, right] of halves(index, text)) {
     const found = searchKey(left) ? routes(net, index, searchKey(left), searchKey(right), chain) : [];
     if (found.length) return unique(found).slice(0, limit);

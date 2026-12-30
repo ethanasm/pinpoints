@@ -296,8 +296,17 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .results > header:has(.switch) { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .results > header .switch { grid-column: span 5; }
   .results > header .seg button { min-height: 42px; padding: 0 4px; font-size: 15px; }
+  /* Three names don't fit beside the search: the other two are pictures, still named for a screen reader. */
+  .results > header .switch button:not([aria-pressed="true"]) { padding: 0 6px; flex: none; }
+  .results > header .switch button:not([aria-pressed="true"]) .icon { display: block; }
+  .results > header .switch button:not([aria-pressed="true"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .results > header:has(.switch) .where { grid-column: span 7; padding: 0 14px; gap: 8px; font-size: 16px; }
   .results > header:has(.switch) .drop { grid-column: span 6; }
+}
+
+@media (max-width: 345px) and (max-height: 760px) {
+  .results > header :is(.switch, .where) { grid-column: span 6; }
+  .results > header:has(.switch) .where { grid-column: span 6; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -311,10 +320,6 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .results > header:has(.switch) { grid-template-columns: auto minmax(70px, 1fr) fit-content(180px) fit-content(180px); }
   .results > header .switch, .results > header:has(.switch) :is(.where, .drop) { grid-column: auto; }
   .results > header .seg button { min-height: 40px; padding: 0 9px; }
-  /* Three names leave none for the filters: the other two are pictures, still named for a screen reader. */
-  .results > header .switch button:not([aria-pressed="true"]) { padding: 0 6px; }
-  .results > header .switch button:not([aria-pressed="true"]) .icon { display: block; }
-  .results > header .switch button:not([aria-pressed="true"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .results > header:has(.switch) .where { padding: 0 12px; }
   .results > header:has(.switch) .where :is(.icon, b) { display: none; }
   .drop { padding: 0 16px; gap: 10px; }

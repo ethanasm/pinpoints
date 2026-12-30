@@ -70,7 +70,22 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ matrix.browser }}-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - run: npx playwright install --with-deps --only-shell ${{ matrix.browser }}
+      # It needs up to 190 Ubuntu packages, in about 30 seconds. Now and then a machine gets them from
+      # GitHub's usual mirror at a crawl, and would spend its 10 minutes on it, so then it asks Ubuntu's own.
+      - name: Install the browser
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          install() { timeout "$1" npx playwright install --with-deps --only-shell "$BROWSER"; }
+          install 60 && exit
+          echo "::warning::Installing $BROWSER failed or took too long. Trying again with Ubuntu's own mirror."
+          sudo pkill -x 'apt-get|dpkg' || true
+          while pgrep -x 'apt-get|dpkg' > /dev/null; do sleep 1; done
+          sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+          # Finishes what was half installed, if it had come that far.
+          sudo dpkg --configure -a || true
+          sudo timeout 120 apt-get install --fix-broken -y || true
+          install 240
       # Firefox needs a screen and software drawing for the map.
       - run: xvfb-run --auto-servernum npm run e2e -- --project=${{ matrix.project }}
         env:

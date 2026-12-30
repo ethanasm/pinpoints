@@ -77,12 +77,12 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
   };
 
   const many = scene.routes.length > 300;
-  /** Names go to the right of their dot first, or to the left where that would run off the screen. */
+  /** Names go to the right of their dot first. Where that would run off the screen they go to the left or, without room there, are left out. */
   const named = (main: boolean, left: boolean) => ({
     id: `name${main ? "-main" : ""}${left ? "-left" : ""}`, type: "symbol" as const, filter: ["all", ["==", ["get", "main"], main], ["==", ["get", "left"], left]] as FilterSpecification,
     layout: {
       "text-field": ["get", "name"] as ["get", string], "text-font": [main ? "Noto Sans Bold" : "Noto Sans Regular"], "text-size": nameSize(main),
-      "text-variable-anchor": left ? ["right" as const, "left" as const, "bottom" as const, "top" as const] : ["left" as const, "right" as const, "bottom" as const, "top" as const], "text-radial-offset": 0.8, "text-justify": "auto" as const,
+      "text-variable-anchor": left ? ["right" as const] : ["left" as const, "right" as const, "bottom" as const, "top" as const], "text-radial-offset": 0.8, "text-justify": "auto" as const,
       "symbol-sort-key": ["-", ["get", "weight"]] as ["-", ["get", string]],
     },
     paint: { "text-color": C.ink, "text-halo-color": C.white, "text-halo-width": 1.8 },

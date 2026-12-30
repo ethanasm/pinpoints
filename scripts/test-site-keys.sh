@@ -19,7 +19,7 @@ ZONE=3e49ad647d15aabdff2a3cb49b925e6f
 STRIPE=https://dashboard.stripe.com/acct_1UsBL3LcfKewUaLq/test
 REVENUECAT=https://app.revenuecat.com/projects/65da6930
 NAMES="GOOGLE_CLIENT_SECRET APPLE_PRIVATE_KEY STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET REVENUECAT_SECRET_KEY
-REVENUECAT_WEBHOOK_AUTH REVENUECAT_WEBHOOK_SIGNING_SECRET RESEND_API_KEY"
+REVENUECAT_WEBHOOK_AUTH REVENUECAT_WEBHOOK_SIGNING_SECRET AXIOM_TOKEN RESEND_API_KEY"
 for name in "$@"; do
   grep -qw -- "$name" <<< "$NAMES" || { printf "There is no key called %s. They are:\n%s\n" "$name" "$NAMES"; exit 1; }
 done
@@ -32,10 +32,15 @@ trap 'echo; exit 130' INT TERM
 
 wrangler() { npx --yes wrangler@4.177.0 "$@" -c "${CONFIG:-worker/wrangler.test.jsonc}"; }
 live() { CONFIG=worker/wrangler.jsonc wrangler "$@"; }
-both() { case "$1" in GOOGLE_CLIENT_SECRET|APPLE_PRIVATE_KEY) return 0 ;; *) return 1 ;; esac; }
+both() { case "$1" in GOOGLE_CLIENT_SECRET|APPLE_PRIVATE_KEY|AXIOM_TOKEN|TEST_PEOPLE) return 0 ;; *) return 1 ;; esac; }
 missing() { ! grep -q "\"$1\"" <<< "$have" || { both "$1" && ! grep -q "\"$1\"" <<< "$have_live"; }; }
-# The live Worker doesn't exist before its first key or deploy, and then it has none.
-list() { have=$(wrangler secret list) || return 1; have_live=$(live secret list 2>/dev/null) || have_live=; }
+list() {
+  have=$(wrangler secret list) || return 1
+  if ! have_live=$(live secret list 2>&1); then
+    # It doesn't exist before its first key or deploy, and then it has none.
+    case "$have_live" in *'Worker "pinpoints" not found'*) have_live= ;; *) printf '%s\n' "$have_live"; return 1 ;; esac
+  fi
+}
 # Whether to ask for this one, and says why not.
 wanted() {
   if [ "$ONLY" != "  " ]; then case "$ONLY" in *" $1 "*) return 0 ;; *) return 1 ;; esac; fi
@@ -108,8 +113,11 @@ if wanted APPLE_PRIVATE_KEY; then
   done
 fi
 
+ask AXIOM_TOKEN xaat- "https://app.axiom.co/settings/api-tokens" \
+  'Axiom: make an API token called "Pinpoints" that can only ingest, and only into apps-prod, and copy it.'
+
 if [ "$ONLY" = "  " ]; then
-  printf '\nThat was sign-in. Next come the payment keys for the test site, about 5 more.\nPress Return to go on, or type n and press Return to stop here: '
+  printf '\nThat was sign-in and logging. Next come the payment keys for the test site, about 5 more.\nPress Return to go on, or type n and press Return to stop here: '
   read -r answer
   case "$answer" in n|N|no) SKIP=1 ;; esac
 fi
@@ -134,7 +142,7 @@ if wanted REVENUECAT_WEBHOOK_AUTH; then
 fi
 ask REVENUECAT_WEBHOOK_SIGNING_SECRET "" "$HOOK" \
   "Same page: turn on HMAC signing and copy the secret, which it shows once."
-# Only the EU and UK need it, and SELL_IN_EUROPE is off.
+# Only the EU and UK need it, and the site isn't sold there for now.
 [ "$ONLY" = "  " ] || ask RESEND_API_KEY re_ "https://resend.com/api-keys" \
   'Resend: make a key called "Pinpoints test site" with sending access only, and copy it.'
 
@@ -147,9 +155,9 @@ for name in $NAMES; do
 done
 echo
 if [ -n "$left" ]; then echo "Still missing:$left. Run this again to add them."; else echo "All set."; fi
-if missing TEST_PEOPLE; then echo "Nobody can sign in yet: the Worker's TEST_PEOPLE secret, the addresses allowed in, isn't set."; fi
+if missing TEST_PEOPLE; then echo "Nobody can sign in to one of the two sites yet: a Worker has no TEST_PEOPLE secret, the addresses allowed in."; fi
 if gh workflow run deploy-test.yml --repo "$REPO" --ref main; then
-  echo "The test site is being deployed: https://pinpoints-next.ethanasm.me"
+  echo "Both sites are being deployed. The test site will be at https://pinpoints-next.ethanasm.me"
 else
   echo "The keys are saved, but the deploy didn't start. It runs after the next merge to main."
 fi

@@ -36,7 +36,7 @@
     "APPLE_TEAM_ID": "RWT3WVHZ4F",
     "APPLE_KEY_ID": "9PZ67LW4G2",
     "APPLE_WEB_CLIENT_ID": "me.ethanasm.pinpoints.web",
-    "AXIOM_DATASET": "vacation-price-tracker-prod"
+    "AXIOM_DATASET": "apps-prod"
   },
   // Our own log lines, and no record of each request, which would hold people's IP addresses.
   "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": false } }

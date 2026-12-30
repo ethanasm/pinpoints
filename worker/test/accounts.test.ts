@@ -261,6 +261,23 @@ describe("the list of people who may sign in", () => {
     expect(await b.signIn("google")).toBe("/?signin=ok");
     expect(await browser({ ...env, BILLING_MODE: "live", TEST_PEOPLE: "", OPEN_TO_EVERYONE: "on" }).account()).toMatchObject({ open: true });
   });
+  it("keeps uninvited people out of live by every way in", async () => {
+    const live = { ...env, BILLING_MODE: "live", TEST_PEOPLE: "a@gmail.com" };
+    const b = browser(live);
+    b.state.who = { ...b.state.who, sub: "x", email: "b@gmail.com" };
+    expect(await b.signIn("apple")).toBe("/?signin=not-open");
+    // The iPhone app: Google's page hands it no code, and Apple's code gets no session.
+    expect(await b.signIn("google", `?app=${await sha256("v".repeat(43))}`)).toBe("/signed-in?error=not-open");
+    b.state.nonce = await sha256("v");
+    expect((await b.send("/api/auth/app/apple", { method: "POST", body: JSON.stringify({ code: "c", verifier: "v" }) })).status).toBe(403);
+    expect(count("users")).toBe(0);
+    // Someone invited can't bring another sign-in along.
+    const invited = browser(live);
+    await invited.signIn("google");
+    invited.state.who = { ...invited.state.who, sub: "y", email: "b@gmail.com" };
+    expect(await invited.signIn("apple", "?connect=1")).toBe("/?signin=not-open");
+    expect(count("identities")).toBe(1);
+  });
   it("isn't opened in test by the setting for live", async () => {
     expect(await browser({ ...env, TEST_PEOPLE: "", OPEN_TO_EVERYONE: "on" }).signIn("google")).toBe("/?signin=not-open");
   });

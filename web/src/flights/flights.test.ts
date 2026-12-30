@@ -58,6 +58,8 @@ test("an airline can lead a route, and isn't lost when a destination is added", 
   expect(go("from sfo", "?fly=SFO")).toBe("?fly=SFO");
   expect(go("from san francisco", "?fly=SFO")).toBe("?fly=SFO");
   expect(go("from athens", "?fly=SFO")).toBe("?fly=ATH~SFO");
+  // The city and the picked airport itself, not the way from one of its other airports.
+  expect(find("from new york", "?fly=JFK").slice(0, 2)).toEqual(["New York", "New York JFK"]);
   expect(go("sfo to tokyo nonstop")).toBe("?fly=SFO~TYO");
   expect(go("united flights")).toBe("?airline=UAL");
   expect(go("flights to tokyo", "?fly=SFO")).toBe("?fly=SFO~TYO");
@@ -130,6 +132,20 @@ test("an airline's map counts each route once", () => {
   const { airports, routes } = net.whole("UAL");
   expect(new Set(routes.map((r) => [r.from.code, r.to.code].sort().join())).size).toBe(routes.length);
   expect(airports.reduce((n, a) => n + a.places, 0)).toBe(routes.length * 2);
+});
+
+test("a route flown one way only is on the airline's map once, and has no way back", () => {
+  const plan = packFlights(
+    { license: "", source: "", weeks: [{ from: "2026-12-21", days: 7, flights: 1000 }], maybe: [], routes: [["MTY", "ICN", "AMX", [7], 0], ["ICN", "MEX", "AMX", [7], 0]] },
+    { license: "", source: "", airports: ["MTY", "ICN", "MEX"].map((code) => [code, code, code, "MX", 20, -100, 100, `K${code}`, 0]) },
+    { AMX: ["Aeromexico", "AM"] }, [], [], new Map(),
+  );
+  const read = <T>(name: string) => JSON.parse(plan.get(name)!) as T;
+  const oneWay = new Net(read<RoutesFile>("routes.json"), read<AirportSpots>("airports.json"), read<NearFile>("near.json"));
+  const { airports, routes } = oneWay.whole("AMX");
+  expect(routes.map((r) => `${r.from.code}-${r.to.code}`).sort()).toEqual(["ICN-MEX", "MTY-ICN"]);
+  expect(airports.map((a) => [a.airport.code, a.places]).sort()).toEqual([["ICN", 1], ["MEX", 0], ["MTY", 1]]);
+  expect(oneWay.between(oneWay.spot("ICN")!, oneWay.spot("MTY")!)).toEqual([]);
 });
 
 test("airports know their hotels and the place to open for them", () => {

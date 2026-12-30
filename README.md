@@ -17,7 +17,7 @@ everywhere it goes nonstop, or a route for who flies it and about how often.
 **Flights: where United goes from San Francisco, and who flies to Tokyo**
 
 <p>
-  <img src="docs/flights-desktop.webp" height="380" alt="The Flights side on a computer: the 107 places United flies nonstop from San Francisco, listed with flights a week and drawn on a map.">
+  <img src="docs/flights-desktop.webp" height="380" alt="The Flights side on a computer: the 106 places United flies nonstop from San Francisco, listed with flights a week and drawn on a map.">
   <img src="docs/flights-phone.webp" height="380" alt="San Francisco to Tokyo on a phone: the four airlines that fly it nonstop, and about how often.">
 </p>
 
@@ -63,7 +63,7 @@ stored. Regional airlines count as the airline that sells the flight, and freigh
 and private flights are left out.
 
 A route counts when an airline was tracked on it both ways, at least six times
-in four weeks and at least once in the last seven days. Flights one way only
+in four weeks and at least once, either way, in the last seven days. Flights one way only
 count when there are about five a week. Tracking is thin in China, Africa and a few
 other places, so some routes there are missing.
 

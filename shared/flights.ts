@@ -16,7 +16,7 @@ export interface FlightsFile {
   source: string;
   weeks: Week[];
   routes: RouteRow[];
-  /** Tracked, but not yet known to be real. Kept so that their counts are there if a later week settles it. Never shown. */
+  /** Tracked, but not yet known to be real. Kept so that their counts are there if a later week settles it. Shown only when the way back is known to be real. */
   maybe: RouteRow[];
 }
 
@@ -47,7 +47,7 @@ export interface Shown {
 /**
  * The routes to show: tracked both ways, six times in four weeks, and at least once in the last
  * seven days. That keeps a flight that goes once a week, even when tracking missed one each way.
- * Days the archive lacks loosen the numbers.
+ * Days the archive lacks loosen the numbers, and a week that lacks some and has no flights may be why one is short.
  *
  * Both ways, because a few flights there and none back are something else: planes that fog sent to the wrong
  * airport and that hopped over the next day, or empty ones being moved. In October 2026, US airlines'
@@ -66,7 +66,8 @@ export function routesShown({ weeks, routes, maybe = [] }: Pick<FlightsFile, "we
     const back = all.get(`${to}-${from} ${airline}`);
     // One way of the two has to be a flight that is known to be real.
     if (!total(row) || !(known.has(row) || (back && known.has(back)))) return [];
-    const both = total(back) ? total(row) + total(back) >= Math.max(2, Math.round(ENOUGH * part)) : total(row) >= ONE_WAY * part;
+    const missed = weeks.some((w, i) => w.days < 7 && !counts[i] && !back?.[3][i]) ? 1 : 0;
+    const both = total(back) ? total(row) + total(back) >= Math.max(2, Math.round(ENOUGH * part) - missed) : total(row) >= ONE_WAY * part;
     if (!both || Math.min(quiet, total(back) ? back![4] : quiet) >= RECENT + (7 - last.days)) return [];
     return [{ from, to, airline, n: Math.max(1, Math.round((counts.at(-1)! * 7) / last.days)), quiet }];
   });

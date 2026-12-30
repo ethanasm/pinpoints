@@ -276,6 +276,7 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
   };
 }
 
+const leaving = (places: number) => (places ? count(places, "destination") : "Arrivals only");
 function airlinePage(net: Net, code: string): Page {
   const { chain } = getFlights().view;
   const airline = net.airlines.get(code)!;
@@ -296,7 +297,7 @@ function airlinePage(net: Net, code: string): Page {
         <Head text={chain ? `Most ${word} hotels first` : "Most destinations first"} />
         {!list.length && <div class="empty"><p role="status">None of them.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {count(airports.length, "airport")}</button></div></div>}
         {(chain ? [...list].sort((a, b) => nearOf(b.airport, chain) - nearOf(a.airport, chain)) : list).map(({ airport, places }) => (
-          <Row key={airport.code} code={airport.code} name={airport.label} tag={airport.code} {...(chain ? { right: `${nearOf(airport, chain)} ${word}`, under: count(places, "destination"), strong: true } : { right: count(places, "destination") })} onClick={() => go({ from: airport.code })} />
+          <Row key={airport.code} code={airport.code} name={airport.label} tag={airport.code} {...(chain ? { right: `${nearOf(airport, chain)} ${word}`, under: leaving(places), strong: true } : { right: leaving(places) })} onClick={() => go({ from: airport.code, ...(!places && { airline: "" }) })} />
         ))}
       </>
     ),

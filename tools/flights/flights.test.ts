@@ -280,6 +280,10 @@ test("a day the archive lacks doesn't take away a weekly route or shrink a daily
   const short = [week(), week(), week(), week(6)];
   expect(shown(short, [1, 1, 1, 0], [1, 1, 1, 0], [7, 7])).toEqual(["PDX-RDM 1", "RDM-PDX 1"]);
   expect(shown(short, [7, 7, 7, 6], [7, 7, 7, 6])).toEqual(["PDX-RDM 7", "RDM-PDX 7"]);
+  // Once a week, on the day that's missing, and one more missed. With all four weeks seen in part, five isn't enough.
+  const dark = [week(), week(), week(6), week()];
+  expect(shown(dark, [1, 1, 0, 1], [1, 1, 0, 0])).toEqual(["PDX-RDM 1", "RDM-PDX 1"]);
+  expect(shown(dark, [1, 1, 1, 0], [1, 0, 0, 1])).toEqual([]);
   expect(shown([week(), week(0)], [7, 0], [7, 0])).toEqual([]);
 });
 

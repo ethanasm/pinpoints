@@ -331,7 +331,8 @@ export class Billing {
     // Written down when it was tried before, too.
     if (await this.noteRefunds(userId, running, now) || running.some((s) => s.refundedAt !== null)) {
       await this.saveRefunded(userId, now);
-    // Part of a payment, or an older one. We only ever give back all of it, so somebody has to look.
+    // Part of a payment, or an older one. We only ever give back all of it, so somebody has
+    // to look: it is in Stripe's dashboard, at the time of this line.
     } else if (running.length) this.deps.log(JSON.stringify({ event: "refund_left_alone" }));
     await this.tellUntold(userId);
   }

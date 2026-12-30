@@ -77,7 +77,11 @@ export function useStore(): State {
 
 /** From the other tabs: a place on the hotel tab with one program ticked, or all of them. The start screen is put under it, to go back to. */
 export function openHotels(router: ReturnType<typeof useRouter>, place: string, chain: ChainId | ""): void {
-  setFilters({ chains: new Set(chain ? [chain] : []), brands: new Set() });
+  openPlace(router, place, { chains: new Set(chain ? [chain] : []), brands: new Set() });
+}
+/** The same, with whichever programs and brands. */
+export function openPlace(router: ReturnType<typeof useRouter>, place: string, ticked: Filters): void {
+  setFilters(ticked);
   router.navigate({ pathname: "/place/[id]", params: { id: place } }, { withAnchor: true });
 }
 

@@ -6,8 +6,10 @@ import type { ChainId } from "../../shared/chains.ts";
 import type { Point } from "../../shared/geo.ts";
 import type { Hotel } from "../../web/src/data.ts";
 import { chainName, type Filters } from "../../web/src/filter.ts";
+import { hotelItem, type Item } from "../../web/src/saved.ts";
 import { brandAndChain, hotels as count, missingBrand } from "../../web/src/text.ts";
 import { FilterMenu, type Menu } from "./filters.tsx";
+import { Heart } from "./heart.tsx";
 import { HotelCard } from "./hotel.tsx";
 import { HotelMap } from "./map.tsx";
 import { label, programLabel } from "./mine.ts";
@@ -30,7 +32,8 @@ interface Props {
   /** Every hotel here, and those that the filters let through. */
   all: Hotel[];
   shown: Hotel[];
-  filters: Filters;
+  /** Left out for a list that is as it is: nothing to filter, and no other place to change to. */
+  filters?: Filters;
   /** What the map opens on. */
   whole: Point[];
   turn?: number;
@@ -44,13 +47,15 @@ interface Props {
   sub: string;
   /** A button beside the title of the list. */
   button?: ReactNode;
+  /** What the heart beside it saves. */
+  item?: Item | undefined;
   /** Shown in place of the list. */
   say: ReactNode;
   groups: Group[];
   foot?: ReactElement | undefined;
 }
 
-export function HotelsView({ name, open, all, shown, filters, whole, turn, offer, onMenu, me, title, sub, button, say, groups, foot }: Props) {
+export function HotelsView({ name, open, all, shown, filters, whole, turn, offer, onMenu, me, title, sub, button, item, say, groups, foot }: Props) {
   const router = useRouter();
   const own = useMine();
   const end = useListEnd();
@@ -90,10 +95,10 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
   };
   return (
     <>
-      <Stage name={name} hint="Change the place" onFind={() => router.push("/find")} at={stop} onStop={setStop} credit={whole.length ? MAP_CREDIT : ""}
+      <Stage name={name} hint="Change the place" onFind={filters && (() => router.push("/find"))} at={stop} onStop={setStop} credit={whole.length ? MAP_CREDIT : ""}
         // It waits for the hotels, so that it opens in the right spot.
         map={(top, bottom) => !!whole.length && <HotelMap hotels={shown} whole={whole} {...(turn !== undefined && { turn })} me={me} picked={hotel} top={top} bottom={bottom} onHotel={pick} onGroup={showGroup} />}
-        pills={!!all.length && (
+        pills={filters && !!all.length && (
           <>
             <Pill on={!!filters.chains.size} onPress={() => show("chain")}>{programLabel(filters.chains, own)}</Pill>
             <Pill on={!!filters.brands.size} onPress={() => show("brand")}>{label("Brand", [...filters.brands].map((key) => key.slice(key.indexOf("/") + 1)))}</Pill>
@@ -101,7 +106,8 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
         )}
         head={(
           <SheetHead title={hotel ? hotel.name : group ? `${count(group.length)} around here` : title} sub={hotel || group ? "" : sub}>
-            {hotel || group ? <Round icon="xmark" label="Close" onPress={() => (hotel ? pick(undefined) : setGroup(undefined))} /> : button}
+            {hotel && <Heart item={hotelItem(hotel)} />}
+            {hotel || group ? <Round icon="xmark" label="Close" onPress={() => (hotel ? pick(undefined) : setGroup(undefined))} /> : <>{button}{item && <Heart item={item} />}</>}
           </SheetHead>
         )}>
         {hotel ? <HotelCard hotel={hotel} away={me && `${miles(milesTo(me, hotel))} miles from you, in a straight line`} />
@@ -111,7 +117,7 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
               renderSectionHeader={({ section: { chain, data } }) => (chain ? <View style={s.chain}><Swatch chain={chain} /><Text accessibilityRole="header" style={[T.head, s.chainName]}>{chainName(chain)}</Text><Text style={T.sub}>{data.length.toLocaleString("en-US")}</Text></View> : null)} />
           )}
       </Stage>
-      <FilterMenu menu={menu} all={offer?.hotels ?? all} unit={offer?.unit} filters={filters} shown={shown.length} onClose={() => setMenu("")} />
+      {filters && <FilterMenu menu={menu} all={offer?.hotels ?? all} unit={offer?.unit} filters={filters} shown={shown.length} onClose={() => setMenu("")} />}
     </>
   );
 }

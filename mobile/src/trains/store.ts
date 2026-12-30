@@ -40,3 +40,5 @@ export const trainCredits = async () => JSON.parse((await newest("trains")).read
 export const viewOf = (at: string | undefined): View => readTrains(at ?? "");
 export const showing = (view: View) => ({ pathname: "/trains/show" as const, params: { at: writeTrains(view) } });
 export type Router = ReturnType<typeof useRouter>;
+/** From another tab, with the start screen under it to go back to. */
+export const openTrains = (router: Router, at: string) => router.navigate({ pathname: "/trains/show", params: { at } }, { withAnchor: true });

@@ -107,7 +107,8 @@ secret can sign in. The list is read at sign-in, so taking someone off it also m
 deleting their account there, and an address hidden by Apple has to be on it as Apple
 made it.
 `.github/workflows/deploy-test.yml` keeps it up to date from `main`, with
-`worker/wrangler.test.jsonc`.
+`worker/wrangler.test.jsonc`. `scripts/test-site-keys.sh` asks for its keys, on a Mac, and
+puts them in place.
 
 The repo's settings (ruleset, merge options, Pages, deploy key) are applied by
 `scripts/setup-repo.sh`; `scripts/setup-repo.sh --check` prints them.

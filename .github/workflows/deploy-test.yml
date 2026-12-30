@@ -4,13 +4,14 @@ name: Deploy the test site
 # main. Sign-in and payment are tried there with test keys. It never touches the live site, which
 # deploy.yml publishes. Until the cloudflare environment has its token, it does nothing.
 #
-# The Worker's own secrets are set in Cloudflare: TEST_PEOPLE, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
-# APPLE_PRIVATE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, REVENUECAT_SECRET_KEY,
-# REVENUECAT_WEBHOOK_AUTH, REVENUECAT_WEBHOOK_SIGNING_SECRET and RESEND_API_KEY. Each has to be of the
-# type Secret, because a deploy deletes plain ones. ACCOUNTS_SECRET is made here.
+# The Worker's own secrets are set in Cloudflare: TEST_PEOPLE, by hand, and the ones
+# scripts/test-site-keys.sh asks for: GOOGLE_CLIENT_SECRET, APPLE_PRIVATE_KEY, STRIPE_SECRET_KEY,
+# STRIPE_WEBHOOK_SECRET, REVENUECAT_SECRET_KEY, REVENUECAT_WEBHOOK_AUTH, REVENUECAT_WEBHOOK_SIGNING_SECRET
+# and RESEND_API_KEY. Each has to be of the type Secret, because a deploy deletes plain ones.
+# ACCOUNTS_SECRET is made here.
 #
-# The token comes from Cloudflare's "Edit Cloudflare Workers" template, plus D1 Edit, with only ethanasm.me
-# as its zone. It can change every Worker in the account, so only main may reach it.
+# The token can edit Workers, their routes and D1 (the script opens a form with those filled in). It can
+# change every Worker in the account, so only main may reach it.
 #
 # The site has a real database, which never runs a migration twice: add a file to worker/migrations/ and
 # never change one that is on main.

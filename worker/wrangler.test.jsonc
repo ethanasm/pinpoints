@@ -23,6 +23,7 @@
   "vars": {
     "BILLING_MODE": "test",
     "BILLING_SERVER": "https://pinpoints-next.ethanasm.me",
+    "GOOGLE_CLIENT_ID": "112603654045-i80mq1ieq5hjbqhg26om76ietv81vera.apps.googleusercontent.com",
     "APPLE_TEAM_ID": "RWT3WVHZ4F",
     "APPLE_KEY_ID": "9PZ67LW4G2",
     "APPLE_WEB_CLIENT_ID": "me.ethanasm.pinpoints.web",

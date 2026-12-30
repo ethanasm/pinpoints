@@ -71,6 +71,15 @@ export function standing(s: Subscription, now: number, site = "this website"): s
   return s.trial ? `${from} Your free trial ends on ${day(until)}, and your first payment is on that day.` : `${from} Renews on ${day(until)}.`;
 }
 
+/** The one that was bought on this website and is paid for or in its trial. */
+export const boughtHere = (subscriptions: Subscription[], now: number) => subscriptions.find((s) => s.store === "stripe" && s.willRenew && !s.paymentProblem && s.expiresAt > now);
+
+/** What is said right after subscribing. */
+export const thanks = (s: Subscription): string[] => [
+  s.trial ? `Your free trial has started. Your first payment is on ${day(s.expiresAt)}, unless you cancel before then.` : `Your subscription is running and renews on ${day(s.expiresAt)}.`,
+  "It opens Pinpoints on this website and in the iPhone app. You can see it or cancel it any time under Account.",
+];
+
 export const SIGN_IN_RESULT: Record<string, string> = {
   cancelled: "Sign-in was cancelled.",
   expired: "That sign-in took too long. Please try again.",

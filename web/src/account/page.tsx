@@ -4,6 +4,8 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { chainColor } from "../../../shared/chains.ts";
 import type { FeaturedPlace } from "../../../shared/featured.ts";
+import { forgetPaying, wentToPay } from "./bought.ts";
+import { Thanks, toThank } from "./thanks.tsx";
 import { buttonText, day, DAY, hidesEmail, mapAddress, money, type Plan, type Prices, priceOf, type Provider, runs, SIGN_IN_RESULT, standing, type Subscription, terms, TRIAL_DAYS } from "./words.ts";
 
 declare const __FEATURED__: FeaturedPlace[];
@@ -116,6 +118,7 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
     }
     if (!res.ok) throw new Error();
     keepPlace();
+    wentToPay();
     location.assign(((await res.json()) as { url: string }).url);
   };
   const other = (
@@ -220,10 +223,12 @@ function You({ account, canWithdraw, say }: { account: SignedIn; canWithdraw: bo
   const missing = account.providers.filter((p) => !account.identities.some((i) => i.provider === p));
   const signOut = async () => {
     if (!(await send("/api/auth/sign-out")).ok) throw new Error();
+    forgetPaying();
     location.replace("/");
   };
   const remove = async () => {
     if (!(await send("/api/account", "DELETE")).ok) throw new Error();
+    forgetPaying();
     location.replace("/");
   };
   return (
@@ -260,6 +265,7 @@ export function AccountPage() {
   const [paying, setPaying] = useState(false);
   const [withdrawn, setWithdrawn] = useState<Withdrawn | null>(null);
   const [offer, setOffer] = useState<Withdrawal | null>(null);
+  const [bought, setBought] = useState<Subscription | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
 
   const load = async (): Promise<void> => {
@@ -277,6 +283,11 @@ export function AccountPage() {
       // They paid in another tab or on an iPhone since the server chose this page.
       if (next.signedIn && next.access && location.pathname === "/") return location.replace(mapAddress(location.search));
       setAccount(next);
+      const thank = next.signedIn && next.access ? toThank(next.subscriptions) : null;
+      if (thank) {
+        setSaid("");
+        setBought(thank);
+      }
     } catch {
       setAccount("failed");
     }
@@ -287,7 +298,10 @@ export function AccountPage() {
     const [signin, subscribe] = [query.get("signin"), query.get("subscribe")];
     if (signin || subscribe) history.replaceState(null, "", location.pathname + mapAddress(location.search).slice(1));
     if (signin && Object.hasOwn(SIGN_IN_RESULT, signin)) setSaid(SIGN_IN_RESULT[signin]!);
-    if (subscribe === "cancelled") setSaid("You haven't been charged.");
+    if (subscribe === "cancelled") {
+      forgetPaying();
+      setSaid("You haven't been charged.");
+    }
     if (subscribe !== "done" && subscribe !== "checking") return void load();
     // The address can say anything, so only the server's answer decides what is said about money.
     let stop = false;
@@ -330,5 +344,5 @@ export function AccountPage() {
     if (!account.signedIn) return <Pitch prices={prices} elsewhere={elsewhere}><p>{elsewhere ? "Already subscribed? Sign in." : "Sign in to start, or to use the subscription you already have."}</p><SignIn providers={account.providers} /></Pitch>;
     return <>{account.access ? <Yours account={account} say={setSaid} offer={offer} setOffer={setOffer} done={(what) => { setSaid(""); setWithdrawn(what); }} /> : <Plans account={account} prices={prices} elsewhere={elsewhere} say={setSaid} reload={load} />}<You account={account} canWithdraw={!!offer?.refund} say={setSaid} /></>;
   };
-  return <><p class="said" role="status" ref={status}>{said}</p>{out()}</>;
+  return <><p class="said" role="status" ref={status}>{said}</p>{out()}{bought && <Thanks of={bought} map={mapPlace()} onClose={() => setBought(null)} />}</>;
 }

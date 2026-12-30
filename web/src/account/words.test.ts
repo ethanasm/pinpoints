@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
-import { runs, buttonText, hidesEmail, mapAddress, type Prices, standing, type Subscription, terms } from "./words.ts";
+import { describe, expect, it, test } from "vitest";
+import { boughtHere, runs, buttonText, hidesEmail, mapAddress, type Prices, standing, type Subscription, terms, thanks, day } from "./words.ts";
 
 const usd: Prices = { currency: "usd", taxIncluded: false, monthly: 199, yearly: 1999 };
 const eur: Prices = { currency: "eur", taxIncluded: true, monthly: 249, yearly: 2299 };
@@ -53,4 +53,16 @@ test("one that ended doesn't count as a second subscription", () => {
   expect(runs(sub({ expiresAt: NOW - 60 }), NOW)).toBe(true);
   expect(runs(sub({ expiresAt: NOW - 60, willRenew: false }), NOW)).toBe(false);
   expect(runs(sub({ expiresAt: NOW - 60, paymentProblem: true }), NOW)).toBe(false);
+});
+
+describe("thanks", () => {
+  const s: Subscription = { store: "stripe", plan: "monthly", trial: true, expiresAt: 1_800_000_000, willRenew: true, paymentProblem: false };
+  it("is only for a running subscription from this website", () => {
+    expect(boughtHere([{ ...s, store: "app_store" }, s], 1_700_000_000)).toBe(s);
+    for (const not of [{ store: "app_store" }, { willRenew: false }, { paymentProblem: true }, { expiresAt: 1 }] as const) expect(boughtHere([{ ...s, ...not }], 1_700_000_000)).toBeUndefined();
+  });
+  it("gives the day of the next payment", () => {
+    expect(thanks(s)[0]).toBe(`Your free trial has started. Your first payment is on ${day(s.expiresAt)}, unless you cancel before then.`);
+    expect(thanks({ ...s, trial: false })[0]).toBe(`Your subscription is running and renews on ${day(s.expiresAt)}.`);
+  });
 });

@@ -15,7 +15,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
 - `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
   JavaScript, and has to stay open to everyone
-- `worker/` the server for the paid site (Cloudflare Worker, D1), switched off and not deployed: `src/accounts/` signs people
+- `worker/` the server for the paid site (Cloudflare Worker, D1), switched off and deployed only as a private test site,
+  https://pinpoints-next.ethanasm.me (`wrangler.test.jsonc`, `.github/workflows/deploy-test.yml`): `src/accounts/` signs people
   in with Google and Apple, `src/billing/` is Stripe, RevenueCat and who has access, `gate.ts` decides who gets the
   map at `/`, `hourly.ts` is the one timer, `migrations/` the database. Ported from tiny-transit's `worker/`, so take a fix there too
 - `web/account.html` and `web/src/account/` the page that sells, signs in and shows the account. Only in the paid build
@@ -52,7 +53,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
-- `scripts/` `setup-repo.sh` applies and prints the GitHub settings
+- `scripts/` `setup-repo.sh` applies and prints the GitHub settings, `test-site-keys.sh` asks the maintainer for the test site's keys
 
 ## Design and plan
 
@@ -178,7 +179,7 @@ npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only
 npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
 (cd mobile && npm ci && npm run typecheck && npm run bundle)   # check the iPhone app without a Mac
 (cd mobile && npm run ios)   # run it in a simulator (needs a Mac with Xcode)
-npm run dev:worker  # the paid site with its server at http://localhost:8787 (keys and BILLING_MODE=test in worker/.dev.vars)
+npm run dev:worker  # the paid site with its server at http://localhost:8787 (keys, BILLING_MODE=test and TEST_PEOPLE=* in worker/.dev.vars)
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 

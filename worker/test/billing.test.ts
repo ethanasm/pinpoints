@@ -197,7 +197,7 @@ beforeEach(async () => {
   d1 = testD1();
   now = NOW;
   env = {
-    BILLING_MODE: "test", ACCOUNTS: d1.db, ACCOUNTS_SECRET: "s".repeat(32),
+    BILLING_MODE: "test", TEST_PEOPLE: "*", ACCOUNTS: d1.db, ACCOUNTS_SECRET: "s".repeat(32),
     STRIPE_SECRET_KEY: "rk_test_1", STRIPE_WEBHOOK_SECRET: "whsec_1", STRIPE_PORTAL_CONFIGURATION: "bpc_1", BILLING_SERVER: SERVER,
     REVENUECAT_SECRET_KEY: "sk_1", REVENUECAT_STRIPE_PUBLIC_KEY: "strp_public", REVENUECAT_WEBHOOK_AUTH: "rc-auth", REVENUECAT_WEBHOOK_SIGNING_SECRET: "rc-signing", RESEND_API_KEY: "re_1",
   };
@@ -658,6 +658,24 @@ describe("webhooks", () => {
     await send("/api/auth/someone@example.com");
     expect(lines.flat().map((l) => JSON.parse(l as string) as object)).toMatchObject([{}, { event: "billing_failed", path: "unmatched" }, { event: "accounts_misconfigured" }]);
     expect(JSON.stringify(lines)).not.toMatch(/example\.com|cus_|sub_/);
+  });
+  it("keeps a sale to someone who lives where we don't sell, and says so once", async () => {
+    const lines = vi.mocked(console.error).mock.calls;
+    stripe.subs = [bought()];
+    setPurchase("pinpoints_monthly", paid());
+    const from = (country: string | null) => session({ customer_details: { email: "buyer@example.com", address: { country, line1: "1 Main Street" } } });
+    for (const lives of ["US", "FR", "GB", null]) await stripeWebhook({ type: "checkout.session.completed", data: { object: from(lives) } });
+    expect(lines).toEqual([]);
+    stripe.sessions = [from("CA")];
+    await send("/api/billing/return?session_id=cs_test_1");
+    expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: from("CA") } })).status).toBe(200);
+    expect(lines.flat()).toEqual([JSON.stringify({ event: "sold_elsewhere", account: userId, country: "CA" })]);
+    expect(await hasAccess()).toBe(true);
+    // Undone, so there is nothing to look at.
+    const undone = { ...from("CA"), metadata: { app: "pinpoints", app_user_id: "gone", server: SERVER } };
+    expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: undone } })).status).toBe(200);
+    expect(stripe.subs[0]!.status).toBe("canceled");
+    expect(lines).toHaveLength(1);
   });
   it("finishes a Stripe checkout even if the browser never came back, and any number of times", async () => {
     stripe.subs = [bought()];

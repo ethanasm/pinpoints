@@ -31,6 +31,8 @@ export interface CheckoutSession {
   server: string | undefined;
   userId: string | undefined;
   subscription: string | null;
+  /** Where the buyer told Stripe they live, once they have paid. */
+  country?: string | null;
 }
 
 interface RawSession {
@@ -39,11 +41,13 @@ interface RawSession {
   status?: string;
   metadata?: Record<string, string>;
   subscription?: string | { id: string } | null;
+  customer_details?: { address?: { country?: string | null } | null } | null;
 }
 
 const toSession = (s: RawSession): CheckoutSession => ({
   id: s.id, url: s.url ?? null, status: s.status ?? "", app: s.metadata?.app, server: s.metadata?.server, userId: s.metadata?.app_user_id,
   subscription: typeof s.subscription === "string" ? s.subscription : s.subscription?.id ?? null,
+  country: s.customer_details?.address?.country ?? null,
 });
 
 interface RawSubscription {

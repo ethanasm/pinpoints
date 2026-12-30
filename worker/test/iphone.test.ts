@@ -13,7 +13,7 @@ const SITE = "https://pinpoints.example";
 const NOW = 1_800_000_000;
 let env: BillingEnv;
 beforeEach(() => {
-  env = { BILLING_MODE: "test", ACCOUNTS: testD1().db, ACCOUNTS_SECRET: "s".repeat(32), GOOGLE_CLIENT_ID: "g", GOOGLE_CLIENT_SECRET: "g" };
+  env = { BILLING_MODE: "test", TEST_PEOPLE: "*", ACCOUNTS: testD1().db, ACCOUNTS_SECRET: "s".repeat(32), GOOGLE_CLIENT_ID: "g", GOOGLE_CLIENT_SECRET: "g" };
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 

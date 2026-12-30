@@ -101,7 +101,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     if (id === current) answer = await shop.purchases();
     else if (id === null) answer = await shop.signOut();
     else {
-      if (appleOpen(state.memory, now())) remember({ moving: true });
+      // Only from nobody. From another account it is theirs, until someone asks to restore it here.
+      if (current === null && appleOpen(state.memory, now())) remember({ moving: true });
       answer = await shop.signIn(id);
     }
     if (id !== null && state.memory.moving) {
@@ -233,6 +234,11 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       // Under the wrong name the purchase would be recorded for somebody else.
       await settle();
       if (isOpen(state.memory, now())) return "You're already subscribed.";
+      if (!token && state.memory.customer) {
+        // Their session ran out, and they chose to go on without it.
+        remember({ customer: null });
+        await settle();
+      }
       const answer = await shop.buy(plan);
       if (answer === "cancelled") return "You haven't been charged.";
       if (answer === "pending") return "Your purchase is waiting for approval. Pinpoints opens once it's approved.";
@@ -267,7 +273,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
         lastTry = -Infinity;
       }
       set({ welcome: false });
-      return isOpen(state.memory, now()) ? "You're signed in. Your subscription works here and on the website." : "You're signed in, but this account has no subscription. If you used your other sign-in before, sign out and try that one.";
+      if (isOpen(state.memory, now())) return "You're signed in. Your subscription works here and on the website.";
+      return had ? "You're signed in, but the subscription on this iPhone belongs to the other account you used here. Sign out and use that one, or press “Restore purchases” to move it to this account." : "You're signed in, but this account has no subscription. If you used your other sign-in before, sign out and try that one.";
     }),
     signOut: () => act("signing out", "We couldn't sign you out. Please try again.", async () => {
       const token = await keep.token();

@@ -19,6 +19,8 @@ class World {
   web: Subscription[] = [];
   session: string | null = null;
   signedIn = true;
+  /** Whose account the sign-in opens. */
+  who = "a";
   kept: { token: string | null; memory: string | null } = { token: null, memory: null };
   buying: "ok" | "cancelled" | "pending" | "error" = "ok";
   loginSays: Awaited<ReturnType<Login>> = { code: "c", verifier: "v" };
@@ -65,8 +67,8 @@ class World {
     trade: async () => { this.net(); this.signedIn = true; return this.session ?? "t"; },
     account: async (): Promise<AccountAnswer | null> => {
       this.net();
-      const subscriptions = [...this.web, ...(this.owned.get("a") ?? [])];
-      return this.signedIn ? { at: now, id: "a", identities: [{ provider: "apple", email: null }], access: subscriptions.length > 0, free: false, subscriptions } : null;
+      const subscriptions = [...this.web, ...(this.owned.get(this.who) ?? [])];
+      return this.signedIn ? { at: now, id: this.who, identities: [{ provider: "apple", email: null }], access: subscriptions.length > 0, free: false, subscriptions } : null;
     },
     recheck: async () => { this.net(); this.calls.push("recheck"); },
     signOut: async () => { this.net(); this.calls.push("sign out"); },
@@ -286,6 +288,36 @@ test("an Apple subscriber whose session ran out stays in, and signs in again whe
   expect(world.user).toBe("a");
   await later.signIn("apple");
   expect(later.get()).toMatchObject({ status: "open", memory: { account: { access: true } } });
+});
+
+test("another account doesn't take the subscription of the one before, unless asked to", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  await pay.signIn("apple");
+  world.signedIn = false;
+  now += DAY;
+  await pay.refresh();
+  world.who = "b";
+  await pay.signIn("google");
+  expect(world.owned.get("a")).toHaveLength(1);
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("other account") });
+  await pay.restore();
+  expect(world.owned.get("b")).toHaveLength(1);
+  expect(pay.get().status).toBe("open");
+});
+
+test("buying without signing in never goes to an account that was used here before", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.signIn("google");
+  world.signedIn = false;
+  now += 31 * DAY;
+  const later = world.open();
+  await later.start();
+  await later.buy("monthly");
+  expect(world.calls).toEqual(["buy monthly as null"]);
+  expect(later.get()).toMatchObject({ status: "open", welcome: true });
 });
 
 test("nothing is sold to someone who paid on the website a moment ago", async () => {

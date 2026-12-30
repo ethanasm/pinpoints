@@ -12,7 +12,7 @@ export const Out = ({ to, children }: { to: string; children: string }) => <Text
 export const Title = ({ children }: { children: string }) => <Text accessibilityRole="header" style={[T.head, s.title]}>{children}</Text>;
 export const Head = ({ children }: { children: string }) => <Text accessibilityRole="header" style={[T.head, s.head]}>{children}</Text>;
 // Not the support page: it links to the site's start, which sells, and an app may not lead there.
-export const Legal = () => <Text style={T.sub}><Out to={`${PAY!.site}/terms`}>Terms</Out>{"  ·  "}<Out to={`${PAY!.site}/privacy`}>Privacy policy</Out>{"  ·  "}<Out to="mailto:pinpoints@ethanasm.me">Email us</Out></Text>;
+export const Legal = () => <Text style={T.sub}><Out to={`${PAY!.site}/terms`}>Terms</Out>{"  ·  "}<Out to={`${PAY!.site}/privacy`}>Privacy policy</Out>{"  ·  "}<Out to="mailto:pinpoints@ethanasm.me">pinpoints@ethanasm.me</Out></Text>;
 
 const WORKING: Record<Doing, string> = { buying: "Waiting for the App Store…", restoring: "Looking for your subscription…", "signing in": "Signing in…", "signing out": "Signing out…", deleting: "Deleting your account…" };
 

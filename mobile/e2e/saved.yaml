@@ -65,7 +65,7 @@ name: saved
     timeout: 90000
 - tapOn: "Saved"
 - extendedWaitUntil:
-    visible: "Paris, [0-9]+ places by direct train"
+    visible: "Paris, .*, [0-9]+ places by direct train"
     timeout: 60000
 - extendedWaitUntil:
     visible: "United.*, [0-9]+ airports, [0-9,]+ routes"
@@ -93,6 +93,7 @@ name: saved
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 20000
+- assertVisible: "Saved hotels"
 - takeScreenshot: 65-saved-hotel
 - tapOn: "Back"
 - extendedWaitUntil:

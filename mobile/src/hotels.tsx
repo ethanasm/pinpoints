@@ -32,7 +32,7 @@ interface Props {
   /** Every hotel here, and those that the filters let through. */
   all: Hotel[];
   shown: Hotel[];
-  /** Left out where nothing is filtered. */
+  /** Left out for a list that is as it is: nothing to filter, and no other place to change to. */
   filters?: Filters;
   /** What the map opens on. */
   whole: Point[];
@@ -95,7 +95,7 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
   };
   return (
     <>
-      <Stage name={name} hint="Change the place" onFind={() => router.push("/find")} at={stop} onStop={setStop} credit={whole.length ? MAP_CREDIT : ""}
+      <Stage name={name} hint="Change the place" onFind={filters && (() => router.push("/find"))} at={stop} onStop={setStop} credit={whole.length ? MAP_CREDIT : ""}
         // It waits for the hotels, so that it opens in the right spot.
         map={(top, bottom) => !!whole.length && <HotelMap hotels={shown} whole={whole} {...(turn !== undefined && { turn })} me={me} picked={hotel} top={top} bottom={bottom} onHotel={pick} onGroup={showGroup} />}
         pills={filters && !!all.length && (

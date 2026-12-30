@@ -42,7 +42,8 @@ interface Props {
   hint: string;
   /** The word at the end of the field. */
   action?: string;
-  onFind: () => void;
+  /** Left out where there is nothing else to search for. The name is then only a title. */
+  onFind?: (() => void) | undefined;
   pills: ReactNode;
   /** Where the panel is: 0 covers the map, 1 is half way, 2 is almost all map. */
   at: number;
@@ -68,7 +69,8 @@ export function Stage({ name, hint, action, onFind, pills, at, onStop, map, cred
       <View style={[s.top, { top: insets.top + 8 }]} pointerEvents="box-none">
         <View style={s.bar}>
           <Round icon="chevron.left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
-          <FieldButton text={name} hint={hint} {...(action && { action })} onPress={onFind} style={[s.field, T.shadow]} />
+          {onFind ? <FieldButton text={name} hint={hint} {...(action && { action })} onPress={onFind} style={[s.field, T.shadow]} />
+            : <View style={[s.field, s.name, T.shadow]}><Text accessibilityRole="header" style={T.bold} numberOfLines={1}>{name}</Text></View>}
         </View>
         {at > 0 && !!pills && <View style={s.pills}>{pills}</View>}
       </View>
@@ -100,6 +102,7 @@ const s = StyleSheet.create({
   top: { position: "absolute", left: 16, right: 16, gap: 10 },
   bar: { flexDirection: "row", alignItems: "center", gap: 10 },
   field: { flex: 1 },
+  name: { minHeight: 52, justifyContent: "center", paddingHorizontal: 18, borderRadius: 26, backgroundColor: C.glass },
   pills: { flexDirection: "row", gap: 8 },
   credit: { position: "absolute", left: 10, right: 10, alignItems: "flex-end" },
   creditBox: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 9, backgroundColor: C.glass },

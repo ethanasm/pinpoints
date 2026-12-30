@@ -1,13 +1,14 @@
 // The Saved tab: the places, hotels, flights and trains someone keeps.
 import type { SFSymbol } from "expo-symbols";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { chainOf } from "../../../../shared/data.ts";
 import { Data } from "../../../../web/src/data.ts";
 import { readFlights } from "../../../../web/src/flights/view.ts";
 import { flightLine, hotelOf, kindOf, placeOf, trainLine, type Kind, type Saved } from "../../../../web/src/saved.ts";
+import { readTrains } from "../../../../web/src/trains/view.ts";
 import { brandAndChain, hotels as count } from "../../../../web/src/text.ts";
 import { flightSource, openFlights } from "../../../src/flights/store.ts";
 import { Heart } from "../../../src/heart.tsx";
@@ -22,12 +23,27 @@ import { Button, Swatch } from "../../../src/ui.tsx";
 
 const KINDS: [Kind, string][] = [["places", "Places"], ["hotels", "Hotels"], ["flights", "Flights"], ["trains", "Trains"]];
 
+const NOTHING: Saved[] = [];
+
 interface Line {
   icon?: SFSymbol;
   name?: string;
   sub: string;
   /** Left out when there is nothing left to open. */
   open?: () => void;
+}
+
+/** What the data says about each, worked out one at a time so that the screen never waits for all of them. */
+function useSaid<N>(net: N | undefined, items: Saved[], kind: Kind, line: (net: N, at: string) => string | null): Record<string, string | null> {
+  const [made, setMade] = useState<{ net: N | undefined; all: Record<string, string | null> }>({ net: undefined, all: {} });
+  const said = made.net === net ? made.all : {};
+  const next = net && items.find((s) => kindOf(s.at) === kind && said[s.at] === undefined)?.at;
+  useEffect(() => {
+    if (!net || !next) return;
+    const timer = setTimeout(() => setMade((was) => ({ net, all: { ...(was.net === net && was.all), [next]: line(net, next) } })), 20);
+    return () => clearTimeout(timer);
+  }, [net, next]);
+  return said;
 }
 
 /** What each row says and opens, from the newest data once that is read. */
@@ -40,30 +56,29 @@ function useLines(items: Saved[]) {
   const [flies, rides] = [items.some((s) => kindOf(s.at) === "flights"), items.some((s) => kindOf(s.at) === "trains")];
   useEffect(() => { if (flies) void flightSource.load(); }, [flies]);
   useEffect(() => { if (rides) void trainSource.load(); }, [rides]);
-  // Each takes a moment to count, so not again for every tap on a heart.
-  const says = useMemo(() => {
-    const kept = new Map<string, string | null>();
-    return (at: string, line: () => string | null) => { if (!kept.has(at)) kept.set(at, line()); return kept.get(at)!; };
-  }, [flights, trains]);
+  const planes = useSaid(typeof flights === "string" ? undefined : flights.net, items, "flights", flightLine);
+  const rails = useSaid(typeof trains === "string" || outOfDate(trains.net) ? undefined : trains.net, items, "trains", trainLine);
   return (item: Saved): Line => {
     const { at, note } = item;
     const kind = kindOf(at);
+    // For one place the note says which of that name it is, so it stays.
+    const under = (said: string | null | undefined, one: boolean, gone: string) => (said === null ? gone : one && said ? `${note}, ${said}` : said || note);
     if (kind === "places") {
       const place = data instanceof Data ? data.place(placeOf(at)) : undefined;
       if (data instanceof Data && !place) return { icon: "mappin.and.ellipse", sub: "We have no hotels here any more" };
       return { icon: "mappin.and.ellipse", sub: [note, place && count(place.count)].filter(Boolean).join(", "), open: () => openPlace(router, placeOf(at), yours(own)) };
     }
     if (kind === "hotels") {
-      const hotel = typeof found === "string" ? undefined : found.get(at);
-      if (typeof found !== "string" && !hotel) return { sub: "No longer on our list, so it may have closed" };
+      const hotel = found === "failed" ? undefined : found.get(at);
+      if (hotel === null) return { sub: "No longer on our list, so it may have closed" };
       return { ...(hotel && { name: hotel.name }), sub: hotel ? brandAndChain(hotel) : note, open: () => router.push({ pathname: "/saved/hotels", params: { hotel: hotelOf(at) } }) };
     }
     if (kind === "flights") {
-      const line = typeof flights === "string" ? "" : says(at, () => flightLine(flights.net, at));
-      return { icon: readFlights(at).from && !readFlights(at).to ? "mappin.and.ellipse" : "airplane", sub: line === null ? "Not in the latest flights" : line || note, open: () => openFlights(router, at) };
+      const { from, to } = readFlights(at);
+      return { icon: from && !to ? "mappin.and.ellipse" : "airplane", sub: under(planes[at], !!from && !to, "Not in the latest flights"), open: () => openFlights(router, at) };
     }
-    const line = typeof trains === "string" || outOfDate(trains.net) ? "" : says(at, () => trainLine(trains.net, at));
-    return { icon: "tram.fill", sub: line === null ? "Not in the latest timetables" : line || note, open: () => openTrains(router, at) };
+    const { from, to } = readTrains(at);
+    return { icon: "tram.fill", sub: under(rails[at], !!from && !to, "Not in the latest timetables"), open: () => openTrains(router, at) };
   };
 }
 
@@ -82,12 +97,13 @@ function Row({ item, line: { icon, name = item.name, sub, open } }: { item: Save
 export default function SavedList() {
   const router = useRouter();
   const { top, bottom } = useSafeAreaInsets();
-  const items = useKept();
+  const kept = useKept();
+  const items = kept ?? NOTHING;
   const lineOf = useLines(items);
   return (
     <ScrollView style={s.page} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + TABS + 16, gap: 14 }}>
       <Text accessibilityRole="header" style={[T.head, s.title]}>Saved</Text>
-      {items.length ? KINDS.map(([kind, title]) => {
+      {!kept ? null : items.length ? KINDS.map(([kind, title]) => {
         const own = items.filter((item) => kindOf(item.at) === kind);
         return !!own.length && (
           <View key={kind}>

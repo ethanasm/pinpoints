@@ -18,7 +18,8 @@ test("each is kept by its address on the site, without what only narrows the pag
   expect(placeItem(tuscany)).toEqual({ at: "?in=tuscany-it", name: "Tuscany", note: "Italy" });
   expect(hotelItem(hotel)).toEqual({ at: "?hotel=marriott:FLRWH", name: "W Florence", note: "W Hotels, Marriott Bonvoy", spot: [43.77, 11.25] });
   expect(flightItem(readFlights("?fly=SFO~TYO&chain=hyatt"), "San Francisco to Tokyo")).toEqual({ at: "?fly=SFO~TYO", name: "San Francisco to Tokyo", note: "Nonstop route" });
-  expect(flightItem(readFlights("?fly=SFO&by=airline"), "San Francisco").at).toBe("?fly=SFO");
+  expect(flightItem(readFlights("?fly=SFO&by=airline"), "San Francisco")).toMatchObject({ at: "?fly=SFO", note: "SFO" });
+  expect(trainItem(readTrains("?train=birmingham-us"), "Birmingham", "", "Alabama").note).toBe("Alabama");
   expect(trainItem(readTrains("?train=paris-fr~lyon-fr&day=tue&chain=hyatt"), "Paris to Lyon").at).toBe("?train=paris-fr~lyon-fr");
   expect(trainItem(readTrains("?rail=amtrak&line=coast-starlight&back&day=tue"), "Coast Starlight", "Amtrak")).toEqual({ at: "?rail=amtrak&line=coast-starlight", name: "Coast Starlight", note: "Amtrak" });
   // A part of the map has no name to keep it by.

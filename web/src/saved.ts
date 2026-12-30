@@ -42,12 +42,12 @@ const address = (view: Partial<ReturnType<typeof readView>>) => writeView({ plac
 export const placeItem = (p: Place): Item | undefined => (p.box ? undefined : { at: address({ places: [p.id] }), name: p.name, note: p.where });
 export const hotelItem = (h: Hotel): Item => ({ at: address({ hotel: h.id }), name: h.name, note: brandAndChain(h), spot: [h.lat, h.lon] });
 
-/** `name` is what the page is called. With an airline picked it is about that airline there. */
+/** `name` is what the page is called, and `where` a train town's state or country, since many share a name. With an airline picked it is about that airline there. */
 export function flightItem({ from, to, airline }: FlightView, name: string, flown = ""): Item {
-  return { at: writeFlights({ ...NO_FLIGHTS, from, to, airline }), name: from && flown ? `${name}, ${flown}` : name, note: to ? "Nonstop route" : from ? "Airport" : "Airline" };
+  return { at: writeFlights({ ...NO_FLIGHTS, from, to, airline }), name: from && flown ? `${name}, ${flown}` : name, note: to ? "Nonstop route" : from || "Airline" };
 }
-export function trainItem({ from, to, company, line }: TrainView, name: string, run = ""): Item {
-  return { at: writeTrains({ ...NO_TRAINS, from, to, company, line }), name: from && run ? `${name}, ${run}` : name, note: to ? "Train route" : from ? "Trains from here" : line ? run || "Train" : "Train company" };
+export function trainItem({ from, to, company, line }: TrainView, name: string, run = "", where = ""): Item {
+  return { at: writeTrains({ ...NO_TRAINS, from, to, company, line }), name: from && run ? `${name}, ${run}` : name, note: to ? "Train route" : from ? where || "Trains from here" : line ? run || "Train" : "Train company" };
 }
 
 export const placeOf = (at: string) => readView(at).places[0] ?? "";

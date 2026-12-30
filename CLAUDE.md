@@ -12,7 +12,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 
 - `web/` the site (Vite, Preact): static files in `public/`, Playwright tests in `e2e/`, and in
   `src/`: `store.ts` holds all state and every change to it, `map.ts` is the MapLibre half (loaded
-  after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
+  after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests. `saved.ts` is what can be saved, by its address (only the app offers it so far)
 - `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
   JavaScript, and has to stay open to everyone
 - `web/privacy.html` and `web/terms.html` the privacy policy and the terms, made the same way. Each is a promise in the maintainer's name: they approve every change to the
@@ -33,7 +33,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
   on the phone and fetches newer copies, `src/source.ts` hands each kind to its screens, `src/map.tsx` is the hotel map, and `src/side/`
-  is what Flights and Trains share. `src/cluster.ts`, `src/fresh.ts`, `src/near.ts`, `src/position.ts` (when to ask where the phone is), `src/mine.ts` (the programs someone uses) and `src/side/frame.ts` are pure functions with tests
+  is what Flights and Trains share. `src/keep.ts` keeps what someone saved and `src/heart.tsx` is the button. `src/cluster.ts`, `src/fresh.ts`, `src/near.ts`, `src/position.ts` (when to ask where the phone is), `src/mine.ts` (the programs someone uses) and `src/side/frame.ts` are pure functions with tests
 - `mobile/src/pay/` subscribing through Apple, off unless the app is built with `PINPOINTS_PAID` (`mobile/app.config.ts`).
   `pay.ts` decides everything and `pass.ts` who gets in, both with tests; `shop.ts` is RevenueCat, `login.ts` Google and Apple,
   `demo.ts` a pretend store for the simulator. It talks to `worker/` as `worker/test/iphone.test.ts` checks
@@ -85,6 +85,7 @@ there, not into this repo.
   only with that chain's written permission.
 - **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.
 - **Where the phone is stays on the phone.** The app asks only after a tap on "Hotels near me" and only while it is open. Never send, log or keep the position.
+- **What someone saves stays on their phone,** in a file that is never sent to us. The only copies are in the phone's normal backups. Only an address, a name, a line under it, a hotel's spot and when are kept.
 - **The app works with no connection.** The hotels, flights and trains each ship inside it as one file (`shared/pack.ts`), and the site serves newer ones
   at the address in `/data/app.json`. Raise `FORMAT` when an older app could no longer read it.
 - **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one. `WITHOUT_LICENSE` in `tools/site/paid.ts` lists them, for the app and the paid site.

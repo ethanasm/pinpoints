@@ -35,12 +35,19 @@ const rows = (csv: string): Record<string, string>[] => {
 /** "Paris (Orly, Val-de-Marne)" and "Birmingham, West Midlands" to the city alone. */
 export const cityOf = (text: string): string => text.split(/[(,/]/)[0]!.trim();
 
-/** Airports with airline flights, and each one's two codes. */
-export async function getAirports(): Promise<{ airports: AirportRow[]; icao: Map<string, string> }> {
-  const list = rows(await getText(AIRPORTS));
-  if (list.length < 2500) throw new Error(`Only ${list.length} airports in ${AIRPORTS}`);
-  const airports = list.map((r): AirportRow => [r["iata"]!, cityOf(r["city"]!) || r["name"]!, r["name"]!, r["country_code"]!, Math.round(+r["latitude"]! * 1e4) / 1e4, Math.round(+r["longitude"]! * 1e4) / 1e4, Number(r["weekly_departures"])]);
-  return { airports: airports.sort((a, b) => (a[0] < b[0] ? -1 : 1)), icao: new Map(list.map((r) => [r["icao"]!, r["iata"]!])) };
+/** Airports with airline flights. `kept` is the last list, for when theirs can't be had. */
+export async function getAirports(kept: AirportRow[]): Promise<AirportRow[]> {
+  try {
+    const list = rows(await getText(AIRPORTS));
+    if (list.length < 2500) throw new Error(`Only ${list.length} airports in ${AIRPORTS}`);
+    const airports = list.map((r): AirportRow => [r["iata"]!, cityOf(r["city"]!) || r["name"]!, r["name"]!, r["country_code"]!, Math.round(+r["latitude"]! * 1e4) / 1e4, Math.round(+r["longitude"]! * 1e4) / 1e4, Number(r["weekly_departures"]), r["icao"]!]);
+    if (airports.some((a) => !/^[A-Z]{3}$/.test(a[0]) || a.slice(4, 7).some((n) => !Number.isFinite(n)))) throw new Error(`The columns of ${AIRPORTS} have changed`);
+    return airports.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  } catch (error) {
+    if (!kept.length) throw error;
+    console.log(`::warning::Using the airports from last time. ${error instanceof Error ? error.message : error}`);
+    return kept;
+  }
 }
 
 /** Where each callsign is said to fly. A flight with stops gives a pair for each hop. */

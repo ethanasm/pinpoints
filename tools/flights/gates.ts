@@ -2,7 +2,7 @@
 import type { RouteRow, Week } from "../../shared/flights.ts";
 
 /** A week with fewer of its days than this isn't shown as the latest. */
-const FEWEST_DAYS = 6;
+export const FEWEST_DAYS = 6;
 /** Flights a day this far from the usual mean the source or this code is broken, not that airlines changed. */
 const LOWEST = 0.8;
 const HIGHEST = 1.25;

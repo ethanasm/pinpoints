@@ -17,7 +17,8 @@ export interface FlightsFile {
   routes: RouteRow[];
 }
 
-export type AirportRow = [code: string, city: string, name: string, country: string, lat: number, lon: number, departures: number];
+/** `departures` is how many flights a week usually leave it, tracked or not. */
+export type AirportRow = [code: string, city: string, name: string, country: string, lat: number, lon: number, departures: number, icao: string];
 
 export interface AirportsFile {
   license: string;

@@ -21,9 +21,14 @@ const TABS = 60;
 /** What a filter button says: its name, the one thing ticked, or how many. */
 const label = (name: string, ticked: string[]) => (ticked.length > 1 ? `${name}: ${ticked.length}` : (ticked[0] ?? name));
 
+/** Another place starts afresh, whichever way it was reached. */
 export default function PlaceScreen() {
+  const { id, hotel } = useLocalSearchParams<{ id: string; hotel?: string }>();
+  return <PlaceView key={id} id={id} open={hotel} />;
+}
+
+function PlaceView({ id, open }: { id: string; open: string | undefined }) {
   const router = useRouter();
-  const { id, hotel: open } = useLocalSearchParams<{ id: string; hotel?: string }>();
   const { data, filters } = useStore();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -37,7 +42,11 @@ export default function PlaceScreen() {
   const [menu, setMenu] = useState<Menu>("");
   const [stop, setStop] = useState(1);
   const list = useRef<SectionList<Hotel>>(null);
-  useEffect(() => setGroup(undefined), [shown]);
+  useEffect(() => {
+    setGroup(undefined);
+    // A hotel that the filters now hide closes, as its pin is gone.
+    if (hotel && !shown.includes(hotel)) router.setParams({ hotel: undefined });
+  }, [shown]);
 
   const head = insets.top + 8 + 52;
   const stops: [number, number, number] = [head + 12, Math.round(height * 0.47), height - insets.bottom - TABS - 104];

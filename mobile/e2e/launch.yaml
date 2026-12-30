@@ -102,7 +102,31 @@ name: launch
       - tapOn: "Show all .*"
 - waitForAnimationToEnd:
     timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "pins?"
+    timeout: 30000
 - takeScreenshot: 8-fiji
+
+# A place with one hotel opens on its neighbourhood, not its street.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "Arezzo"
+- extendedWaitUntil:
+    visible: "Arezzo, Tuscany.*"
+    timeout: 20000
+- tapOn: "Arezzo, Tuscany.*"
+- extendedWaitUntil:
+    visible:
+      id: "pin"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 9-arezzo
 
 # The most hotels of any place.
 - tapOn:
@@ -125,4 +149,4 @@ name: launch
     timeout: 60000
 - waitForAnimationToEnd:
     timeout: 20000
-- takeScreenshot: 9-united-states
+- takeScreenshot: 11-united-states

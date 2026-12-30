@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
 import { openPack, writePack, type AppIndex } from "../../shared/pack.ts";
 import { Data } from "../../web/src/data.ts";
@@ -26,7 +27,7 @@ test("the app can load places and hotels from what the site serves", async () =>
   const served = appFiles(packCommitted());
   const { hotels } = JSON.parse(served.get("data/app.json") as string) as AppIndex;
   const body = served.get(hotels.path.slice(1)) as Uint8Array;
-  expect(body.length).toBe(hotels.bytes);
+  expect(createHash("md5").update(body).digest("hex")).toBe(hotels.md5);
   const pack = reader(body);
   expect([pack.version, pack.built]).toEqual([hotels.version, hotels.built]);
   const data = await Data.load(async (name) => JSON.parse(pack.read(name)!));

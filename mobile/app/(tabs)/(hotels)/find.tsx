@@ -23,8 +23,9 @@ export default function Find() {
   const [query, setQuery] = useState("");
   const asked = query.trim();
   const found = useMemo(() => search(index, asked, 20), [index, asked]);
-  // Takes this screen's place, so that going back never lands on an old search.
-  const pick = (place: Place) => router.replace({ pathname: "/place/[id]", params: { id: place.id } });
+  // Back to the place that was open, now showing this one, so that its map isn't left running behind another.
+  // From the start screen, it takes this screen's place. Going back never lands on an old search.
+  const pick = (place: Place) => router.dismissTo({ pathname: "/place/[id]", params: { id: place.id } });
   return (
     <View style={[s.page, { paddingTop: top + 8 }]}>
       <View style={s.bar}>

@@ -5,7 +5,7 @@ import type { Pack } from "../../shared/pack.ts";
 import { Data, type Hotel, type Place } from "../../web/src/data.ts";
 import type { Filters } from "../../web/src/filter.ts";
 import { buildIndex, type Index } from "../../web/src/search.ts";
-import { fetchNewer, newest } from "./files.ts";
+import { fetchNewer, forget, newest } from "./files.ts";
 
 export interface State {
   data: Data | "loading" | "failed";
@@ -29,49 +29,57 @@ export const useStore = () => useSyncExternalStore(subscribe, () => state);
 export const setFilters = (filters: Filters) => set({ filters });
 
 let pack: Pack | undefined;
-let checked = 0;
+/** When to look for newer hotels again. */
+let next = 0;
 let checking = false;
 /** Newer hotels, waiting for a moment when no place is open. */
 let waiting: Pack | null = null;
-const HOUR = 3_600_000;
+const MINUTE = 60_000;
 
-async function use(next: Pack): Promise<void> {
+async function use(from: Pack): Promise<void> {
   // Reading is quick, but not so quick that every row should wait for it in one go.
   const data = await Data.load(async (name) => {
-    const text = next.read(name);
+    const text = from.read(name);
     if (text === null) throw new Error(`No ${name}`);
     return JSON.parse(text) as unknown;
   });
-  pack = next;
+  pack = from;
   set({ data, index: buildIndex(data.places) });
 }
 
 export async function load(): Promise<void> {
   set({ data: "loading" });
   try {
-    await use(await newest());
+    try {
+      await use(await newest());
+    } catch (error) {
+      // A damaged download must not stand in the way of the copy inside the app.
+      console.warn(error);
+      forget();
+      await use(await newest());
+    }
   } catch (error) {
     console.warn(error);
     set({ data: "failed" });
   }
 }
 
-/** Looks for newer hotels, at most every few hours. */
+/** Looks for newer hotels, at most every few hours, or sooner when the last try failed. */
 export async function refresh(): Promise<void> {
-  if (!pack || checking || Date.now() - checked < 6 * HOUR) return;
+  if (!pack || checking || Date.now() < next) return;
   checking = true;
   const newer = await fetchNewer(pack);
   checking = false;
-  checked = Date.now();
-  if (newer) waiting = newer;
+  next = Date.now() + (newer === "failed" ? 10 : 360) * MINUTE;
+  if (typeof newer === "object") waiting = newer;
 }
 
 /** Called on the start screen, where swapping the hotels changes nothing that someone is looking at. */
 export function takeNewer(): void {
   if (!waiting) return;
-  const next = waiting;
+  const newer = waiting;
   waiting = null;
-  use(next).catch(console.warn);
+  use(newer).catch(console.warn);
 }
 
 export type Loaded = Hotel[] | "loading" | "failed";

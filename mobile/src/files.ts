@@ -20,6 +20,9 @@ function open(file: File): Pack {
   return pack;
 }
 
+/** Drops what was downloaded, leaving the copy inside the app. */
+export const forget = () => { if (folder.exists) folder.delete(); };
+
 /** The newest copy on the phone. Anything older or broken is deleted. */
 export async function newest(): Promise<Pack> {
   const [asset] = await Asset.loadAsync(require("../assets/data/hotels.pack") as number);
@@ -41,26 +44,26 @@ export async function newest(): Promise<Pack> {
   return best;
 }
 
-/** Downloads newer hotels if the site has any. Null when it has none, or there is no connection. */
-export async function fetchNewer(now: Pack): Promise<Pack | null> {
+/** Downloads newer hotels if the site has any. */
+export async function fetchNewer(now: Pack): Promise<Pack | "none" | "failed"> {
   try {
     const response = await fetch(`${SITE}/data/app.json`, { cache: "no-store" });
-    if (!response.ok) return null;
+    if (!response.ok) return "failed";
     const { format, hotels } = (await response.json()) as AppIndex;
-    if (format !== FORMAT || !shouldFetch(hotels, now)) return null;
+    if (format !== FORMAT || !shouldFetch(hotels, now)) return "none";
     folder.create({ idempotent: true, intermediates: true });
     // Under another name until it is known to be whole.
     const part = new File(Paths.cache, "hotels.part");
     if (part.exists) part.delete();
     await File.downloadFileAsync(`${SITE}${hotels.path}`, part);
     const pack = open(part);
-    if (pack.version !== hotels.version || pack.size !== hotels.bytes) throw new Error("The download isn't what the site said");
+    if (pack.version !== hotels.version || part.md5 !== hotels.md5) throw new Error("The download isn't what the site said");
     const file = new File(folder, `${pack.version}.pack`);
     if (file.exists) file.delete();
     await part.move(file);
     return open(file);
   } catch (error) {
     console.warn(error);
-    return null;
+    return "failed";
   }
 }

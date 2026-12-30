@@ -23,6 +23,20 @@ export interface Pin {
   cluster?: number;
 }
 
+/** As far in as a place opens, so that one with a single hotel shows its neighbourhood, not its street. */
+const CLOSEST = 13;
+/** Degrees across one point of the screen. */
+const degrees = (zoom: number) => 360 / (512 * 2 ** zoom);
+
+/** The box that shows all the hotels on a map this many points wide. */
+export function viewOf(hotels: Hotel[], width: number): Box | null {
+  const box = boundsOf(hotels);
+  if (!box) return null;
+  const [west, south, east, north] = box;
+  const more = Math.max(0, width * degrees(CLOSEST) - (east - west)) / 2;
+  return [west - more, south, east + more, north];
+}
+
 /** Pins only change when this does, so the map can move without redrawing them. */
 export const levelOf = (zoom: number) => Math.floor(zoom + 0.3);
 
@@ -40,7 +54,9 @@ export class Pins {
   }
 
   /** The pins in view, and a little around it so that they are there before the map is. */
-  in([west, south, east, north]: Box, level: number): Pin[] {
+  in([west, south, right, north]: Box, level: number): Pin[] {
+    // Across the date line, a map can give an east that is less than its west.
+    const east = right < west ? right + 360 : right;
     const [dx, dy] = [(east - west) * 0.15, (north - south) * 0.15];
     const pins = new Map<string, Pin>();
     for (const feature of this.index.getClusters([west - dx, Math.max(-85, south - dy), east + dx, Math.min(85, north + dy)], level)) {
@@ -56,6 +72,13 @@ export class Pins {
     return pin.hotel ? [pin.hotel] : this.index.getLeaves(pin.cluster!, Infinity).map((leaf) => leaf.properties.hotel);
   }
 
+  /** Whether the pin stands for the hotel. Most are too far away to, which saves looking inside them. */
+  holds(pin: Pin, hotel: Hotel, level: number): boolean {
+    if (pin.hotel) return pin.hotel === hotel;
+    const reach = degrees(level) * RADIUS * 8;
+    return Math.abs(((pin.lon - hotel.lon + 540) % 360) - 180) < reach && Math.abs(pin.lat - hotel.lat) < reach && this.hotels(pin).includes(hotel);
+  }
+
   /** What a tap on a numbered pin does: a short list, or a closer look. */
   open(pin: Pin): { list: Hotel[] } | { box: Box; zoom: number } {
     const inside = this.hotels(pin);
@@ -69,7 +92,7 @@ export class Pins {
   alone(hotel: Hotel, from: number): number {
     const e = 0.0001;
     let zoom = from;
-    while (zoom < 13 && !this.index.getClusters([hotel.lon - e, hotel.lat - e, hotel.lon + e, hotel.lat + e], levelOf(zoom)).some((f) => (f.properties as { hotel?: Hotel }).hotel === hotel)) zoom = Math.floor(zoom) + 1;
+    while (zoom < CLOSEST && !this.index.getClusters([hotel.lon - e, hotel.lat - e, hotel.lon + e, hotel.lat + e], levelOf(zoom)).some((f) => (f.properties as { hotel?: Hotel }).hotel === hotel)) zoom = Math.floor(zoom) + 1;
     return zoom;
   }
 }

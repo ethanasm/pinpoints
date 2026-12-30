@@ -2,24 +2,33 @@
 import { Camera, Map as GlMap, Marker, type CameraRef, type MapRef, type StyleSpecification, type ViewStateChangeEvent } from "@maplibre/maplibre-react-native";
 import { File, Paths } from "expo-file-system";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text, View, type NativeSyntheticEvent } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions, type NativeSyntheticEvent } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { CHAINS, chainColor } from "../../shared/chains.ts";
-import { boundsOf, type Box } from "../../shared/geo.ts";
+import type { Box } from "../../shared/geo.ts";
 import { BLANK, recolor, STYLE_URL } from "../../web/src/basemap.ts";
 import type { Hotel } from "../../web/src/data.ts";
 import { hotels as count } from "../../web/src/text.ts";
-import { levelOf, MAX_ZOOM, Pins, type Mix, type Pin } from "./cluster.ts";
+import { levelOf, MAX_ZOOM, Pins, viewOf, type Mix, type Pin } from "./cluster.ts";
 import { C, FONT } from "./theme.ts";
 
 /** The style from the last time there was a connection, so that places seen before still show without one. */
 const saved = new File(Paths.cache, "map-style.json");
+/** As it was downloaded, so that new colours in the app reach it too. */
+let text = "";
 let known: StyleSpecification | undefined;
+/** It is asked for once each time the app starts, in case it has changed. */
+let asked = false;
+
+const styled = (body: string) => recolor(JSON.parse(body) as Parameters<typeof recolor>[0]) as StyleSpecification;
 
 function readSaved(): StyleSpecification | undefined {
   try {
-    return saved.exists ? (JSON.parse(saved.textSync()) as StyleSpecification) : undefined;
+    if (!saved.exists) return undefined;
+    text = saved.textSync();
+    return styled(text);
   } catch {
+    text = "";
     return undefined;
   }
 }
@@ -27,16 +36,21 @@ function readSaved(): StyleSpecification | undefined {
 function useMapStyle(): StyleSpecification {
   const [style, setStyle] = useState<StyleSpecification>(() => (known ??= readSaved()) ?? (BLANK as StyleSpecification));
   useEffect(() => {
-    if (known) return;
+    if (asked) return;
     let gone = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const get = async () => {
       try {
         const response = await fetch(STYLE_URL);
         if (!response.ok) throw new Error(String(response.status));
-        known = recolor((await response.json()) as Parameters<typeof recolor>[0]) as StyleSpecification;
-        saved.write(JSON.stringify(known));
-        if (!gone) setStyle(known);
+        const body = await response.text();
+        if (body !== text) {
+          known = styled(body);
+          text = body;
+          saved.write(body);
+          if (!gone) setStyle(known);
+        }
+        asked = true;
       } catch (error) {
         console.warn(error);
         if (!gone) timer = setTimeout(get, 15_000);
@@ -105,7 +119,8 @@ export function HotelMap({ hotels, whole, picked, top, bottom, onHotel, onGroup 
   const pins = useMemo(() => new Pins(hotels), [hotels]);
   const shown = useMemo(() => (view ? pins.in(view.box, view.level) : []), [pins, view]);
   const padding = { top: top + 40, bottom: bottom + 28, left: 34, right: 34 };
-  const home = useMemo(() => boundsOf(whole), [whole]);
+  const { width } = useWindowDimensions();
+  const home = useMemo(() => viewOf(whole, width - padding.left - padding.right), [whole, width]);
   const initial = useRef(home && { bounds: home, padding });
 
   const look = useCallback((event: NativeSyntheticEvent<ViewStateChangeEvent>, moving: boolean) => {
@@ -119,7 +134,6 @@ export function HotelMap({ hotels, whole, picked, top, bottom, onHotel, onGroup 
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    // One hotel alone would otherwise fill the screen with its street.
     if (home) camera.current?.fitBounds(home, { padding, duration: 0 });
   }, [home]);
 
@@ -137,14 +151,12 @@ export function HotelMap({ hotels, whole, picked, top, bottom, onHotel, onGroup 
     camera.current?.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: Math.min(MAX_ZOOM, opened.zoom + 0.3), padding, duration: 500 });
   }, [pins, onHotel, onGroup, top, bottom]);
 
-  const holds = (pin: Pin) => !!picked && (pin.hotel ? pin.hotel === picked : Math.abs(pin.lat - picked.lat) < 1 && pins.hotels(pin).includes(picked));
-
   return (
     <GlMap ref={map} style={StyleSheet.absoluteFill} mapStyle={style} touchRotate={false} touchPitch={false} compass={false} logo={false} attribution={false}
       onRegionIsChanging={(event) => look(event, true)} onRegionDidChange={(event) => look(event, false)}
       onDidFinishLoadingMap={() => { map.current?.getViewState().then(({ bounds, zoom: now }) => { zoom.current = now; setView({ box: bounds as Box, level: levelOf(now) }); }, console.warn); }}>
       <Camera ref={camera} maxZoom={MAX_ZOOM} initialViewState={initial.current ?? undefined} />
-      {shown.map((pin) => <PinMarker key={pin.key} pin={pin} on={holds(pin)} onPress={press} />)}
+      {shown.map((pin) => <PinMarker key={pin.key} pin={pin} on={!!picked && !!view && pins.holds(pin, picked, view.level)} onPress={press} />)}
     </GlMap>
   );
 }

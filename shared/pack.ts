@@ -20,7 +20,7 @@ export interface PackHeader {
 /** What the app asks the site for, at /data/app.json, to learn whether there is newer data. */
 export interface AppIndex {
   format: number;
-  hotels: { version: string; built: string; path: string; bytes: number };
+  hotels: { version: string; built: string; path: string; md5: string };
 }
 
 export interface Pack extends Omit<PackHeader, "files"> {

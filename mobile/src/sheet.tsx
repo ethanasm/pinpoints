@@ -17,14 +17,18 @@ const nearest = (stops: number[], y: number) => stops.reduce((best, stop, i) => 
 
 export function Sheet({ stops, at, onStop, height, head, children }: Props) {
   const top = useAnimatedValue(stops[at]!);
-  const [dragging, setDragging] = useState(false);
+  // While it moves it is as tall as it can be, so that no map shows under it.
+  const [moving, setMoving] = useState(false);
   const now = useRef({ stops, at, onStop });
   now.current = { stops, at, onStop };
-  const settle = (stop: number) => Animated.spring(top, { toValue: now.current.stops[stop]!, useNativeDriver: false, bounciness: 0, speed: 18 }).start();
+  const settle = (stop: number) => {
+    setMoving(true);
+    Animated.spring(top, { toValue: now.current.stops[stop]!, useNativeDriver: false, bounciness: 0, speed: 18 }).start(({ finished }) => { if (finished) setMoving(false); });
+  };
   useEffect(() => settle(at), [at, ...stops]);
   const pan = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, { dy, dx }) => Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx),
-    onPanResponderGrant: () => setDragging(true),
+    onPanResponderGrant: () => setMoving(true),
     onPanResponderMove: (_, { dy }) => {
       const { stops: all, at: from } = now.current;
       top.setValue(Math.min(all[2], Math.max(all[0], all[from]! + dy)));
@@ -33,14 +37,13 @@ export function Sheet({ stops, at, onStop, height, head, children }: Props) {
       const { stops: all, at: from, onStop: tell } = now.current;
       // A flick goes one stop further than where it was let go.
       const stop = nearest(all, all[from]! + dy + vy * 180);
-      setDragging(false);
       if (stop === from) settle(stop);
       else tell(stop);
     },
-    onPanResponderTerminate: () => { setDragging(false); settle(now.current.at); },
+    onPanResponderTerminate: () => settle(now.current.at),
   }), []);
   return (
-    <Animated.View style={[s.sheet, T.shadow, { top, height: height - (dragging ? stops[0] : stops[at]!) }]}>
+    <Animated.View style={[s.sheet, T.shadow, { top, height: height - (moving ? stops[0] : stops[at]!) }]}>
       <View {...pan.panHandlers}>
         <Pressable accessibilityRole="button" accessibilityLabel={at === 0 ? "Show more of the map" : "Show more of the list"} hitSlop={8} onPress={() => onStop(at === 0 ? 1 : at - 1)} style={s.grip}><View style={s.handle} /></Pressable>
         {head}

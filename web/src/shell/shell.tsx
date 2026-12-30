@@ -1,6 +1,7 @@
 // The frame every screen stands in: the map to every edge, and on top of it either the start screen or a panel with a card.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { BRAND, GROUND } from "../../../shared/look.ts";
 import type { Ground } from "../basemap.ts";
 import { BedIcon, CloseIcon, Mark, MinusIcon, MoonIcon, NextIcon, PlaneIcon, PlusIcon, PreviousIcon, SunIcon, TrainIcon } from "../icons.tsx";
 import type { Cover } from "../stage/camera.ts";
@@ -36,6 +37,8 @@ const px = (vars: Record<string, number>) => Object.fromEntries(Object.entries(v
 function Frame({ size, cover, look, start, children }: { size: Size; cover: Cover; look: MapLook; start: boolean; children: ComponentChildren }) {
   const { phone } = getState();
   const { panel, card } = widths(size);
+  // The browser's own bars, in the colour of what is under them.
+  useLayoutEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", start || look.ground === "night" ? BRAND.teal : GROUND[look.ground].water); }, [start, look.ground]);
   return (
     <div class={`shell ${phone ? "phone" : "wide"}${start ? " starting" : ""}`} data-ground={look.ground}
       style={px({ "--panel-w": panel, "--card-w": card, "--nav": navHeight(size), "--cover-l": start ? 0 : cover.left, "--cover-r": start ? 0 : cover.right, "--cover-b": start ? (phone ? navHeight(size) : 0) : cover.bottom })}>

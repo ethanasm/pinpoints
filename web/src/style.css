@@ -203,6 +203,7 @@ button.row:hover, .row.hot { background: var(--hover); }
 .list .end { margin: 14px -8px -14px; }
 .end a, .end button, .foot a, .foot button { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .foot button { padding: 4px 0; }
+.foot a { margin-left: 6px; white-space: nowrap; }
 
 /* A hotel or a route, opened */
 .card { position: absolute; right: calc(16px + var(--safe-right)); top: 16px; z-index: 7; width: var(--card-w); max-height: calc(100% - 32px); display: flex; flex-direction: column; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow); overflow: hidden; animation: card 0.36s var(--slide); }
@@ -273,11 +274,16 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 .option[aria-checked="true"] .box { border-color: var(--deep); background: var(--deep); color: var(--on); }
 .done { padding: 12px 16px 16px; border-top: 1px solid var(--line); }
 .done .solid { width: 100%; }
-.about { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 26px 28px; border-radius: 26px; overflow-y: auto; font-size: 16px; line-height: 1.45; }
+.about { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0 28px 26px; border-radius: 26px; box-shadow: var(--shadow); overflow-y: auto; font-size: 16px; line-height: 1.45; scrollbar-width: thin; scrollbar-color: var(--line) transparent; animation: up 0.18s ease-out; }
+.about.up { inset: auto 0 0; width: 100%; max-width: none; max-height: calc(100dvh - 48px - var(--safe-top)); margin: 0; padding: 0 20px calc(24px + var(--safe-bottom)); border-radius: 26px 26px 0 0; animation: sheet 0.36s var(--slide); }
+.about .head { position: sticky; top: 0; z-index: 1; padding: 24px 0 10px; background: var(--panel); }
+.about a { overflow-wrap: anywhere; }
 .about h2 { font-size: 27px; }
 .about h3 { margin: 20px 0 4px; font-size: 18px; }
 .about p { margin: 12px 0; }
+.about .head + p { margin-top: 0; }
 .about ul { list-style: disc; padding-left: 20px; }
+.about li { margin: 4px 0; }
 
 @keyframes up { from { opacity: 0; margin-top: 14px; } }
 @keyframes in { from { opacity: 0; transform: translateX(-24px); } }

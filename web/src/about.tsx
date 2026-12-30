@@ -18,10 +18,10 @@ const Out = ({ to, children }: { to: string; children: string }) => <a href={to}
 const Linked = ({ text }: { text: string }) => <>{text.split(/(https?:\/\/[^\s,)]+)/).map((part, i) => (i % 2 ? <Out key={part} to={part}>{part.replace(/^https?:\/\/(?:www\.)?|\/$/g, "")}</Out> : part))}</>;
 
 export function About() {
-  const { data } = getState();
+  const { data, phone } = getState();
   const close = () => set({ about: false });
   return (
-    <Dialog label="About Pinpoints" class="about" onClose={close}>
+    <Dialog label="About Pinpoints" class={phone ? "about up" : "about"} onClose={close}>
       <div class="head"><h2 tabIndex={-1} autofocus>About Pinpoints</h2><button type="button" class="shut" aria-label="Close" onClick={close}><CloseIcon /></button></div>
       <p>A {__PAID__ ? "" : "free "}map of the hotels that belong to seven chains{HAS_FLIGHTS && HAS_TRAINS ? ", of where airlines fly and of where trains go" : HAS_FLIGHTS ? ", and of where airlines fly" : HAS_TRAINS ? ", and of where trains go" : ""}. The list of hotels refreshes every week{data instanceof Data ? `, last on ${day(data.built)}` : ""}. It can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</p>
       <p>Found a mistake, or need help? See <a href="/support">Support</a>.</p>

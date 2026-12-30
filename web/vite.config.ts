@@ -24,7 +24,11 @@ function packedData(): Plugin {
   return {
     name: "packed-data",
     config: () => ({ define: { __DATA__: JSON.stringify(`/data/${hotels.version}`), __FEATURED__: JSON.stringify(featured(hotels.files)), __FLIGHTS__: JSON.stringify(flights ? `/data/${flights.version}` : ""), __TRAINS__: JSON.stringify(trains ? `/data/${trains.version}` : ""), __TRAIN_FILES__: JSON.stringify([...(trains?.files.keys() ?? [])].filter((name) => name !== "towns.json")), __TRACKS__: JSON.stringify(trains?.tracks?.name ?? ""), __TRAIN_CREDITS__: JSON.stringify((trains?.credits ?? []).map(([cc, ...rest]) => [countryName(cc), ...rest])) } }),
-    transformIndexHtml: (html) => (PAID ? html.replace("A free map for", "A map for") : html),
+    transformIndexHtml: (html, { bundle }) => ({
+      html: PAID ? html.replace("A free map for", "A map for") : html,
+      // The two fonts every page starts with, which the browser would otherwise find only after the styles.
+      tags: Object.keys(bundle ?? {}).filter((file) => /(figtree-latin-wght|gabarito-latin-600)-normal.*\.woff2$/.test(file)).map((file) => ({ tag: "link", attrs: { rel: "preload", as: "font", type: "font/woff2", href: `/${file}`, crossorigin: true }, injectTo: "head" as const })),
+    }),
     configureServer(server) {
       for (const { version, files } of sets) {
         server.middlewares.use(`/data/${version}`, (request, response, next) => {

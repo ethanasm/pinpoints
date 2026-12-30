@@ -87,12 +87,12 @@ export async function* zippedLines(zip: Buffer): AsyncGenerator<string> {
   throw new Error("No CSV in the zip file");
 }
 
-export interface Record_ extends Sale {
+export interface SaleRecord extends Sale {
   date: string;
   cancelled: boolean;
 }
 
-export async function* readRecords(zip: Buffer): AsyncGenerator<Record_> {
+export async function* readRecords(zip: Buffer): AsyncGenerator<SaleRecord> {
   let at: number[] | undefined;
   for await (const line of zippedLines(zip)) {
     const f = fields(line);

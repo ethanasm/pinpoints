@@ -34,6 +34,22 @@ CREATE TABLE used_trials (
   created_at INTEGER NOT NULL
 );
 
+-- Contracts that people withdrew from. Written before anything is done about it, so that a refund or an
+-- email that fails halfway is finished later. The row stays, so that access can't come back.
+CREATE TABLE withdrawals (
+  subscription TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  at INTEGER NOT NULL,
+  -- What to give back. Null when nothing had been paid.
+  invoice TEXT,
+  amount INTEGER,
+  currency TEXT,
+  email TEXT,
+  tries INTEGER NOT NULL DEFAULT 0,
+  done_at INTEGER
+);
+CREATE INDEX withdrawals_user ON withdrawals (user_id);
+
 -- Emails that EU and UK law asks for. The text goes once it is sent; the key stays so that it is sent once.
 CREATE TABLE notices (
   key TEXT PRIMARY KEY,

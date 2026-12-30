@@ -31,8 +31,20 @@ export interface Notice {
   endsAt: number | null;
 }
 
+export interface Withdrawn {
+  subscription: string;
+  userId: string;
+  at: number;
+  /** What to give back. Null when nothing had been paid. */
+  invoice: string | null;
+  amount: number | null;
+  currency: string | null;
+  email: string | null;
+}
+
 export interface Waiting extends Notice {
   userId: string;
+  tries: number;
   email: string | null;
   body: string | null;
 }
@@ -151,20 +163,48 @@ export class BillingStore {
     await this.db.prepare(`UPDATE users SET ${what} = NULL WHERE id = ? AND ${what} = ?`).bind(userId, at).run();
   }
 
-  /** After a withdrawal: access ends now, whatever RevenueCat still says, and the email waits with its text. */
-  async withdraw(userId: string, email: string | null, body: string, now: number, readAt: number): Promise<string> {
-    const key = `withdrawn:${userId}:${now}`;
+  /** Notes a withdrawal and ends access, before Stripe is asked for anything. */
+  async startWithdrawal(w: Withdrawn, readAt: number): Promise<void> {
     await this.db.batch([
-      this.db.prepare("UPDATE subscriptions SET expires_at = MIN(expires_at, ?), grace_until = NULL, will_renew = 0, checked_at = ?, read_at = ? WHERE user_id = ? AND store = 'stripe'").bind(now, now, readAt, userId),
-      this.db.prepare("INSERT OR IGNORE INTO notices (key, user_id, kind, about_at, email, body, created_at) VALUES (?, ?, 'withdrawn', ?, ?, ?, ?)").bind(key, userId, now, email, body, now),
+      this.db.prepare("INSERT OR IGNORE INTO withdrawals (subscription, user_id, at, invoice, amount, currency, email) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(w.subscription, w.userId, w.at, w.invoice, w.amount, w.currency, w.email),
+      this.db.prepare("UPDATE subscriptions SET expires_at = MIN(expires_at, ?), grace_until = NULL, will_renew = 0, read_at = ? WHERE user_id = ? AND store = 'stripe'").bind(w.at, readAt, w.userId),
+      // What was still to be said about it isn't true any more.
+      this.db.prepare("DELETE FROM notices WHERE user_id = ? AND sent_at IS NULL AND kind <> 'withdrawn'").bind(w.userId),
+    ]);
+  }
+
+  /** Withdrawals that aren't finished, of one account or of all, the ones tried least first. */
+  async openWithdrawals(userId: string | null, limit: number): Promise<Withdrawn[]> {
+    const { results } = await this.db.prepare(
+      "SELECT subscription, user_id AS userId, at, invoice, amount, currency, email FROM withdrawals WHERE done_at IS NULL AND user_id = COALESCE(?, user_id) ORDER BY tries, at LIMIT ?",
+    ).bind(userId, limit).all<Withdrawn>();
+    return results;
+  }
+
+  async triedWithdrawal(subscription: string): Promise<void> {
+    await this.db.prepare("UPDATE withdrawals SET tries = tries + 1 WHERE subscription = ?").bind(subscription).run();
+  }
+
+  /** The money is back and the subscription over. The email waits with its text. Gives its key. */
+  async finishWithdrawal(w: Withdrawn, body: string, now: number): Promise<string> {
+    const key = `withdrawn:${w.userId}:${w.at}`;
+    await this.db.batch([
+      this.db.prepare("INSERT OR IGNORE INTO notices (key, user_id, kind, about_at, email, body, created_at) VALUES (?, ?, 'withdrawn', ?, ?, ?, ?)").bind(key, w.userId, w.at, w.email, body, now),
+      this.db.prepare("UPDATE withdrawals SET done_at = ?, email = NULL WHERE subscription = ?").bind(now, w.subscription),
     ]);
     return key;
+  }
+
+  /** When this account last withdrew. What it bought on the website before that is over. */
+  async withdrawnAt(userId: string): Promise<number | null> {
+    return this.db.prepare("SELECT MAX(at) AS at FROM withdrawals WHERE user_id = ?").bind(userId).first<number>("at");
   }
 
   /** Emails still to send, the ones tried least first. */
   async waiting(limit: number): Promise<Waiting[]> {
     const { results } = await this.db.prepare(
-      "SELECT key, user_id AS userId, kind, about_at AS aboutAt, ends_at AS endsAt, email, body FROM notices WHERE sent_at IS NULL ORDER BY tries, created_at LIMIT ?",
+      "SELECT key, user_id AS userId, kind, about_at AS aboutAt, ends_at AS endsAt, email, body, tries FROM notices WHERE sent_at IS NULL ORDER BY tries, created_at LIMIT ?",
     ).bind(limit).all<Waiting>();
     return results;
   }

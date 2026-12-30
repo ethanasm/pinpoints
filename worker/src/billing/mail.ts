@@ -34,7 +34,7 @@ const END = "\n\nQuestions? Reply to this email.\n\nPinpoints\nhttps://pinpoints
 export const withdrawnMail = (at: number, refund: { amount: number; currency: string } | null): Mail => ({
   subject: "You withdrew from your Pinpoints subscription",
   text: `We received your withdrawal on ${moment(at)}. Your Pinpoints subscription ended then, and you won't be charged again.\n\n${
-    refund ? `We refunded your last payment of ${money(refund.amount, refund.currency)} in full, to the card or account you paid with. Your bank may take 5 to 10 days to show it.` : "You hadn't been charged, so there is nothing to refund."}${END}`,
+    refund ? `We refunded your last payment of ${money(refund.amount, refund.currency)} to the card or account you paid with. Your bank may take 5 to 10 days to show it.` : "There was no payment to refund."}${END}`,
 });
 
 export const cancelledMail = (at: number, endsAt: number): Mail => ({

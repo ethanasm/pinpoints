@@ -18,8 +18,8 @@ interface LogDeps {
 }
 
 const SEND_TIMEOUT_MS = 5_000;
-/** Someone paid twice, or paid for something we don't know. */
-const ERRORS = new Set(["duplicate_subscription", "unknown_product"]);
+/** Someone paid twice, paid for something we don't know, or never got an email that the law asks for. */
+const ERRORS = new Set(["duplicate_subscription", "unknown_product", "email_abandoned"]);
 
 type Level = "info" | "warn" | "error";
 

@@ -45,7 +45,7 @@ export async function handlePage(request: Request, env: BillingEnv, deps: GateDe
     const token = cookie(request, SESSION);
     const session = token ? await new AccountStore(accounts.db).session(token, now) : null;
     const open = session !== null && (await new Billing(accounts, billingConfig(env, accounts), deps).access(session.userId, now)).until !== null;
-    if (session && open) await noteActivity(accounts.db, session.userId, now);
+    if (session && open) await noteActivity(accounts.db, session.userId, now, deps.log);
     const cookies = session?.extended ? [sessionCookie(token!)] : [];
     const file = await deps.file(open ? "/" : "/account");
     if (!file.ok) throw new Error(`the page answered ${file.status}`);

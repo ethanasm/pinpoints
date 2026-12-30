@@ -1,6 +1,8 @@
 // What depends on where someone is: the currency they pay in, and the rules that come with it.
 
-const EU = new Set("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE".split(" "));
+// The second line is parts of France and Finland that have codes of their own.
+const EU = new Set(("AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE "
+  + "GF GP MF MQ RE YT AX").split(" "));
 /** Places outside the EU with the same rule about asking before a page loads somebody else's code. */
 const SAME_PRIVACY = new Set(["GB", "NO", "IS", "LI", "CH"]);
 

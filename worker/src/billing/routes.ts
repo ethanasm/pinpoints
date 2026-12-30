@@ -68,7 +68,7 @@ export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = 
     async describe(userId) {
       const b = billing();
       const { until, free, subscriptions } = await b.access(userId, deps.now());
-      if (until !== null) await noteActivity(accountsConfig(env)!.db, userId, deps.now());
+      if (until !== null) await noteActivity(accountsConfig(env)!.db, userId, deps.now(), deps.log);
       return { access: until !== null, free, subscriptions: subscriptions.map(describeOne), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null };
     },
   };
@@ -173,7 +173,7 @@ async function signedIn(path: string, body: Record<string, unknown>, userId: str
   }
 }
 
-/** Holds the turn at opening a payment page, so that pressing twice refunds once. */
+/** Holds the turn at opening a payment page, so that nothing is bought or joined meanwhile. */
 async function withdraw(userId: string, billing: Billing, now: number): Promise<Response> {
   if (!(await billing.store.takeTurn(userId, "checkout_at", CHECKOUT_SECONDS, now))) return json({ error: "already working on it" }, 429);
   try {
@@ -186,6 +186,8 @@ async function withdraw(userId: string, billing: Billing, now: number): Promise<
 
 /** `promised` is whether the page said the first days are free. */
 async function checkout(userId: string, price: Price, promised: boolean, billing: Billing, stripe: NonNullable<Billing["stripe"]>, now: number): Promise<Response> {
+  // Or the old subscription would look like one that they are still paying for.
+  await billing.finishOpen(userId, now);
   // Asked fresh, so a purchase made on iPhone a moment ago isn't paid for twice.
   await billing.refresh(userId, now);
   const taken = async () => (await billing.access(userId, now)).until !== null;

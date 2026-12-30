@@ -107,6 +107,9 @@ export function photosOpen(): boolean {
   return !!document.elementFromPoint(1, 1)?.closest(".google");
 }
 
+/** The button goes away once it is pressed, so the card's title takes the focus. */
+const focusTitle = (button: HTMLElement) => button.closest(".card")?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+
 /** Google's panel, or first the question whether to load it. */
 export function GooglePanel(props: { hotel: Hotel; others: Hotel[]; onAnswer: (shown: boolean) => void }) {
   const [asking, setAsking] = useState(unasked);
@@ -115,7 +118,7 @@ export function GooglePanel(props: { hotel: Hotel; others: Hotel[]; onAnswer: (s
   if (!asking) return <Panel {...props} />;
   return (
     <div class="ask-google">
-      <button type="button" class="quiet" onClick={() => { agreed = true; setAsking(false); }}>Show Google ratings and photos</button>
+      <button type="button" class="quiet" onClick={(e) => { agreed = true; setAsking(false); focusTitle(e.currentTarget); }}>Show Google ratings and photos</button>
       <p>Google then gets your IP address and which hotels you open.</p>
     </div>
   );

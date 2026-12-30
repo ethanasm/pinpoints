@@ -81,11 +81,19 @@ test("withdrawing takes a second step, then says what comes back", async ({ page
     "POST /api/billing/withdrawal": () => ({ json: { at: now(), refund: { amount: 249, currency: "eur" }, emailed: true } }),
   } });
   await page.goto(`${SITE}/account`);
-  await page.getByRole("button", { name: "Withdraw from contract here" }).click();
-  await expect(page.getByText("You get your last payment of €2.49 back in full.")).toBeVisible();
+  const start = page.getByRole("button", { name: "Withdraw from contract here" });
+  await start.click();
+  await expect(page.getByText("You get your last payment of €2.49 back.")).toBeFocused();
+  await page.getByRole("button", { name: "Keep my subscription" }).click();
+  await expect(start).toBeFocused();
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByText("Deleting doesn't give your money back.")).toBeVisible();
+  await page.getByRole("button", { name: "Keep my account" }).click();
+  await expect(page.getByRole("button", { name: "Delete my account" })).toBeFocused();
+  await start.click();
   expect(asked.some((a) => a.method === "POST")).toBe(false);
   await page.getByRole("button", { name: "Confirm withdrawal" }).click();
-  await expect(page.getByRole("heading", { name: "You've withdrawn from the contract" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "You've withdrawn from the contract" })).toBeFocused();
   await expect(page.getByText("We've emailed you a confirmation.")).toBeVisible();
 });
 
@@ -140,5 +148,7 @@ test("where the law asks for it, Google waits for a yes", async ({ page }) => {
   await page.waitForTimeout(700);
   expect(google).toBe(0);
   await yes.click();
+  await expect(page.locator(".ask-google")).toHaveCount(0);
+  await expect(page.locator(".card h2")).toBeFocused();
   await expect.poll(() => google).toBe(1);
 });

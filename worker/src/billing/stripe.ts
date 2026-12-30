@@ -47,6 +47,8 @@ const toSession = (s: RawSession): CheckoutSession => ({
 });
 
 interface RawSubscription {
+  cancel_at_period_end?: boolean;
+  cancel_at?: number | null;
   id: string;
   status: string;
   created: number;
@@ -280,12 +282,27 @@ export class Stripe {
     return null;
   }
 
-  /** Gives back all of one invoice's payment. Asking again gives nothing more. */
+  /** Whether the newest running subscription is set to end. */
+  async ending(customer: string): Promise<boolean> {
+    const { data } = await this.call<{ data: RawSubscription[] }>("GET", "/subscriptions", { customer, limit: "100" });
+    const newest = data.filter((s) => !OVER.has(s.status)).sort((a, b) => b.created - a.created)[0];
+    return newest !== undefined && (newest.cancel_at_period_end === true || !!newest.cancel_at);
+  }
+
+  /** The payments behind an invoice, and how much of each hasn't been given back. */
+  async payments(invoice: string): Promise<{ id: string; left: number }[]> {
+    type Intent = { id: string; latest_charge?: { amount_captured?: number; amount_refunded?: number } | null };
+    const { data } = await this.call<{ data: { payment?: { payment_intent?: Intent | null } }[] }>(
+      "GET", "/invoice_payments", { invoice, status: "paid", limit: "10", "expand[0]": "data.payment.payment_intent.latest_charge" });
+    const found = data.flatMap(({ payment }) => (payment?.payment_intent ? [payment.payment_intent] : []));
+    if (!found.length) throw new Error("no payment found for an invoice");
+    return found.map(({ id, latest_charge: charge }) => ({ id, left: Math.max(0, (charge?.amount_captured ?? 0) - (charge?.amount_refunded ?? 0)) }));
+  }
+
+  /** Gives back what is left of one invoice's payment. Asking again gives nothing more. */
   async refund(invoice: string): Promise<void> {
-    const { data } = await this.call<{ data: { payment?: { payment_intent?: string | { id: string } | null } }[] }>("GET", "/invoice_payments", { invoice, status: "paid", limit: "10" });
-    const paid = data.flatMap(({ payment }) => (payment?.payment_intent ? [typeof payment.payment_intent === "string" ? payment.payment_intent : payment.payment_intent.id] : []));
-    if (!paid.length) throw new Error("no payment found to refund");
-    for (const id of paid) {
+    for (const { id, left } of await this.payments(invoice)) {
+      if (!left) continue;
       try {
         await this.call("POST", "/refunds", { payment_intent: id, reason: "requested_by_customer", "metadata[app]": APP }, `${APP}-withdrawal-${id}`);
       } catch (err) {

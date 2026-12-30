@@ -1,14 +1,20 @@
 // Which days an account was used, and the hourly numbers made from that. No event here holds an
 // email, a name or an id.
 import type { Database } from "./accounts/d1.ts";
+import { reason } from "./accounts/http.ts";
 import type { Log } from "./axiom.ts";
 
 const DAY = 86_400;
 /** The longest count is 30 days, today included. */
 const KEPT_DAYS = 31;
 
-export async function noteActivity(db: Database, userId: string, now: number): Promise<void> {
-  await db.prepare("INSERT OR IGNORE INTO user_activity_days (user_id, day) VALUES (?, ?)").bind(userId, Math.floor(now / DAY)).run();
+/** Never throws: nobody is kept out because a visit couldn't be counted. */
+export async function noteActivity(db: Database, userId: string, now: number, log: Log): Promise<void> {
+  try {
+    await db.prepare("INSERT OR IGNORE INTO user_activity_days (user_id, day) VALUES (?, ?)").bind(userId, Math.floor(now / DAY)).run();
+  } catch (err) {
+    log(JSON.stringify({ event: "activity_failed", error: reason(err) }));
+  }
 }
 
 /** Days are UTC days with today included, as in the owner's other apps. */

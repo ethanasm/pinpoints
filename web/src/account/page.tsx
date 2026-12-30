@@ -21,6 +21,7 @@ interface SignedIn {
 type Account = SignedIn | { signedIn: false; providers: Provider[] };
 type Withdrawal = { until: number | null; refund?: { amount: number; currency: string } | null };
 interface Withdrawn { at: number; refund: { amount: number; currency: string } | null; emailed: boolean }
+interface Withdrawing { offer: Withdrawal | null; setOffer: (offer: Withdrawal) => void; done: (what: Withdrawn) => void }
 
 const NAME: Record<Provider, string> = { google: "Google", apple: "Apple" };
 const APPLE_SUBSCRIPTIONS = "https://apps.apple.com/account/subscriptions";
@@ -72,6 +73,9 @@ function Act({ children, does, failed, class: name = "quiet", onFail }: { childr
   // Not `disabled`: a browser takes the focus off a button that is.
   return <button type="button" class={name} aria-disabled={busy} aria-busy={busy} onClick={() => void press()}>{children}</button>;
 }
+
+/** Puts the keyboard and the screen reader where the page has just changed. */
+const focus = (to: HTMLElement | null) => to?.focus();
 
 const Still = ({ place }: { place: FeaturedPlace }) => (
   <figure class="still">
@@ -149,12 +153,14 @@ function Manage({ of, say }: { of: Subscription; say: (text: string) => void }) 
   return <Act does={open} failed="We couldn't open the page. Please try again." onFail={say}>Manage subscription</Act>;
 }
 
-function Withdraw({ say, done }: { say: (text: string) => void; done: (what: Withdrawn) => void }) {
-  const [offer, setOffer] = useState<Withdrawal | null>(null);
+function Withdraw({ offer, setOffer, say, done }: Withdrawing & { say: (text: string) => void }) {
   const [asking, setAsking] = useState(false);
+  /** They said no, so the button that asked comes back with the focus on it. */
+  const back = useRef(false);
   useEffect(() => { read<Withdrawal>("/api/billing/withdrawal").then(setOffer, () => say(`We couldn't check whether you can withdraw from the contract. Reload the page, or email ${HELP}.`)); }, []);
   if (!offer?.until) return null;
   const { refund } = offer;
+  const keep = () => { back.current = true; setAsking(false); };
   const last = day(offer.until - DAY);
   const act = async () => {
     const res = await send("/api/billing/withdrawal");
@@ -164,17 +170,17 @@ function Withdraw({ say, done }: { say: (text: string) => void; done: (what: Wit
   return asking
     ? (
       <div class="note">
-        <p><b>Withdraw from your contract?</b> Your subscription ends now, and so does your access. {refund ? `You get your last payment of ${money(refund.amount, refund.currency)} back in full.` : "You haven't been charged, so there is nothing to give back."} We'll email you a confirmation.</p>
+        <p ref={focus} tabIndex={-1}><b>Withdraw from your contract?</b> Your subscription ends now, and so does your access. {refund ? `You get your last payment of ${money(refund.amount, refund.currency)} back.` : "There is no payment to give back."} We'll email you a confirmation.</p>
         <div class="acts">
           <Act class="solid" does={act} failed={`That may not have worked. Reload the page to see how it stands, or email ${HELP}.`} onFail={say}>Confirm withdrawal</Act>
-          <button type="button" class="quiet" onClick={() => setAsking(false)}>Keep my subscription</button>
+          <button type="button" class="quiet" onClick={keep}>Keep my subscription</button>
         </div>
       </div>
     )
-    : <p><button type="button" class="plain" onClick={() => setAsking(true)}>Withdraw from contract here</button><br /><span class="soft">Until {last}</span></p>;
+    : <p><button type="button" class="plain" ref={back.current ? focus : null} onClick={() => setAsking(true)}>Withdraw from contract here</button><br /><span class="soft">Until {last}</span></p>;
 }
 
-function Yours({ account, say, done }: { account: SignedIn; say: (text: string) => void; done: (what: Withdrawn) => void }) {
+function Yours({ account, say, ...withdrawing }: Withdrawing & { account: SignedIn; say: (text: string) => void }) {
   return (
     <>
       <h1 tabIndex={-1}>Your account</h1>
@@ -183,13 +189,14 @@ function Yours({ account, say, done }: { account: SignedIn; say: (text: string) 
       {account.free && <p>This account doesn't need one.</p>}
       {account.subscriptions.map((s) => <div class="note" key={s.store}><p>{standing(s, now())}</p><Manage of={s} say={say} /></div>)}
       {account.subscriptions.length > 1 && <p>You have two subscriptions. Either one opens Pinpoints everywhere, so you can cancel the other.</p>}
-      {account.subscriptions.some((s) => s.store === "stripe") && <Withdraw say={say} done={done} />}
+      {account.subscriptions.some((s) => s.store === "stripe") && <Withdraw say={say} {...withdrawing} />}
     </>
   );
 }
 
-function You({ account, say }: { account: SignedIn; say: (text: string) => void }) {
+function You({ account, canWithdraw, say }: { account: SignedIn; canWithdraw: boolean; say: (text: string) => void }) {
   const [asking, setAsking] = useState(false);
+  const back = useRef(false);
   const missing = account.providers.filter((p) => !account.identities.some((i) => i.provider === p));
   const signOut = async () => {
     if (!(await send("/api/auth/sign-out")).ok) throw new Error();
@@ -206,16 +213,17 @@ function You({ account, say }: { account: SignedIn; say: (text: string) => void 
       {account.access && missing.length > 0 && <SignIn providers={missing} connect />}
       <div class="acts">
         <Act does={signOut} failed="We couldn't sign you out. Please try again." onFail={say}>Sign out</Act>
-        {!asking && <button type="button" class="plain" onClick={() => setAsking(true)}>Delete my account</button>}
+        {!asking && <button type="button" class="plain" ref={back.current ? focus : null} onClick={() => setAsking(true)}>Delete my account</button>}
       </div>
       {asking && (
         <div class="note">
-          <p><b>Delete your account?</b> This can't be undone. A subscription bought on this website ends at once.</p>
+          <p ref={focus} tabIndex={-1}><b>Delete your account?</b> This can't be undone. A subscription bought on this website ends at once.</p>
+          {canWithdraw && <p><b>Deleting doesn't give your money back.</b> To get your last payment back, choose “Withdraw from contract here” first.</p>}
           <p>One bought through Apple goes on until you cancel it with Apple, so <a href={APPLE_SUBSCRIPTIONS} target="_blank" rel="noopener noreferrer">do that first</a>.</p>
           <p>We keep a code made from your sign-in, which doesn't show who you are, so that the free trial is used once.</p>
           <div class="acts">
             <Act class="solid" does={remove} failed="Your account may not have been deleted. Check your connection and try again." onFail={say}>Delete my account</Act>
-            <button type="button" class="quiet" onClick={() => setAsking(false)}>Keep my account</button>
+            <button type="button" class="quiet" onClick={() => { back.current = true; setAsking(false); }}>Keep my account</button>
           </div>
         </div>
       )}
@@ -229,6 +237,7 @@ export function AccountPage() {
   const [said, setSaid] = useState("");
   const [paying, setPaying] = useState(false);
   const [withdrawn, setWithdrawn] = useState<Withdrawn | null>(null);
+  const [offer, setOffer] = useState<Withdrawal | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
 
   const load = async (): Promise<void> => {
@@ -281,9 +290,9 @@ export function AccountPage() {
       const { at, refund, emailed } = withdrawn;
       return (
         <>
-          <h1 tabIndex={-1}>You've withdrawn from the contract</h1>
+          <h1 ref={focus} tabIndex={-1}>You've withdrawn from the contract</h1>
           <p>We received your withdrawal on {new Date(at * 1000).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })}. Your subscription has ended.</p>
-          <p>{refund ? `Your last payment of ${money(refund.amount, refund.currency)} is on its way back. Your bank may take 5 to 10 days to show it.` : "You hadn't been charged, so there is nothing to give back."}</p>
+          <p>{refund ? `Your last payment of ${money(refund.amount, refund.currency)} goes back to the card or account you paid with. Your bank may take 5 to 10 days to show it.` : "There was no payment to give back."}</p>
           <p>{emailed ? "We've emailed you a confirmation." : "We'll email you a confirmation soon."}</p>
         </>
       );
@@ -293,7 +302,7 @@ export function AccountPage() {
     if (account === "off") return <><h1>Pinpoints is free right now</h1><p><a class="solid" href="/">Open Pinpoints</a></p></>;
     if (account === "failed") return <><h1>We couldn't load your account</h1><p>Check your connection and try again.</p><button type="button" class="solid" onClick={() => { setAccount("loading"); void load(); }}>Try again</button></>;
     if (!account.signedIn) return <Pitch prices={prices}><p>Sign in to start, or to use the subscription you already have.</p><SignIn providers={account.providers} /></Pitch>;
-    return <>{account.access ? <Yours account={account} say={setSaid} done={setWithdrawn} /> : <Plans account={account} prices={prices} say={setSaid} reload={load} />}<You account={account} say={setSaid} /></>;
+    return <>{account.access ? <Yours account={account} say={setSaid} offer={offer} setOffer={setOffer} done={(what) => { setSaid(""); setWithdrawn(what); }} /> : <Plans account={account} prices={prices} say={setSaid} reload={load} />}<You account={account} canWithdraw={!!offer?.refund} say={setSaid} /></>;
   };
-  return <><p class="said" role="status" ref={status} hidden={!said}>{said}</p>{out()}</>;
+  return <><p class="said" role="status" ref={status}>{said}</p>{out()}</>;
 }

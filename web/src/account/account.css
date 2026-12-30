@@ -1,5 +1,6 @@
 .said, .note { padding: 14px 18px; border-radius: 16px; background: var(--tint); }
-main .said { margin: 20px 0 0; font-weight: 600; }
+.said:empty { padding: 0; margin: 0; }
+main .said:not(:empty) { margin: 20px 0 0; font-weight: 600; }
 .note { margin: 12px 0; }
 .note p:last-child { margin: 0; }
 main .lead { color: var(--soft); font-size: 19px; }

@@ -4,10 +4,10 @@ import type { AccountsConfig } from "../accounts/config.ts";
 import { reason } from "../accounts/http.ts";
 import type { Log } from "../axiom.ts";
 import { type BillingConfig, isOurProduct, PRODUCTS, TRIAL_DAYS } from "./config.ts";
-import { withdrawnMail, cancelledMail, chargedMail, sendMail } from "./mail.ts";
+import { cancelledMail, chargedMail, type Mail, sendMail, withdrawnMail } from "./mail.ts";
 import { canWithdraw } from "./places.ts";
 import { counts, deleteCustomer, postStripePurchase, purchasesOf, toSubscription } from "./revenuecat.ts";
-import { accessUntil, BillingStore, type Notice, type Saved, type Subscription, type Waiting } from "./store.ts";
+import { accessUntil, BillingStore, type Notice, type Saved, type Subscription, type Waiting, type Withdrawn } from "./store.ts";
 import { type CheckoutSession, Stripe, type Withdrawal } from "./stripe.ts";
 
 const HOUR = 3_600;
@@ -23,6 +23,8 @@ const RETRY_SECONDS = 300;
 
 /** Older news than this comes from a record we are only now reading, and is not worth an email. */
 const NEWS_SECONDS = 3 * DAY;
+/** An email that has failed this often, once an hour, won't work any more. */
+const MAX_TRIES = 72;
 
 /** How long opening a payment page can take before another try is let in. */
 export const CHECKOUT_SECONDS = 60;
@@ -57,7 +59,7 @@ function noticesFor(userId: string, s: Subscription, wasTrial: boolean, now: num
   const recent = (at: number) => at > now - NEWS_SECONDS;
   const notices: Notice[] = [];
   const endsAt = accessUntil(s);
-  if (s.cancelledAt && recent(s.cancelledAt) && !s.refundedAt && endsAt > now) {
+  if (s.cancelledAt && recent(s.cancelledAt) && !s.refundedAt && s.problemSince === null && endsAt > now) {
     notices.push({ key: `cancelled:${userId}:${s.cancelledAt}`, kind: "cancelled", aboutAt: s.cancelledAt, endsAt });
   }
   const first = wasTrial || !s.startedAt || s.periodStartedAt - s.startedAt < (TRIAL_DAYS + 1) * DAY;
@@ -66,6 +68,8 @@ function noticesFor(userId: string, s: Subscription, wasTrial: boolean, now: num
   }
   return notices;
 }
+
+const refundOf = (w: Withdrawn) => (w.amount && w.currency ? { amount: w.amount, currency: w.currency } : null);
 
 export class Billing {
   readonly store: BillingStore;
@@ -100,6 +104,7 @@ export class Billing {
   async inUse(userId: string, now: number): Promise<boolean> {
     if (await this.store.isFree(userId)) return true;
     if ((await this.store.subscriptions(userId)).some((s) => accessUntil(s) > now || mayStillRenew(s, now))) return true;
+    if ((await this.store.openWithdrawals(userId, 1)).length) return true;
     const customer = await this.store.stripeCustomer(userId);
     if (!customer) return false;
     if (!this.stripe) throw new Error("Stripe is not set up");
@@ -126,6 +131,7 @@ export class Billing {
       stripeIds = await this.stripe.catalog();
     }
 
+    const withdrawnAt = await this.store.withdrawnAt(userId);
     const best = new Map<string, Subscription>();
     const slot = (s: Subscription) => `${s.store} ${s.sandbox}`;
     // Monthly and yearly in one store: the one that lasts longer counts.
@@ -146,8 +152,12 @@ export class Billing {
       const was = stored.find((s) => s.productId === product && s.store === p.store && s.sandbox === (p.is_sandbox === true));
       // A trial on another plan still says when the free days ended, if the news of the switch was missed.
       const trial = stored.find((s) => s.isTrial && s.store === p.store && s.sandbox === (p.is_sandbox === true));
-      const s = toSubscription(product, p, was ?? trial);
+      let s = toSubscription(product, p, was ?? trial);
       if (!s) continue;
+      // RevenueCat can be slow to hear of a withdrawal, and access doesn't come back meanwhile.
+      if (s.store === "stripe" && withdrawnAt !== null && s.periodStartedAt <= withdrawnAt) {
+        s = { ...s, expiresAt: Math.min(s.expiresAt, withdrawnAt), graceUntil: null, willRenew: false, cancelledAt: null };
+      }
       if (was) listed.add(was);
       if (s.refundedAt && s.store === "stripe" && was?.willRenew !== false) await this.cancelRefunded(userId, s.productId, s.refundedAt);
       consider(s);
@@ -208,67 +218,105 @@ export class Billing {
   }
 
   /** What an account can withdraw from now, if it paid here and lives in the EU or UK. */
-  async withdrawable(userId: string, now: number): Promise<(Withdrawal & { customer: string; email: string | null }) | null> {
+  async withdrawable(userId: string, now: number): Promise<(Withdrawal & { email: string | null }) | null> {
     const customer = await this.store.stripeCustomer(userId);
-    if (!customer || !this.stripe) return null;
+    if (!customer || !this.stripe || (await this.store.openWithdrawals(userId, 1)).length) return null;
     const found = await this.stripe.withdrawal(customer, now);
     if (!found) return null;
     const { email, country } = await this.stripe.contact(customer);
-    return canWithdraw(country, found.currency) ? { ...found, customer, email } : null;
+    if (!canWithdraw(country, found.currency)) return null;
+    // Some or all of it may have been given back already, by Link's support for one.
+    const left = found.charge && (await this.stripe.payments(found.charge.invoice)).reduce((sum, p) => sum + p.left, 0);
+    return { ...found, charge: found.charge && left ? { ...found.charge, amount: left } : null, email: email ?? await this.store.email(userId) };
   }
 
   /**
-   * Ends the contract now and gives the last payment back. The refund comes first: once Stripe has
-   * ended the subscription it is no longer found, and a second try would refund nothing.
+   * Ends the contract now and gives the last payment back. It counts from the moment it is written
+   * down. When Stripe can't do its part, the hourly run does it.
    */
   async withdraw(userId: string, now: number): Promise<{ at: number; refund: { amount: number; currency: string } | null; emailed: boolean } | null> {
-    const found = await this.withdrawable(userId, now);
-    if (!found) return null;
-    const refund = found.charge && { amount: found.charge.amount, currency: found.charge.currency };
-    if (found.charge) await this.stripe!.refund(found.charge.invoice);
-    await this.stripe!.cancel(found.subscription);
+    let [w] = await this.store.openWithdrawals(userId, 1);
+    if (!w) {
+      const found = await this.withdrawable(userId, now);
+      if (!found) return null;
+      const { charge } = found;
+      w = { subscription: found.subscription, userId, at: now, invoice: charge?.invoice ?? null, amount: charge?.amount ?? null, currency: charge?.currency ?? null, email: found.email };
+      await this.store.startWithdrawal(w, this.deps.clock());
+    }
+    let emailed = false;
+    try {
+      emailed = await this.finish(w, now);
+    } catch (err) {
+      await this.withdrawalFailed(w, err);
+    }
+    return { at: w.at, refund: refundOf(w), emailed };
+  }
+
+  async withdrawalFailed(w: Withdrawn, err: unknown): Promise<void> {
+    await this.store.triedWithdrawal(w.subscription);
+    this.deps.log(JSON.stringify({ event: "withdrawal_failed", error: reason(err) }));
+  }
+
+  /** Before anything that a half-finished withdrawal would get in the way of. */
+  async finishOpen(userId: string, now: number): Promise<void> {
+    for (const w of await this.store.openWithdrawals(userId, 5)) await this.finish(w, now);
+  }
+
+  /** Each step can be done again. True when the email is sent too, which can also happen later. */
+  async finish(w: Withdrawn, now: number): Promise<boolean> {
+    if (!this.stripe) throw new Error("Stripe is not set up");
+    if (w.invoice) await this.stripe.refund(w.invoice);
+    await this.stripe.cancel(w.subscription);
+    const { text } = withdrawnMail(w.at, refundOf(w));
+    const key = await this.store.finishWithdrawal(w, text, now);
     try {
       // RevenueCat reads the subscription again when it is posted.
-      await postStripePurchase(this.config.stripe!, userId, found.subscription, this.deps.fetch);
-      await this.refresh(userId, now);
+      await postStripePurchase(this.config.stripe!, w.userId, w.subscription, this.deps.fetch);
+      await this.refresh(w.userId, now);
     } catch (err) {
       this.deps.log(JSON.stringify({ event: "subscription_check_failed", error: reason(err) }));
     }
-    const email = found.email ?? await this.store.email(userId);
-    const { text } = withdrawnMail(now, refund);
-    const key = await this.store.withdraw(userId, email, text, now, this.deps.clock());
-    const emailed = await this.send({ key, userId, kind: "withdrawn", aboutAt: now, endsAt: null, email, body: text }, now);
-    return { at: now, refund, emailed };
+    return this.send({ key, userId: w.userId, kind: "withdrawn", aboutAt: w.at, endsAt: null, email: w.email, body: text, tries: 0 }, now);
   }
 
   /** Sends one email, or finds that nobody needs it. False means it is tried again later. */
   async send(n: Waiting, now: number): Promise<boolean> {
+    if (!this.config.mail) return false;
     try {
-      if (!this.config.mail) return false;
-      let to = n.email;
-      let mail = { subject: withdrawnMail(n.aboutAt, null).subject, text: n.body ?? "" };
-      if (n.kind !== "withdrawn") {
-        const customer = await this.store.stripeCustomer(n.userId);
-        if (!customer || !this.stripe) return await this.settle(n.key, now);
-        const who = await this.stripe.contact(customer);
-        to = who.email ?? await this.store.email(n.userId);
-        if (n.kind === "cancelled") {
-          if (!canWithdraw(who.country, "")) return await this.settle(n.key, now);
-          mail = cancelledMail(n.aboutAt, n.endsAt!);
-        } else {
-          const found = await this.stripe.withdrawal(customer, now);
-          if (!found?.charge || !canWithdraw(who.country, found.currency)) return await this.settle(n.key, now);
-          mail = chargedMail(found.charge.paidAt, found.until - DAY);
-        }
+      const mail = await this.mailFor(n, now);
+      if (mail === "later") {
+        await this.store.triedToSend(n.key);
+        return false;
       }
-      if (!to) throw new Error("no address to send to");
-      await sendMail(this.config.mail, to, mail, n.key, this.deps.fetch);
+      if (mail) {
+        if (!mail.to) throw new Error("no address to send to");
+        await sendMail(this.config.mail, mail.to, mail, n.key, this.deps.fetch);
+      }
       return await this.settle(n.key, now);
     } catch (err) {
-      await this.store.triedToSend(n.key);
-      this.deps.log(JSON.stringify({ event: "email_failed", kind: n.kind, error: reason(err) }));
+      const last = n.tries + 1 >= MAX_TRIES;
+      await (last ? this.store.settled(n.key, now) : this.store.triedToSend(n.key));
+      this.deps.log(JSON.stringify({ event: last ? "email_abandoned" : "email_failed", kind: n.kind, error: reason(err) }));
       return false;
     }
+  }
+
+  /** Null when there is nothing to say after all: they live elsewhere, or it isn't true any more. */
+  private async mailFor(n: Waiting, now: number): Promise<(Mail & { to: string | null }) | "later" | null> {
+    if (n.kind === "withdrawn") return { ...withdrawnMail(n.aboutAt, null), text: n.body ?? "", to: n.email };
+    const customer = await this.store.stripeCustomer(n.userId);
+    if (!customer || !this.stripe) return null;
+    const { country, email } = await this.stripe.contact(customer);
+    const to = email ?? await this.store.email(n.userId);
+    if (n.kind === "cancelled") {
+      // They may have changed their mind, or withdrawn, since.
+      return canWithdraw(country, "") && await this.stripe.ending(customer) ? { ...cancelledMail(n.aboutAt, n.endsAt!), to } : null;
+    }
+    const found = await this.stripe.withdrawal(customer, now);
+    if (!canWithdraw(country, found?.currency ?? "")) return null;
+    if (found?.charge) return { ...chargedMail(found.charge.paidAt, found.until - DAY), to };
+    // RevenueCat can know of a payment before Stripe lists its invoice.
+    return now - n.aboutAt < 2 * DAY ? "later" : null;
   }
 
   private async settle(key: string, now: number): Promise<true> {
@@ -295,6 +343,8 @@ export class Billing {
   }
 
   private async endPayments(userId: string, now: number): Promise<void> {
+    // The refund and its email come first, as nobody could ask for them afterwards.
+    await this.finishOpen(userId, now);
     const customer = await this.store.stripeCustomer(userId);
     if (customer) {
       if (!this.stripe) throw new Error("Stripe is not set up");

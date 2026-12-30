@@ -1,6 +1,5 @@
-// What runs every hour: ask about payments nobody has asked about for a day, send waiting emails and
-// count. A run on Cloudflare's free plan can make 50 requests to other servers. At worst this makes 49:
-// 2 to Stripe for its products, 24 to RevenueCat, 3 for each of 5 emails, and 8 lines to Axiom.
+// What runs every hour: finish withdrawals that failed halfway, ask about payments nobody has asked
+// about for a day, send waiting emails and count.
 import { accountsConfig } from "./accounts/config.ts";
 import { reason } from "./accounts/http.ts";
 import type { Log } from "./axiom.ts";
@@ -8,10 +7,19 @@ import { Billing } from "./billing/access.ts";
 import { type BillingEnv, billingConfig } from "./billing/config.ts";
 import { logUsage } from "./usage.ts";
 
-/** 24 an hour reaches 576 subscribers a day. The rest are asked about when they open Pinpoints. */
-const CHECKS = 24;
+/**
+ * A run on Cloudflare's free plan can make 50 requests to other servers. This keeps 10 for the log
+ * lines, and starts a piece of work only when there is room for most of it.
+ */
+const REQUESTS = 40;
+/** A withdrawal takes 8: the payment, refund, cancellation, RevenueCat twice, Stripe's products and the email. */
+const WITHDRAWALS = 1;
+/** 20 an hour reaches 480 subscribers a day. The rest are asked about when they open Pinpoints. */
+const CHECKS = 20;
+const CHECKS_UNTIL = 26;
 const AT_ONCE = 5;
-const EMAILS = 5;
+/** Each takes 3 or 4. */
+const EMAILS = 4;
 const HOUR = 3_600;
 const DAY = 24 * HOUR;
 
@@ -20,12 +28,20 @@ export async function hourly(env: BillingEnv, deps: { fetch: typeof fetch; now: 
     const accounts = accountsConfig(env);
     if (!accounts) return;
     const now = deps.now();
-    const billing = new Billing(accounts, billingConfig(env, accounts), deps);
+    let used = 0;
+    const counted = (async (url: string, init?: RequestInit) => {
+      if (used >= REQUESTS) throw new Error("no requests left in this run");
+      used++;
+      return deps.fetch(url, init);
+    }) as typeof fetch;
+    const billing = new Billing(accounts, billingConfig(env, accounts), { ...deps, fetch: counted });
+
+    if (billing.stripe) for (const w of await billing.store.openWithdrawals(null, WITHDRAWALS)) await billing.finish(w, now).catch((err: unknown) => billing.withdrawalFailed(w, err));
 
     const due = billing.config.revenueCat ? await billing.store.unchecked(now - DAY, now, CHECKS) : [];
     let failed = 0;
     let error = "";
-    for (let i = 0; i < due.length; i += AT_ONCE) {
+    for (let i = 0; i < due.length && used < CHECKS_UNTIL; i += AT_ONCE) {
       const some = due.slice(i, i + AT_ONCE);
       const results = await Promise.allSettled(some.map((id) => billing.refresh(id, now)));
       const bad = some.filter((_, n) => results[n]!.status === "rejected");
@@ -38,7 +54,7 @@ export async function hourly(env: BillingEnv, deps: { fetch: typeof fetch; now: 
     }
     if (failed) deps.log(JSON.stringify({ event: "subscription_check_failed", accounts: failed, error }));
 
-    if (billing.config.mail) for (const notice of await billing.store.waiting(EMAILS)) await billing.send(notice, now);
+    if (billing.config.mail) for (const notice of await billing.store.waiting(EMAILS)) if (used <= REQUESTS - 4) await billing.send(notice, now);
     const waiting = await billing.store.waitingCount();
     if (waiting) deps.log(JSON.stringify({ event: billing.config.mail ? "emails_waiting" : "email_misconfigured", waiting }));
 

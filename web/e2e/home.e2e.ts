@@ -483,6 +483,8 @@ test("after tapping the open hotel's pin, the list still moves the map", async (
   await pin.click();
   await page.keyboard.press("Escape");
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  // Off the card that opens under the pointer, where it would light up a hotel close by.
+  await page.mouse.move(2, 2);
   await expect(page.locator(".pin.lit")).toHaveAttribute("data-tip", "AC Hotel Firenze");
   // Its own pin, which it only gets once the map has moved in.
   await expect(page.locator(".pin.lit:not(.many)")).toHaveCount(1);
@@ -1054,7 +1056,13 @@ test("hotels that don't arrive after the map is moved can be asked for again", a
   const say = page.getByRole("status").filter({ hasText: "We couldn't load the hotels here." });
   await zoomOut(page);
   await expect(say).toBeVisible();
-  await expect(title(page)).toHaveText(/^33 hotels /);
+  // The list is still the one from before.
+  await expect(title(page)).toHaveText("33 hotels in view");
+  // The whole message is on the open map, also where that is narrow.
+  for (const size of [{ width: 667, height: 375 }, { width: 768, height: 1024 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(() => say.evaluate((el) => { const [a, b] = [el.getBoundingClientRect(), el.closest(".over")!.getBoundingClientRect()]; return a.left >= b.left && a.right <= b.right && el.scrollWidth <= el.clientWidth; })).toBe(true);
+  }
   down = false;
   await say.getByRole("button", { name: "Try again" }).click();
   await expect(say).toHaveCount(0);

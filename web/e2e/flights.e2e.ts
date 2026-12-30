@@ -250,6 +250,8 @@ test("lines that come late are still drawn when the side has changed meanwhile",
   await page.getByRole("button", { name: "Trains", exact: true }).click();
   await page.getByRole("combobox").fill("paris");
   await page.getByRole("option", { name: /^Paris/ }).first().click();
+  // Off the row it clicked, or it rests on another town's and lights that up.
+  await page.mouse.move(2, 2);
   go();
   await expect(page.locator(".tag.main")).toHaveText(/Paris/);
   await expect(page.locator(".tag.main")).toHaveCount(1);

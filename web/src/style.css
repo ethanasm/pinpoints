@@ -327,8 +327,8 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 .phone .tools { right: calc(12px + var(--safe-right)); top: calc(78px + var(--safe-top)); bottom: auto; z-index: 4; }
 .phone .over { top: calc(78px + var(--safe-top)); z-index: 4; }
 .pill button { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
-.phone .pill:has(button) { flex-wrap: wrap; justify-content: center; gap: 0 14px; }
-.phone p.pill:has(button) { padding-top: 12px; }
+.pill:has(button) { flex-wrap: wrap; justify-content: center; gap: 0 14px; width: max-content; max-width: calc(100% - 24px); white-space: normal; text-align: center; }
+.phone .pill:has(button) { padding-top: 12px; }
 .phone .pill { top: 0; width: max-content; max-width: calc(100% - 140px); white-space: normal; text-align: center; line-height: 1.2; }
 /* The note about the map comes first. */
 .map:has(.trouble) ~ * .pill { top: 92px; }

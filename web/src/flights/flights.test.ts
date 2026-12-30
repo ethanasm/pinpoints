@@ -17,6 +17,17 @@ const index = buildFlightIndex(net);
 const find = (text: string, at = "") => searchFlights(net, index, text, readFlights(at)).map((hit) => hit.title);
 const spot = (code: string) => net.spot(code)!;
 
+/** A made-up network of one airline, for what the fixed data has none of. */
+const madeUp = (routes: RouteRow[]) => {
+  const plan = packFlights(
+    { license: "", source: "", weeks: [{ from: "2026-12-21", days: 7, flights: 1000 }], maybe: [], routes },
+    { license: "", source: "", airports: [...new Set(routes.flatMap((r) => [r[0], r[1]]))].map((code) => [code, code, code, "MX", 20, -100, 100, `K${code}`, 0]) },
+    { AMX: ["Aeromexico", "AM"] }, [], [], new Map(),
+  );
+  const read = <T>(name: string) => JSON.parse(plan.get(name)!) as T;
+  return new Net(read<RoutesFile>("routes.json"), read<AirportSpots>("airports.json"), read<NearFile>("near.json"));
+};
+
 test("an address reads back as it was written, and nonsense in one is dropped", () => {
   for (const url of ["?fly", "?fly=SFO", "?fly=SFO~TYO", "?fly=SFO&by=airline", "?airline=UAL", "?fly=SFO&airline=UAL", "?fly=SFO&chain=hyatt"]) expect(writeFlights(readFlights(url))).toBe(url);
   expect(readFlights("?fly=sfo~sfo")).toEqual({ ...START, from: "SFO" });
@@ -135,22 +146,20 @@ test("an airline's map counts each route once", () => {
 });
 
 test("a route flown one way only is on the airline's map once, and has no way back", () => {
-  const plan = packFlights(
-    { license: "", source: "", weeks: [{ from: "2026-12-21", days: 7, flights: 1000 }], maybe: [], routes: [["MTY", "ICN", "AMX", [7], 0], ["ICN", "MEX", "AMX", [7], 0]] },
-    { license: "", source: "", airports: ["MTY", "ICN", "MEX"].map((code) => [code, code, code, "MX", 20, -100, 100, `K${code}`, 0]) },
-    { AMX: ["Aeromexico", "AM"] }, [], [], new Map(),
-  );
-  const read = <T>(name: string) => JSON.parse(plan.get(name)!) as T;
-  const oneWay = new Net(read<RoutesFile>("routes.json"), read<AirportSpots>("airports.json"), read<NearFile>("near.json"));
+  const oneWay = madeUp([["MTY", "ICN", "AMX", [7], 0], ["ICN", "MEX", "AMX", [7], 0]]);
   const { airports, routes } = oneWay.whole("AMX");
   expect(routes.map((r) => `${r.from.code}-${r.to.code}`).sort()).toEqual(["ICN-MEX", "MTY-ICN"]);
   expect(airports.map((a) => [a.airport.code, a.places]).sort()).toEqual([["ICN", 1], ["MEX", 0], ["MTY", 1]]);
   expect(oneWay.between(oneWay.spot("ICN")!, oneWay.spot("MTY")!)).toEqual([]);
+  // What picking an airport on its map goes by.
+  expect(["MTY", "ICN", "MEX"].map((code) => oneWay.leaves("AMX", code))).toEqual([true, true, false]);
 });
 
 test("two airports of one city have no flights between them, nor a way round through another", () => {
   expect(net.between(spot("HND"), spot("NRT"))).toEqual([]);
-  expect(net.oneStop(spot("HND"), spot("NRT"))).toEqual([]);
+  const hop = madeUp([["HND", "KIX", "AMX", [7], 0], ["KIX", "HND", "AMX", [7], 0], ["NRT", "KIX", "AMX", [7], 0], ["KIX", "NRT", "AMX", [7], 0]]);
+  expect(hop.destinations(hop.spot("KIX")!).length).toBe(2);
+  expect(hop.oneStop(hop.spot("HND")!, hop.spot("NRT")!)).toEqual([]);
   expect([sharedCity(spot("HND"), spot("NRT")), sharedCity(spot("SFO"), spot("ATH")), sharedCity(spot("HND"), spot("SFO"))]).toEqual(["Tokyo", undefined, undefined]);
 });
 

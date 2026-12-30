@@ -55,7 +55,7 @@ export interface Shown {
  * own records had 3 of the 30 routes like that. Some long routes do go one way only, such as Seoul
  * to Mexico City. Those fly most days, and only the way they were tracked is shown.
  *
- * Never between two airports of one city: those are planes being moved. In October 2026, US airlines'
+ * Never between two airports of one city: those are nearly always planes being moved. In October 2026, US airlines'
  * own records had none of the 14 that this rule would otherwise have shown there.
  */
 export function routesShown({ weeks, routes, maybe = [] }: Pick<FlightsFile, "weeks" | "routes"> & Partial<FlightsFile>): Shown[] {

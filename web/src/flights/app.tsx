@@ -245,7 +245,7 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
   const fliers = new Set(stops.map((s) => s.airline)).size;
   const title = legs.length
     ? airline ? `${airline.name} flies nonstop from ${from.label} to ${to.label}` : `${count(airlines, "airline")} ${airlines === 1 ? "flies" : "fly"} nonstop from ${from.label} to ${to.label}`
-    : `No regular nonstop ${airline ? `${airline.name} ` : ""}flights tracked from ${from.label} to ${to.label}`;
+    : `No regular nonstop ${airline ? `${airline.name} ` : ""}flights ${city ? "" : "tracked "}from ${from.label} to ${to.label}`;
   return {
     title,
     brief: legs.length ? `${count(airlines, "airline")} nonstop${total ? `, ${aWeek(total)}` : ""}` : `No regular nonstop ${airline ? `${airline.name} ` : ""}flights`,
@@ -285,8 +285,7 @@ function airlinePage(net: Net, code: string): Page {
   const list = chain ? airports.filter((a) => nearOf(a.airport, chain)) : airports;
   const word = chain && shortChain(chain);
   const open = new Set(list.map((l) => l.airport));
-  // Nothing of this airline's leaves an airport it only lands at, so that one opens with every airline.
-  const show = (from: string) => go({ from, ...(!list.find((l) => l.airport.code === from)?.places && { airline: "" }) });
+  const show = (from: string) => go({ from, airline: net.leaves(code, from) ? code : "" });
   return {
     title: chain ? `${list.length} of ${airline.name}'s ${count(airports.length, "airport")} have ${a(word)} nearby` : `${airline.name} flies to ${count(airports.length, "airport")} on ${count(routes.length, "nonstop route")}`,
     brief: chain ? `${list.length} of ${count(airports.length, "airport")} have ${a(word)}` : `${count(airports.length, "airport")}, ${count(routes.length, "route")}`,

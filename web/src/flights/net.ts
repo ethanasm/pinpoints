@@ -162,6 +162,11 @@ export class Net {
     return [...best.values()].sort((x, y) => Math.min(y.first, y.then) - Math.min(x.first, x.then) || x.far - y.far).map(({ far: _, ...stop }) => stop);
   }
 
+  /** Whether an airline has flights from here. Where it only lands, its page there would be empty. */
+  leaves(airline: string, from: string): boolean {
+    return !!this.out.get(from)?.some((leg) => leg.airline.code === airline);
+  }
+
   /** Every airport an airline flies to, those it flies to the most places from first, and each of its routes once. */
   whole(airline: string): { airports: { airport: Airport; places: number }[]; routes: Leg[] } {
     const airports: { airport: Airport; places: number }[] = [];

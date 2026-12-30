@@ -6,7 +6,14 @@ name: Deploy the test site
 #
 # The Worker's own secrets are set in Cloudflare: TEST_PEOPLE, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
 # APPLE_PRIVATE_KEY, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, REVENUECAT_SECRET_KEY,
-# REVENUECAT_WEBHOOK_AUTH, REVENUECAT_WEBHOOK_SIGNING_SECRET and RESEND_API_KEY. ACCOUNTS_SECRET is made here.
+# REVENUECAT_WEBHOOK_AUTH, REVENUECAT_WEBHOOK_SIGNING_SECRET and RESEND_API_KEY. Each has to be of the
+# type Secret, because a deploy deletes plain ones. ACCOUNTS_SECRET is made here.
+#
+# The token comes from Cloudflare's "Edit Cloudflare Workers" template, plus D1 Edit, with only ethanasm.me
+# as its zone. It can change every Worker in the account, so only main may reach it.
+#
+# The site has a real database, which never runs a migration twice: add a file to worker/migrations/ and
+# never change one that is on main.
 on:
   workflow_run:
     workflows: [Pinpoints CI]
@@ -17,13 +24,9 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-test
-  cancel-in-progress: false
-
 jobs:
-  deploy:
-    name: Deploy to pinpoints-next
+  check:
+    name: Check this is the tip of main
     # The same checks as deploy.yml: a fork's pull request must never reach the token.
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -32,27 +35,51 @@ jobs:
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.tip.outputs.deploy }}
+    steps:
+      # CI runs can finish out of order, and an old run can be started again.
+      - id: tip
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$tip" = "$SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping $SHA: main is now at $tip, which deploys on its own."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    name: Deploy to pinpoints-next
+    needs: check
+    if: needs.check.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 10
+    # On the job and not the workflow, so that a run that skips itself never takes the place of a waiting one.
+    concurrency:
+      group: deploy-test
+      cancel-in-progress: false
     # Only main can use it (scripts/setup-repo.sh).
     environment: cloudflare
     steps:
-      # Always the default branch, never a ref named by the event.
-      - uses: actions/checkout@v7
-      - name: Check this is the tip of main, and that there is a token
+      - name: Check that there is a token
         id: go
         env:
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          deploy=false
-          if [ -z "$TOKEN" ]; then
-            echo "::notice::The cloudflare environment has no CLOUDFLARE_API_TOKEN yet, so nothing was deployed."
-          elif [ "$(git rev-parse HEAD)" != "$SHA" ]; then
-            echo "::notice::Skipping $SHA: main has moved on, and that commit deploys on its own."
+          if [ -n "$TOKEN" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
-            deploy=true
+            echo "::notice::The cloudflare environment has no CLOUDFLARE_API_TOKEN yet, so nothing was deployed."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
+      # Always the default branch, never a ref named by the event.
+      - if: steps.go.outputs.deploy == 'true'
+        uses: actions/checkout@v7
       - if: steps.go.outputs.deploy == 'true'
         uses: actions/setup-node@v7
         with:

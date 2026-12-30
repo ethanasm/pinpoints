@@ -102,7 +102,10 @@ Every push to `main` runs CI. When it passes, `.github/workflows/deploy.yml`
 publishes `web/dist` to GitHub Pages.
 
 Sign-in and payment, which the live site doesn't have yet, are tried on a private
-test site with test keys and its own database. Only the people it names can sign in.
+test site with test keys and its own database. Only the people in its `TEST_PEOPLE`
+secret can sign in. The list is read at sign-in, so taking someone off it also means
+deleting their account there, and an address hidden by Apple has to be on it as Apple
+made it.
 `.github/workflows/deploy-test.yml` keeps it up to date from `main`, with
 `worker/wrangler.test.jsonc`.
 

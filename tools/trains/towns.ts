@@ -24,7 +24,7 @@ const END = / (?:stasjon|station|railway|bahnhof|hbf\.?|hauptbahnhof|hlavn[íé]
 /** A station's name as a town's: without what kind of station it is. */
 export function stationTown(name: string): string {
   let town = name.replace(/\s*\([^)]*\)/g, "").replace(/^(?:Estación de tren|Gare de|S\+U|S|Bahnhof) /, "").replace(/, .*$/, "").replace(/ Stn Transwa .*$/, "").trim();
-  while (END.test(town)) town = town.replace(END, "").trim();
+  for (let next = ` ${town}`; END.test(next); next = ` ${town}`) town = next.replace(END, "").trim();
   return town;
 }
 
@@ -58,5 +58,8 @@ export function townOf(names: string[], lat: number, lon: number, around: Divisi
   // "Connolly" says nothing, so the town around it.
   const city = (s: (typeof towns)[number]) => COUNTIES.has(country) && s.people >= CITY && !/kreis|region/i.test(s.d.name);
   const big = towns.filter((s) => (s.d.subtype === "county" ? city(s) : s.people >= TOWN)).sort((a, b) => b.people - a.people)[0];
-  return big ? row(big.name, big.alias) : row(stationTown(names[0]!));
+  // A plain "Hauptbahnhof" is its city's, whatever that has.
+  const only = names.every((n) => !stationTown(n)) ? towns.find((s) => s.d.subtype === "county") : undefined;
+  if (only) return row(only.name, only.alias);
+  return big ? row(big.name, big.alias) : row(stationTown(names[0]!) || names[0]!);
 }

@@ -129,11 +129,13 @@ function sameEnds(t: Service, u: Service, by: number): boolean {
 
 /** Takes out trains that a longer listing in another source already has. */
 function dropRepeats(trains: Service[]): { trains: Service[]; repeats: number } {
+  // Arrivals only match arrivals, and departures departures: one train can leave as another comes in.
   const calls = new Map<number, { train: number; time: number }[]>();
-  trains.forEach((t, i) => t.calls.forEach((c) => {
-    // By both times, since one source's last stop is where another's train waits and goes on.
-    for (const time of new Set([c.arrives, c.leaves])) {
-      const key = c.at * DAY + wrap(time);
+  const times = (t: Service, n: number): [number, 0 | 1][] => [...(n ? [[t.calls[n]!.arrives, 0] as [number, 0]] : []), ...(n < t.calls.length - 1 ? [[t.calls[n]!.leaves, 1] as [number, 1]] : [])];
+  const keyOf = (at: number, time: number, way: 0 | 1) => (at * DAY + wrap(time)) * 2 + way;
+  trains.forEach((t, i) => t.calls.forEach((c, n) => {
+    for (const [time, way] of times(t, n)) {
+      const key = keyOf(c.at, time, way);
       const list = calls.get(key);
       if (list) list.push({ train: i, time });
       else calls.set(key, [{ train: i, time }]);
@@ -148,9 +150,9 @@ function dropRepeats(trains: Service[]): { trains: Service[]; repeats: number } 
     const t = trains[i]!;
     /** Calls in common with each other train, by how many days later that one starts. */
     const common = new Map<string, number>();
-    for (const c of t.calls) {
+    for (const [n, c] of t.calls.entries()) {
       const seen = new Set<string>();
-      for (const time of new Set([c.arrives, c.leaves])) for (let d = -SLACK; d <= SLACK; d++) for (const o of calls.get(c.at * DAY + wrap(time + d)) ?? []) {
+      for (const [time, way] of times(t, n)) for (let d = -SLACK; d <= SLACK; d++) for (const o of calls.get(keyOf(c.at, time + d, way)) ?? []) {
         if (trains[o.train]!.feed === t.feed || rank.get(o.train)! < rank.get(i)!) continue;
         seen.add(`${o.train} ${dayOf(time + d) - dayOf(o.time)}`);
       }

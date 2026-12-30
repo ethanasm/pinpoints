@@ -155,6 +155,16 @@ describe("merge", () => {
     expect(trains.map((t) => [t.feed, t.days])).toEqual([["fr", 126], ["de", 1]]);
   });
 
+  it("keeps apart a train that comes in as another leaves", () => {
+    const [antwerp, breda, rotterdam]: [string, number, number][] = [["Antwerpen-Centraal", 51.217, 4.421], ["Breda", 51.595, 4.78], ["Rotterdam Centraal", 51.925, 4.469]];
+    // Each comes into Breda and Rotterdam at the minute the other leaves or ends.
+    const { trains } = merge(new Map([
+      ["be", file("BE", [antwerp!, breda!, rotterdam!], [["SNCB", "EC", [0, 1, 2], [0, 0, 30, 35, 58, 58], [[600, 96, "9229"]]]])],
+      ["nl", file("NL", [breda!, rotterdam!], [["NS", "Intercity", [0, 1], [0, 0, 28, 28], [[630, 96, "3526"]]]])],
+    ]));
+    expect(trains).toHaveLength(2);
+  });
+
   it("keeps apart two railways' trains that leave together", () => {
     const run = (railway: string, last: number): TrainRow[] => [[railway, railway, [0, 1, 2], [0, 0, 120, 122, last, last], [[480, 127, ""]]]];
     expect(merge(new Map([["it", file("IT", [PARIS, LYON, TURIN], run("Trenitalia", 300))], ["italo", file("IT", [PARIS, LYON, TURIN], run("Italo", 310))]])).trains).toHaveLength(1 + 1);
@@ -282,6 +292,7 @@ describe("names", () => {
     expect(townOf(["Francfort sur le Main"], 50.107, 8.662, frankfurt, "DE")[2]).toBe("Frankfurt");
     expect(townOf(["Київ-Пасажирський"], 50.44, 30.49, [division("region", "Київ", "Kyiv", 2.9e6, "UA")], "UA")[2]).toBe("Kyiv");
     expect(townOf(["Rosenheim-Land"], 47.8, 12.1, [division("county", "Landkreis Rosenheim", null, 260_000)], "DE")[2]).toBe("Rosenheim-Land");
+    expect(townOf(["Hauptbahnhof"], 48.785, 9.183, [division("locality", "Stuttgart-Mitte", null, 21_230), division("county", "Stuttgart")], "DE")[2]).toBe("Stuttgart");
     expect(townOf(["East Perth"], -31.944, 115.877, [division("locality", "East Perth", null, 10_000, "AU")], "AU")[2]).toBe("Perth");
     expect(stationTown(`X${" amtrak station".repeat(500)}`)).toBe("X");
     expect(townOf(["Geilo stasjon"], 60.5, 8.2, [division("county", "Hol", null, 4500, "NO")], "NO")[2]).toBe("Geilo");

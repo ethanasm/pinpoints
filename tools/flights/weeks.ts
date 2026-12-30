@@ -21,12 +21,13 @@ export function lastWeeks(today: string, count = KEPT): string[] {
 export const daysOf = (monday: string): string[] => Array.from({ length: 9 }, (_, i) => addDays(monday, i - 1));
 
 /**
- * How many of a week's days are whole. Sunday evening in the Americas is in the archive for the Monday
- * after, and Monday morning in Asia in the one for the Sunday before, so those two count as well.
+ * How many of a week's own days the archive has, and whether a day on either side of it is missing.
+ * Those two hold Sunday evening in the Americas and Monday morning in Asia: too little to scale
+ * the week's counts by, but reason to read it again.
  */
-export function daysHeld(monday: string, has: (day: string) => boolean): number {
+export function daysHeld(monday: string, has: (day: string) => boolean): { days: number; short: boolean } {
   const held = daysOf(monday).map(has);
-  return held.slice(1, 8).filter(Boolean).length - (held[7] && !held[8] ? 1 : 0) - (held[1] && !held[0] ? 1 : 0);
+  return { days: held.slice(1, 8).filter(Boolean).length, short: !held[0] || !held[8] };
 }
 
 /** The day of the week a flight belongs to, 0 to 6 from Monday, or nothing if it is in another week. */

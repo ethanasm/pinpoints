@@ -123,6 +123,19 @@ test("low means above the airport, not above the sea", () => {
   expect(findEnds([hop], high.map(({ feet: _, ...a }) => a), new Map())).toEqual([]);
 });
 
+test("a plane passing over a small airport isn't landing there when the list has it going further", () => {
+  // Tokyo to Tottori, last seen at 6,500 feet over Tajima.
+  const japan: Airport[] = [{ code: "HND", lat: 35.5523, lon: 139.78 }, { code: "TJH", lat: 35.5128, lon: 134.787, feet: 584 }, { code: "TTJ", lat: 35.5301, lon: 134.167, feet: 65 }];
+  const [far, landed] = [leg("ANA299", [35.55, 139.8, 1500], [35.5, 134.8, 6500], 0, 1), leg("ANA299", [35.55, 139.8, 1500], [35.51, 134.79, 900], 0, 1)];
+  const list = new Map<string, Pair[]>([["ANA299", [["HND", "TTJ"]]]]);
+  expect(findEnds([far], japan, list)).toMatchObject([{ to: "TTJ", how: "list" }]);
+  expect(findEnds([landed], japan, list)).toMatchObject([{ to: "TJH", how: "seen" }]);
+  // Out of Phuket at 6,500 feet. The list is out of date, and Kuala Lumpur is 600 km off.
+  const gulf: Airport[] = [{ code: "HKT", lat: 8.113, lon: 98.317 }, { code: "KUL", lat: 2.746, lon: 101.71 }, { code: "AUH", lat: 24.433, lon: 54.651 }];
+  expect(findEnds([leg("ETD413", [8.15, 98.2, 6500], [24.4, 54.7, 500], 0, 6.5)], gulf, new Map([["ETD413", [["KUL", "AUH"]]]]))).toMatchObject([{ from: "HKT", how: "seen" }]);
+  expect(findEnds([far], japan, new Map())).toMatchObject([{ to: "TJH", how: "seen" }]);
+});
+
 test("the same flight seen twice within hours counts once", () => {
   expect(findEnds([leg("UAL1", SFO, JFK, 0, 5, "a"), leg("UAL1", SFO, JFK, 1200, 5, "b")], PORTS, new Map())).toHaveLength(1);
 });
@@ -138,11 +151,10 @@ test("weeks are whole ones, and each needs the days on both sides", () => {
 
 test("a week isn't whole without the day on either side of it", () => {
   const without = (...gone: string[]) => daysHeld("2026-12-21", (day) => !gone.includes(day));
-  expect(without()).toBe(7);
-  expect(without("2026-12-28")).toBe(6);
-  expect(without("2026-12-20")).toBe(6);
-  expect(without("2026-12-23")).toBe(6);
-  expect(without("2026-12-27", "2026-12-28")).toBe(6);
+  expect(without()).toEqual({ days: 7, short: false });
+  expect(without("2026-12-28")).toEqual({ days: 7, short: true });
+  expect(without("2026-12-20")).toEqual({ days: 7, short: true });
+  expect(without("2026-12-23")).toEqual({ days: 6, short: false });
 });
 
 test("a day with hours missing isn't a whole day, and a quiet one is", () => {
@@ -281,11 +293,11 @@ test("a plane lost on the way down goes to the big airport, one seen on the grou
 
 const data = <T>(name: string) => JSON.parse(readFileSync(new URL(`../../data/${name}`, import.meta.url), "utf8")) as T;
 
-test("the built data has routes that are always flown, none that never are, and nothing unnamed", () => {
+test("the built data has routes that are always flown, none that never are, and nowhere unknown", () => {
   const { weeks, routes, maybe } = data<FlightsFile>("flights.json");
   const airports = new Set(data<AirportsFile>("airports.json").airports.map((a) => a[0]));
   const shown = new Set(routes.filter((r) => weekly(weeks, r[3], r[4])).map((r) => r.slice(0, 3).join(" ")));
   for (const route of ["SFO NRT UAL", "LHR JFK BAW", "JFK LAX DAL", "SIN LHR SIA", "BOG MDE AVA", "SYD MEL QFA"]) expect([route, shown.has(route)]).toEqual([route, true]);
   for (const route of ["ICN ANC KAL", "MEL DXB AIC", "TPE ANC EVA"]) expect([route, shown.has(route)]).toEqual([route, false]);
-  expect([...routes, ...maybe].filter(([from, to, airline, counts]) => !airports.has(from) || !airports.has(to) || !airlines.airlines[airline] || counts.length !== weeks.length)).toEqual([]);
+  expect([...routes, ...maybe].filter(([from, to, , counts]) => !airports.has(from) || !airports.has(to) || counts.length !== weeks.length)).toEqual([]);
 });

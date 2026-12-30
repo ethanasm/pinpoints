@@ -1,10 +1,11 @@
 // The flight data in data/, and the rule for what is shown from it.
 
-/** A week of tracked flights, Monday to Sunday. `days` is how many of its days the archive had. */
+/** A week of tracked flights, Monday to Sunday. `days` is how many of its days the archive had. `short` is set when a day beside it is missing, so a few of its flights are. */
 export interface Week {
   from: string;
   days: number;
   flights: number;
+  short?: true;
 }
 
 /** One airline one way between two airports: flights in each week of `weeks`, and how long before the end of the last one it was last seen, in days. */

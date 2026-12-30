@@ -36,11 +36,11 @@ const rows = (csv: string): Record<string, string>[] => {
 /** "Paris (Orly, Val-de-Marne)" and "Birmingham, West Midlands" to the city alone. */
 export const cityOf = (text: string): string => text.split(/[(,/]/)[0]!.trim();
 
-/** How high airports are above the sea, in feet, by four-letter code. */
+/** How high airports are above the sea, in feet, by four-letter code and by three-letter code. */
 async function getHeights(): Promise<Map<string, number>> {
   const body = await getBytes(HEIGHTS);
   if (!body) throw new Error(`Nothing at ${HEIGHTS}`);
-  const out = new Map(rows((body[0] === 0x1f ? gunzipSync(body) : body).toString("utf8")).flatMap((r): [string, number][] => (r["ICAO"] && Number.isFinite(parseInt(r["AltitudeFeet"]!)) ? [[r["ICAO"], parseInt(r["AltitudeFeet"]!)]] : [])));
+  const out = new Map(rows((body[0] === 0x1f ? gunzipSync(body) : body).toString("utf8")).flatMap((r): [string, number][] => (Number.isFinite(parseInt(r["AltitudeFeet"]!)) ? [r["ICAO"], r["IATA"]].filter((code) => !!code).map((code) => [code!, parseInt(r["AltitudeFeet"]!)]) : [])));
   if (out.size < 5000 || !(out.get("SKBO")! > 8000)) throw new Error(`The columns of ${HEIGHTS} have changed`);
   return out;
 }
@@ -51,7 +51,7 @@ export async function getAirports(kept: AirportRow[]): Promise<AirportRow[]> {
     const list = rows(await getText(AIRPORTS));
     if (list.length < 2500) throw new Error(`Only ${list.length} airports in ${AIRPORTS}`);
     const heights = await getHeights();
-    const airports = list.map((r): AirportRow => [r["iata"]!, cityOf(r["city"]!) || r["name"]!, r["name"]!, r["country_code"]!, Math.round(+r["latitude"]! * 1e4) / 1e4, Math.round(+r["longitude"]! * 1e4) / 1e4, Number(r["weekly_departures"]), r["icao"]!, heights.get(r["icao"]!) ?? 0]);
+    const airports = list.map((r): AirportRow => [r["iata"]!, cityOf(r["city"]!) || r["name"]!, r["name"]!, r["country_code"]!, Math.round(+r["latitude"]! * 1e4) / 1e4, Math.round(+r["longitude"]! * 1e4) / 1e4, Number(r["weekly_departures"]), r["icao"]!, heights.get(r["icao"]!) ?? heights.get(r["iata"]!) ?? 0]);
     if (airports.some((a) => !/^[A-Z]{3}$/.test(a[0]) || a.slice(4, 7).some((n) => !Number.isFinite(n)))) throw new Error(`The columns of ${AIRPORTS} have changed`);
     return airports.sort((a, b) => (a[0] < b[0] ? -1 : 1));
   } catch (error) {

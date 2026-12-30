@@ -29,8 +29,8 @@ const read = <T>(name: string): T => JSON.parse(readFileSync(join(DATA, name), "
 
 const old = existsSync(join(DATA, "flights.json")) && !args.includes("--fresh") ? read<FlightsFile>("flights.json") : undefined;
 const weeks = lastWeeks(today);
-/** Weeks not read yet, and those read with days missing, in case the archive has them now. A week short of one day gets one more try. */
-const missing = weeks.filter((monday, i) => !old?.weeks.some((w) => w.from === monday && w.days >= (i >= KEPT - 2 ? 7 : FEWEST_DAYS)));
+/** Weeks not read yet, and those read with days missing, in case the archive has them now. A week short of one day, or of one beside it, gets one more try. */
+const missing = weeks.filter((monday, i) => !old?.weeks.some((w) => w.from === monday && (i >= KEPT - 2 ? w.days === 7 && !w.short : w.days >= FEWEST_DAYS)));
 
 if (args.includes("--plan")) {
   console.log(JSON.stringify([...new Set(missing.flatMap(daysOf))].sort()));
@@ -63,14 +63,15 @@ const fresh = new Map<string, Tally>();
 const info = new Map<string, Week>((old?.weeks ?? []).map((w) => [w.from, w]));
 for (const monday of missing) {
   const days = daysOf(monday).filter((day) => have.has(day));
-  const whole = daysHeld(monday, (day) => have.has(day));
-  if (whole <= (info.get(monday)?.days ?? -1)) continue;
+  const { days: whole, short } = daysHeld(monday, (day) => have.has(day));
+  const before = info.get(monday);
+  if (before && (whole < before.days || (whole === before.days && (short || !before.short)))) continue;
   const flights = findEnds(days.flatMap(legsOn), places, list);
   const week = tally(monday, flights, (code) => lon.get(code)!, lists, sales, list);
   const total = [...week.routes.values()].flat().reduce((a, b) => a + b, 0);
   fresh.set(monday, week);
-  info.set(monday, { from: monday, days: whole, flights: total });
-  console.log(`Week from ${monday}: ${whole} of 7 days, ${total} passenger flights, ${week.freight} freight, ${week.unsold} regional flights nobody is known to sell, ${week.routes.size} airline routes`);
+  info.set(monday, { from: monday, days: whole, flights: total, ...(short && { short }) });
+  console.log(`Week from ${monday}: ${whole} of 7 days${short ? ", a day beside it missing" : ""}, ${total} passenger flights, ${week.freight} freight, ${week.unsold} regional flights nobody is known to sell, ${week.routes.size} airline routes`);
 }
 
 // --- Four weeks together ---

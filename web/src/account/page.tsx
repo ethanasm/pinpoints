@@ -20,7 +20,7 @@ interface SignedIn {
   trialUsed: boolean;
   canSubscribe: boolean;
 }
-type Account = SignedIn | { signedIn: false; providers: Provider[] };
+type Account = SignedIn | { signedIn: false; providers: Provider[]; /** Whether everyone may sign in. */ open: boolean };
 /** `unrefunded` is how many of the subscriptions can no longer have their last payment given back. */
 type Withdrawal = { until: number | null; refund?: { amount: number; currency: string } | null; subscriptions?: number; unrefunded?: number };
 interface Withdrawn { at: number; refund: { amount: number; currency: string } | null; emailed: boolean }
@@ -265,7 +265,7 @@ export function AccountPage() {
       if (res.status === 404) return setAccount("off");
       if (!res.ok) throw new Error();
       const next = (await res.json()) as Account;
-      if (!next.signedIn || (!next.access && next.canSubscribe)) {
+      if ((!next.signedIn && next.open) || (next.signedIn && !next.access && next.canSubscribe)) {
         const asked = await send("/api/billing/prices", "GET").catch(() => null);
         setPrices(asked?.ok ? (await asked.json()) as Prices : null);
         setElsewhere(asked?.status === 403);
@@ -292,6 +292,7 @@ export function AccountPage() {
       forgetPaying();
       setSaid("You haven't been charged.");
     }
+    if (signin === "not-open") setSaid("Pinpoints isn't open yet, so only the people we invited can sign in. We haven't kept your email address.");
     if (subscribe !== "done" && subscribe !== "checking") return void load();
     // The address can say anything, so only the server's answer decides what is said about money.
     let stop = false;
@@ -331,7 +332,7 @@ export function AccountPage() {
     if (account === "loading") return <p class="soft">Loading…</p>;
     if (account === "off") return <><h1>Pinpoints is free right now</h1><p><a class="solid" href="/">Open Pinpoints</a></p></>;
     if (account === "failed") return <><h1>We couldn't load your account</h1><p>Check your connection and try again.</p><button type="button" class="solid" onClick={() => { setAccount("loading"); void load(); }}>Try again</button></>;
-    if (!account.signedIn) return <Pitch prices={prices} elsewhere={elsewhere}><p>{elsewhere ? "Already subscribed? Sign in." : "Sign in to start, or to use the subscription you already have."}</p><SignIn providers={account.providers} /></Pitch>;
+    if (!account.signedIn) return <Pitch prices={prices} elsewhere={elsewhere}><p>{!account.open ? "Pinpoints isn't open yet. If you were invited, sign in with the email address we invited." : elsewhere ? "Already subscribed? Sign in." : "Sign in to start, or to use the subscription you already have."}</p><SignIn providers={account.providers} /></Pitch>;
     return <>{account.access ? <Yours account={account} say={setSaid} offer={offer} setOffer={setOffer} done={(what) => { setSaid(""); setWithdrawn(what); }} /> : <Plans account={account} prices={prices} elsewhere={elsewhere} say={setSaid} reload={load} />}<You account={account} canWithdraw={!!offer?.refund} say={setSaid} /></>;
   };
   return <><p class="said" role="status" ref={status}>{said}</p>{out()}{bought && <Thanks of={bought} map={mapPlace()} onClose={() => setBought(null)} />}</>;

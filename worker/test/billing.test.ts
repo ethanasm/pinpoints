@@ -1923,6 +1923,19 @@ describe("the page", () => {
     expect(await (await open("/index.html"))!.text()).toContain("map");
     expect(d1.sqlite.prepare("SELECT COUNT(*) AS n FROM user_activity_days").get()).toEqual({ n: 1 });
   });
+  it("opens it for the people who never pay, who have no subscription and can't buy one", async () => {
+    d1.sqlite.exec("UPDATE identities SET email = 'pal@gmail.com', trusted_email = 'pal@gmail.com'");
+    expect(await (await open())!.text()).not.toContain("map</html>");
+    env.FREE_PEOPLE = "someone@example.com, Pal@Gmail.com";
+    expect(await (await open())!.text()).toContain("map</html>");
+    expect(await account()).toMatchObject({ access: true, free: true, subscriptions: [] });
+    expect((await post("/api/billing/checkout", { plan: "monthly" })).status).toBe(409);
+    expect(stripe.calls.filter((c) => c.path === "/checkout/sessions" && c.method === "POST")).toEqual([]);
+    expect(d1.sqlite.prepare("SELECT COUNT(*) AS n FROM subscriptions").get()).toEqual({ n: 0 });
+    // An address that nobody vouched for counts for nothing.
+    d1.sqlite.exec("UPDATE identities SET trusted_email = NULL");
+    expect(await (await open())!.text()).not.toContain("map</html>");
+  });
   it("opens the map when the visit can't be counted", async () => {
     d1.sqlite.exec("UPDATE users SET free = 1; DROP TABLE user_activity_days");
     expect(await (await open())!.text()).toContain("map</html>");

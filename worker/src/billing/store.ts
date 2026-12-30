@@ -84,6 +84,12 @@ export class BillingStore {
     return (await this.db.prepare("SELECT free FROM users WHERE id = ?").bind(userId).first<number>("free")) === 1;
   }
 
+  /** The addresses that Google or Apple vouched for when this person signed in. */
+  async verifiedEmails(userId: string): Promise<string[]> {
+    const { results } = await this.db.prepare("SELECT trusted_email FROM identities WHERE user_id = ? AND trusted_email IS NOT NULL").bind(userId).all<{ trusted_email: string }>();
+    return results.map((r) => r.trusted_email);
+  }
+
   async subscriptions(userId: string): Promise<Saved[]> {
     const { results } = await this.db.prepare("SELECT * FROM subscriptions WHERE user_id = ? ORDER BY expires_at DESC").bind(userId).all<Row>();
     return results

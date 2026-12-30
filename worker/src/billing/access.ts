@@ -123,8 +123,13 @@ export class Billing {
     this.stripe = config.stripe && new Stripe(config.stripe, deps.fetch);
   }
 
+  /** Marked in the database, or on the list of people who never pay. */
+  private async isFree(userId: string): Promise<boolean> {
+    return (await this.store.isFree(userId)) || (await this.store.verifiedEmails(userId)).some(this.accounts.paysNothing);
+  }
+
   async access(userId: string, now: number): Promise<Access> {
-    if (await this.store.isFree(userId)) return { until: Number.MAX_SAFE_INTEGER, free: true, subscriptions: await this.store.subscriptions(userId) };
+    if (await this.isFree(userId)) return { until: Number.MAX_SAFE_INTEGER, free: true, subscriptions: await this.store.subscriptions(userId) };
     let subscriptions = await this.store.subscriptions(userId);
     if (subscriptions.some((s) => outOfDate(s, now))) {
       try {

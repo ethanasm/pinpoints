@@ -138,7 +138,7 @@ async function route(request: Request, url: URL, config: AccountsConfig, deps: A
 
   if (path === "/api/account" && method === "GET") {
     const account = session && await store.account(session.userId);
-    if (!account) return json({ signedIn: false, providers }, 200, token && !app ? [sessionCookie("", 0)] : []);
+    if (!account) return json({ signedIn: false, providers, open: config.open }, 200, token && !app ? [sessionCookie("", 0)] : []);
     // The app names the account to RevenueCat, so that what it sells is recorded under it.
     const id = app ? { id: account.id } : {};
     return json({ signedIn: true, ...id, providers, identities: account.identities, ...(await deps.describe(session.userId)) }, 200, session.extended && !app ? [sessionCookie(token!)] : []);
@@ -241,7 +241,8 @@ async function finishSignIn(
     if (err instanceof CodeRejectedError) return { result: "expired" };
     throw err;
   }
-  if (!config.welcomes(who.email)) throw new Error("not on the test list");
+  // Before anything about them is stored.
+  if (!config.welcomes(who.email)) return { result: "not-open" };
   const sealed = who.appleToken ? await seal(config.secret, who.appleToken.token) : null;
 
   const { userId, created } = await store.signIn(who, sealed, now);

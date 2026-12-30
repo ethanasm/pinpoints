@@ -1,10 +1,14 @@
-// The site as a Cloudflare Worker. Nothing deploys this one yet: the live site is on GitHub Pages
-// (.github/workflows/deploy.yml), and the private test site has wrangler.test.jsonc. It names no address
-// on purpose, so that deploying it by mistake changes nothing that anyone sees. Try it here with
-// `npm run dev:worker`.
+// The live site as a Cloudflare Worker: the paid site, closed to all but invited people for now.
+// .github/workflows/deploy-test.yml deploys it beside the private test site, which has wrangler.test.jsonc.
+//
+// It names no address, because which of the two answers at pinpoints.ethanasm.me is one setting in
+// Cloudflare: the route `pinpoints.ethanasm.me/*`. With it, this Worker does. Without it, GitHub Pages does
+// (.github/workflows/deploy.yml, which goes on publishing), so taking the route away is the way back. A deploy
+// never touches a route it doesn't name. Try it here with `npm run dev:worker`.
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "pinpoints",
+  "account_id": "20eadc390a42cdff8f84502d5aaa2297",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
@@ -16,13 +20,24 @@
     "run_worker_first": ["/", "/index.html", "/api/*"],
     "not_found_handling": "none"
   },
-  // The id is a stand-in until the database exists. `wrangler dev` makes its own on this machine.
-  "d1_databases": [{ "binding": "ACCOUNTS", "database_name": "pinpoints", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  // `wrangler dev` makes its own on this machine.
+  "d1_databases": [{ "binding": "ACCOUNTS", "database_name": "pinpoints", "database_id": "97e5ec13-005b-46db-b54b-9c1df34f5763", "migrations_dir": "migrations" }],
   // One run an hour does everything. The free plan has five timers for all of an account's Workers.
   "triggers": { "crons": ["23 * * * *"] },
   // BILLING_MODE is off, test or live. The keys are secrets, listed in src/accounts/config.ts and
   // src/billing/config.ts. On your own machine they go in worker/.dev.vars, which git ignores.
-  "vars": { "BILLING_MODE": "off", "AXIOM_DATASET": "vacation-price-tracker-prod" },
+  // None of these is a secret. OPEN_TO_EVERYONE lets anyone sign in and pay: turning it on is the launch, and
+  // only the maintainer decides that. Until then only the addresses in the TEST_PEOPLE secret can sign in, and
+  // those in FREE_PEOPLE never have to pay. Nothing is sold while there is no STRIPE_SECRET_KEY.
+  "vars": {
+    "BILLING_MODE": "live",
+    "OPEN_TO_EVERYONE": "off",
+    "GOOGLE_CLIENT_ID": "112603654045-i80mq1ieq5hjbqhg26om76ietv81vera.apps.googleusercontent.com",
+    "APPLE_TEAM_ID": "RWT3WVHZ4F",
+    "APPLE_KEY_ID": "9PZ67LW4G2",
+    "APPLE_WEB_CLIENT_ID": "me.ethanasm.pinpoints.web",
+    "AXIOM_DATASET": "apps-prod"
+  },
   // Our own log lines, and no record of each request, which would hold people's IP addresses.
   "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": false } }
 }

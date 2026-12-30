@@ -22,6 +22,8 @@
   // None of these is a secret. RevenueCat's key is the kind that ships inside apps, and only for the sandbox.
   "vars": {
     "BILLING_MODE": "test",
+    // Shared with the live apps: these lines say `env: "test"`.
+    "AXIOM_DATASET": "apps-prod",
     "BILLING_SERVER": "https://pinpoints-next.ethanasm.me",
     "GOOGLE_CLIENT_ID": "112603654045-i80mq1ieq5hjbqhg26om76ietv81vera.apps.googleusercontent.com",
     "APPLE_TEAM_ID": "RWT3WVHZ4F",

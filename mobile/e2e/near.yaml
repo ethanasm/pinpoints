@@ -1,0 +1,103 @@
+# Your programs and the hotels near you, run the same way as launch.yaml. The phone is put in the middle of Paris.
+appId: me.ethanasm.pinpoints
+name: near
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Which programs do you use.*"
+    timeout: 90000
+- waitForAnimationToEnd
+- takeScreenshot: 50-first
+- tapOn: "Marriott Bonvoy"
+- tapOn: "Hyatt"
+- assertVisible: "Show Marriott Bonvoy and Hyatt"
+- takeScreenshot: 51-programs
+- tapOn: "Show Marriott Bonvoy and Hyatt"
+- extendedWaitUntil:
+    visible: "Your programs: Marriott Bonvoy and Hyatt.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 52-start
+
+- setLocation:
+    latitude: 48.8716
+    longitude: 2.3320
+- tapOn: "Hotels near me"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels within [0-9]+ miles"
+    timeout: 60000
+- assertVisible: "Your programs"
+- extendedWaitUntil:
+    visible:
+      id: "me"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 53-near
+- tapOn:
+    id: "row"
+    index: 0
+- extendedWaitUntil:
+    visible: "[0-9.]+ miles from you.*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 54-near-hotel
+- tapOn: "Close"
+
+# One tap shows the rest, and the next brings your programs back.
+- tapOn: "Your programs"
+- extendedWaitUntil:
+    visible: "Clear"
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn: "Clear"
+- extendedWaitUntil:
+    visible: "Your programs"
+    timeout: 20000
+- takeScreenshot: 55-every-program
+- tapOn: "Your programs"
+- tapOn: "Show [0-9]+ hotels?"
+- waitForAnimationToEnd
+
+# A program with few hotels makes it look further out.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 20000
+- tapOn: "Your programs: .*"
+- extendedWaitUntil:
+    visible: "Which programs do you use.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- tapOn: "Marriott Bonvoy"
+- tapOn: "Hyatt"
+- tapOn: "Rosewood"
+- tapOn: "Show Rosewood"
+- extendedWaitUntil:
+    visible: "Your programs: Rosewood.*"
+    timeout: 20000
+- tapOn: "Hotels near me"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels? within 250 miles"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 56-rosewood
+
+# The programs are still there the next time, and without a position it says why.
+- stopApp
+- launchApp:
+    permissions:
+      location: never
+- extendedWaitUntil:
+    visible: "Your programs: Rosewood.*"
+    timeout: 90000
+- tapOn: "Hotels near me"
+- extendedWaitUntil:
+    visible: "Pinpoints isn't allowed to see where you are.*"
+    timeout: 30000
+- assertVisible: "Open Settings"
+- waitForAnimationToEnd
+- takeScreenshot: 57-refused

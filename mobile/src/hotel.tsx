@@ -9,12 +9,13 @@ const open = (url: string) => void Linking.openURL(url).catch(console.warn);
 /** Apple Maps, by position, so that it can't pick another hotel of the same name. */
 const directions = (h: Hotel) => `https://maps.apple.com/directions?destination=${h.lat},${h.lon}`;
 
-export function HotelCard({ hotel }: { hotel: Hotel }) {
+export function HotelCard({ hotel, away }: { hotel: Hotel; /** How far it is, where that is known. */ away?: string | undefined }) {
   // The pin of an approximate one is only near the hotel, so its address is the better guide.
   const to = hotel.approx ? `https://maps.apple.com/directions?destination=${encodeURIComponent(addressLine(hotel))}` : directions(hotel);
   return (
     <View style={s.card}>
       <View style={s.who}><Swatch chain={hotel.chain} /><Text style={T.sub}>{brandAndChain(hotel)}</Text></View>
+      {!!away && <Text style={T.bold}>{away}</Text>}
       <View style={s.links}>
         {!!website(hotel) && <Button link style={s.link} onPress={() => open(website(hotel))}>Hotel website</Button>}
         <Button link quiet style={s.link} onPress={() => open(to)}>Directions</Button>

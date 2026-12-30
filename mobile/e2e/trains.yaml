@@ -3,11 +3,7 @@
 appId: me.ethanasm.pinpoints
 name: trains
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: "Where are you headed.*"
-    timeout: 90000
+- runFlow: parts/start.yaml
 - tapOn: "Trains"
 - extendedWaitUntil:
     visible: "Paris, [0-9]+ places"

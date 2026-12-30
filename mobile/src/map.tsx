@@ -5,7 +5,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View, useWindowDimensions, type NativeSyntheticEvent } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { CHAINS, chainColor } from "../../shared/chains.ts";
-import type { Box } from "../../shared/geo.ts";
+import type { Box, Point } from "../../shared/geo.ts";
 import { BLANK, recolor, STYLE_URL } from "../../web/src/basemap.ts";
 import type { Hotel } from "../../web/src/data.ts";
 import { hotels as count } from "../../web/src/text.ts";
@@ -107,7 +107,9 @@ const PinMarker = memo(({ pin, on, onPress }: { pin: Pin; on: boolean; onPress: 
 interface Props {
   hotels: Hotel[];
   /** What the map should show when nothing is open: the place's hotels, whatever the filters. */
-  whole: Hotel[];
+  whole: Point[];
+  /** Where the phone is, when it was asked. */
+  me?: Point | undefined;
   picked: Hotel | undefined;
   /** How much of the map is covered from above and below. */
   top: number;
@@ -116,7 +118,7 @@ interface Props {
   onGroup: (hotels: Hotel[]) => void;
 }
 
-export function HotelMap({ hotels, whole, picked, top, bottom, onHotel, onGroup }: Props) {
+export function HotelMap({ hotels, whole, me, picked, top, bottom, onHotel, onGroup }: Props) {
   const style = useMapStyle();
   const camera = useRef<CameraRef>(null);
   const map = useRef<MapRef>(null);
@@ -162,9 +164,14 @@ export function HotelMap({ hotels, whole, picked, top, bottom, onHotel, onGroup 
       onRegionIsChanging={(event) => look(event, true)} onRegionDidChange={(event) => look(event, false)}
       onDidFinishLoadingMap={() => { map.current?.getViewState().then(({ bounds, zoom: now }) => { zoom.current = now; setView({ box: bounds as Box, level: levelOf(now) }); }, console.warn); }}>
       <Camera ref={camera} maxZoom={MAX_ZOOM} initialViewState={initial.current ?? undefined} />
+      {me && <Marker id="me" lngLat={[me.lon, me.lat]} anchor="center"><View testID="me" accessible accessibilityLabel="You are here" collapsable={false} style={s.halo}><View style={s.me} /></View></Marker>}
       {shown.map((pin) => <PinMarker key={pin.key} pin={pin} on={!!picked && !!view && pins.holds(pin, picked, view.level)} onPress={press} />)}
     </GlMap>
   );
 }
 
-const s = StyleSheet.create({ number: { fontFamily: FONT.bold, fontSize: 14, color: C.ink } });
+const s = StyleSheet.create({
+  number: { fontFamily: FONT.bold, fontSize: 14, color: C.ink },
+  halo: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(31,122,224,0.18)" },
+  me: { width: 18, height: 18, borderRadius: 9, borderWidth: 3, borderColor: C.white, backgroundColor: "#1f7ae0" },
+});

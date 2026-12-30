@@ -6,7 +6,8 @@ import { brandChoices, chainChoices, chainName, toggleBrand, toggleChain, type C
 import { hotels as count } from "../../web/src/text.ts";
 import { Icon } from "./icons.tsx";
 import { MenuPage } from "./menu.tsx";
-import { setFilters } from "./store.ts";
+import { yours } from "./mine.ts";
+import { mine, setFilters } from "./store.ts";
 import { C, T } from "./theme.ts";
 import { Swatch } from "./ui.tsx";
 
@@ -23,9 +24,13 @@ const Tick = ({ choice, chain, onPress }: { choice: Choice; chain?: ChainId; onP
 
 export function FilterMenu({ menu, all, filters, shown, onClose }: { menu: Menu; all: Hotel[]; filters: Filters; shown: number; onClose: () => void }) {
   const brand = menu === "brand";
+  // One tap takes the ticks away, and the next brings your programs back.
+  const other = brand
+    ? filters.brands.size ? { text: "Clear", onPress: () => setFilters({ chains: filters.chains, brands: new Set() }) } : undefined
+    : filters.chains.size ? { text: "Clear", onPress: () => setFilters({ chains: new Set(), brands: new Set() }) }
+    : mine()?.length ? { text: "Your programs", onPress: () => setFilters(yours(mine())) } : undefined;
   return (
-    <MenuPage open={!!menu} title={brand ? "Brands" : "Programs"} done={`Show ${count(shown)}`} onClose={onClose}
-      onClear={(brand ? filters.brands : filters.chains).size ? () => setFilters(brand ? { chains: filters.chains, brands: new Set() } : { chains: new Set(), brands: new Set() }) : undefined}>
+    <MenuPage open={!!menu} title={brand ? "Brands" : "Programs"} done={`Show ${count(shown)}`} other={other} onClose={onClose}>
       <ScrollView>
         {menu === "chain" && chainChoices(all, filters).map((c) => <Tick key={c.key} choice={c} chain={c.key as ChainId} onPress={() => setFilters(toggleChain(filters, c.key as ChainId))} />)}
         {brand && brandChoices(all, filters).map(({ chain, choices }) => (

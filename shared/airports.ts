@@ -70,6 +70,9 @@ export const ALSO: Record<string, string[]> = {
 
 const CITY = new Map(CITIES.flatMap(([, name, airports]) => Object.entries(airports).map(([code, tag]) => [code, { name, tag }] as const)));
 
+/** The city an airport shares with others. */
+export const cityOf = (code: string): string | undefined => CITY.get(code)?.name;
+
 /** What the site calls an airport: its city, and a longer name where the city has more than one. */
 export function named(code: string, town: string): { city: string; label: string } {
   const city = CITY.get(code);

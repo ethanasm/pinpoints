@@ -1,5 +1,5 @@
 // The network of flights: who flies where from every airport. Pure once loaded, so it can be tested without a page.
-import { CITIES } from "../../../shared/airports.ts";
+import { CITIES, cityOf } from "../../../shared/airports.ts";
 import { CHAINS, type ChainId } from "../../../shared/chains.ts";
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 
@@ -142,6 +142,7 @@ export class Net {
 
   /** Ways there with one change, on one airline, that don't go far out of the way. */
   oneStop(from: Spot, to: Spot, airline = ""): OneStop[] {
+    if (sharedCity(from, to)) return [];
     const [a, b] = [from.airports[0]!, to.airports[0]!];
     const direct = distance(a, b);
     const ends = new Set(to.airports);
@@ -159,6 +160,11 @@ export class Net {
       }
     }
     return [...best.values()].sort((x, y) => Math.min(y.first, y.then) - Math.min(x.first, x.then) || x.far - y.far).map(({ far: _, ...stop }) => stop);
+  }
+
+  /** Whether an airline has flights from here. Where it only lands, its page there would be empty. */
+  leaves(airline: string, from: string): boolean {
+    return !!this.out.get(from)?.some((leg) => leg.airline.code === airline);
   }
 
   /** Every airport an airline flies to, those it flies to the most places from first, and each of its routes once. */
@@ -190,6 +196,12 @@ export function distance(a: { lat: number; lon: number }, b: { lat: number; lon:
 
 export const chainAt = (chain: ChainId) => CHAINS.findIndex((c) => c.id === chain);
 export const nearOf = (airport: Airport, chain: ChainId | "") => (chain ? airport.near[chainAt(chain)]! : airport.near.reduce((a, b) => a + b, 0));
+
+/** The city both of these are airports of. Flights between them are left out of the data. */
+export function sharedCity(from: Spot, to: Spot): string | undefined {
+  const city = cityOf(from.airports[0]!.code);
+  return city === cityOf(to.airports[0]!.code) ? city : undefined;
+}
 
 /** Hotels near a city's airports overlap, so take the airport with the most rather than add them up. */
 export const bestNear = (spot: Spot) => [...spot.airports].sort((a, b) => nearOf(b, "") - nearOf(a, ""))[0]!;

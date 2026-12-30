@@ -65,8 +65,9 @@ and private flights are left out.
 
 A route counts when an airline was tracked on it both ways, at least six times
 in four weeks and at least once, either way, in the last seven days. Flights one way only
-count when there are about five a week. Tracking is thin in China, Africa and a few
-other places, so some routes there are missing.
+count when there are about five a week, and flights between two airports of one city
+never do, since they are nearly always planes being moved. Tracking is thin in China,
+Africa and a few other places, so some routes there are missing.
 
 If the new week looks wrong the workflow commits nothing and the last good data stays. The
 next run picks up the week that failed. To publish anyway, run it by hand

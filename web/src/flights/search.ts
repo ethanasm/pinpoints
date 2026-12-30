@@ -133,14 +133,21 @@ function unique(net: Net, hits: Hit[]): Hit[] {
 }
 
 const NAMED = /^\s*(?:from\s+)?(.+?)\s*(?:\s+to(?:\s+|$)|[–—→>/])\s*(.*)$/i;
-/** "Flights from SFO", "United from Denver" and "Tokyo from SFO", put the way the rest is read: "SFO", "United Denver", "SFO to Tokyo". */
-function plain(index: FlightIndex, text: string): string {
-  const asked = text.replace(/^\s*(?:(?:nonstop|direct)\s+)?flights?\s+(?:to\s+(?!.*\bfrom\b)|(?=from\s|\S))/i, "").replace(/^\s*from\s+/i, "");
+/** Words that say nothing here, since everything is a nonstop flight. Followed by something, so that typing "direct" still finds an airline called that. */
+const FILLER = /(^|\s)(?:non-?stop|direct|flights?)\s+(?=\S)/gi;
+/**
+ * "Flights from SFO", "United from Denver" and "Tokyo from SFO", put the way the rest is read: "SFO", "United Denver",
+ * "SFO to Tokyo". `picked` is the airport already chosen, which "from Tokyo" then goes to.
+ */
+function plain(index: FlightIndex, typed: string, picked: string): string {
+  const text = typed.replace(FILLER, "$1").replace(FILLER, "$1");
+  if (picked && /^\s*from\s+\S/i.test(text) && !NAMED.exec(text)) return `${text.replace(/^\s*from\s+/i, "")} to ${picked}`;
+  const asked = text.replace(/^\s*from\s+/i, "").replace(/^\s*to\s+(?=.*\bfrom\s)/i, "");
   const [, what, start] = /^\s*(.+?)\s+from(?:\s+(.*))?$/i.exec(asked) ?? [];
   if (what === undefined) return asked;
   if (!start) return what;
   const [airline, rest] = leading(index, searchKey(what));
-  return airline && !rest ? `${what} ${start}` : `${start} to ${what.replace(/^to\s+/i, "")}`;
+  return airline && !rest ? `${what} ${start}` : `${start} to ${what}`;
 }
 /** The ways the text could be two places. A bare hyphen is part of many names, so every one is tried. */
 function halves(index: FlightIndex, text: string): [left: string, right: string][] {
@@ -156,7 +163,8 @@ function halves(index: FlightIndex, text: string): [left: string, right: string]
  */
 export function searchFlights(net: Net, index: FlightIndex, typed: string, now: View, limit = 8): Hit[] {
   const { chain } = now;
-  const text = plain(index, typed);
+  const onward = now.from && !now.to ? net.spot(now.from) : undefined;
+  const text = plain(index, typed, onward?.code ?? "");
   // "SFO to Tokyo", "SFO-NRT", "from San Francisco to Tokyo". searchKey() would lose the marks between.
   for (const [left, right] of halves(index, text)) {
     const found = searchKey(left) ? routes(net, index, searchKey(left), searchKey(right), chain) : [];
@@ -164,8 +172,7 @@ export function searchFlights(net: Net, index: FlightIndex, typed: string, now: 
   }
   const q = searchKey(text);
   if (!q) return [];
-  const onward = now.from && !now.to ? net.spot(now.from) : undefined;
-  if (onward && /^to ./.test(q)) return searchFlights(net, index, text.replace(/^\s*to\s+/i, ""), now, limit);
+  if (/^to ./.test(q)) return searchFlights(net, index, text.replace(/^\s*to\s+/i, ""), now, limit);
   const all = rank(index, q);
   const sure = Math.max(0, ...all.map((r) => r.tier));
   // An airline called United isn't a reason to list the United States.

@@ -137,7 +137,7 @@ async function route(request: Request, url: URL, accounts: AccountsConfig, billi
     const who = await session();
     if (!who) return json({ error: "signed out" }, 401);
     const found = await billing.withdrawable(who.userId, now);
-    return extend(json(found ? { until: found.until, refund: found.refund } : { until: null }), who.extended);
+    return extend(json(found ? { until: found.until, refund: found.refund, subscriptions: found.parts.length, unrefunded: found.parts.filter((p) => p.tooLate).length } : { until: null }), who.extended);
   }
   if (request.method !== "POST" || !["checkout", "portal", "refresh", "withdrawal"].includes(path.slice("/api/billing/".length))) {
     return json({ error: "not found" }, 404);

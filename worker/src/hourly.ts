@@ -12,7 +12,7 @@ import { logUsage } from "./usage.ts";
  * lines, and starts a piece of work only when there is room for most of it.
  */
 const REQUESTS = 40;
-/** A withdrawal takes 8: the payment, refund, cancellation, RevenueCat twice, Stripe's products and the email. */
+/** A withdrawal takes 9: the payment, refund, cancellation, invoices, RevenueCat twice, Stripe's products and the email. */
 const WITHDRAWALS = 1;
 /** 20 an hour reaches 480 subscribers a day. The rest are asked about when they open Pinpoints. */
 const CHECKS = 20;

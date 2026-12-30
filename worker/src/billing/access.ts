@@ -70,7 +70,7 @@ function noticesFor(userId: string, s: Subscription, wasTrial: boolean, now: num
 }
 
 interface Money { amount: number; currency: string }
-type Part = Pick<Withdrawn, "subscription" | "invoice" | "amount" | "currency">;
+type Part = Pick<Withdrawn, "subscription" | "invoice" | "amount" | "currency" | "tooLate">;
 
 /** What someone can withdraw from now, and what they get back. */
 export interface Withdrawable {
@@ -249,10 +249,11 @@ export class Billing {
     if (!canWithdraw(country, contracts[0]!.currency)) return null;
     const parts: Withdrawable["parts"] = [];
     for (const c of contracts) {
-      const charge = c.until > now ? c.charge : null;
+      const inTime = c.until > now;
+      const charge = inTime ? c.charge : null;
       // Some or all of it may have been given back already, by Link's support for one.
       const left = charge ? (await this.stripe.payments(charge.invoice)).reduce((sum, p) => sum + p.left, 0) : 0;
-      parts.push({ subscription: c.subscription, invoice: charge && left ? charge.invoice : null, amount: left || null, currency: c.currency });
+      parts.push({ subscription: c.subscription, invoice: charge && left ? charge.invoice : null, amount: left || null, currency: c.currency, tooLate: Number(!inTime && c.charge !== null) });
     }
     return { until, parts, refund: total(parts), email: email ?? await this.store.email(userId) };
   }
@@ -313,8 +314,12 @@ export class Billing {
       if (refunded) await this.store.triedWithdrawal(w.subscription);
       throw err;
     }
-    const notice = { key: `withdrawn:${w.subscription}`, body: withdrawnMail(w.at, moneyOf(w), refunded).text };
-    await this.store.endWithdrawal(w, notice, now);
+    // When this comes late, Stripe may have charged them in between.
+    const charge = now > w.at ? (await this.stripe.charges(w.subscription))[0] : undefined;
+    const later = charge && charge.paidAt > w.at && charge.invoice !== w.invoice ? charge : null;
+    const back = total(later ? [w, { ...w, ...later }] : [w]);
+    const notice = { key: `withdrawn:${w.subscription}`, body: withdrawnMail(w.at, back, refunded && !later, w.tooLate === 1).text };
+    await this.store.endWithdrawal(w, later, notice, now);
     try {
       // RevenueCat reads the subscription again when it is posted.
       await postStripePurchase(this.config.stripe!, w.userId, w.subscription, this.deps.fetch);
@@ -349,14 +354,15 @@ export class Billing {
 
   /** Null when there is nothing to say after all: they live elsewhere, or it isn't true any more. */
   private async mailFor(n: Waiting, now: number): Promise<(Mail & { to: string | null }) | "later" | null> {
-    if (n.kind === "withdrawn") return { ...withdrawnMail(n.aboutAt, null, true), text: n.body ?? "", to: n.email };
+    if (n.kind === "withdrawn") return { ...withdrawnMail(n.aboutAt, null, true, false), text: n.body ?? "", to: n.email };
     const customer = await this.store.stripeCustomer(n.userId);
     if (!customer || !this.stripe) return null;
     const { country, email } = await this.stripe.contact(customer);
     const to = email ?? await this.store.email(n.userId);
     if (n.kind === "cancelled") {
       // They may have changed their mind, or withdrawn, since.
-      return canWithdraw(country, "") && await this.stripe.ending(customer) ? { ...cancelledMail(n.aboutAt, n.endsAt!), to } : null;
+      const currency = await this.stripe.ending(customer);
+      return currency && canWithdraw(country, currency) ? { ...cancelledMail(n.aboutAt, n.endsAt!), to } : null;
     }
     const contracts = await this.stripe.contracts(customer);
     if (!canWithdraw(country, contracts[0]?.currency ?? "")) return null;

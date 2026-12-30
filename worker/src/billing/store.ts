@@ -39,13 +39,15 @@ export interface Withdrawn {
   invoice: string | null;
   amount: number | null;
   currency: string | null;
+  /** 1 when something was paid, too long ago to give back. */
+  tooLate: number;
   email: string | null;
   tries: number;
   endedAt: number | null;
   /** Set from the start when there is nothing to give back. */
   refundedAt: number | null;
 }
-const WITHDRAWN = "subscription, user_id AS userId, at, invoice, amount, currency, email, tries, ended_at AS endedAt, refunded_at AS refundedAt";
+const WITHDRAWN = "subscription, user_id AS userId, at, invoice, amount, currency, too_late AS tooLate, email, tries, ended_at AS endedAt, refunded_at AS refundedAt";
 
 export interface Waiting extends Notice {
   userId: string;
@@ -171,8 +173,8 @@ export class BillingStore {
   /** Notes a withdrawal and ends access, before Stripe is asked for anything. */
   async startWithdrawal(userId: string, at: number, all: Withdrawn[], readAt: number): Promise<void> {
     await this.db.batch([
-      ...all.map((w) => this.db.prepare("INSERT OR IGNORE INTO withdrawals (subscription, user_id, at, invoice, amount, currency, email, refunded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-        .bind(w.subscription, userId, at, w.invoice, w.amount, w.currency, w.email, w.refundedAt)),
+      ...all.map((w) => this.db.prepare("INSERT OR IGNORE INTO withdrawals (subscription, user_id, at, invoice, amount, currency, too_late, email, refunded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(w.subscription, userId, at, w.invoice, w.amount, w.currency, w.tooLate, w.email, w.refundedAt)),
       this.db.prepare("UPDATE subscriptions SET expires_at = MIN(expires_at, ?), grace_until = NULL, will_renew = 0, read_at = ? WHERE user_id = ? AND store = 'stripe'").bind(at, readAt, userId),
       // What was still to be said about it isn't true any more.
       this.db.prepare("DELETE FROM notices WHERE user_id = ? AND sent_at IS NULL AND kind <> 'withdrawn'").bind(userId),
@@ -199,10 +201,12 @@ export class BillingStore {
     await this.db.prepare("UPDATE withdrawals SET refunded_at = ? WHERE subscription = ?").bind(now, subscription).run();
   }
 
-  /** The subscription is over. The email waits with its text. */
-  async endWithdrawal(w: Withdrawn, notice: { key: string; body: string }, now: number): Promise<void> {
+  /** The subscription is over. The email waits with its text. `later` was charged before it could be ended, and is owed too. */
+  async endWithdrawal(w: Withdrawn, later: { invoice: string; amount: number; currency: string } | null, notice: { key: string; body: string }, now: number): Promise<void> {
     await this.db.batch([
       this.db.prepare("INSERT OR IGNORE INTO notices (key, user_id, kind, about_at, email, body, created_at) VALUES (?, ?, 'withdrawn', ?, ?, ?, ?)").bind(notice.key, w.userId, w.at, w.email, notice.body, now),
+      ...(later ? [this.db.prepare("INSERT OR IGNORE INTO withdrawals (subscription, user_id, at, invoice, amount, currency, ended_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(`${w.subscription} ${later.invoice}`, w.userId, w.at, later.invoice, later.amount, later.currency, now)] : []),
       this.db.prepare("UPDATE withdrawals SET ended_at = ?, email = NULL WHERE subscription = ?").bind(now, w.subscription),
     ]);
   }

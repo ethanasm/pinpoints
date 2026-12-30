@@ -71,8 +71,9 @@ export interface Contract {
   /** Until when it can be withdrawn from, in Unix seconds. */
   until: number;
   currency: string;
-  charge: { invoice: string; amount: number; currency: string; paidAt: number } | null;
+  charge: Charge | null;
 }
+export interface Charge { invoice: string; amount: number; currency: string; paidAt: number }
 
 interface RawPrice {
   id: string;
@@ -271,10 +272,7 @@ export class Stripe {
     const { data } = await this.call<{ data: (RawSubscription & { currency: string })[] }>("GET", "/subscriptions", { customer, limit: "100" });
     const found: Contract[] = [];
     for (const s of data.filter((s) => !OVER.has(s.status)).sort((a, b) => b.created - a.created)) {
-      const invoices = await this.call<{ data: RawInvoice[] }>("GET", "/invoices", { subscription: s.id, status: "paid", limit: "100" });
-      const charges = invoices.data.filter((i) => i.amount_paid > 0)
-        .map((i) => ({ invoice: i.id, amount: i.amount_paid, currency: i.currency, paidAt: i.status_transitions?.paid_at ?? i.created }))
-        .sort((a, b) => b.paidAt - a.paidAt);
+      const charges = await this.charges(s.id);
       const last = charges[0] ?? null;
       const yearly = toSubscription(s).product === PRODUCTS.yearly;
       const from = last && (charges.length === 1 || yearly) ? Math.max(s.created, last.paidAt) : s.created;
@@ -283,11 +281,19 @@ export class Stripe {
     return found;
   }
 
-  /** Whether the newest running subscription is set to end. */
-  async ending(customer: string): Promise<boolean> {
-    const { data } = await this.call<{ data: RawSubscription[] }>("GET", "/subscriptions", { customer, limit: "100" });
+  /** What was paid for a subscription, newest first. */
+  async charges(subscription: string): Promise<Charge[]> {
+    const { data } = await this.call<{ data: RawInvoice[] }>("GET", "/invoices", { subscription, status: "paid", limit: "100" });
+    return data.filter((i) => i.amount_paid > 0)
+      .map((i) => ({ invoice: i.id, amount: i.amount_paid, currency: i.currency, paidAt: i.status_transitions?.paid_at ?? i.created }))
+      .sort((a, b) => b.paidAt - a.paidAt);
+  }
+
+  /** The currency of the newest running subscription if it is set to end, or else null. */
+  async ending(customer: string): Promise<string | null> {
+    const { data } = await this.call<{ data: (RawSubscription & { currency: string })[] }>("GET", "/subscriptions", { customer, limit: "100" });
     const newest = data.filter((s) => !OVER.has(s.status)).sort((a, b) => b.created - a.created)[0];
-    return newest !== undefined && (newest.cancel_at_period_end === true || !!newest.cancel_at);
+    return newest && (newest.cancel_at_period_end || newest.cancel_at) ? newest.currency : null;
   }
 
   /** The payments behind an invoice, and how much of each hasn't been given back. */

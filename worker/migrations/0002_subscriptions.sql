@@ -45,6 +45,8 @@ CREATE TABLE withdrawals (
   invoice TEXT,
   amount INTEGER,
   currency TEXT,
+  -- 1 when something was paid, too long ago to give back.
+  too_late INTEGER NOT NULL DEFAULT 0,
   email TEXT,
   tries INTEGER NOT NULL DEFAULT 0,
   ended_at INTEGER,

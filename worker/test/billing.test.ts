@@ -873,7 +873,7 @@ describe("withdrawing from the contract", () => {
 
   it("in the trial ends everything at once and gives nothing back, as nothing was paid", async () => {
     await subscribed({}, { period_type: "trial" });
-    expect(await offer()).toEqual({ until: now + 14 * DAY, refund: null });
+    expect(await offer()).toEqual({ until: now + 14 * DAY, refund: null, subscriptions: 1, unrefunded: 0 });
     expect(await hasAccess()).toBe(true);
     expect(await (await post("/api/billing/withdrawal")).json()).toEqual({ at: now, refund: null, emailed: true });
     expect(stripe.subs[0]!.status).toBe("canceled");
@@ -890,7 +890,7 @@ describe("withdrawing from the contract", () => {
   it("gives back the first payment and a yearly renewal in full, and no other", async () => {
     await subscribed({ created: now - 20 * DAY });
     invoices = [charge(now - 6 * DAY), charge(now - 20 * DAY, { amount_paid: 0 })];
-    expect(await offer()).toEqual({ until: now + 9 * DAY, refund: { amount: 249, currency: "eur" } });
+    expect(await offer()).toMatchObject({ until: now + 9 * DAY, refund: { amount: 249, currency: "eur" } });
     invoices = [charge(now - 6 * DAY), charge(now - 36 * DAY)];
     expect(await offer()).toEqual({ until: null });
     await subscribed({ created: now - 379 * DAY, product: "pinpoints_yearly" });
@@ -989,11 +989,26 @@ describe("withdrawing from the contract", () => {
     await subscribed({ created: now - 14 * DAY });
     stripe.subs.push(bought({ id: "sub_2", product: "pinpoints_yearly", created: now - 60 * DAY }), bought({ id: "sub_3", created: now - 10 * DAY }));
     invoices = [charge(now), charge(now - 60 * DAY, { id: "in_2", subscription: "sub_2", amount_paid: 2299 }), charge(now - DAY, { id: "in_3", subscription: "sub_3" })];
-    expect(await offer()).toMatchObject({ refund: { amount: 498, currency: "eur" } });
+    expect(await offer()).toMatchObject({ refund: { amount: 498, currency: "eur" }, subscriptions: 3, unrefunded: 1 });
     expect(await (await post("/api/billing/withdrawal")).json()).toMatchObject({ refund: { amount: 498 }, emailed: true });
     expect(stripe.subs.map((s) => s.status)).toEqual(["canceled", "canceled", "canceled"]);
     expect(refunds.sort()).toEqual(["pi_in_1", "pi_in_3"]);
+    expect(mails.map((m) => m.text).filter((t) => t.includes("so it isn't refunded"))).toHaveLength(1);
     expect(mails).toHaveLength(3);
+  });
+  it("gives back what was charged before a late cancellation, too", async () => {
+    await subscribed({ created: now - 14 * DAY + 60 }, { period_type: "trial" });
+    cancelsDown = true;
+    expect(await (await post("/api/billing/withdrawal")).json()).toMatchObject({ refund: null, emailed: false });
+    now += HOUR;
+    // The trial ended in between.
+    invoices = [charge(now - 60)];
+    cancelsDown = false;
+    await run();
+    expect(mails[0]!.text).toContain("Your refund of €2.49 is on its way");
+    await run();
+    expect(refunds).toEqual(["pi_in_1"]);
+    expect(mails).toHaveLength(1);
   });
   it("never takes a payment it can't read for one already given back", async () => {
     await subscribed({ created: now - 14 * DAY });
@@ -1104,6 +1119,16 @@ describe("the hourly run", () => {
     await run();
     expect(mails).toHaveLength(1);
     expect(lines.map((l) => l.event)).toEqual(["users.stats"]);
+  });
+  it("tells someone who pays in euros from elsewhere that they cancelled", async () => {
+    customer();
+    buyer.country = "US";
+    stripe.subs = [bought({ ends: true })];
+    invoices = [{ id: "in_1", subscription: "sub_1", amount_paid: 249, currency: "eur", created: now - 20 * DAY }];
+    setPurchase("pinpoints_monthly", paid({ purchase_date: iso(now - 10 * DAY), unsubscribe_detected_at: iso(now - 60) }));
+    await look();
+    await run();
+    expect(mails.map((m) => m.subject)).toEqual(["Your Pinpoints subscription is cancelled"]);
   });
   it("doesn't tell someone they cancelled who changed their mind, or whose card failed", async () => {
     customer();

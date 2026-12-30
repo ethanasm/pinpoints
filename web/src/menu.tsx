@@ -61,7 +61,8 @@ export function Menu() {
         <SearchIcon />
         <input type="text" autocomplete="off" spellcheck={false} aria-label={chains ? "Search chains" : "Search brands"} placeholder={chains ? "Search chains" : "Search brands"} value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
       </div>
-      <div class="options">
+      {/* On a tablet, or a phone on its side, there is no title to do that. */}
+      <div class="options" role="group" aria-label={chains ? "Chains" : "Brands"} {...(!phone && window.matchMedia("(pointer: coarse)").matches && { tabIndex: -1, autofocus: true })}>
         {!asked && <Option choice={every} bold onToggle={() => setFilters(chains ? { chains: new Set(), brands: new Set() } : { ...filters, brands: new Set() })} />}
         {chainRows.map((c) => <Option key={c.key} choice={c} chain={c.key as ChainId} onToggle={() => setFilters(toggleChain(filters, c.key as ChainId))} />)}
         {brandRows.map((g) => (

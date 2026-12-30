@@ -7,6 +7,9 @@
   --edge: #8b8c9a;
   --rule: #e3e3ea;
   --water: #bfd9e8;
+  /* A phone on its side keeps its camera and rounded corners clear here. Zero everywhere else. */
+  --left: env(safe-area-inset-left, 0px);
+  --right: env(safe-area-inset-right, 0px);
   --head: Gabarito, "Figtree Variable", "Segoe UI", sans-serif;
 }
 
@@ -26,7 +29,7 @@ a { color: var(--teal); }
 button, input { font: inherit; color: inherit; }
 button { padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; touch-action: manipulation; }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
-h1:focus, h2:focus, input:focus { outline: none; }
+h1:focus, h2:focus, input:focus, .options:focus { outline: none; }
 input { min-width: 0; border: 0; background: transparent; }
 input::placeholder { color: var(--soft); opacity: 1; }
 [hidden] { display: none !important; }
@@ -75,7 +78,7 @@ input::placeholder { color: var(--soft); opacity: 1; }
 mark { background: transparent; color: var(--teal); font-weight: 700; }
 
 /* Start screen */
-.start { display: grid; grid-template-columns: minmax(380px, 540px) minmax(0, 668px); justify-content: space-between; gap: 32px 60px; max-width: 1440px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 48px 72px 24px; grid-template-rows: 1fr auto; }
+.start { display: grid; grid-template-columns: minmax(380px, 540px) minmax(0, 668px); justify-content: space-between; gap: 32px 60px; max-width: 1440px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 48px max(72px, var(--right)) 24px max(72px, var(--left)); grid-template-rows: 1fr auto; }
 .start .ask { padding-top: clamp(40px, 16vh, 150px); }
 .start h1 { font-size: 60px; line-height: 1.04; letter-spacing: -0.6px; }
 .start .ask > p { margin: 20px 0 28px; color: var(--soft); font-size: 19px; line-height: 1.5; }
@@ -98,8 +101,8 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .foot button { padding: 6px 0; text-decoration: underline; }
 
 /* Results */
-.results { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / clamp(300px, 31vw, 440px) minmax(0, 1fr); }
-.results > header { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) clamp(130px, 17vw, 200px) clamp(130px, 17vw, 200px); align-items: center; gap: 12px; padding: 16px 24px 15px; border-bottom: 1px solid var(--rule); }
+.results { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / clamp(300px, 31vw, 440px) minmax(0, 1fr); padding-left: var(--left); }
+.results > header { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) clamp(130px, 17vw, 200px) clamp(130px, 17vw, 200px); align-items: center; gap: 12px; padding: 16px max(24px, var(--right)) 15px 24px; border-bottom: 1px solid var(--rule); }
 .results > header .brand { min-height: 48px; margin-right: 8px; }
 .drop { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; height: 56px; padding: 0 18px; border: 1.5px solid var(--edge); border-radius: 28px; background: #fff; font-weight: 600; }
 .drop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -129,7 +132,7 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 
 /* The open hotel */
 .card { --pad: 22px; font-size: 16px; }
-.results > .card { position: absolute; left: calc(clamp(300px, 31vw, 440px) + 20px); bottom: 20px; z-index: 10; width: 364px; max-width: calc(69vw - 40px); max-height: calc(100% - 130px); overflow-y: auto; padding: 22px; border-radius: 22px; background: #fff; box-shadow: 0 10px 32px rgb(42 43 54 / 0.26); animation: rise 0.18s ease-out; }
+.results > .card { position: absolute; left: calc(clamp(300px, 31vw, 440px) + 20px + var(--left)); bottom: 20px; z-index: 10; width: 364px; max-width: calc(69vw - 40px - var(--left) - var(--right)); max-height: calc(100% - 130px); overflow-y: auto; padding: 22px; border-radius: 22px; background: #fff; box-shadow: 0 10px 32px rgb(42 43 54 / 0.26); animation: rise 0.18s ease-out; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .card h2 { font-size: 22px; }
 .card h3 { margin: 24px 0 4px; color: var(--teal); font-size: 17px; }
@@ -176,6 +179,7 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .pin[data-side="bottom"] .label { top: 35px; }
 .pin.lit { z-index: 4; }
 .pin.lit::after { content: attr(data-tip); position: absolute; bottom: 42px; max-width: min(374px, 80vw); height: 32px; padding: 0 12px; overflow: hidden; border-radius: 16px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600; line-height: 32px; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.map :is(.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-right) { right: var(--right); }
 .map .maplibregl-ctrl-group { border-radius: 22px; box-shadow: 0 2px 10px rgb(42 43 54 / 0.24); overflow: hidden; }
 .map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
 .map .maplibregl-ctrl-attrib { font: 12px/1.5 "Figtree Variable", system-ui, sans-serif; color: #4a4b58; }
@@ -183,10 +187,12 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 /* Dialogs */
 dialog { padding: 0; border: 0; color: inherit; background: #fff; overscroll-behavior: contain; }
 dialog:focus { outline: none; }
-.menu { position: fixed; inset: 82px 24px auto auto; width: 380px; max-height: min(660px, calc(100dvh - 100px)); border-radius: 22px; box-shadow: 0 14px 44px rgb(42 43 54 / 0.28); overflow: hidden; animation: rise 0.18s ease-out; }
+/* Dimmed with an image, not a color: Safari on an iPhone paints the strip behind the clock in a
+   backdrop's color, and leaves it that way after the dialog has shut. */
+dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--dim, transparent)); }
+.menu { position: fixed; inset: 82px max(24px, var(--right)) auto auto; width: 380px; max-height: min(660px, calc(100dvh - 100px)); border-radius: 22px; box-shadow: 0 14px 44px rgb(42 43 54 / 0.28); overflow: hidden; animation: rise 0.18s ease-out; }
 .menu[open] { display: flex; flex-direction: column; }
-.menu::backdrop { background: transparent; }
-.menu.at-chain { right: min(calc(36px + clamp(130px, 17vw, 200px)), calc(100vw - 404px)); }
+.menu.at-chain { right: min(calc(max(24px, var(--right)) + 12px + clamp(130px, 17vw, 200px)), calc(100vw - 404px)); }
 .menu h2 { padding: 22px 24px 0; font-size: 24px; }
 .options { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 8px; }
 .options h3 { padding: 14px 10px 4px; color: var(--teal); font-size: 16px; }
@@ -199,7 +205,7 @@ dialog:focus { outline: none; }
 .done { padding: 12px 16px 16px; border-top: 1px solid var(--rule); }
 .done .solid { width: 100%; min-height: 50px; font-size: 17px; }
 .about { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 26px 28px; border-radius: 24px; overflow-y: auto; }
-.about::backdrop { background: rgb(42 43 54 / 0.45); }
+.about::backdrop { --dim: rgb(42 43 54 / 0.45); }
 .about h2 { font-size: 26px; }
 .about h3 { margin: 20px 0 4px; color: var(--teal); font-size: 17px; }
 .about p { margin: 12px 0; }
@@ -214,13 +220,13 @@ dialog:focus { outline: none; }
   .results > .card { bottom: 50px; max-height: calc(100% - 160px); }
 }
 @media (max-width: 1100px) {
-  .start { gap: 32px 40px; padding: 32px 32px 20px; }
+  .start { gap: 32px 40px; padding: 32px max(32px, var(--right)) 20px max(32px, var(--left)); }
   .start h1 { font-size: 44px; }
 }
 
 /* Phones, and any window as narrow as one */
 @media (max-width: 759px) {
-  .start { display: block; padding: 20px 16px 24px; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .start { display: block; padding: 20px max(16px, var(--right)) 24px max(16px, var(--left)); padding-bottom: max(24px, env(safe-area-inset-bottom)); }
   .start .brand { font-size: 22px; }
   .start .ask { padding-top: 28px; }
   .start h1 { font-size: 36px; line-height: 1.08; letter-spacing: -0.3px; }
@@ -235,7 +241,7 @@ dialog:focus { outline: none; }
   .end { display: block; margin-top: 22px; }
 
   .results { grid-template: auto minmax(0, 1fr) minmax(min(280px, 45%), 40%) / minmax(0, 1fr); }
-  .results > header { grid-template-columns: 1fr 1fr; gap: 8px; padding: max(12px, env(safe-area-inset-top)) 16px 12px; border: 0; }
+  .results > header { grid-template-columns: 1fr 1fr; gap: 8px; padding: max(12px, env(safe-area-inset-top)) max(16px, var(--right)) 12px 16px; border: 0; }
   .results > header .brand { display: none; }
   .results > header .where { grid-column: 1 / -1; height: 52px; }
   .drop { height: 46px; padding: 0 12px; gap: 4px; }
@@ -257,14 +263,14 @@ dialog:focus { outline: none; }
   .trouble { max-width: calc(100% - 24px); top: auto; bottom: 34px; }
   .trouble + .here { top: 16px; }
 
-  .find { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; overflow-y: auto; padding: max(12px, env(safe-area-inset-top)) 0 24px; }
+  .find { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; overflow-y: auto; padding: max(12px, env(safe-area-inset-top)) var(--right) 24px var(--left); }
   .bar { display: flex; align-items: center; gap: 4px; padding: 0 8px 0 16px; }
   .bar .field { flex: 1; min-width: 0; height: 52px; }
   .find .chips { padding: 14px 16px 0; }
   .find .list { padding: 10px 8px 0; }
 
   .menu, .menu.at-chain { inset: auto 0 0; width: 100%; max-width: none; height: min(640px, 85dvh); max-height: none; margin: 0; border-radius: 24px 24px 0 0; animation: up 0.22s ease-out; }
-  .menu::backdrop { background: rgb(42 43 54 / 0.45); }
+  .menu::backdrop { --dim: rgb(42 43 54 / 0.45); }
   .done { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
 
@@ -280,7 +286,7 @@ dialog:focus { outline: none; }
   .results > header .where { grid-column: auto; height: 46px; }
   .map { grid-column: 2; margin-bottom: 0; }
   .side { grid-row: 2; grid-column: 1; border-radius: 0; box-shadow: none; border-right: 1px solid var(--rule); }
-  .results.tall .side { grid-column: 1 / -1; }
+  .results.tall .side { grid-column: 1 / -1; padding-right: var(--right); }
   .total { min-height: 48px; padding: 2px 4px 2px 16px; }
   /* With "Clear filters" there too, the buttons go under the count. */
   .results:not(.tall) .total:has(.text + .text) { flex-wrap: wrap; padding-top: 10px; }
@@ -292,10 +298,14 @@ dialog:focus { outline: none; }
 
 /* A phone on its side */
 @media (min-width: 760px) and (max-height: 500px) {
-  .results > header { grid-template-columns: auto minmax(0, 1fr) 168px clamp(130px, 17vw, 200px); padding: 6px 16px; }
+  .results > header { grid-template-columns: auto minmax(0, 1fr) 168px clamp(130px, 17vw, 200px); padding: 6px max(16px, var(--right)) 6px 16px; }
   .results > header .field, .drop { height: 46px; }
   .drop { padding: 0 14px; gap: 6px; }
   .total { min-height: 48px; padding-block: 2px; }
   .results > .card { bottom: 26px; max-height: calc(100% - 92px); }
   .menu { top: 8px; max-height: calc(100dvh - 16px); }
+}
+/* On a phone, which has no hover, the card beside the pin has the name, which would cover the zoom buttons. */
+@media (min-width: 760px) and (max-height: 500px) and (pointer: coarse) {
+  .pin.lit::after { display: none; }
 }

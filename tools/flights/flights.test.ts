@@ -212,6 +212,11 @@ test("a route seen only in the public list needs its way back seen too", () => {
   const list = new Map<string, Pair[]>([["UAL1", [["SFO", "SIN"]]], ["UAL3", [["SFO", "MNL"]]]]);
   const { proven } = count([flight("UAL1", "SFO", "SIN", { how: "list" }), flight("UAL2", "SIN", "SFO"), flight("UAL3", "SFO", "MNL", { how: "list" })], list);
   expect([...proven].sort()).toEqual(["SFO-SIN UAL", "SIN-SFO UAL"]);
+  // The aircraft turned up at the other end three times, and the way back was seen.
+  const next = ["A", "B", "C"].map((n) => flight(`UAL5${n}`, "OGG", "LAS", { how: "aircraft" }));
+  expect(count([...next, flight("UAL6", "LAS", "OGG")]).proven.has("OGG-LAS UAL")).toBe(true);
+  expect(count([...next.slice(1), flight("UAL6", "LAS", "OGG")]).proven.has("OGG-LAS UAL")).toBe(false);
+  expect(count(next).proven.size).toBe(0);
   // With no receiver near an airport, neither way is ever seen at both ends.
   const unheard = new Map<string, Pair[]>([["AAL915", [["MIA", "BOG"]]], ["AAL916", [["BOG", "MIA"]]], ["AAL7", [["MIA", "CLO"]]]]);
   const both = count([flight("AAL915", "MIA", "BOG", { how: "list" }), flight("AAL916", "BOG", "MIA", { how: "list" }), flight("AAL7", "MIA", "CLO", { how: "list" })], unheard);

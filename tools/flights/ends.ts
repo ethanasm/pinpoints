@@ -38,8 +38,8 @@ export function km(lat0: number, lon0: number, lat1: number, lon1: number): numb
 const HOUR = 3600;
 /** Faster than any airliner manages over a whole flight, even with the wind behind it. */
 const TOO_FAST = 1200;
-/** No airline flight takes longer than this many hours for its distance. */
-const longest = (far: number) => far / 650 + 1.75;
+/** No airline flight takes longer than this many hours for its distance, even the long way round Russia. */
+const longest = (far: number) => far / 500 + 2;
 /** An aircraft no higher than this above an airport near it is arriving or leaving. */
 const LOW = 7000;
 /** How near that is, in km, and for one seen on the ground. */

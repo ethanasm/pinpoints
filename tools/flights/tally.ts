@@ -21,7 +21,7 @@ export interface Airlines {
 export interface Tally {
   /** "SFO-NRT UAL" to flights a day, Monday first. */
   routes: Map<string, number[]>;
-  /** Routes that exist: a flight was seen at both ends, or the public list has it and flights both ways fit. */
+  /** Routes that exist: a flight was seen at both ends, or the way back exists and enough else points to it. */
   proven: Set<string>;
   /** Callsign codes in no list, and how many airliner flights each had. */
   unknown: Map<string, number>;
@@ -61,6 +61,8 @@ export function tally(monday: string, flights: Flight[], lon: (airport: string) 
   const wrong = new Set(lists.wrong);
   const out: Tally = { routes: new Map(), proven: new Set(), unknown: new Map(), freight: 0, unsold: 0 };
   const listed = new Set<string>();
+  /** Flights placed by where the aircraft was next or before. */
+  const followed = new Map<string, number>();
   for (const f of flights) {
     const day = dayIn(monday, f.at, lon(f.from));
     if (day === undefined) continue;
@@ -86,17 +88,21 @@ export function tally(monday: string, flights: Flight[], lon: (airport: string) 
     days[day]!++;
     out.routes.set(key, days);
     if (f.how === "seen") out.proven.add(key);
-    else if (list.get(f.callsign)?.some(([a, b]) => a === f.from && b === f.to)) listed.add(key);
+    if (f.how === "aircraft") followed.set(key, (followed.get(key) ?? 0) + 1);
+    if (f.how !== "seen" && list.get(f.callsign)?.some(([a, b]) => a === f.from && b === f.to)) listed.add(key);
   }
   // Airlines fly back the way they came, so a route in the public list is believed when flights both
   // ways were tracked and fit it. Checked on four days of flights seen at both ends: of 26,234 routes
   // the list gave both ways, 26 weren't flown. Many big airports have no receiver near them
   // (Cairo, Jeddah, Bali, Los Cabos), so without this they would have no flights at all.
-  for (const key of listed) {
+  // When the way back was seen at both ends, aircraft that turned up at the other airport three times
+  // that week are enough too. That finds flights lost over the sea, such as Maui to Las Vegas.
+  const seen = new Set(out.proven);
+  for (const key of new Set([...listed, ...followed.keys()])) {
     const [route, airline] = key.split(" ") as [string, string];
     const [from, to] = route.split("-");
     const back = `${to}-${from} ${airline}`;
-    if (out.proven.has(back) || listed.has(back)) out.proven.add(key);
+    if (seen.has(back) ? listed.has(key) || followed.get(key)! >= 3 : listed.has(key) && listed.has(back)) out.proven.add(key);
   }
   return out;
 }

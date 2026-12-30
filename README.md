@@ -21,7 +21,8 @@ npm run typecheck
 npm test            # unit tests
 npm run e2e         # Playwright, phone and desktop, against the built site
 npm run build       # web/dist
-npm run data        # rebuild data/ from the sources
+npm run data        # rebuild the hotel data from its sources
+npm run flights     # rebuild the flight data (see Flights below)
 ```
 
 ## Data
@@ -34,6 +35,25 @@ checked by hand. Each hotel keeps the date a source last listed it.
 A workflow does this every Monday and commits the result to `main`. If any
 chain loses more than 10% of its hotels it fails and the last good data stays.
 If the loss is real, run the workflow by hand with `accept_drop`.
+
+## Flights
+
+Airline routes come from [adsb.lol](https://www.adsb.lol/)'s public archive of
+tracked flights. The site doesn't show them yet. A workflow reads the week every
+Tuesday: one job a day of tracking, about 4 GB each, read as it arrives and never
+stored. Regional airlines count as the airline that sells the flight, and freight
+and private flights are left out.
+
+A route counts when it was tracked at least four times in four weeks and at least
+once in the last seven days. Tracking is thin in China, Africa and a few
+other places, so some routes there are missing.
+
+If the new week looks wrong the workflow commits nothing and the last good data stays. The
+next run picks up the week that failed. To publish anyway, run it by hand
+with `accept`.
+
+`data/flights.json` is under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/),
+which asks for credit to adsb.lol and for changes to be shared alike.
 
 ## Deploys
 

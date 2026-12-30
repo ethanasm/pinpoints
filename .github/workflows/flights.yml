@@ -1,0 +1,148 @@
+name: Weekly flight refresh
+
+# Rebuilds data/flights.json and data/airports.json from adsb.lol's flight tracking and commits them
+# to main. Every run reads all the weeks it lacks out of the last four, so a week that failed is
+# picked up by the next run. It commits nothing if the new week looks wrong (tools/flights/gates.ts).
+# Separate from the hotel refresh, so that one failing never holds up the other.
+on:
+  schedule:
+    # Tuesdays 06:43 UTC. Monday's archive, which the week before needs, is out by about 04:00.
+    - cron: "43 6 * * 2"
+  workflow_dispatch:
+    inputs:
+      accept:
+        description: Commit even if a check fails
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flight-refresh
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: List the days to read
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      days: ${{ steps.plan.outputs.days }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # These two scripts use nothing but Node, so there is no npm ci here or below.
+      - id: plan
+        run: |
+          days=$(node tools/flights/build.ts --plan)
+          echo "days=$days" >> "$GITHUB_OUTPUT"
+
+  day:
+    name: Read ${{ matrix.day }}
+    needs: plan
+    if: needs.plan.outputs.days != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # A day that fails counts as missing. The build decides whether enough are left.
+      fail-fast: false
+      # A first run needs 30 days. This leaves runners for everything else on the account.
+      max-parallel: 7
+      matrix:
+        day: ${{ fromJSON(needs.plan.outputs.days) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # About 4 GB, read as it arrives and never stored.
+      - run: node tools/flights/day.ts "$DAY" legs
+        env:
+          DAY: ${{ matrix.day }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: legs-${{ matrix.day }}
+          path: legs
+          retention-days: 3
+          if-no-files-found: ignore
+
+  build:
+    name: Build the data
+    needs: [plan, day]
+    if: "!cancelled() && needs.plan.outputs.days != '[]' && needs.plan.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: legs-*
+          path: legs
+          merge-multiple: true
+      - name: Build
+        env:
+          ACCEPT: ${{ inputs.accept }}
+        run: |
+          args=()
+          if [ "$ACCEPT" = true ]; then args+=(--accept); fi
+          npm run flights -- legs "${args[@]}"
+      - name: Test the new data
+        run: npx vitest run tools/flights
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flights
+          path: |
+            data/flights.json
+            data/airports.json
+          retention-days: 14
+          if-no-files-found: error
+
+  commit:
+    name: Commit to main
+    needs: build
+    if: "!cancelled() && needs.build.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds DATA_DEPLOY_KEY and lets only main use it.
+    environment: data-refresh
+    steps:
+      # A push with the deploy key starts CI, and CI passing on main deploys the site.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: flights
+          path: data
+      - name: Commit and push
+        run: |
+          if [ -z "$(git status --porcelain data)" ]; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/flights.json data/airports.json
+          git commit -m "chore(data): refresh flights"
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            sleep $((attempt * 5))
+            git pull --rebase origin main
+          done
+          exit 1

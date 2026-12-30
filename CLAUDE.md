@@ -2,7 +2,7 @@
 
 A free map for finding hotels by region and loyalty program: Marriott Bonvoy,
 Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood. A static site on GitHub
-Pages, with free data that refreshes weekly.
+Pages, with free data that refreshes weekly. Airline routes are being added beside the hotels.
 
 ## Layout
 
@@ -17,10 +17,15 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   `thumbs.ts` draws the start screen's still maps
 - `tools/data/` the data build: `atp.ts` and `overture.ts` read the sources, `merge.ts`,
   `fill.ts` and `regions.ts` are pure functions with tests, `build.ts` runs it all
+- `tools/flights/` the flight data build: `archive.ts` and `day.ts` turn a day of adsb.lol's tracking
+  archive into flights, `legs.ts`, `ends.ts`, `sold.ts`, `tally.ts`, `weeks.ts` and `gates.ts` are
+  pure functions with tests, `build.ts` runs it all
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
   `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
   generated: never edit them. `four-seasons.json`, `rosewood.json`,
-  `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand
+  `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand.
+  `flights.json` and `airports.json` are generated too. `airlines.json` is kept by hand: airline names,
+  which ones are sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `scripts/` `setup-repo.sh` applies and prints the GitHub settings
 
@@ -50,11 +55,17 @@ there, not into this repo.
   site is ready to share.
 - **Every data source is listed in `NOTICE.md`** with its license and credit,
   and credited on the site where its terms ask for it. Ask before adding one.
-- **Not in v1:** prices, accounts, ads and airlines.
+- **Not planned:** prices, accounts and ads. Airline routes were out of v1; the maintainer approved
+  adding them on 2026-12-29.
+- **Flights are ones that were tracked,** never a schedule. Show a route only by the rule in
+  `shared/flights.ts`, count regional airlines as the airline that sells the flight, and never fill gaps with
+  older government data. Hotels must work whatever state the flight data is in.
 - **Data refreshes itself.** `.github/workflows/data.yml` rebuilds `data/` every Monday and
   pushes to `main` with a deploy key that only the `data-refresh` environment holds. It
   commits nothing if a chain loses more than 10% of its hotels. Don't put that key anywhere
-  a pull request can reach.
+  a pull request can reach. `.github/workflows/flights.yml` does the same for flights every Tuesday,
+  with its own checks. When it stops on a code in no list, look the airline up and add it to
+  `data/airlines.json`.
 - **Deploys go through CI.** `.github/workflows/deploy.yml` publishes to Pages
   after CI passes on `main`.
 - **Secrets stay away from pull requests.** The repo is public, so anyone can
@@ -122,6 +133,8 @@ npm run e2e         # Playwright, against the built site: Chromium, WebKit (Safa
 npm run build       # web/dist
 npm run thumbs      # redraw the start screen's still maps (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
+npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
+npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 

@@ -1017,6 +1017,21 @@ describe("webhooks", () => {
       expect((await stripeWebhook(refunded("cus_1"))).status).toBe(200);
       expect(await hasAccess()).toBe(true);
     });
+    it("stays closed when a follow-up that read before the refund saves after it", async () => {
+      refunds = ["pi_in_1"];
+      cancelsDown = true;
+      setPurchase("pinpoints_monthly", paid({ refunded_at: iso(now) }));
+      const store = BillingStore.prototype;
+      const real = store.noteRefund;
+      vi.spyOn(store, "noteRefund").mockImplementation(async function (this: BillingStore, ...a) {
+        const [row] = await this.subscriptions(userId);
+        const readAt = now * 1000 + ticks++;
+        await real.apply(this, a);
+        await this.save(userId, { found: [row!], missing: [], moved: [], notices: [] }, now, readAt);
+      });
+      expect((await rcWebhook({ type: "CANCELLATION", app_user_id: userId })).status).toBe(200);
+      expect(await hasAccess()).toBe(false);
+    });
     it("tells RevenueCat one thing at a time", async () => {
       let at = 0;
       let most = 0;

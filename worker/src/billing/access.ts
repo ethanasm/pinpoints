@@ -206,7 +206,7 @@ export class Billing {
     const notices = found.flatMap((s) => (over(s) || !this.config.europe ? [] : noticesFor(userId, s, stored.filter((was) => was.store === s.store), now)));
     await this.store.save(userId, { found, missing: [...kept], moved, notices }, now, readAt);
     // The hourly run does it otherwise.
-    if (refunds) await this.tellUntold(userId).catch((err: unknown) => this.deps.log(JSON.stringify({ event: "refund_untold", error: reason(err) })));
+    if (refunds) await this.saveRefunded(userId, now).then(() => this.tellUntold(userId)).catch((err: unknown) => this.deps.log(JSON.stringify({ event: "refund_untold", error: reason(err) })));
     return answer;
   }
 
@@ -269,6 +269,12 @@ export class Billing {
     await this.store.save(userId, { found, missing: [], moved: [], notices }, now, readAt, checkedAt);
   }
 
+  /** After a refund was written down: reads it all again from then on, so that whoever read before it can't overwrite this. */
+  private async saveRefunded(userId: string, now: number): Promise<void> {
+    const readAt = this.deps.clock();
+    await this.saveStripe(userId, await this.historyOf(userId), await this.store.subscriptions(userId), now, readAt);
+  }
+
   /**
    * After something happened to a website subscription: it was bought, renewed, failed or ended. The
    * return page and Stripe's webhook both call it, in either order. Stripe's word is saved first and
@@ -324,9 +330,7 @@ export class Billing {
     const running = (await this.historyOf(userId)).filter((s) => !isOver(s));
     // Written down when it was tried before, too.
     if (await this.noteRefunds(userId, running, now) || running.some((s) => s.refundedAt !== null)) {
-      // Read again, from after that was written down: whoever read before it can't overwrite this.
-      const readAt = this.deps.clock();
-      await this.saveStripe(userId, await this.historyOf(userId), await this.store.subscriptions(userId), now, readAt);
+      await this.saveRefunded(userId, now);
     // Part of a payment, or an older one. We only ever give back all of it, so somebody has to look.
     } else if (running.length) this.deps.log(JSON.stringify({ event: "refund_left_alone", account: userId }));
     await this.tellUntold(userId);

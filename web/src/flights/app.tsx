@@ -14,7 +14,7 @@ import { Finder, FindScreen, HINT, KindIcon } from "./finder.tsx";
 import type { Dot, Scene } from "./map.ts";
 import { hoverSpot, MapView } from "./mapview.tsx";
 import { chainText, Drop, Menu } from "./menu.tsx";
-import { bestNear, nearOf, Net, type Airport, type Destination, type Leg, type Spot } from "./net.ts";
+import { bestNear, nearOf, Net, sharedCity, type Airport, type Destination, type Leg, type Spot } from "./net.ts";
 import { destinationsFrom, examples, getFlights, go, goStart, loadFlights, openAbout, openFind, setFlights, takesFocus, tweak } from "./store.ts";
 import { START } from "./view.ts";
 import { age, aWeek, count, daysBefore, gap, holiday, names, span, UNCOUNTED } from "./words.ts";
@@ -235,6 +235,7 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
   const airlines = new Set(legs.map((l) => l.airline)).size;
   const total = pairs.reduce((n, p) => n + p.n, 0);
   const stops = legs.length ? [] : net.oneStop(from, to, view.airline);
+  const city = sharedCity(from, to);
   const others = !legs.length && airline ? net.between(from, to).length : 0;
   const many = from.airports.length > 1 || to.airports.length > 1;
   const heading = (p: (typeof pairs)[number]) => (from.airports.length > 1 ? `${p.from.label} to ${p.to.label}` : `To ${p.to.label}`);
@@ -258,12 +259,12 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
     },
     body: (
       <>
-        <Note airports={legs.length ? mains : [...from.airports, ...to.airports]} />
+        {!city && <Note airports={legs.length ? mains : [...from.airports, ...to.airports]} />}
         {pairs.map((p) => <section key={p.from.code + p.to.code}>{many ? <Head text={heading(p)} right={p.legs.length > 1 ? aWeek(p.n) : ""} /> : <Head text="Nonstop" right={p.legs.length > 1 ? aWeek(p.n) : ""} />}{p.legs.map(flier)}</section>)}
         {!legs.length && (
           <>
             <div class="empty">
-              <p>{airline ? `${airline.name} wasn't` : "No airline was"} tracked flying this regularly in the four weeks to {daysBefore(net.to, 0)}.{stops.length ? ` ${count(fliers, "airline")} ${fliers === 1 ? "flies" : "fly"} both legs with one stop.` : " We didn't find one airline that gets there with one stop either."}</p>
+              <p>{city ? `Both airports serve ${city}. Flights between them are nearly always planes being moved, so we leave them out.` : `${airline ? `${airline.name} wasn't` : "No airline was"} tracked flying this regularly in the four weeks to ${daysBefore(net.to, 0)}.${stops.length ? ` ${count(fliers, "airline")} ${fliers === 1 ? "flies" : "fly"} both legs with one stop.` : " We didn't find one airline that gets there with one stop either."}`}</p>
               {!!others && <div><button type="button" class="solid" onClick={() => go({ airline: "" })}>See airlines that fly nonstop</button></div>}
             </div>
             {!!stops.length && <Head text="One stop, same airline" right={String(stops.length)} />}
@@ -284,20 +285,22 @@ function airlinePage(net: Net, code: string): Page {
   const list = chain ? airports.filter((a) => nearOf(a.airport, chain)) : airports;
   const word = chain && shortChain(chain);
   const open = new Set(list.map((l) => l.airport));
+  // Nothing of this airline's leaves an airport it only lands at, so that one opens with every airline.
+  const show = (from: string) => go({ from, ...(!list.find((l) => l.airport.code === from)?.places && { airline: "" }) });
   return {
     title: chain ? `${list.length} of ${airline.name}'s ${count(airports.length, "airport")} have ${a(word)} nearby` : `${airline.name} flies to ${count(airports.length, "airport")} on ${count(routes.length, "nonstop route")}`,
     brief: chain ? `${list.length} of ${count(airports.length, "airport")} have ${a(word)}` : `${count(airports.length, "airport")}, ${count(routes.length, "route")}`,
     tab: `${airline.name} routes`,
     clear: !!chain,
     ...(airline.also.length && { foot: `Includes ${new Intl.ListFormat("en-US").format(airline.also)}.` }),
-    onPick: (from) => go({ from }),
+    onPick: show,
     scene: { key: code, routes: routes.filter((r) => open.has(r.from) && open.has(r.to)).map((r): [Airport, Airport] => [r.from, r.to]), dots: dotsFor(list.map((l) => ({ airport: l.airport, size: chain ? nearOf(l.airport, chain) : l.places })), [], chain), ...colored(chain) },
     body: (
       <>
         <Head text={chain ? `Most ${word} hotels first` : "Most destinations first"} />
         {!list.length && <div class="empty"><p role="status">None of them.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {count(airports.length, "airport")}</button></div></div>}
         {(chain ? [...list].sort((a, b) => nearOf(b.airport, chain) - nearOf(a.airport, chain)) : list).map(({ airport, places }) => (
-          <Row key={airport.code} code={airport.code} name={airport.label} tag={airport.code} {...(chain ? { right: `${nearOf(airport, chain)} ${word}`, under: leaving(places), strong: true } : { right: leaving(places) })} onClick={() => go({ from: airport.code, ...(!places && { airline: "" }) })} />
+          <Row key={airport.code} code={airport.code} name={airport.label} tag={airport.code} {...(chain ? { right: `${nearOf(airport, chain)} ${word}`, under: leaving(places), strong: true } : { right: leaving(places) })} onClick={() => show(airport.code)} />
         ))}
       </>
     ),

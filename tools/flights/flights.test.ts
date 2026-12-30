@@ -276,6 +276,11 @@ test("flights one way and none back aren't a route, unless it flies most days", 
   expect(routesShown({ weeks: FULL, routes: [], maybe: [["PDX", "RDM", "UAL", [7, 7, 7, 7], 0], ["RDM", "PDX", "UAL", [7, 7, 7, 7], 0]] })).toEqual([]);
 });
 
+test("planes moved between two airports of one city aren't a route", () => {
+  const both = (a: string, b: string): RouteRow[] => [[a, b, "UAL", [7, 7, 7, 7], 0], [b, a, "UAL", [7, 7, 7, 7], 0]];
+  expect(routesShown({ weeks: FULL, routes: [...both("ORD", "MDW"), ...both("LAX", "BUR"), ...both("ORD", "MKE")] }).map((r) => `${r.from}-${r.to}`)).toEqual(["ORD-MKE", "MKE-ORD"]);
+});
+
 test("a day the archive lacks doesn't take away a weekly route or shrink a daily one", () => {
   const short = [week(), week(), week(), week(6)];
   expect(shown(short, [1, 1, 1, 0], [1, 1, 1, 0], [7, 7])).toEqual(["PDX-RDM 1", "RDM-PDX 1"]);

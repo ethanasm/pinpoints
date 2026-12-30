@@ -164,3 +164,10 @@ test("typing a destination keeps the airline that was picked, and a city's own a
   }
   expect(errors).toEqual([]);
 });
+
+test("a hop between a city's own airports says why it isn't there", async ({ page }) => {
+  await page.goto("/?fly=HND~NRT");
+  await expect(title(page)).toContainText("No regular nonstop flights");
+  await expect(page.getByText("Both airports serve Tokyo.")).toBeVisible();
+  await expect(page.getByText("One stop, same airline")).toHaveCount(0);
+});

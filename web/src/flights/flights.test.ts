@@ -4,7 +4,7 @@ import type { RouteRow } from "../../../shared/flights.ts";
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 import { isFlights } from "../url.ts";
 import { arc } from "./arcs.ts";
-import { nearOf, Net } from "./net.ts";
+import { nearOf, Net, sharedCity } from "./net.ts";
 import { buildFlightIndex, searchFlights } from "./search.ts";
 import { readFlights, START, writeFlights } from "./view.ts";
 import { age, aWeek, gap, holiday, names, rounded, span } from "./words.ts";
@@ -146,6 +146,12 @@ test("a route flown one way only is on the airline's map once, and has no way ba
   expect(routes.map((r) => `${r.from.code}-${r.to.code}`).sort()).toEqual(["ICN-MEX", "MTY-ICN"]);
   expect(airports.map((a) => [a.airport.code, a.places]).sort()).toEqual([["ICN", 1], ["MEX", 0], ["MTY", 1]]);
   expect(oneWay.between(oneWay.spot("ICN")!, oneWay.spot("MTY")!)).toEqual([]);
+});
+
+test("two airports of one city have no flights between them, nor a way round through another", () => {
+  expect(net.between(spot("HND"), spot("NRT"))).toEqual([]);
+  expect(net.oneStop(spot("HND"), spot("NRT"))).toEqual([]);
+  expect([sharedCity(spot("HND"), spot("NRT")), sharedCity(spot("SFO"), spot("ATH")), sharedCity(spot("HND"), spot("SFO"))]).toEqual(["Tokyo", undefined, undefined]);
 });
 
 test("airports know their hotels and the place to open for them", () => {

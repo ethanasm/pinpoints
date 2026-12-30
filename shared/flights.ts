@@ -1,4 +1,5 @@
 // The flight data in data/, and the rule for what is shown from it.
+import { cityOf } from "./airports.ts";
 
 /** A week of tracked flights, Monday to Sunday. `days` is how many of its days the archive had. `short` is set when a day beside it is missing, so a few of its flights are. */
 export interface Week {
@@ -53,6 +54,9 @@ export interface Shown {
  * airport and that hopped over the next day, or empty ones being moved. In October 2026, US airlines'
  * own records had 3 of the 30 routes like that. Some long routes do go one way only, such as Seoul
  * to Mexico City. Those fly most days, and only the way they were tracked is shown.
+ *
+ * Never between two airports of one city: those are planes being moved. In October 2026, US airlines'
+ * own records had none of the 14 that this rule would otherwise have shown there.
  */
 export function routesShown({ weeks, routes, maybe = [] }: Pick<FlightsFile, "weeks" | "routes"> & Partial<FlightsFile>): Shown[] {
   const last = weeks.at(-1);
@@ -63,6 +67,7 @@ export function routesShown({ weeks, routes, maybe = [] }: Pick<FlightsFile, "we
   const all = new Map([...maybe, ...routes].map((r) => [`${r[0]}-${r[1]} ${r[2]}`, r]));
   return [...all.values()].flatMap((row): Shown[] => {
     const [from, to, airline, counts, quiet] = row;
+    if (cityOf(from) && cityOf(from) === cityOf(to)) return [];
     const back = all.get(`${to}-${from} ${airline}`);
     // One way of the two has to be a flight that is known to be real.
     if (!total(row) || !(known.has(row) || (back && known.has(back)))) return [];

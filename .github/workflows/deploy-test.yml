@@ -7,7 +7,7 @@ name: Deploy the Workers
 # It also deploys the live site's Worker, `pinpoints`, which only invited people can sign in to. Visitors get that one
 # only while Cloudflare has the route `pinpoints.ethanasm.me/*`, and what deploy.yml publishes otherwise
 # (worker/wrangler.jsonc). Its secrets are GOOGLE_CLIENT_SECRET, APPLE_PRIVATE_KEY and AXIOM_TOKEN, from the
-# same script, and TEST_PEOPLE and FREE_PEOPLE, by hand.
+# same script, the five payment ones from `scripts/test-site-keys.sh live`, and TEST_PEOPLE and FREE_PEOPLE, by hand.
 #
 # The test Worker's own secrets are set in Cloudflare: TEST_PEOPLE, by hand, and the ones
 # scripts/test-site-keys.sh asks for: GOOGLE_CLIENT_SECRET, APPLE_PRIVATE_KEY, STRIPE_SECRET_KEY,

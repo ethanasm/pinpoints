@@ -150,7 +150,17 @@ test("typing a destination keeps the airline that was picked, and a city's own a
   await look(page, "tokyo");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/?fly=SFO~TYO&airline=UAL");
-  await page.goto("/?fly=TYO~NRT");
-  await expect(page).toHaveURL("/?fly=TYO");
-  await expect(title(page)).toContainText("nonstop destinations");
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  for (const [address, kept] of [["/?fly=TYO~NRT", "/?fly=TYO"], ["/?fly=NRT~TYO", "/?fly=NRT"]] as const) {
+    await page.goto(address);
+    await expect(page).toHaveURL(kept);
+    await expect(title(page)).toContainText("nonstop destinations");
+    await expect(page.locator("main")).toHaveCount(1);
+    await side(page).getByRole("button", { name: "Hotels" }).click();
+    await expect(title(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(title(page)).toContainText("nonstop destinations");
+  }
+  expect(errors).toEqual([]);
 });

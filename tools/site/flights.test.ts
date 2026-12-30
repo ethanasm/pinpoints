@@ -43,6 +43,13 @@ test("a place with few of the hotels near its airport isn't the one to open", ()
   expect(near([...three, { ...hotel("hilton:1", 45.3, -90), chain: "hilton" }], three.map((h) => [h.id, ["beta-us"]]))?.at(-1)).toBe(0);
 });
 
+test("of two places with one name, the smaller is the one to open", () => {
+  const state: Region = { ...region, id: "beta-state-us", kind: "country" };
+  const here = [hotel("hyatt:1", 45.3, -90), hotel("hyatt:2", 45.3, -90)];
+  const places = new Map([["hyatt:1", ["beta-us", "beta-state-us"]], ["hyatt:2", ["beta-state-us"]], ["hyatt:far", ["beta-state-us"]]]);
+  expect((JSON.parse(packFlights(flights, airports, { UAL: ["United", "UA"] }, [...here, hotel("hyatt:far", 46, -90)], [state, region], places).get("near.json")!) as NearFile)["BBB"]?.at(-1)).toBe("beta-us");
+});
+
 test("the files keep the credit their licences ask for", () => {
   expect(read<RoutesFile>("routes.json").source).toContain("Contains information from adsb.lol, which is made available under the ODbL");
   expect(read<AirportSpots>("airports.json").source).toContain("WhatFliesWhere");

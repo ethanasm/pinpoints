@@ -69,6 +69,9 @@ export function packFlights({ weeks, routes }: FlightsFile, { airports }: Airpor
   const lats = sorted.map((h) => h.lat);
   const first = (lat: number) => { let [low, high] = [0, lats.length]; while (low < high) { const mid = (low + high) >> 1; if (lats[mid]! < lat) low = mid + 1; else high = mid; } return low; };
   const region = new Map(regions.map((r) => [r.id, r]));
+  /** Every hotel in a place, near an airport or not. */
+  const size = new Map<string, number>();
+  for (const ids of hotelRegions.values()) for (const id of ids) size.set(id, (size.get(id) ?? 0) + 1);
   const near: NearFile = {};
   for (const [code, city, , , lat, lon] of spots.airports) {
     if (!atCode.has(code)) continue;
@@ -86,11 +89,15 @@ export function packFlights({ weeks, routes }: FlightsFile, { airports }: Airpor
     }
     if (!counts.some(Boolean)) continue;
     const called = fold(city.split(/[(,]/)[0]!);
-    const best = [...places].filter(([id]) => { const r = region.get(id); return r && [r.name, ...r.alias].some((n) => fold(n) === called); }).sort((a, b) => b[1] - a[1])[0];
     // The place is opened only when it has a fair part of these hotels and some of every chain.
     // Otherwise the area around the airport is, so that a count never leads to an empty list.
-    const holds = best && best[1] >= SHARE * counts.reduce((a, b) => a + b, 0) && CHAINS.every((c, i) => !counts[i] || inPlace.has(`${best[0]} ${c.id}`));
-    near[code] = [...counts, ...(holds ? [best[0]] : [])];
+    // New York is a city and a state, and the smaller is the one meant.
+    const total = counts.reduce((a, b) => a + b, 0);
+    const [place] = [...places.keys()].filter((id) => {
+      const r = region.get(id);
+      return r && [r.name, ...r.alias].some((n) => fold(n) === called) && places.get(id)! >= SHARE * total && CHAINS.every((c, i) => !counts[i] || inPlace.has(`${id} ${c.id}`));
+    }).sort((a, b) => size.get(a)! - size.get(b)!);
+    near[code] = [...counts, ...(place ? [place] : [])];
   }
   return new Map([["routes.json", JSON.stringify(routesFile)], ["airports.json", JSON.stringify(spots)], ["near.json", JSON.stringify(near)]]);
 }

@@ -1,8 +1,9 @@
 // The Flights side's state. Like the hotel side's in ../store.ts, and drawn by it.
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 import { redraw, set as setPage, visit, whenAddress, type MapProblem } from "../store.ts";
-import { Net, type Destination, type Spot } from "./net.ts";
+import { Net, overlap, type Destination, type Spot } from "./net.ts";
 import { airlineHit, buildFlightIndex, busiest, routeHit, searchFlights, spotHit, type FlightIndex, type Hit } from "./search.ts";
+import { isFlights } from "../url.ts";
 import { readFlights, START, writeFlights, type View } from "./view.ts";
 
 declare const __FLIGHTS__: string;
@@ -23,6 +24,15 @@ const SHUT = { finding: false, query: "", row: -1, menu: "" } as const;
 let state: FlightState = { net: "loading", view: readFlights(location.search), ...SHUT, tall: false, mapProblem: "" };
 let index: FlightIndex = [];
 
+/** A city and one of its own airports are no route, so only the first is kept, in the address too. */
+function settle(net: FlightState["net"], view: View): View {
+  const [from, to] = net instanceof Net ? [net.spot(view.from), net.spot(view.to)] : [];
+  if (!from || !to || !overlap(from, to)) return view;
+  const kept = { ...view, to: "" };
+  history.replaceState(history.state, "", writeFlights(kept));
+  return kept;
+}
+
 export const getFlights = () => state;
 export function setFlights(patch: Partial<FlightState>): void {
   state = { ...state, ...patch };
@@ -41,7 +51,8 @@ export function loadFlights(): void {
     ([routes, airports, near]) => {
       const net = new Net(routes, airports, near);
       index = buildFlightIndex(net);
-      setFlights({ net });
+      // Someone may have gone back to the hotels while this was loading, and that address isn't ours to change.
+      setFlights({ net, view: isFlights(location.search) ? settle(net, state.view) : state.view });
     },
   ).catch((error: unknown) => {
     console.warn(error);
@@ -49,7 +60,7 @@ export function loadFlights(): void {
   });
 }
 
-whenAddress(() => { state = { ...state, ...SHUT, view: readFlights(location.search), tall: false }; });
+whenAddress(() => { state = { ...state, ...SHUT, view: settle(state.net, readFlights(location.search)), tall: false }; });
 loadFlights();
 
 /** Whether the list's heading should take the focus once it is drawn, after a move. Read once. */

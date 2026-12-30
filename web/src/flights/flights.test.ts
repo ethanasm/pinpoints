@@ -47,6 +47,11 @@ test("an airline can lead a route, and isn't lost when a destination is added", 
   const go = (text: string, at = "") => writeFlights(searchFlights(net, index, text, readFlights(at))[0]!.go);
   expect(go("united sfo to tokyo")).toBe("?fly=SFO~TYO&airline=UAL");
   expect(go("united to tokyo")).toBe("?fly=TYO&airline=UAL");
+  expect(go("united from tokyo")).toBe("?fly=TYO&airline=UAL");
+  expect(go("united from sfo to tokyo")).toBe("?fly=SFO~TYO&airline=UAL");
+  expect(go("tokyo from sfo")).toBe("?fly=SFO~TYO");
+  expect(go("flights from sfo to tokyo")).toBe("?fly=SFO~TYO");
+  expect(["flights from sfo", "flights to sfo", "from sfo", "sfo from"].map((text) => go(text))).toEqual(["?fly=SFO", "?fly=SFO", "?fly=SFO", "?fly=SFO"]);
   expect(go("tokyo", "?fly=SFO&airline=UAL")).toBe("?fly=SFO~TYO&airline=UAL");
   // Lufthansa doesn't fly it, so the route is offered for everyone.
   expect(go("tokyo", "?fly=SFO&airline=DLH")).toBe("?fly=SFO~TYO");

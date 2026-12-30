@@ -25,7 +25,7 @@ interface Entry {
   weight: number;
 }
 
-const NONSTOP_NONE = "No nonstop";
+const NONSTOP_NONE = "No regular nonstop";
 
 export type FlightIndex = Entry[];
 
@@ -77,7 +77,7 @@ const placesFrom = (net: Net, spot: Spot, airline = "") => new Set(net.legs(spot
 export function spotHit(net: Net, spot: Spot, chain: View["chain"]): Hit {
   const n = placesFrom(net, spot);
   const many = spot.airports.length > 1;
-  return { kind: "airport", title: spot.label, sub: many ? `All airports. ${spot.airports.map((a) => a.code).join(", ")}` : `${spot.code}, ${spot.airports[0]!.country}`, right: n ? count(n, "destination") : "No tracked flights", go: { ...START, chain, from: spot.code } };
+  return { kind: "airport", title: spot.label, sub: many ? `All airports. ${spot.airports.map((a) => a.code).join(", ")}` : `${spot.code}, ${spot.airports[0]!.country}`, right: n ? count(n, "destination") : "No regular flights", go: { ...START, chain, from: spot.code } };
 }
 
 export function airlineHit(net: Net, airline: Airline, chain: View["chain"], from?: Spot): Hit {
@@ -133,6 +133,15 @@ function unique(net: Net, hits: Hit[]): Hit[] {
 }
 
 const NAMED = /^\s*(?:from\s+)?(.+?)\s*(?:\s+to(?:\s+|$)|[–—→>/])\s*(.*)$/i;
+/** "Flights from SFO", "United from Denver" and "Tokyo from SFO", put the way the rest is read: "SFO", "United Denver", "SFO to Tokyo". */
+function plain(index: FlightIndex, text: string): string {
+  const asked = text.replace(/^\s*(?:(?:nonstop|direct)\s+)?flights?\s+(?:to\s+(?!.*\bfrom\b)|(?=from\s|\S))/i, "").replace(/^\s*from\s+/i, "");
+  const [, what, start] = /^\s*(.+?)\s+from(?:\s+(.*))?$/i.exec(asked) ?? [];
+  if (what === undefined) return asked;
+  if (!start) return what;
+  const [airline, rest] = leading(index, searchKey(what));
+  return airline && !rest ? `${what} ${start}` : `${start} to ${what.replace(/^to\s+/i, "")}`;
+}
 /** The ways the text could be two places. A bare hyphen is part of many names, so every one is tried. */
 function halves(index: FlightIndex, text: string): [left: string, right: string][] {
   const [, left, right] = NAMED.exec(text) ?? [];
@@ -145,8 +154,9 @@ function halves(index: FlightIndex, text: string): [left: string, right: string]
  * What to offer. `now` is what's already picked: after an airport the text is most likely where to go
  * from there, and after an airline it can be where from.
  */
-export function searchFlights(net: Net, index: FlightIndex, text: string, now: View, limit = 8): Hit[] {
+export function searchFlights(net: Net, index: FlightIndex, typed: string, now: View, limit = 8): Hit[] {
   const { chain } = now;
+  const text = plain(index, typed);
   // "SFO to Tokyo", "SFO-NRT", "from San Francisco to Tokyo". searchKey() would lose the marks between.
   for (const [left, right] of halves(index, text)) {
     const found = searchKey(left) ? routes(net, index, searchKey(left), searchKey(right), chain) : [];

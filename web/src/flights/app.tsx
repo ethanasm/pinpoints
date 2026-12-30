@@ -14,7 +14,7 @@ import { Finder, FindScreen, HINT, KindIcon } from "./finder.tsx";
 import type { Dot, Scene } from "./map.ts";
 import { hoverSpot, MapView } from "./mapview.tsx";
 import { chainText, Drop, Menu } from "./menu.tsx";
-import { bestNear, nearOf, Net, overlap, type Airport, type Destination, type Leg, type Spot } from "./net.ts";
+import { bestNear, nearOf, Net, type Airport, type Destination, type Leg, type Spot } from "./net.ts";
 import { destinationsFrom, examples, getFlights, go, goStart, loadFlights, openAbout, openFind, setFlights, takesFocus, tweak } from "./store.ts";
 import { START } from "./view.ts";
 import { age, aWeek, count, daysBefore, gap, holiday, names, ONE_WAY, span } from "./words.ts";
@@ -361,12 +361,9 @@ export function Flights() {
   const ready = net instanceof Net ? net : null;
   const gone = !!ready && age(ready.to) === "gone";
   const [from, to, airline] = [ready?.spot(view.from), ready?.spot(view.to), ready?.airlines.get(view.airline)];
-  // A city and one of its own airports are no route, so only the first counts.
-  const inside = !!from && !!to && overlap(from, to);
-  useEffect(() => { if (inside) tweak({ to: "" }); }, [inside]);
   const asked = view.from || view.airline;
   const lost = !ready ? "" : view.from && !from ? `We don't know an airport with the code ${view.from}.` : view.to && !to ? `We don't know an airport with the code ${view.to}.` : view.airline && !airline ? "That airline wasn't tracked flying any route regularly in the last four weeks." : "";
-  const page = ready && asked && !lost && !gone ? (from && to && !inside ? routePage(ready, from, to) : from ? airportPage(ready, from) : airlinePage(ready, airline!.code)) : null;
+  const page = ready && asked && !lost && !gone ? (from && to ? routePage(ready, from, to) : from ? airportPage(ready, from) : airlinePage(ready, airline!.code)) : null;
   useEffect(() => { if (!page) document.title = "Flights · Pinpoints"; }, [!page]);
   if (gone) return <Start lost=""><div class="say" role="status"><p><b>Flights are out of date.</b> The last ones we have are from {span(ready.from, ready.to)}, too long ago to go by. Hotels are still up to date.</p></div></Start>;
   return (

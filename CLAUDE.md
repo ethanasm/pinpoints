@@ -41,6 +41,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
   on the phone and fetches newer copies, `src/source.ts` hands each kind to its screens, `src/map.tsx` is the hotel map, and `src/side/`
   is what Flights and Trains share. `src/keep.ts` keeps what someone saved and `src/heart.tsx` is the button. `src/cluster.ts`, `src/fresh.ts`, `src/near.ts`, `src/position.ts` (when to ask where the phone is), `src/mine.ts` (the programs someone uses) and `src/side/frame.ts` are pure functions with tests
+- `mobile/licenses/` license texts that no npm package brings along, such as MapLibre Native's. `tools/site/licenses.ts` puts them with
+  the packages' own into `mobile/assets/licenses.json`, which the app shows. CI fails when it is out of date: run `npm run licenses` in `mobile/`
 - `mobile/src/pay/` subscribing through Apple, off unless the app is built with `PINPOINTS_PAID` (`mobile/app.config.ts`).
   `pay.ts` decides everything and `pass.ts` who gets in, both with tests; `shop.ts` is RevenueCat, `login.ts` Google and Apple,
   `demo.ts` a pretend store for the simulator. It talks to `worker/` as `worker/test/iphone.test.ts` checks
@@ -83,7 +85,7 @@ there, not into this repo.
 - **The paid site stays off until the maintainer says so.** That is two switches: `PINPOINTS_PAID=1` when building and
   `BILLING_MODE` (`off`, `test`, `live`) on the Worker. The live Worker runs with both on, for invited people only: `OPEN_TO_EVERYONE` lets
   everyone sign in, and turning it on takes the maintainer's own yes. The invited and the people who never pay are secrets (`TEST_PEOPLE`, `FREE_PEOPLE`): never write their addresses in the repo, a PR or a log. Never write a price in the code: the page and the checkout read
-  it from Stripe. The website sells in the US only: `SELL_IN_EUROPE` on the Worker adds the EU and UK, and stays off until the maintainer says so (`worker/src/billing/places.ts`). Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
+  it from Stripe. The website sells in the US only: `SELL_IN_EUROPE` on the Worker adds the EU and UK, and stays off until the maintainer says so (`worker/src/billing/places.ts`). Never put a secret key in the repo, a PR or a log. The public ones that every copy of the app or page contains are in the workflows and `worker/*.jsonc`. The shared rules for the four apps are in the maintainer's notes.
 - **In the app, paying comes first and signing in is only offered after,** because Apple doesn't let an app insist on an account.
   Its prices come from the App Store, and it never links to paying on the website. RevenueCat's package stays on version 11: 12 needs
   Swift Package Manager, and the app uses CocoaPods.

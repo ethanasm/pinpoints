@@ -56,6 +56,8 @@ jobs:
           npm run data
           npx expo prebuild --platform ios --no-install
           cd ios && pod install
+          # What CocoaPods knows of licenses, to compare with mobile/assets/licenses.json.
+          cp "Pods/Target Support Files/Pods-Pinpoints/Pods-Pinpoints-acknowledgements.markdown" "$RUNNER_TEMP/pods.md"
       - name: Build
         working-directory: mobile/ios
         run: |
@@ -73,7 +75,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: ios-app
-          path: ${{ runner.temp }}/app.tgz
+          path: |
+            ${{ runner.temp }}/app.tgz
+            ${{ runner.temp }}/pods.md
           retention-days: 3
 
   # The flows, shared out over machines that work at the same time. GitHub gives a free account five Macs

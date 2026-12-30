@@ -53,6 +53,8 @@ export default function About() {
       <Head>The map</Head>
       <Text style={T.text}><Out to="https://openfreemap.org/">OpenFreeMap</Out>, <Out to="https://www.openmaptiles.org/">© OpenMapTiles</Out>, data from <Out to="https://www.openstreetmap.org/copyright">OpenStreetMap</Out>, drawn by <Out to="https://maplibre.org/">MapLibre</Out></Text>
       <Text style={T.text}>What was changed, and how to reuse it: <Out to="https://github.com/ethanasm/pinpoints/blob/main/NOTICE.md">licenses and credits</Out>.</Text>
+      <Head>The code in this app</Head>
+      <Button quiet onPress={() => router.push("/licenses")}>License texts</Button>
     </ScrollView>
   );
 }

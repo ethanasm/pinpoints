@@ -8,6 +8,7 @@ import { Button, Round } from "../ui.tsx";
 import { Head, Legal, Out, Page, Title } from "./parts.tsx";
 import { appleOpen, subscriptionsOf } from "./pass.ts";
 import { usePay } from "./store.ts";
+import { EUROPE } from "./switch.ts";
 import { Ways } from "./ways.tsx";
 
 /** Apple's own page for changing or cancelling. iOS opens it in the App Store. */
@@ -55,7 +56,7 @@ export default function Account() {
           {one.store === "app_store"
             ? <>
               <Button quiet link onPress={() => void Linking.openURL(APPLE_SUBSCRIPTIONS)}>{one.paymentProblem ? "Fix the payment with Apple" : "Manage subscription"}</Button>
-              <Text style={T.sub}>To ask for a refund, or to withdraw from the contract in the EU or UK, go to <Out to={APPLE_PURCHASES}>your purchases with Apple</Out>.</Text>
+              <Text style={T.sub}>{EUROPE ? "To ask for a refund, or to withdraw from the contract in the EU or UK, go to" : "To ask for a refund, go to"}{" "} <Out to={APPLE_PURCHASES}>your purchases with Apple</Out>.</Text>
             </>
             : <Text style={T.text}>You subscribed on the web, so change or cancel it there.</Text>}
         </View>

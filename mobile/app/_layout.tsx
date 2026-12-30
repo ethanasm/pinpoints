@@ -32,5 +32,5 @@ export default function Root() {
   const ready = data !== "loading" && status !== "starting";
   useEffect(() => { if (ready) SplashScreen.hide(); }, [ready]);
   if (status === "starting") return null;
-  return <><StatusBar style="dark" />{status === "shut" ? <Paywall /> : thanks === "offer" ? <Welcome /> : !asked ? <Programs first /> : <Stack screenOptions={{ headerShown: false }}><Stack.Screen name="account" options={{ presentation: "fullScreenModal" }} /><Stack.Screen name="programs" options={{ presentation: "fullScreenModal" }} /></Stack>}{status === "open" && thanks === "done" && <Thanks />}</>;
+  return <><StatusBar style="dark" />{status === "shut" ? <Paywall /> : thanks === "offer" ? <Welcome /> : !asked ? <Programs first /> : <Stack screenOptions={{ headerShown: false }}><Stack.Screen name="account" options={{ presentation: "fullScreenModal" }} /><Stack.Screen name="programs" options={{ presentation: "fullScreenModal" }} /><Stack.Screen name="licenses" options={{ presentation: "fullScreenModal" }} /></Stack>}{status === "open" && thanks === "done" && <Thanks />}</>;
 }

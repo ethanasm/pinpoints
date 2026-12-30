@@ -11,3 +11,6 @@ export interface PayConfig {
 }
 
 export const PAY = (Constants.expoConfig?.extra?.["pay"] as PayConfig | undefined) ?? null;
+
+/** Whether the app is sold in the EU and UK, which want a few things said. The launch is without them. */
+export const EUROPE: boolean = false;

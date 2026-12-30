@@ -12,6 +12,29 @@ name: launch
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 10-about
+- scrollUntilVisible:
+    element: "License texts"
+    direction: DOWN
+    speed: 80
+    timeout: 60000
+- tapOn: "License texts"
+- extendedWaitUntil:
+    visible: "Boost"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 11-licenses
+- tapOn: "Boost"
+- extendedWaitUntil:
+    visible: "Boost Software License.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 12-license
+- tapOn: "Close"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+    speed: 80
+    timeout: 60000
 - tapOn: "Back"
 
 # Search, and a place on the map.

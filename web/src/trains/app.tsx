@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { CHAINS, chainColor, type ChainId } from "../../../shared/chains.ts";
 import { pixelOn, STILL, TRAIN_STILLS } from "../../../shared/featured.ts";
 import { areaId, boxAround } from "../../../shared/geo.ts";
+import { BRITISH_WHOLE } from "../../../shared/trains.ts";
 import { chainName } from "../filter.ts";
 import { DownIcon, PlaneIcon, SearchIcon, TrainIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
@@ -192,10 +193,10 @@ function placePage(net: Net, from: Spot): Page {
         {by === "place" && !!all.length && !picked.length && <div class="empty"><p role="status">None of these places has {a(word)} within a mile of the station.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {n}</button></div></div>}
         {by === "place" && [...groups].sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0])).map(([name, ds]) => (
           <section key={name}><Head text={name} right={ds.length.toLocaleString("en-US")} />{ds.sort((x, y) => (chain ? nearTown(y, chain) - nearTown(x, chain) : y.n - x.n) || byLabel(x, y)).map((d) => (
-            <Row key={d.town.id} id={d.town.id} name={d.town.name} sub={names(d.companies)} right={chain ? `${nearTown(d, chain)} ${word}` : long(d.best)} under={chain ? long(d.best) : counted && net.covered.has(d.town.cc) ? often(d.n) : ""} strong onClick={() => toPlace(d.town.id)} />
+            <Row key={d.town.id} id={d.town.id} name={d.town.name} sub={names(d.companies)} right={chain ? `${nearTown(d, chain)} ${word}` : long(d.best)} under={chain ? long(d.best) : counted && net.covered.has(d.town.cc) && !net.near(from, net.spot(d.town.id)!) ? often(d.n) : ""} strong onClick={() => toPlace(d.town.id)} />
           ))}</section>
         ))}
-        {by === "company" && firms.map((f) => <Row key={f.company.id} name={f.company.name} sub={f.kinds.slice(0, 3).filter((k) => k !== f.company.name).join(", ")} right={counted ? often(f.n) : ""} under={count(f.places, "place")} onClick={() => go({ company: f.company.id, by: "place" })} />)}
+        {by === "company" && firms.map((f) => <Row key={f.company.id} name={f.company.name} sub={f.kinds.slice(0, 3).filter((k) => k !== f.company.name).join(", ")} right={counted && (from.town.cc !== "GB" || BRITISH_WHOLE.has(f.company.name)) ? often(f.n) : ""} under={count(f.places, "place")} onClick={() => go({ company: f.company.id, by: "place" })} />)}
         {by === "station" && own.sort((x, y) => y.to.length - x.to.length).map(({ s, to }) => (
           <Row key={s.id} name={s.name} sub={`To ${[...to].sort((x, y) => worth(y) - worth(x)).slice(0, 3).map((d) => d.town.name).join(", ")}`} right={count(to.length, "place")} onClick={() => go({ from: s.id, by: "place" })} />
         ))}
@@ -318,8 +319,8 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
   const rides = net.rides(from, to, view.company);
   const day = dayShown();
   // Whether what is here is all there is, and whether each company's own trains at least are.
-  const whole = net.complete(from.town.cc) && net.complete(to.town.cc);
-  const counted = net.covered.has(from.town.cc) && net.covered.has(to.town.cc);
+  const whole = net.allDirect(from, to);
+  const counted = net.covered.has(from.town.cc) && net.covered.has(to.town.cc) && !net.near(from, to);
   const spots = [from, to];
   const tab = `${from.label} to ${to.label} by train`;
   const dayName = WEEKDAYS[day]!;

@@ -85,7 +85,7 @@ export function companyHit(net: Net, company: Company, chain: View["chain"], fro
 }
 export function routeHit(net: Net, from: Spot, to: Spot, chain: View["chain"]): Hit {
   const n = weekly(net.rides(from, to));
-  const whole = net.complete(from.town.cc) && net.complete(to.town.cc);
+  const whole = net.allDirect(from, to);
   return { kind: "route", title: `${from.label} to ${to.label}`, sub: "Route", right: !n ? (whole ? NONE : UNSURE) : whole ? often(n) : "Direct", go: { ...START, chain, from: from.id, to: to.id } };
 }
 

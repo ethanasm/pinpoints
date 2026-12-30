@@ -7,7 +7,7 @@ import { CHAINS } from "../../shared/chains.ts";
 import type { Hotel } from "../../shared/data.ts";
 import { km } from "../../shared/geo.ts";
 import type { LineRow, LinesFile, StopRow, TownRow, TownsFile } from "../../shared/packed.ts";
-import { fold } from "../../shared/text.ts";
+import { fold, slug, townId } from "../../shared/text.ts";
 import { spotKey, tooOld, type StationsFile, type TrainsFile } from "../../shared/trains.ts";
 import { merge, spotOf, type Place } from "../trains/merge.ts";
 
@@ -29,7 +29,7 @@ const CALLED: Record<string, [test: RegExp, name: string][]> = {
   "Oslo NO": [[/ S$/, "Central"]],
   "Hamburg DE": [[/FlixTrain/, "Hbf"]],
   "Leipzig DE": [[/FlixTrain/, "Hbf"]],
-  "London GB": [[/St-?\s?Pancras/i, "St Pancras"]],
+  "London GB": [[/London Bridge/, "London Bridge"], [/St-?\s?Pancras/i, "St Pancras"]],
   "Madrid ES": [[/Atocha/, "Atocha"], [/Chamart/, "Chamartín"]],
 };
 
@@ -61,8 +61,6 @@ const called = (place: Place, town: string, alias: string[], country: string): s
   return name || (place.names.every((n) => n.feed === "brightline") ? "Brightline" : "");
 };
 
-const slug = (text: string) => fold(text).trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-
 /** The stations as towns, in order of id, and where each place of the merge went. */
 function townsOf(places: Place[], used: Set<number>, stations: StationsFile): { towns: { row: TownRow; places: number[] }[]; at: Map<number, number> } {
   const spots = new Map(stations.stations.map((s) => [spotKey(s[0], s[1]), s]));
@@ -82,7 +80,7 @@ function townsOf(places: Place[], used: Set<number>, stations: StationsFile): { 
   for (const same of groups.values()) for (const g of same) {
     const tail = `-${g.country.toLowerCase()}`;
     const [lat, lon] = [places[g.places[0]!]!.lat, places[g.places[0]!]!.lon];
-    const id = [slug(g.town) + tail, `${slug(g.town)}-${slug(g.where)}${tail}`, `${slug(g.town)}-${lat.toFixed(1)}-${lon.toFixed(1)}${tail}`, `place-${lat.toFixed(3)}-${lon.toFixed(3)}${tail}`].find((id, n) => (n || same.length === 1) && !id.startsWith("-") && !ids.has(id))!;
+    const id = [townId(g.town, g.country), `${slug(g.town)}-${slug(g.where)}${tail}`, `${slug(g.town)}-${lat.toFixed(1)}-${lon.toFixed(1)}${tail}`, `place-${lat.toFixed(3)}-${lon.toFixed(3)}${tail}`].find((id, n) => (n || same.length === 1) && !id.startsWith("-") && !ids.has(id))!;
     ids.add(id);
     // The station its own country calls the main one is nobody's to say, so they go by name.
     const named = g.places.map((p) => ({ p, name: called(places[p]!, g.town, [...g.alias], g.country) })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : places[a.p]!.lat - places[b.p]!.lat));
@@ -131,14 +129,19 @@ export function packTrains(all: Map<string, TrainsFile>, stations: StationsFile,
     const row: LineRow = own.get(key) ?? [t.railway, t.kind, stops, times, [], use];
     if (parts) row[6] = parts;
     own.set(key, row);
-    row[4].push([start, t.days, t.number]);
+    // Britain's are signalling codes that no passenger sees, so trains that differ only by them are one row.
+    const number = t.feed === "gb" ? "" : t.number;
+    const same = number ? undefined : row[4].find((r) => r[0] === start && !r[2] && !(r[1] & t.days));
+    if (same) same[1] |= t.days;
+    else row[4].push([start, t.days, number]);
   }
   const out = new Map<string, string>();
   const townsFile: TownsFile = {
     license: "ODbL-1.0, https://opendatacommons.org/licenses/odbl/1-0/",
     source: "© OpenStreetMap contributors, Overture Maps Foundation and the timetables in this folder. More at https://github.com/ethanasm/pinpoints/blob/main/NOTICE.md",
     ...(old.length && { old }),
-    towns: towns.map((t) => t.row),
+    // An id that is only the name again is left out, which takes a sixth off this file.
+    towns: towns.map(({ row: [id, name, where, country, ...rest] }): TownRow => [id === townId(name, country) ? "" : id, name, where, country, ...rest]),
   };
   out.set("towns.json", JSON.stringify(townsFile));
   const newest = [...files.values()].map((f) => f.week).sort().at(-1)!;

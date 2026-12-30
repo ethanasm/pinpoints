@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { packCommittedTrains } from "../../../tools/site/trains.ts";
-import { Net, overnight, stretches, weekly } from "./net.ts";
+import { Net, overnight, stretches, weekly, type Spot } from "./net.ts";
 import { buildTrainIndex, searchTrains } from "./search.ts";
 import { readTrains, START, writeTrains } from "./view.ts";
 import { clock, credit, dayLater, long, often, remarks } from "./words.ts";
@@ -110,6 +110,14 @@ test("two companies' trains that leave coupled are one, with both names", () => 
 test("a country whose timetables leave some out is never said to have no train", () => {
   const au = new Net(towns, [file([], { id: "vic", country: "AU" }), file([], { id: "es", country: "ES" }), file([])], "2026-12-30");
   expect(["AU", "ES", "FR", "GB"].map((cc) => [au.complete(cc), au.everyPlace(cc)])).toEqual([[false, false], [false, true], [true, true], [false, false]]);
+  // Britain's slow and short trains are left out, so what is here may not be all.
+  const row = (id: string, lat: number): TownsFile["towns"][number] => [id, id, "", "GB", [], [["", lat, 0, 0]]];
+  const run = (who: string, at: number[], times: number[]): LinesFile["trains"][number] => [who, who, at, times, [[480, EVERY, ""]], ""];
+  const gb = new Net({ ...towns, towns: [row("a", 51), row("b", 51.5), row("c", 53), row("d", 55)] }, [file([run("LNER", [0, 1, 1], [40, 5, 60]), run("Northern", [2, 1], [90])], { id: "gb", country: "GB" })], "2026-12-30");
+  const [a, b, c, d] = ["a", "b", "c", "d"].map((id) => gb.spot(id)!) as [Spot, Spot, Spot, Spot];
+  // Near each other, all of one company, some of one, and no train at all.
+  expect([[a, b], [a, c], [c, d], [a, d]].map(([x, y]) => gb.allDirect(x!, y!))).toEqual([false, true, false, false]);
+  expect([[a, b], [a, c], [c, d], [a, d], [a]].map((s) => remarks(gb, s, []).length)).toEqual([1, 0, 1, 1, 1]);
   expect(au.gaps("AU").join(" ")).toContain("New South Wales");
 });
 
@@ -180,7 +188,7 @@ test("the committed data makes a network with every country in it", () => {
   for (const f of real.feeds) expect(credit([f]), f.id).toMatch(/^(?!.*(?:https?:|from$)).{3,}$/);
   // Every name in the search leads to a page.
   expect(buildTrainIndex(real).every((e) => e.company || e.spot)).toBe(true);
-  expect(real.covered.size).toBeGreaterThanOrEqual(22);
+  expect(real.covered.size).toBeGreaterThanOrEqual(23);
   const [paris, lyon] = [real.spot("paris-fr")!, real.spot("lyon-fr")!];
   expect(paris.stations.map((s) => s.name)).toContain("Gare de Lyon");
   expect(weekly(real.rides(paris, lyon))).toBeGreaterThan(150);
@@ -191,8 +199,10 @@ test("the committed data makes a network with every country in it", () => {
       expect([d.n, rides.length], `${from.id} ${d.town.id}`).toEqual([[0, 1, 2, 3, 4, 5, 6].reduce((n, day) => n + real.tripsOn(rides, day).length, 0), d.rides.length]);
     }
   }
+  expect([["london-gb", "edinburgh-gb"], ["london-gb", "manchester-gb"], ["leeds-gb", "carlisle-gb"], ["london-gb", "peterborough-gb"], ["gloucester-gb", "plymouth-gb"]].map(([x, y]) => real.allDirect(real.spot(x!)!, real.spot(y!)!))).toEqual([true, true, false, false, false]);
   expect(real.rides(real.spot("los-angeles-us")!, real.spot("burbank-us")!).length).toBeGreaterThan(0);
   // Both ends of the scale: next door, and three nights.
   expect(Math.max(...real.lines.map((l) => l.arrives.at(-1)!))).toBeLessThan(6 * 1440);
   expect(real.lines.every((l) => l.arrives.every((t, i) => l.leaves[i]! >= t && (!i || t >= l.leaves[i - 1]!)))).toBe(true);
-});
+// It reads every timetable, which is slow on a small machine.
+}, 30_000);

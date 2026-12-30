@@ -13,3 +13,8 @@ const SAME: Record<string, string> = { saint: "st", sainte: "ste", mount: "mt", 
 
 /** fold(), with words that are written two ways made one: "Saint Louis" and "St. Louis". */
 export const searchKey = (text: string) => fold(text).replace(/[^ ]+/g, (word) => SAME[word] ?? word);
+
+/** A name as part of an address: "gare-de-lyon". */
+export const slug = (text: string) => fold(text).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+/** The id of a town that shares its name with no other in its country. */
+export const townId = (name: string, country: string) => `${slug(name)}-${country.toLowerCase()}`;

@@ -2,8 +2,9 @@
 // Pure once loaded, so it can be tested without a page.
 import { CHAINS, type ChainId } from "../../../shared/chains.ts";
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
-import { fold } from "../../../shared/text.ts";
-import { aging, daysIn, later, tooOld } from "../../../shared/trains.ts";
+import { km } from "../../../shared/geo.ts";
+import { fold, slug, townId } from "../../../shared/text.ts";
+import { aging, BRITISH_WHOLE, daysIn, later, tooOld } from "../../../shared/trains.ts";
 
 export interface Station {
   id: string;
@@ -89,7 +90,6 @@ const DAY = 1440;
 const names = new Intl.DisplayNames("en", { type: "region", style: "short", fallback: "code" });
 const COUNTRY: Record<string, string> = { US: "United States", GB: "United Kingdom", BA: "Bosnia", KR: "South Korea" };
 export const countryName = (cc: string) => COUNTRY[cc] ?? names.of(cc) ?? cc;
-export const slug = (text: string) => fold(text).trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Railways with no timetable we may use, by country. */
 const MISSING: Record<string, string> = {
@@ -122,12 +122,13 @@ export class Net {
   constructor(file: TownsFile, files: LinesFile[], today: string) {
     this.today = today;
     const all: Station[] = [];
-    for (const [id, name, where, cc, alias, stops, nearest] of file.towns) {
+    for (const [own, name, where, cc, alias, stops, nearest] of file.towns) {
+      const id = own || townId(name, cc);
       const town: Town = { id, name, where, cc, country: cc ? countryName(cc) : "", alias, nearest: nearest ?? "", stations: [] };
-      for (const [own, lat, lon, ahead, near] of stops) {
-        let sid = `${id}.${slug(own) || "station"}`;
+      for (const [called, lat, lon, ahead, near] of stops) {
+        let sid = `${id}.${slug(called) || "station"}`;
         while (this.stations.has(sid)) sid += "-2";
-        const station: Station = { id: sid, town, name: stops.length > 1 ? own || "main station" : own, label: !own ? name : ` ${fold(own)} `.includes(` ${fold(name)} `) ? own : `${name} ${own}`, lat, lon, ahead, near: near ?? CHAINS.map(() => 0) };
+        const station: Station = { id: sid, town, name: stops.length > 1 ? called || "main station" : called, label: !called ? name : ` ${fold(called)} `.includes(` ${fold(name)} `) ? called : `${name} ${called}`, lat, lon, ahead, near: near ?? CHAINS.map(() => 0) };
         town.stations.push(station);
         this.stations.set(sid, station);
         all.push(station);
@@ -175,6 +176,18 @@ export class Net {
   gaps(cc: string): string[] {
     return [MISSING[cc] ?? "", cc === "AU" && !this.feeds.some((f) => f.id === "nsw") ? "Neither are trains run by New South Wales." : ""].filter(Boolean);
   }
+  /** British places so near each other that most trains between them could be local ones, which aren't here. Thameslink's reach furthest, to Peterborough. */
+  readonly near = (from: Spot, to: Spot) => from.town.cc === "GB" && to.town.cc === "GB" && from.stations.some((a) => to.stations.some((b) => km(a, b) < 130));
+  /** Whether slow trains could run between two British places that aren't here: unless every train that is belongs to a company whose trains all are. */
+  readonly slower = (from: Spot, to: Spot): boolean => {
+    if (from.town.cc !== "GB" || to.town.cc !== "GB") return false;
+    const rides = this.rides(from, to);
+    // Both ways, since a company whose slow trains are missing one way has them the other way too.
+    return !rides.length || this.near(from, to) || [...rides, ...this.rides(to, from)].some((r) => !BRITISH_WHOLE.has(r.line.company.name));
+  };
+  /** Whether the direct trains here between two places are all there are. */
+  readonly allDirect = (from: Spot, to: Spot) => this.complete(from.town.cc) && this.complete(to.town.cc) && !this.slower(from, to);
+
   /** Whether every long-distance train there should be here, so that none here means there is none. */
   readonly complete = (cc: string) => this.covered.has(cc) && !this.gaps(cc).length;
   /** Whether every place with such trains should be. Spain's missing ones only go where Renfe does. */

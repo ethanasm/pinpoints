@@ -8,19 +8,20 @@ import { pipeline } from "node:stream";
 import { createGunzip } from "node:zlib";
 import { km } from "../../shared/geo.ts";
 import type { Station, Stop, Timetable, Train } from "./gtfs.ts";
+import { BRITISH_WHOLE } from "../../shared/trains.ts";
 import { addDays } from "./weeks.ts";
 
-/** The operators here, by Network Rail's codes. `all` are the ones that only run long-distance trains. */
-const OPERATORS: Record<string, { name: string; all?: true }> = {
-  VT: { name: "Avanti West Coast", all: true },
-  GR: { name: "LNER", all: true },
-  XC: { name: "CrossCountry", all: true },
-  TP: { name: "TransPennine Express", all: true },
-  HT: { name: "Hull Trains", all: true },
-  GC: { name: "Grand Central", all: true },
-  LD: { name: "Lumo", all: true },
-  LF: { name: "Lumo", all: true },
-  CS: { name: "Caledonian Sleeper", all: true },
+/** The operators here, by Network Rail's codes. Those in BRITISH_WHOLE only run long-distance trains. */
+const OPERATORS: Record<string, { name: string }> = {
+  VT: { name: "Avanti West Coast" },
+  GR: { name: "LNER" },
+  XC: { name: "CrossCountry" },
+  TP: { name: "TransPennine Express" },
+  HT: { name: "Hull Trains" },
+  GC: { name: "Grand Central" },
+  LD: { name: "Lumo" },
+  LF: { name: "Lumo" },
+  CS: { name: "Caledonian Sleeper" },
   GW: { name: "GWR" },
   EM: { name: "East Midlands Railway" },
   SW: { name: "South Western Railway" },
@@ -100,7 +101,7 @@ export function toTrain(schedule: Schedule, days: number, stations: Map<string, 
     if (before) far += km(stations.get(before.station)!, stations.get(call.tiploc_code)!);
     stops.push({ station: call.tiploc_code, arrives, leaves, use: arrival === undefined && before ? 1 : departure === undefined ? 2 : 0 });
   }
-  if (stops.length < 2 || (!operator.all && (far < FAR || far / (stops.length - 1) < APART))) return undefined;
+  if (stops.length < 2 || (!BRITISH_WHOLE.has(operator.name) && (far < FAR || far / (stops.length - 1) < APART))) return undefined;
   const last = stops.at(-1)!;
   last.use = stops[0]!.use = 0;
   return { railway: operator.name, kind: schedule.atoc_code === "CS" || schedule.schedule_segment?.CIF_sleepers ? "Sleeper" : operator.name, number: id ?? "", days, stops };

@@ -36,6 +36,8 @@ function readSaved(): StyleSpecification | undefined {
 function useMapStyle(): StyleSpecification {
   const [style, setStyle] = useState<StyleSpecification>(() => (known ??= readSaved()) ?? (BLANK as StyleSpecification));
   useEffect(() => {
+    // It may have arrived for another map, since this one was drawn.
+    if (known) setStyle(known);
     if (asked) return;
     let gone = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -47,10 +49,14 @@ function useMapStyle(): StyleSpecification {
         if (body !== text) {
           known = styled(body);
           text = body;
-          saved.write(body);
-          if (!gone) setStyle(known);
+          try {
+            saved.write(body);
+          } catch (error) {
+            console.warn(error);
+          }
         }
         asked = true;
+        if (!gone && known) setStyle(known);
       } catch (error) {
         console.warn(error);
         if (!gone) timer = setTimeout(get, 15_000);

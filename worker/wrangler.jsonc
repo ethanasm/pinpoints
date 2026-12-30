@@ -22,7 +22,7 @@
   "triggers": { "crons": ["23 * * * *"] },
   // BILLING_MODE is off, test or live. The keys are secrets, listed in src/accounts/config.ts and
   // src/billing/config.ts. On your own machine they go in worker/.dev.vars, which git ignores.
-  "vars": { "BILLING_MODE": "off", "AXIOM_DATASET": "vacation-price-tracker-prod" },
+  "vars": { "BILLING_MODE": "off", "AXIOM_DATASET": "apps-prod" },
   // Our own log lines, and no record of each request, which would hold people's IP addresses.
   "observability": { "enabled": true, "head_sampling_rate": 1, "logs": { "enabled": true, "invocation_logs": false } }
 }

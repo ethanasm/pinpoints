@@ -17,7 +17,7 @@ ZONE=3e49ad647d15aabdff2a3cb49b925e6f
 STRIPE=https://dashboard.stripe.com/acct_1UsBL3LcfKewUaLq/test
 REVENUECAT=https://app.revenuecat.com/projects/65da6930
 NAMES="GOOGLE_CLIENT_SECRET APPLE_PRIVATE_KEY STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET REVENUECAT_SECRET_KEY
-REVENUECAT_WEBHOOK_AUTH REVENUECAT_WEBHOOK_SIGNING_SECRET RESEND_API_KEY"
+REVENUECAT_WEBHOOK_AUTH REVENUECAT_WEBHOOK_SIGNING_SECRET AXIOM_TOKEN RESEND_API_KEY"
 for name in "$@"; do
   grep -qw -- "$name" <<< "$NAMES" || { printf "There is no key called %s. They are:\n%s\n" "$name" "$NAMES"; exit 1; }
 done
@@ -120,6 +120,8 @@ if wanted REVENUECAT_WEBHOOK_AUTH; then
 fi
 ask REVENUECAT_WEBHOOK_SIGNING_SECRET "" "$HOOK" \
   "Same page: turn on HMAC signing and copy the secret, which it shows once."
+ask AXIOM_TOKEN xaat- "https://app.axiom.co/settings/api-tokens" \
+  'Axiom: make an API token called "Pinpoints test site" that can only ingest, and only into apps-prod, and copy it.'
 ask RESEND_API_KEY re_ "https://resend.com/api-keys" \
   'Resend: make a key called "Pinpoints test site" with sending access only, and copy it.'
 

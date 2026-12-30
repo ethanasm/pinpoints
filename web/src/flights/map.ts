@@ -1,0 +1,203 @@
+// The map of routes: lines and dots drawn by MapLibre, with a few names on top. Loaded after the page.
+import { Marker, type GeoJSONSource } from "maplibre-gl";
+import { openGround } from "../ground.ts";
+import type { MapProblem } from "../store.ts";
+import { arc } from "./arcs.ts";
+import { distance, type Airport } from "./net.ts";
+
+const TEAL = "#0e6470";
+const INK = "#2a2b36";
+
+export interface Dot {
+  airport: Airport;
+  /** How much it matters, for its size and for whose name shows first. */
+  weight: number;
+  /** An end of the search, always named. */
+  main?: boolean;
+  /** After its name: the number of hotels. */
+  note?: string;
+}
+
+export interface Scene {
+  /** Changes when the map should move to show it all. */
+  key: string;
+  routes: [Airport, Airport][];
+  dots: Dot[];
+  /** The colour of the dots, when a hotel chain is picked. */
+  color?: string;
+  /** One route, drawn thicker. */
+  bold?: boolean;
+}
+
+export interface FlightMap {
+  draw(scene: Scene): void;
+  hover(code: string): void;
+  retry(): void;
+  destroy(): void;
+}
+
+export function createFlightMap(container: HTMLElement, phone: () => boolean, events: { pick(code: string): void; problem(problem: MapProblem): void }): FlightMap {
+  const { map, retry, destroy } = openGround(container, phone(), { wide: 'Flights: <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL)', narrow: '<a href="https://www.adsb.lol/">adsb.lol</a>' }, events.problem);
+  let scene: Scene = { key: "", routes: [], dots: [] };
+  let hovered = "";
+  let labels: Marker[] = [];
+  let tip: Marker | undefined;
+
+  const lines = () => ({
+    type: "FeatureCollection" as const,
+    features: scene.routes.map(([a, b]) => ({ type: "Feature" as const, properties: { a: a.code, b: b.code }, geometry: { type: "LineString" as const, coordinates: arc(a, b) } })),
+  });
+  const dots = () => ({
+    type: "FeatureCollection" as const,
+    features: scene.dots.map(({ airport, weight, main }) => ({ type: "Feature" as const, properties: { code: airport.code, weight, main: !!main }, geometry: { type: "Point" as const, coordinates: [airport.lon, airport.lat] } })),
+  });
+
+  function paint(): void {
+    if (!map.getSource("routes")) return;
+    const many = scene.routes.length > 300;
+    map.setPaintProperty("routes", "line-width", scene.bold ? 3 : ["interpolate", ["linear"], ["zoom"], 1, many ? 0.6 : 1, 5, many ? 1.2 : 1.8]);
+    map.setPaintProperty("routes", "line-opacity", scene.bold ? 1 : many ? 0.28 : 0.42);
+    map.setPaintProperty("dots", "circle-color", ["case", ["get", "main"], INK, scene.color ?? TEAL]);
+    map.setPaintProperty("dots", "circle-radius", ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 5.5, ["+", many ? 1.6 : 2.4, ["*", many ? 3 : 2.4, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 4, ["*", 4, ["get", "weight"]]]]]);
+    map.setFilter("lit", ["any", ["==", ["get", "a"], hovered], ["==", ["get", "b"], hovered]]);
+  }
+
+  /** A new background clears what was on it, so this runs again after each. */
+  function lay(): void {
+    if (map.getSource("routes")) return;
+    map.addSource("routes", { type: "geojson", data: lines() });
+    map.addSource("dots", { type: "geojson", data: dots() });
+    // The background's own names would fight with these.
+    for (const layer of map.getStyle().layers) if (layer.type === "symbol") map.setLayerZoomRange(layer.id, Math.max(4, layer.minzoom ?? 0), layer.maxzoom ?? 24);
+    map.addLayer({ id: "routes", type: "line", source: "routes", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": TEAL } });
+    map.addLayer({ id: "lit", type: "line", source: "routes", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": TEAL, "line-width": 3 } });
+    map.addLayer({ id: "dots", type: "circle", source: "dots", layout: { "circle-sort-key": ["+", ["get", "weight"], ["case", ["get", "main"], 10, 0]] }, paint: { "circle-stroke-color": "#fff", "circle-stroke-width": 1.2 } });
+    paint();
+  }
+  map.on("style.load", lay);
+
+  // --- Names ---
+  /** A city's airports share one name when the search is for all of them. */
+  const called = (airport: Airport) => (scene.dots.filter((d) => d.main && d.airport.city === airport.city).length > 1 ? airport.city : airport.label);
+  function nameTag({ airport, main, note }: Dot, lit = false): HTMLElement {
+    const element = document.createElement("div");
+    element.className = main || lit ? "tag main" : "tag";
+    element.setAttribute("aria-hidden", "true");
+    element.textContent = [called(airport), note].filter(Boolean).join(" ");
+    return element;
+  }
+  /** Names wherever one fits without touching another, the ones that matter most first. */
+  function name(): void {
+    for (const label of labels) label.remove();
+    labels = [];
+    const { clientWidth: width, clientHeight: height } = container;
+    const most = phone() ? 7 : 16;
+    // On a phone the credits take one line or two.
+    const top = container.querySelector(".maplibregl-ctrl-attrib")?.getBoundingClientRect().top;
+    const floor = Math.min(height - (phone() ? 52 : 30), (top ?? Infinity) - container.getBoundingClientRect().top - 4);
+    const taken: [number, number, number, number][] = [];
+    const sorted = [...scene.dots].sort((a, b) => Number(!!b.main) - Number(!!a.main) || b.weight - a.weight);
+    const at = (dot: Dot) => {
+      const p = map.project([dot.airport.lon, dot.airport.lat]);
+      const world = 512 * 2 ** map.getZoom();
+      // The copy of the world nearest the middle.
+      return { x: p.x - Math.round((p.x - width / 2) / world) * world, y: p.y };
+    };
+    const mains = sorted.filter((d) => d.main).map(at);
+    for (const p of mains) taken.push([p.x - 6, p.y - 6, p.x + 6, p.y + 6]);
+    let cities = new Set<string>();
+    for (const dot of sorted) {
+      if (labels.length >= most) break;
+      const { x, y } = at(dot);
+      if (x < 0 || y < 0 || x > width || y > height || cities.has(dot.airport.city)) continue;
+      const w = [called(dot.airport), dot.note].filter(Boolean).join(" ").length * 7.2 + 18;
+      for (const [anchor, left, top] of [["left", x + 10, y - 12], ["right", x - 10 - w, y - 12], ["bottom", x - w / 2, y - 34], ["top", x - w / 2, y + 10]] as const) {
+        const box = [left - 3, top - 3, left + w + 3, top + 27] as [number, number, number, number];
+        if (left < 4 || left + w > width - 4 || top < 4 || top + 24 > floor || (!phone() && left + w > width - 60 && top < 110)) continue;
+        if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
+        taken.push(box);
+        cities = cities.add(dot.airport.city);
+        labels.push(new Marker({ element: nameTag(dot), anchor, offset: anchor === "left" ? [10, 0] : anchor === "right" ? [-10, 0] : anchor === "bottom" ? [0, -10] : [0, 10] }).setLngLat([dot.airport.lon, dot.airport.lat]).addTo(map));
+        break;
+      }
+    }
+  }
+  map.on("moveend", name);
+  // The credits grow to two lines once the map's own sources load, after the names are first placed.
+  const credits = container.querySelector(".maplibregl-ctrl-attrib");
+  if (credits) new ResizeObserver(name).observe(credits);
+  map.on("resize", () => { if (still) fit(); else name(); });
+
+  // --- Moving ---
+  let still = true;
+  map.on("movestart", (event) => { if ((event as { originalEvent?: Event }).originalEvent) still = false; });
+  /** Everything, or when that's more than the map can hold, the busiest part around the main places. */
+  function fit(): void {
+    still = true;
+    if (!scene.dots.length) return name();
+    const padding = phone() ? { top: 40, left: 34, right: 34, bottom: 64 } : { top: 56, left: 56, right: 72, bottom: 48 };
+    const mains = scene.dots.filter((d) => d.main);
+    const home = (mains[0] ?? [...scene.dots].sort((a, b) => b.weight - a.weight)[0]!).airport;
+    const near = [...scene.dots].sort((a, b) => Number(!!b.main) - Number(!!a.main) || distance(home, a.airport) - distance(home, b.airport));
+    const least = phone() ? 1.4 : 0.65;
+    for (const share of [1, 0.9, 0.75, 0.6]) {
+      const part = near.slice(0, Math.max(mains.length || 1, Math.ceil(near.length * share)));
+      // Longitudes east or west of home, so that home stays in the middle rather than the shortest box.
+      const across = (lon: number) => home.lon + ((((lon - home.lon + 180) % 360) + 360) % 360) - 180;
+      const points = part.map(({ airport }) => ({ lat: airport.lat, lon: across(airport.lon) }));
+      const inside = new Set(part.map((d) => d.airport));
+      // The curves too, except far north, where a flat map stretches without end.
+      if (scene.routes.length < 60) for (const [a, b] of scene.routes) if (inside.has(a) && inside.has(b)) points.push(...arc(a, b).map(([lon, lat]) => ({ lat: Math.min(lat, 72), lon: across(lon) })));
+      const [lats, lons] = [points.map((p) => p.lat), points.map((p) => p.lon)];
+      const view = map.cameraForBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: 7 });
+      if (!view || view.zoom === undefined) continue;
+      if (view.zoom < least && share > 0.6 && near.length > 4) continue;
+      map.jumpTo({ ...view, zoom: Math.max(view.zoom, phone() ? 0.4 : 0.65) });
+      break;
+    }
+    name();
+  }
+
+  // --- Pointing ---
+  const under = (point: { x: number; y: number }): string => {
+    if (!map.getLayer("dots")) return "";
+    const reach = phone() ? 16 : 8;
+    const found = map.queryRenderedFeatures([[point.x - reach, point.y - reach], [point.x + reach, point.y + reach]], { layers: ["dots"] });
+    const off = (f: (typeof found)[number]) => { const [lon, lat] = (f.geometry as unknown as { coordinates: [number, number] }).coordinates; const p = map.project([lon, lat]); return Math.hypot(p.x - point.x, p.y - point.y); };
+    return (found.sort((a, b) => off(a) - off(b))[0]?.properties["code"] as string | undefined) ?? "";
+  };
+  function hover(code: string): void {
+    if (code === hovered) return;
+    hovered = code;
+    tip?.remove();
+    const dot = scene.dots.find((d) => d.airport.code === code);
+    tip = dot && new Marker({ element: nameTag(dot, true), anchor: "bottom", offset: [0, -10] }).setLngLat([dot.airport.lon, dot.airport.lat]).addTo(map);
+    paint();
+  }
+  map.on("mousemove", (event) => {
+    const code = under(event.point);
+    map.getCanvas().style.cursor = code ? "pointer" : "";
+    hover(code);
+  });
+  map.on("mouseout", () => hover(""));
+  map.on("click", (event) => {
+    const code = under(event.point);
+    if (code) events.pick(code);
+  });
+
+  return {
+    draw(next) {
+      const moved = next.key !== scene.key;
+      scene = next;
+      hover("");
+      map.getSource<GeoJSONSource>("routes")?.setData(lines());
+      map.getSource<GeoJSONSource>("dots")?.setData(dots());
+      paint();
+      if (moved) fit();
+      else name();
+    },
+    hover,
+    retry,
+    destroy,
+  };
+}

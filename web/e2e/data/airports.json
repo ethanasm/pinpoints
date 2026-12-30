@@ -1,0 +1,18 @@
+{"license": "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/", "source": "WhatFliesWhere, https://whatflieswhere.com/data. Shortened. See NOTICE.md.","airports":[
+["ATH","Spata-Artemida","Athens Eleftherios Venizelos International Airport","GR",37.9364,23.9445,1862,"LGAV"],
+["EWR","Newark","Newark Liberty International Airport","US",40.6894,-74.1705,3287,"KEWR"],
+["FRA","Frankfurt am Main","Frankfurt Main Airport","DE",50.0267,8.5584,3154,"EDDF"],
+["HND","Tokyo","Tokyo Haneda International Airport","JP",35.5497,139.787,4640,"RJTT"],
+["HNL","Honolulu","Daniel K. Inouye International Airport","US",21.3184,-157.9257,1380,"PHNL"],
+["JFK","New York","John F. Kennedy International Airport","US",40.6394,-73.7793,3794,"KJFK"],
+["LAX","Los Angeles","Los Angeles International Airport","US",33.9425,-118.408,4770,"KLAX"],
+["LGW","London","London Gatwick Airport","GB",51.1487,-0.1857,1805,"EGKK"],
+["LHR","London","London Heathrow Airport","GB",51.4707,-0.4599,4240,"EGLL"],
+["LOS","Lagos","Murtala Muhammed International Airport","NG",6.5774,3.3212,795,"DNMM"],
+["NRT","Narita","Narita International Airport","JP",35.7686,140.3887,2109,"RJAA"],
+["ORD","Chicago","Chicago O'Hare International Airport","US",41.9786,-87.9048,8309,"KORD"],
+["SAN","San Diego","San Diego International Airport","US",32.7336,-117.19,2110,"KSAN"],
+["SFO","San Francisco","San Francisco International Airport","US",37.6198,-122.3748,3629,"KSFO"],
+["SIN","Singapore","Singapore Changi Airport","SG",1.3502,103.994,3573,"WSSS"],
+["SJD","San José del Cabo","Los Cabos International Airport","MX",23.1519,-109.7207,522,"MMSD"]
+]}

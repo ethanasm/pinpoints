@@ -28,3 +28,6 @@ export function writeView(view: View): string {
   const text = params.toString().replaceAll("%7E", "~").replaceAll("%2F", "/").replaceAll("%3A", ":").replaceAll("%40", "@").replaceAll("%2C", ",");
   return text ? `?${text}` : "/";
 }
+
+/** Whether an address is for the Flights side. */
+export const isFlights = (query: string) => ["fly", "airline"].some((name) => new URLSearchParams(query).has(name));

@@ -25,3 +25,33 @@ export interface ShardFile {
   brands: string[];
   hotels: HotelRow[];
 }
+
+// --- Flights ---
+// Three files, because their terms differ. tools/site/flights.ts writes them, web/src/flights/net.ts reads them.
+
+/** An airline's flights from one airport: its index in airlines, then for each destination the step to its index in codes from the one before, flights a week, and days since it was last seen. */
+export type FlightRow = number[];
+
+export interface RoutesFile {
+  license: string;
+  source: string;
+  /** The first and last day of the newest week, and how many of its days the archive had. */
+  week: [from: string, to: string, days: number];
+  codes: string[];
+  /** Code, name, two-letter code, other names. */
+  airlines: string[][];
+  /** For each of codes, its airlines. */
+  routes: FlightRow[][];
+}
+
+/** Code, city, full name on the site, country, lat, lon, and the percent of its usual flights that were tracked, or -1 when too few to say. */
+export type AirportSpot = [string, string, string, string, number, number, number];
+
+export interface AirportSpots {
+  license: string;
+  source: string;
+  airports: AirportSpot[];
+}
+
+/** For each airport with any: the hotels of each chain within reach, in the order of CHAINS, then the place to open on the hotel side, if there is one. */
+export type NearFile = Record<string, (number | string)[]>;

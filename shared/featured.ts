@@ -41,3 +41,19 @@ export function onStill(view: Featured, lat: number, lon: number): [number, numb
   if (left < 2 || left > 98 || top < 3 || top > 97) return null;
   return [Math.round(left), Math.round(top)];
 }
+
+/** The stills on the Flights start screen: an airport's or an airline's routes. */
+export const FLIGHT_STILLS: (Featured & { from: string; airline: string })[] = [
+  { id: "fly-sfo", from: "SFO", airline: "", lat: 40, lon: -104, zoom: 1.75 },
+  { id: "fly-united", from: "", airline: "UAL", lat: 34, lon: -88, zoom: 0.95 },
+  { id: "fly-lhr", from: "LHR", airline: "", lat: 45, lon: 12, zoom: 1.9 },
+  { id: "fly-lufthansa", from: "", airline: "DLH", lat: 40, lon: 10, zoom: 1.2 },
+  { id: "fly-hnd", from: "HND", airline: "", lat: 30, lon: 130, zoom: 2 },
+  { id: "fly-sin", from: "SIN", airline: "", lat: 10, lon: 105, zoom: 1.7 },
+];
+
+/** Where a position falls on a still, in its pixels, even when that is off the picture. */
+export function pixelOn(view: Featured, lat: number, lon: number): [number, number] {
+  const world = 512 * 2 ** view.zoom;
+  return [Math.round(10 * (STILL.width / 2 + (x(lon) - x(view.lon)) * world)) / 10, Math.round(10 * (STILL.height / 2 + (y(lat) - y(view.lat)) * world)) / 10];
+}

@@ -2,7 +2,7 @@
 
 A free map for finding hotels by region and loyalty program: Marriott Bonvoy,
 Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood. A static site on GitHub
-Pages, with free data that refreshes weekly. Airline routes are being added beside the hotels.
+Pages, with free data that refreshes weekly. A second side shows which airline flies where, nonstop.
 
 ## Layout
 
@@ -13,7 +13,10 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `web/` the site (Vite, Preact): static files in `public/`, Playwright tests in `e2e/`, and in
   `src/`: `store.ts` holds all state and every change to it, `map.ts` is the MapLibre half (loaded
   after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
-- `tools/site/` `pack.ts` turns `data/` into the files the site downloads, during the Vite build;
+- `web/src/flights/` the Flights side, loaded only when someone opens it, with the same split:
+  `store.ts`, `map.ts`, and `view.ts`, `search.ts`, `words.ts` and `arcs.ts` as pure functions.
+  `web/src/ground.ts` is the map both sides share
+- `tools/site/` `pack.ts` and `flights.ts` turn `data/` into the files the site downloads, during the Vite build;
   `thumbs.ts` draws the start screen's still maps
 - `tools/data/` the data build: `atp.ts` and `overture.ts` read the sources, `merge.ts`,
   `fill.ts` and `regions.ts` are pure functions with tests, `build.ts` runs it all
@@ -44,7 +47,7 @@ there, not into this repo.
   The one exception, which the maintainer approved: Google's rating and photos panel (`shared/google.ts`). Its
   key is public and capped in Google Cloud at 300 requests a day, inside the free amount. Never
   raise the cap, turn on another Google API or store what the panel shows.
-- **No hotel logos.** Chains appear as text names, and the "not affiliated"
+- **No hotel or airline logos.** Chains and airlines appear as text names, and the "not affiliated"
   note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on
   only with that chain's written permission.
 - **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.

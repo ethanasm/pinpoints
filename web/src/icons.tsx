@@ -18,3 +18,15 @@ export const BackIcon = () => (
 export const TickIcon = () => (
   <svg class="icon" width="12" height="10" viewBox="0 0 12 10" stroke-width="2.4" {...line}><path d="M1.5 5l3 3 6-6.5" /></svg>
 );
+export const SwapIcon = () => (
+  <svg class="icon" width="16" height="14" viewBox="0 0 16 14" stroke-width="2" {...line}><path d="M2 4.5h12M11 1.5l3 3-3 3M14 9.5H2M5 6.5l-3 3 3 3" /></svg>
+);
+export const PlaneIcon = () => (
+  <svg class="icon teal" width="20" height="20" viewBox="0 0 20 20" stroke-width="1.8" {...line}><path d="M17.6 2.4c-1-1-2.500-.8-3.400.1L11.500 5.200 4.200 3.300 2.800 4.700l5.900 3.300-2.700 2.700-2.300-.3-1.100 1.100 3.200 1.700 1.700 3.200 1.100-1.100-.3-2.300 2.700-2.700 3.300 5.900 1.400-1.400-1.900-7.300 2.700-2.700c.9-.9 1.100-2.400.1-3.400z" /></svg>
+);
+export const RouteIcon = () => (
+  <svg class="icon teal" width="20" height="20" viewBox="0 0 20 20" stroke-width="2" {...line}><path d="M4 12.500c0-9 12-9 12 0" /><circle cx="4" cy="14.500" r="2" /><circle cx="16" cy="14.500" r="2" /></svg>
+);
+export const WarnIcon = () => (
+  <svg class="icon" width="20" height="20" viewBox="0 0 20 20" stroke-width="2" {...line}><path d="M10 3l8 14H2zM10 8.500v4M10 15v.1" /></svg>
+);

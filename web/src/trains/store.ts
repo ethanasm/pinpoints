@@ -3,7 +3,8 @@ import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { getState, placeOf, placesNamed, redraw, set as setPage, visit, whenAddress, type MapProblem } from "../store.ts";
 import { sideOf } from "../url.ts";
 import { countryName, Net, type Destination, type Spot } from "./net.ts";
-import { buildTrainIndex, busiest, companyHit, routeHit, sameTown, searchTrains, spotHit, type Hit, type TrainIndex } from "./search.ts";
+import { buildTrainIndex, busiest, companyHit, routeHit, sameTown, searchTrains, serviceHit, spotHit, type Hit, type TrainIndex } from "./search.ts";
+import { servicesOf } from "./service.ts";
 import { readTrains, START, writeTrains, type View } from "./view.ts";
 import { weekday } from "./words.ts";
 
@@ -16,7 +17,7 @@ export interface TrainState {
   finding: boolean;
   query: string;
   row: number;
-  menu: "" | "company" | "from" | "chain";
+  menu: "" | "company" | "from" | "line" | "chain";
   /** On a phone, whether the list covers the map. */
   tall: boolean;
   /** The train whose stops are listed. */
@@ -129,7 +130,9 @@ export function offers(): Hit[] {
 /** One of each, to show what can be searched. */
 export function examples(net: Net): Hit[] {
   const [amtrak, paris, lyon] = [net.companies.get("amtrak"), net.spot("paris-fr"), net.spot("lyon-fr")];
-  return [...(amtrak ? [companyHit(net, amtrak, "")] : []), ...(paris ? [spotHit(net, paris, "")] : []), ...(paris && lyon ? [routeHit(net, paris, lyon, "")] : [])];
+  const known = servicesOf(net, "amtrak");
+  const train = known.find((s) => s.id === "coast-starlight") ?? known.find((s) => s.id === "california-zephyr");
+  return [...(train ? [serviceHit(train, "")] : []), ...(amtrak ? [companyHit(net, amtrak, "")] : []), ...(paris ? [spotHit(net, paris, "")] : []), ...(paris && lyon ? [routeHit(net, paris, lyon, "")] : [])];
 }
 
 /** The last answer, kept because the page asks again on every draw. */

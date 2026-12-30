@@ -70,7 +70,7 @@ test("a train opens to every stop, with the time at each", async ({ page }) => {
   await expect(stops).toHaveCount(0);
 });
 
-test("a city groups its places by time, and leads to its companies and stations", async ({ page }) => {
+test("a city groups its places by time, and leads to its stations and to one company", async ({ page }) => {
   await page.goto("/?train=paris-fr");
   await expect(title(page)).toContainText(/\d+ places by direct train/);
   await expect(list(page).getByRole("heading", { name: /^Under 2 hours/ })).toBeVisible();
@@ -80,23 +80,54 @@ test("a city groups its places by time, and leads to its companies and stations"
   await list(page).getByRole("button", { name: /^Nord To London/ }).click();
   await expect(page).toHaveURL("/?train=paris-fr.nord");
   await list(page).getByRole("button", { name: "See every station in Paris" }).click();
-  await page.getByRole("button", { name: "Companies", exact: true }).click();
-  await list(page).getByRole("button", { name: /^Eurostar/ }).click();
+  await page.getByRole("button", { name: "All companies" }).click();
+  await page.getByRole("radio", { name: /^Eurostar/ }).click();
   await expect(page).toHaveURL("/?train=paris-fr&rail=eurostar");
   await list(page).getByRole("button", { name: "See all of Eurostar's trains" }).click();
   await expect(page).toHaveURL("/?rail=eurostar");
   await expect(page).toHaveTitle("Eurostar trains · Pinpoints");
 });
 
-test("a train company lists its kinds of train and where it goes", async ({ page }) => {
+test("a train company lists its routes, and each opens to its line and every stop", async ({ page }) => {
   await page.goto("/?train");
   await look(page, "amtr");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL("/?rail=amtrak");
-  await expect(list(page).getByText("California Zephyr")).toBeVisible();
-  await expect(list(page).getByText("Chicago to Emeryville, 53h 14m")).toBeVisible();
+  await expect(title(page)).toContainText(/\d+ routes/);
+  await list(page).getByRole("button", { name: /^California Zephyr Chicago to Emeryville/ }).click();
+  await expect(page).toHaveURL("/?rail=amtrak&line=california-zephyr");
+  await expect(page).toHaveTitle("California Zephyr, Amtrak · Pinpoints");
+  const stops = list(page).locator(".stops li");
+  await expect(stops.first()).toContainText("Chicago");
+  await expect(stops.last()).toContainText("Emeryville");
+  await list(page).getByRole("button", { name: "To Chicago" }).click();
+  await expect(page).toHaveURL("/?rail=amtrak&line=california-zephyr&back");
+  await expect(stops.first()).toContainText("Emeryville");
+  await stops.getByRole("button", { name: "Denver" }).click();
+  await expect(page).toHaveURL("/?train=denver-us");
+  await expect(list(page).getByText("California Zephyr").first()).toBeVisible();
+  await list(page).getByRole("button", { name: "Routes", exact: true }).click();
+  await expect(page).toHaveURL("/?train=denver-us&by=route");
+  await list(page).getByRole("button", { name: /^California Zephyr/ }).click();
+  await list(page).getByRole("button", { name: "See all of Amtrak's routes" }).click();
+  await list(page).getByRole("button", { name: "Places", exact: true }).click();
+  await expect(page).toHaveURL("/?rail=amtrak&by=place");
   await list(page).getByRole("button", { name: /^Denver/ }).click();
   await expect(page).toHaveURL("/?train=denver-us&rail=amtrak");
+});
+
+test("a route with many trains a day shows the stops of the one picked", async ({ page }) => {
+  await page.goto("/?train");
+  await look(page, "acela");
+  await expect(page.getByRole("option").first()).toContainText("Acela");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/?rail=amtrak&line=acela");
+  const first = list(page).locator(".stops li").first();
+  const before = await first.textContent();
+  await list(page).getByRole("button", { name: "Later train" }).click();
+  await expect(first).not.toHaveText(before!);
+  await list(page).getByRole("combobox", { name: "Train" }).selectOption({ index: 0 });
+  await expect(list(page).getByRole("button", { name: "Earlier train" })).toBeDisabled();
 });
 
 test("with no direct train it finds one change that really connects", async ({ page }) => {
@@ -156,7 +187,7 @@ test("the switch and the tabs hold their names at every size", async ({ page }) 
   const sizes = phone(page) ? [[390, 844], [390, 664], [375, 667], [360, 640], [320, 568], [568, 320], [667, 375]] : [[760, 900], [844, 390], [932, 430], [1024, 768], [1440, 900]];
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width: width!, height: height! });
-    for (const url of ["/?in=tuscany-it", "/?fly=sfo", "/?train=paris-fr", "/?train"]) {
+    for (const url of ["/?in=tuscany-it", "/?fly=sfo", "/?train=paris-fr", "/?rail=amtrak", "/?train"]) {
       await page.goto(url);
       await expect(page.locator(".switch")).toBeVisible();
       await expect(page.locator("h1").first()).toBeVisible();
@@ -174,7 +205,7 @@ test("the switch and the tabs hold their names at every size", async ({ page }) 
 });
 
 test("nothing on a phone is wider than the screen", async ({ page }) => {
-  for (const url of ["/?train", "/?train=paris-fr", "/?train=paris-fr~lyon-fr", "/?train=paris-fr~madrid-es", "/?rail=amtrak"]) {
+  for (const url of ["/?train", "/?train=paris-fr", "/?train=paris-fr~lyon-fr", "/?train=paris-fr~madrid-es", "/?rail=amtrak", "/?rail=amtrak&line=acela"]) {
     await page.goto(url);
     await expect(page.locator("h1").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

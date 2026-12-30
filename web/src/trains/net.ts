@@ -262,6 +262,11 @@ export class Net {
     });
   }
 
+  /** How many trains a week stop in a town. */
+  readonly traffic = (town: Town) => town.stations.reduce((n, s) => n + (this.busy.get(s) ?? 0), 0);
+  /** The ids of every company with a train that stops here. */
+  readonly companiesAt = (spot: Spot) => [...new Set(this.at(spot.stations).map((l) => l.company.id))];
+
   companiesFrom(from: Spot): { company: Company; kinds: string[]; places: number; n: number }[] {
     const by = new Map<Company, { line: Line; i: number }[]>();
     for (const { line, from: own } of this.departing(from)) by.set(line.company, [...(by.get(line.company) ?? []), { line, i: own.at(-1)! }]);
@@ -359,13 +364,11 @@ export class Net {
     return kept.filter((k) => k.total <= fastest * 1.5 + 30).reverse();
   }
 
-  /** All of a railway: its towns, those with the most direct trains first, and its kinds of train. */
-  whole(company: string): { towns: { town: Town; places: number }[]; kinds: { kind: string; n: number; ends: [Town, Town] | null; longest: number }[]; lines: Line[] } {
+  /** All of a railway: its towns, those with the most direct trains first. */
+  whole(company: string): { towns: { town: Town; places: number }[]; lines: Line[] } {
     const lines = this.lines.filter((l) => l.company.id === company);
     const reach = new Map<Town, Set<Town>>();
-    const kinds = new Map<string, Line[]>();
     for (const line of lines) {
-      kinds.set(line.kind, [...(kinds.get(line.kind) ?? []), line]);
       line.stops.forEach((stop, i) => {
         const set = reach.get(stop.town) ?? new Set();
         reach.set(stop.town, set);
@@ -375,13 +378,6 @@ export class Net {
     return {
       lines,
       towns: [...reach].map(([town, to]) => ({ town, places: to.size })).sort((a, b) => b.places - a.places || (a.town.name < b.town.name ? -1 : 1)),
-      kinds: [...kinds].map(([kind, own]) => {
-        const rides = own.map((line) => ({ line, i: 0, j: line.stops.length - 1 }));
-        const long = rides.reduce((a, b) => (length(b) > length(a) ? b : a));
-        const pair = ({ line }: Ride) => [line.stops[0]!.town, line.stops.at(-1)!.town] as [Town, Town];
-        const ways = new Set(rides.map((r) => pair(r).map((t) => t.id).sort().join()));
-        return { kind, n: weekly(rides), ends: ways.size <= 4 ? pair(long) : null, longest: length(long) };
-      }).sort((a, b) => b.n - a.n),
     };
   }
 }

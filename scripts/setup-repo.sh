@@ -16,7 +16,7 @@ KEY_TITLE="weekly data refresh"
 SECRET=DATA_DEPLOY_KEY
 # The key gets past the ruleset, so its secret lives in an environment only main can use.
 ENVIRONMENT=data-refresh
-# Holds the Cloudflare token that deploys the test site, put in by hand (.github/workflows/deploy-test.yml).
+# Holds the Cloudflare token that deploys the Workers, put in by hand (.github/workflows/deploy-test.yml).
 CLOUDFLARE=cloudflare
 RULESET='{name,target,enforcement,conditions,rules,bypass_actors}'
 

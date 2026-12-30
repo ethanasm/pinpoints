@@ -17,8 +17,9 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   JavaScript, and has to stay open to everyone
 - `web/privacy.html` and `web/terms.html` the privacy policy and the terms, made the same way. Each is a promise in the maintainer's name: they approve every change to the
   wording, and a change to what is collected changes the policy first
-- `worker/` the server for the paid site (Cloudflare Worker, D1), switched off and deployed only as a private test site,
-  https://pinpoints-next.ethanasm.me (`wrangler.test.jsonc`, `.github/workflows/deploy-test.yml`): `src/accounts/` signs people
+- `worker/` the server for accounts and the paid site (Cloudflare Worker, D1). `.github/workflows/deploy-test.yml` deploys it twice: as `pinpoints`
+  (`wrangler.jsonc`), the live site, which people get only while Cloudflare has the route `pinpoints.ethanasm.me/*`, and as a private
+  test site, https://pinpoints-next.ethanasm.me (`wrangler.test.jsonc`): `src/accounts/` signs people
   in with Google and Apple, `src/billing/` is Stripe, RevenueCat and who has access, `gate.ts` decides who gets the
   map at `/`, `hourly.ts` is the one timer, `migrations/` the database. Ported from tiny-transit's `worker/`, so take a fix there too
 - `web/account.html` and `web/src/account/` the page that sells, signs in and shows the account. Only in the paid build
@@ -74,7 +75,8 @@ there, not into this repo.
   key is public and capped in Google Cloud at 300 requests a day, inside the free amount. Never
   raise the cap, turn on another Google API or store what the panel shows.
 - **The paid site stays off until the maintainer says so.** That is two switches: `PINPOINTS_PAID=1` when building and
-  `BILLING_MODE` (`off`, `test`, `live`) on the Worker. Never write a price in the code: the page and the checkout read
+  `BILLING_MODE` (`off`, `test`, `live`) on the Worker. The live Worker runs with both on, for invited people only: `OPEN_TO_EVERYONE` lets
+  everyone sign in, and turning it on takes the maintainer's own yes. The invited and the people who never pay are secrets (`TEST_PEOPLE`, `FREE_PEOPLE`): never write their addresses in the repo, a PR or a log. Never write a price in the code: the page and the checkout read
   it from Stripe. The website sells in the US, EU and UK only (`worker/src/billing/places.ts`). Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
 - **In the app, paying comes first and signing in is only offered after,** because Apple doesn't let an app insist on an account.
   Its prices come from the App Store, and it never links to paying on the website. RevenueCat's package stays on version 11: 12 needs

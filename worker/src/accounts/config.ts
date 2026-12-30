@@ -9,10 +9,17 @@ export interface AccountsEnv {
   /** "off" (the default), "test" or "live". Nothing about accounts or payment runs while it is off. */
   BILLING_MODE?: string;
   /**
-   * Who may sign in while BILLING_MODE is "test": email addresses with commas between them, or * for
-   * anyone on a developer's own machine. Nobody can until it is set. Live ignores it.
+   * Who may sign in until Pinpoints opens: email addresses with commas between them. Nobody can while it
+   * is empty. In "test" it can be * too, for anyone on a developer's own machine.
    */
   TEST_PEOPLE?: string;
+  /** "on" lets everyone sign in where BILLING_MODE is "live". Only the maintainer decides that. */
+  OPEN_TO_EVERYONE?: string;
+  /**
+   * Who never has to pay: email addresses with commas between them, a secret like the list above. It goes on
+   * counting once Pinpoints is open, and doesn't let anyone sign in by itself.
+   */
+  FREE_PEOPLE?: string;
   ACCOUNTS?: Database;
   /** Encrypts Apple's tokens and the account a sign-in is being added to. At least 32 characters. */
   ACCOUNTS_SECRET?: string;
@@ -43,9 +50,15 @@ export interface AccountsConfig {
   secret: string;
   google: GoogleConfig | null;
   apple: AppleConfig | null;
-  /** Whether someone with this verified address may sign in. Always true in live. */
+  /** Whether someone with this verified address may sign in. */
   welcomes: (email: string | null) => boolean;
+  /** Whether the front page may invite everyone. The test site shows it the way it will be. */
+  open: boolean;
+  /** Whether someone with this verified address never has to pay. */
+  paysNothing: (email: string) => boolean;
 }
+
+const addresses = (list = "") => new Set(list.toLowerCase().split(",").map((p) => p.trim()).filter(Boolean));
 
 /** Null while accounts are switched off. Throws when they are switched on but not set up. */
 export function accountsConfig(env: AccountsEnv): AccountsConfig | null {
@@ -60,7 +73,9 @@ export function accountsConfig(env: AccountsEnv): AccountsConfig | null {
   const apple = env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY && env.APPLE_WEB_CLIENT_ID
     ? { teamId: env.APPLE_TEAM_ID, keyId: env.APPLE_KEY_ID, privateKey: env.APPLE_PRIVATE_KEY, webClientId: env.APPLE_WEB_CLIENT_ID }
     : null;
-  const people = new Set((env.TEST_PEOPLE ?? "").toLowerCase().split(",").map((p) => p.trim()).filter(Boolean));
-  const welcomes = (email: string | null) => mode === "live" || people.has("*") || (email !== null && people.has(email));
-  return { mode, db: env.ACCOUNTS, secret: env.ACCOUNTS_SECRET, google, apple, welcomes };
+  const people = addresses(env.TEST_PEOPLE);
+  const everyone = mode === "live" ? env.OPEN_TO_EVERYONE === "on" : people.has("*");
+  const welcomes = (email: string | null) => everyone || (email !== null && people.has(email));
+  const free = addresses(env.FREE_PEOPLE);
+  return { mode, db: env.ACCOUNTS, secret: env.ACCOUNTS_SECRET, google, apple, welcomes, open: everyone || mode === "test", paysNothing: (email) => free.has(email) };
 }

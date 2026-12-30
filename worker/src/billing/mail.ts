@@ -1,6 +1,7 @@
-// The emails that only we can send. Receipts and reminders come from Link, which sells the website's
-// subscriptions for us.
+// The emails that only we can send. Receipts and the last reminder before a payment come from Link,
+// which sells the website's subscriptions for us.
 import { WITHDRAWAL_DAYS } from "./config.ts";
+import type { Renewal } from "./stripe.ts";
 
 export interface MailConfig {
   key: string;
@@ -47,3 +48,19 @@ export const chargedMail = (at: number, until: number): Mail => ({
   subject: "You can still withdraw from your Pinpoints subscription",
   text: `Your Pinpoints subscription was charged on ${day(at)}. You have ${WITHDRAWAL_DAYS} days to change your mind and get that payment back in full, until ${day(until)}.\n\nTo do that, sign in at https://pinpoints.ethanasm.me/account and choose "Withdraw from contract here", or reply to this email.${END}`,
 });
+
+const yearAfter = (unix: number) => {
+  const date = new Date(unix * 1000);
+  return date.setUTCFullYear(date.getUTCFullYear() + 1) / 1000;
+};
+
+/** What a reminder has to say is in Part 3 of Schedule 23 to the UK's Digital Markets, Competition and Consumers Act 2024. */
+export const renewsMail = ({ at, amount, currency, trial, last }: Renewal): Mail => {
+  const price = `${money(amount, currency)}${currency === "usd" ? " plus tax where it applies" : ", VAT included"}`;
+  const more = last === null ? 0 : amount - last;
+  const before = last === null ? "" : ` Your last payment was ${money(last, currency)}${more > 0 ? `, so this one is ${money(more, currency)} more` : more < 0 ? `, so this one is ${money(-more, currency)} less` : ", the same amount"}.`;
+  return {
+    subject: `Reminder: your Pinpoints subscription ${trial ? "starts charging" : "renews"} on ${day(at)}`,
+    text: `${trial ? "Your free trial ends and your" : "Your"} yearly Pinpoints subscription renews by itself on ${day(at)}. You will then be charged ${price}, unless you cancel first.${before}\n\nThat pays for one year, and it is all you have to pay for that year. After that it renews every year for the same price until you cancel. The next payment would be on ${day(yearAfter(at))}.\n\nTo stop it, cancel before ${moment(at)}: sign in at https://pinpoints.ethanasm.me/account and choose "Manage subscription", or reply to this email. You can use Pinpoints until then, and you won't be charged.${END}`,
+  };
+};

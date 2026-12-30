@@ -26,7 +26,7 @@ export interface Subscription {
 /** An email to send. `key` keeps it to one. */
 export interface Notice {
   key: string;
-  kind: "withdrawn" | "cancelled" | "charged";
+  kind: "withdrawn" | "cancelled" | "charged" | "renews";
   aboutAt: number;
   endsAt: number | null;
 }
@@ -46,8 +46,10 @@ export interface Withdrawn {
   endedAt: number | null;
   /** Set from the start when there is nothing to give back. */
   refundedAt: number | null;
+  /** When RevenueCat was told that all of it is done. */
+  toldAt: number | null;
 }
-const WITHDRAWN = "subscription, user_id AS userId, at, invoice, amount, currency, too_late AS tooLate, email, tries, ended_at AS endedAt, refunded_at AS refundedAt";
+const WITHDRAWN = "subscription, user_id AS userId, at, invoice, amount, currency, too_late AS tooLate, email, tries, ended_at AS endedAt, refunded_at AS refundedAt, told_at AS toldAt";
 
 export interface Waiting extends Notice {
   userId: string;
@@ -186,10 +188,10 @@ export class BillingStore {
     return (await this.db.prepare(`SELECT ${WITHDRAWN} FROM withdrawals WHERE user_id = ? AND ended_at IS NULL ORDER BY at`).bind(userId).all<Withdrawn>()).results;
   }
 
-  /** Withdrawals of anyone's that aren't finished, the ones tried least first. After `maxTries` a refund is left to a person. */
+  /** Withdrawals of anyone's that aren't finished, the ones tried least first. After `maxTries` a refund is left to a person, and RevenueCat has long found out by itself. */
   async unfinished(limit: number, maxTries: number): Promise<Withdrawn[]> {
     const { results } = await this.db.prepare(
-      `SELECT ${WITHDRAWN} FROM withdrawals WHERE ended_at IS NULL OR (refunded_at IS NULL AND tries < ?) ORDER BY tries, at LIMIT ?`).bind(maxTries, limit).all<Withdrawn>();
+      `SELECT ${WITHDRAWN} FROM withdrawals WHERE ended_at IS NULL OR ((refunded_at IS NULL OR told_at IS NULL) AND tries < ?) ORDER BY tries, at LIMIT ?`).bind(maxTries, limit).all<Withdrawn>();
     return results;
   }
 
@@ -199,6 +201,10 @@ export class BillingStore {
 
   async refunded(subscription: string, now: number): Promise<void> {
     await this.db.prepare("UPDATE withdrawals SET refunded_at = ? WHERE subscription = ?").bind(now, subscription).run();
+  }
+
+  async told(subscription: string, now: number): Promise<void> {
+    await this.db.prepare("UPDATE withdrawals SET told_at = ? WHERE subscription = ?").bind(now, subscription).run();
   }
 
   /** The subscription is over. The email waits with its text. `later` was charged before it could be ended, and is owed too. */
@@ -221,6 +227,19 @@ export class BillingStore {
     return this.db.prepare("SELECT MAX(at) AS at FROM withdrawals WHERE user_id = ?").bind(userId).first<number>("at");
   }
 
+  /**
+   * Notes a reminder for every website subscription on `product` whose next payment is under `days`
+   * away, or `trialDays` when it is the first one. One a period, however often this runs.
+   */
+  async remind(product: string, days: number, trialDays: number, now: number): Promise<void> {
+    await this.db.prepare(
+      `INSERT OR IGNORE INTO notices (key, user_id, kind, about_at, created_at)
+       SELECT 'renews:' || user_id || ':' || period_started_at, user_id, 'renews', expires_at, ?1 FROM subscriptions
+       WHERE store = 'stripe' AND product_id = ?2 AND will_renew = 1 AND problem_since IS NULL
+       AND expires_at > ?1 AND expires_at <= ?1 + CASE is_trial WHEN 1 THEN ?3 ELSE ?4 END * 86400`,
+    ).bind(now, product, trialDays, days).run();
+  }
+
   /** Emails still to send, the ones tried least first. */
   async waiting(limit: number): Promise<Waiting[]> {
     const { results } = await this.db.prepare(
@@ -236,6 +255,11 @@ export class BillingStore {
   /** Sent, or not needed after all. Its address and text go. */
   async settled(key: string, now: number): Promise<void> {
     await this.db.prepare("UPDATE notices SET sent_at = ?, email = NULL, body = NULL WHERE key = ?").bind(now, key).run();
+  }
+
+  /** Not true now, but it may be again. */
+  async dropNotice(key: string): Promise<void> {
+    await this.db.prepare("DELETE FROM notices WHERE key = ?").bind(key).run();
   }
 
   async triedToSend(key: string): Promise<void> {

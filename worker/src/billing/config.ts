@@ -13,6 +13,13 @@ export const TRIAL_DAYS = 14;
 /** How long someone in the EU or UK can end the contract and get the last payment back. */
 export const WITHDRAWAL_DAYS = 14;
 
+/**
+ * UK law wants two reminders before a payment for a whole year, the first one after a trial too. Link
+ * sends the later one, by default 15 days before a renewal, and one before a trial ends. Ours comes first.
+ */
+export const REMIND_DAYS = 30;
+export const REMIND_TRIAL_DAYS = 10;
+
 export interface BillingEnv extends AccountsEnv {
   /**
    * A restricted key for this app: rk_test_… or rk_live_…, matching BILLING_MODE. It can write

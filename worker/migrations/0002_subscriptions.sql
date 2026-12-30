@@ -50,7 +50,9 @@ CREATE TABLE withdrawals (
   email TEXT,
   tries INTEGER NOT NULL DEFAULT 0,
   ended_at INTEGER,
-  refunded_at INTEGER
+  refunded_at INTEGER,
+  -- When RevenueCat was told, after the refund and the end. Until then the iPhone app can stay open.
+  told_at INTEGER
 );
 CREATE INDEX withdrawals_user ON withdrawals (user_id);
 
@@ -58,8 +60,9 @@ CREATE INDEX withdrawals_user ON withdrawals (user_id);
 CREATE TABLE notices (
   key TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('withdrawn', 'cancelled', 'charged')),
-  -- When the thing it is about happened, and when access ends for a cancellation.
+  kind TEXT NOT NULL CHECK (kind IN ('withdrawn', 'cancelled', 'charged', 'renews')),
+  -- When the thing it is about happened, and when access ends for a cancellation. For a
+  -- reminder, when the payment is due.
   about_at INTEGER NOT NULL,
   ends_at INTEGER,
   -- Known at once for a withdrawal. The others are looked up when they are sent.

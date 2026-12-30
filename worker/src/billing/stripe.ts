@@ -75,6 +75,17 @@ export interface Contract {
 }
 export interface Charge { invoice: string; amount: number; currency: string; paidAt: number }
 
+/** The next payment for a yearly subscription. */
+export interface Renewal {
+  at: number;
+  amount: number;
+  currency: string;
+  /** The first payment, when a trial ends. */
+  trial: boolean;
+  /** What was paid last, or null when nothing was. */
+  last: number | null;
+}
+
 interface RawPrice {
   id: string;
   product: string;
@@ -294,6 +305,21 @@ export class Stripe {
     const { data } = await this.call<{ data: (RawSubscription & { currency: string })[] }>("GET", "/subscriptions", { customer, limit: "100" });
     const newest = data.filter((s) => !OVER.has(s.status)).sort((a, b) => b.created - a.created)[0];
     return newest && (newest.cancel_at_period_end || newest.cancel_at) ? newest.currency : null;
+  }
+
+  /** The next yearly payment of a customer's newest subscription, or null when none is coming. */
+  async renewal(customer: string): Promise<Renewal | null> {
+    const { data } = await this.call<{ data: RawSubscription[] }>("GET", "/subscriptions", { customer, limit: "100" });
+    const newest = data.filter((s) => !OVER.has(s.status)).sort((a, b) => b.created - a.created)[0];
+    if (!newest || !["active", "trialing"].includes(newest.status) || newest.cancel_at_period_end || newest.cancel_at || toSubscription(newest).product !== PRODUCTS.yearly) return null;
+    // The price they subscribed at, which can be an older one than we sell now. A list can't be asked for this much detail.
+    const s = await this.call<{ currency: string; items: { data: { current_period_end?: number; price: RawPrice }[] } }>(
+      "GET", `/subscriptions/${encodeURIComponent(newest.id)}`, { "expand[0]": "items.data.price.currency_options" });
+    const item = s.items.data[0];
+    const amount = item?.price.currency_options?.[s.currency]?.unit_amount ?? (item?.price.currency === s.currency ? item.price.unit_amount : null);
+    if (!item?.current_period_end || !amount) throw new Error("a subscription without its next payment");
+    const last = (await this.charges(newest.id)).find((c) => c.currency === s.currency);
+    return { at: item.current_period_end, amount, currency: s.currency, trial: newest.status === "trialing", last: last?.amount ?? null };
   }
 
   /** The payments behind an invoice, and how much of each hasn't been given back. */

@@ -4,8 +4,9 @@
 
 Copyright © 2026 Ethan Smith. The [PolyForm Shield License 1.0.0](LICENSE)
 covers the source code, workflows, tests, documentation and the site icon. You
-may read, use and change them for any purpose except a product that competes with
-Pinpoints. Third-party materials, datasets and trademarks keep their own terms.
+may read, use, change and share them for any purpose except a product that
+competes with Pinpoints or with anything its owner makes from it. The license
+itself is what counts. Third-party materials, datasets and trademarks keep their own terms.
 
 Versions published before this license was added were under the MIT License, and
 stay under it.

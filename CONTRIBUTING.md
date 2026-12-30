@@ -34,6 +34,6 @@ npm run e2e           # Playwright, phone and desktop
 
 The code is under the [PolyForm Shield License](LICENSE), which rules out
 competing products. By sending a pull request, you let Ethan Smith use, change,
-sell and relicense your contribution as part of Pinpoints, without payment and
-for good. You keep your copyright. Identify material from other sources and keep
+share, sell and relicense your contribution, in Pinpoints or anything made from
+it, without payment and for good. You keep your copyright. Identify material from other sources and keep
 its terms and attribution in [NOTICE.md](NOTICE.md).

@@ -1,7 +1,9 @@
 // Finds train companies, cities, stations and routes from what's typed in the one search box. Pure.
 import { searchKey } from "../../../shared/text.ts";
-import type { Offer } from "../side/box.tsx";
+import type { Place } from "../data.ts";
+import type { Offer } from "../side/offer.ts";
 import { weekly, type Company, type Net, type Spot } from "./net.ts";
+import { lostOf } from "./page.ts";
 import { namedServices, servicesOf, type Service } from "./service.ts";
 import { START, writeTrains, type View } from "./view.ts";
 import { count, often } from "./words.ts";
@@ -81,11 +83,11 @@ export function spotHit(net: Net, spot: Spot, chain: View["chain"]): Hit {
   const station = spot.id !== town.id;
   const n = net.destinations(spot).length;
   const where = [town.where, town.country].filter(Boolean).join(", ");
-  return { kind: station ? "station" : "city", title: spot.label, sub: station ? `Station, ${town.country}` : town.nearest ? `Nearest long-distance station to ${town.nearest}` : where, right: net.everyPlace(town.cc) ? count(n, "place") : "Some trains", go: { ...START, chain, from: spot.id } };
+  return { kind: station ? "station" : "city", title: spot.label, sub: station ? `Station, ${town.country}` : town.nearest ? `Nearest long-distance station to ${town.nearest}` : where, right: net.everyPlace(town.cc) && !net.noBrightline(spot) ? count(n, "place") : "Some trains", go: { ...START, chain, from: spot.id } };
 }
 export function companyHit(net: Net, company: Company, chain: View["chain"], from?: Spot): Hit {
   if (from) return { kind: "company", title: `${company.name} from ${from.label}`, sub: "Train company from one place", right: count(net.destinations(from, company.id).length, "place"), go: { ...START, chain, company: company.id, from: from.id } };
-  return { kind: "company", title: company.name, sub: "Train company", right: count(servicesOf(net, company.id).length, "route"), go: { ...START, chain, company: company.id } };
+  return { kind: "company", title: company.name, sub: "Train company", right: net.partly(company) ? "Some routes" : count(servicesOf(net, company.id).length, "route"), go: { ...START, chain, company: company.id } };
 }
 export function routeHit(net: Net, from: Spot, to: Spot, chain: View["chain"]): Hit {
   const n = weekly(net.rides(from, to));
@@ -160,4 +162,34 @@ export function searchTrains(net: Net, index: TrainIndex, typed: string, now: Vi
   const top = best[0];
   if (!onward && top?.entry.spot && top.tier >= 3) hits.splice(Math.min(hits.length, 5), 0, ...busiest(net, top.entry.spot, chain, 2));
   return unique(hits).slice(0, limit);
+}
+
+/** Cities and countries without trains here, so that a search for one gets an answer. `places` are ones the hotels know. */
+function missing(net: Net, places: Place[], query: string, found: Hit[]): Hit[] {
+  if (found.some((h) => h.kind !== "route" && h.title.toLowerCase() === query.trim().toLowerCase())) return [];
+  const named = new Set([...net.towns.values()].map((t) => `${t.name} ${t.country}`));
+  return places.flatMap((p): Hit[] => {
+    const lost = lostOf(net, p)!;
+    if (named.has(`${lost.name} ${lost.country}`) || (p.kind === "country" && net.covered.has(lost.cc))) return [];
+    return [{ kind: "missing", title: p.name, sub: p.where || "Country", right: lost.whole ? "No long-distance trains" : net.stale.has(lost.cc) ? "Out of date" : "No train data yet", go: { ...START, from: p.id } }];
+  }).slice(0, found.length > 3 ? 1 : 3);
+}
+
+/** What the search box offers: matches for what's typed, or somewhere to go from what's picked. `placesNamed` finds cities and countries that the hotels know. */
+export function offersFor(net: Net, index: TrainIndex, query: string, view: View, placesNamed: (query: string) => Place[]): Hit[] {
+  if (query.trim()) {
+    const found = searchTrains(net, index, query, view);
+    return [...found.slice(0, 7), ...missing(net, placesNamed(query.replace(/^.*\bto\s+/i, "")), query, found)];
+  }
+  const from = net.spot(view.from);
+  if (from) return busiest(net, from, view.chain, 6);
+  return examples(net).filter((hit) => hit.go.company !== view.company || !view.company);
+}
+
+/** One of each, to show what can be searched. */
+export function examples(net: Net): Hit[] {
+  const [amtrak, paris, lyon] = [net.companies.get("amtrak"), net.spot("paris-fr"), net.spot("lyon-fr")];
+  const known = servicesOf(net, "amtrak");
+  const train = known.find((s) => s.id === "coast-starlight") ?? known.find((s) => s.id === "california-zephyr");
+  return [...(train ? [serviceHit(train, "")] : []), ...(amtrak ? [companyHit(net, amtrak, "")] : []), ...(paris ? [spotHit(net, paris, "")] : []), ...(paris && lyon ? [routeHit(net, paris, lyon, "")] : [])];
 }

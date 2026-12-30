@@ -127,7 +127,8 @@ The pictures in `web/public/places/` are drawn from the same tiles by
 
 ### Code and fonts in the iPhone app
 
-The app holds a copy of the hotels, places and flights, on the same terms as above.
+The app holds a copy of the hotels, places, flights and trains, on the same terms as above. The Italian (Trenitalia and Italo),
+Greek and Brightline timetables, which state no license, are left out of it.
 
 | Package | License |
 |:--|:--|

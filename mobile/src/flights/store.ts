@@ -1,8 +1,10 @@
 // The flights, read from the phone when their tab is first opened.
+import type { useRouter } from "expo-router";
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 import { Net } from "../../../web/src/flights/net.ts";
 import { buildFlightIndex, type FlightIndex } from "../../../web/src/flights/search.ts";
 import { readFlights, writeFlights, type View } from "../../../web/src/flights/view.ts";
+import { breath } from "../pause.ts";
 import { age } from "../../../web/src/flights/words.ts";
 import { source } from "../source.ts";
 
@@ -10,9 +12,6 @@ export interface FlightData {
   net: Net;
   index: FlightIndex;
 }
-
-/** Lets the screen draw in between. */
-const breath = () => new Promise((done) => setTimeout(done, 30));
 
 export const flightSource = source("flights", async (pack): Promise<FlightData> => {
   const get = <T,>(name: string): T => {
@@ -28,4 +27,7 @@ export const flightSource = source("flights", async (pack): Promise<FlightData> 
 
 /** What a screen shows is in its address, written as on the site. */
 export const viewOf = (at: string | undefined): View => readFlights(at ?? "");
-export const showing = (view: View) => ({ pathname: "/flights/show" as const, params: { at: writeFlights(view) } });
+const show = "/flights/show" as const;
+export const showing = (view: View) => ({ pathname: show, params: { at: writeFlights(view) } });
+/** From another tab, with the start screen under it to go back to. */
+export const openFlights = (router: ReturnType<typeof useRouter>, at: string) => router.navigate({ pathname: show, params: { at } }, { withAnchor: true });

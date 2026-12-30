@@ -1,6 +1,6 @@
 // The start screen of the Flights and Trains tabs.
 import type { SFSymbol } from "expo-symbols";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -61,6 +61,19 @@ export interface Drawing {
   home: [x: number, y: number] | undefined;
 }
 
+/** What to draw over each still, worked out one at a time so that the screen never waits for all of them. */
+export function useDrawings<N, V extends { id: string }>(net: N | undefined, views: V[], draw: (net: N, view: V) => Drawing): Record<string, Drawing> {
+  const [made, setMade] = useState<{ net: N | undefined; all: Record<string, Drawing> }>({ net: undefined, all: {} });
+  useEffect(() => {
+    if (!net) return;
+    const next = made.net === net ? views.find((v) => !made.all[v.id]) : views[0];
+    if (!next) return;
+    const timer = setTimeout(() => setMade((was) => ({ net, all: { ...(was.net === net && was.all), [next.id]: draw(net, next) } })), 20);
+    return () => clearTimeout(timer);
+  }, [net, made]);
+  return made.net === net ? made.all : {};
+}
+
 /** A still map with routes drawn on it. `wide` is for a whole network, which has many more of them. */
 export const Tile = ({ image, name, right, drawing, wide, onPress }: { image: number; name: string; right: string; drawing: Drawing | undefined; wide: boolean; onPress: () => void }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={`${name}, ${right}`} disabled={!drawing} onPress={onPress} style={({ pressed }) => [s.card, pressed && { opacity: 0.6 }]}>
@@ -89,7 +102,7 @@ const s = StyleSheet.create({
   title: { fontSize: 33, lineHeight: 39 },
   field: { minHeight: 56, borderRadius: 28, borderWidth: 1.5, borderColor: C.edge, backgroundColor: C.white },
   example: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46 },
-  kind: { width: 62 },
+  kind: { width: 78 },
   name: { flex: 1 },
   section: { fontSize: 20, marginTop: 2 },
   grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 18 },

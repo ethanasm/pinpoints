@@ -12,6 +12,7 @@ on:
       - "web/src/*.ts"
       - "web/src/flights/*.ts"
       - "web/src/side/*.ts"
+      - "web/src/trains/*.ts"
       - "web/public/places/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:

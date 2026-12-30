@@ -100,6 +100,9 @@ const MISSING: Record<string, string> = {
 /** Files for one railway, not for the country they come from. */
 const ONE_RAILWAY = new Set(["eurostar", "trenitalia-fr", "renfe-fr", "italo", "brightline", "overland", "joined"]);
 
+/** Towns with trains into Italy that only its own timetable has in full. Swiss ones aren't listed, since most have some. */
+const INTO_ITALY = new Set(["frankfurt-de", "mannheim-de", "karlsruhe-de", "freiburg-im-breisgau-de", "ringsheim-de", "lyon-fr"]);
+
 const canBoard = (line: Line, i: number) => line.use[i] !== "2";
 const canLeave = (line: Line, j: number) => line.use[j] !== "1";
 const length = ({ line, i, j }: Ride) => line.arrives[j]! - line.leaves[i]!;
@@ -115,6 +118,9 @@ export class Net {
   readonly covered = new Set<string>();
   /** Countries whose own timetable is hidden because it hasn't been updated for too long. */
   readonly stale = new Set<string>();
+  /** Towns on a train into Italy, and the last ones before its border, when Italy's own timetable isn't here. */
+  private toItaly = new Set<Town>();
+  private border = new Set<Town>();
   private through = new Map<Station, Line[]>();
   /** How many trains a week stop at each station, those that start or end there twice. */
   private busy = new Map<Station, number>();
@@ -168,6 +174,12 @@ export class Net {
     // Hidden here, or already left out when the site was built.
     const old = [...files.filter((f) => tooOld(f, today)).map((f) => [f.id, f.country] as const), ...(file.old ?? [])];
     for (const [id, country] of old) if (!ONE_RAILWAY.has(id) && !this.covered.has(country)) this.stale.add(country);
+    if (!this.covered.has("IT")) for (const { stops } of this.lines) if (stops.some((s) => s.town.cc === "IT")) stops.forEach((stop, i) => {
+      if (stop.town.cc === "IT") return;
+      this.toItaly.add(stop.town);
+      // Some trains stop nowhere for hours before the border, so the next stop has to be near as well.
+      if ([stops[i - 1], stops[i + 1]].some((next) => next?.town.cc === "IT" && km(stop, next) < 80)) this.border.add(stop.town);
+    });
     // Towns that no train left here stops in.
     for (const [id, town] of this.towns) if (!town.stations.some((s) => this.through.has(s))) this.towns.delete(id);
   }
@@ -185,8 +197,19 @@ export class Net {
     // Both ways, since a company whose slow trains are missing one way has them the other way too.
     return !rides.length || this.near(from, to) || [...rides, ...this.rides(to, from)].some((r) => !BRITISH_WHOLE.has(r.line.company.name));
   };
+  /** Places in Florida, where Brightline runs, when its trains aren't here. */
+  readonly noBrightline = ({ town }: Spot) => town.cc === "US" && town.where === "Florida" && !this.brightline;
+  get brightline() { return this.feeds.some((f) => f.id === "brightline"); }
+  /** Whether trains from here go on into Italy, whose own timetable isn't here, so that some could be missing. */
+  readonly noItaly = ({ town }: Spot) => !this.covered.has("IT") && (this.toItaly.has(town) || town.cc === "CH" || INTO_ITALY.has(town.id));
+  /** Whether a route that ends here could go on into Italy. */
+  readonly atItaly = (town: Town) => this.border.has(town);
+  /** Trains between Germany and Italy by way of Switzerland are only whole with Italy's timetable, and without it nothing in the files says which German towns they serve. */
+  readonly noTransit = (from: Spot, to: Spot) => [from.town.cc, to.town.cc].sort().join() === "CH,DE" && this.toItaly.has((from.town.cc === "CH" ? from : to).town);
+  /** Whether only a few of a railway's trains are here: Trenitalia's in France, without those in Italy. */
+  readonly partly = (company: Company) => company.id === "trenitalia" && !this.covered.has("IT");
   /** Whether the direct trains here between two places are all there are. */
-  readonly allDirect = (from: Spot, to: Spot) => this.complete(from.town.cc) && this.complete(to.town.cc) && !this.slower(from, to);
+  readonly allDirect = (from: Spot, to: Spot) => this.complete(from.town.cc) && this.complete(to.town.cc) && !this.slower(from, to) && !(this.noBrightline(from) && this.noBrightline(to)) && !this.noTransit(from, to);
 
   /** Whether every long-distance train there should be here, so that none here means there is none. */
   readonly complete = (cc: string) => this.covered.has(cc) && !this.gaps(cc).length;

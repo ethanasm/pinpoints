@@ -1,0 +1,113 @@
+# The Trains tab, run the same way as launch.yaml. The timetables change every week, so only trains
+# that are sure to last are named here.
+appId: me.ethanasm.pinpoints
+name: trains
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 90000
+- tapOn: "Trains"
+- extendedWaitUntil:
+    visible: "Paris, [0-9]+ places"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 40-trains-start
+
+# A city, its places by time, then the routes through it.
+- tapOn: "Paris, [0-9]+ places"
+- extendedWaitUntil:
+    visible: "[0-9]+ places by direct train"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 41-paris
+- tapOn: "Routes"
+- extendedWaitUntil:
+    visible: "[0-9]+ routes"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 42-paris-routes
+
+# Two cities, and one train of the day with its stops.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "paris to lyon"
+- extendedWaitUntil:
+    visible: "Paris to Lyon, Route.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 43-trains-found
+- tapOn: "Paris to Lyon, Route.*"
+- extendedWaitUntil:
+    visible: ".*direct trains.*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 44-paris-lyon
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: "trip"
+    direction: DOWN
+    timeout: 40000
+    # At the bottom it can be under the tab bar, where a tap goes back to the start of the tab.
+    centerElement: true
+- tapOn:
+    id: "trip"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "stop"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 45-stops
+
+# A train by its name.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- tapOn: "Remove Lyon"
+- tapOn: "Remove Paris"
+- tapOn:
+    id: "query"
+- inputText: "coast starlight"
+- extendedWaitUntil:
+    visible: "Coast Starlight, Amtrak.*"
+    timeout: 20000
+- tapOn: "Coast Starlight, Amtrak.*"
+- extendedWaitUntil:
+    visible: "To Seattle|To Los Angeles"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 46-coast-starlight
+
+# Somewhere the app has no trains for says so, and leads to its hotels.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "tokyo"
+- extendedWaitUntil:
+    visible: "Tokyo, .*No train data yet"
+    timeout: 20000
+- tapOn: "Tokyo, .*No train data yet"
+- extendedWaitUntil:
+    visible: "See hotels in Tokyo"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 47-tokyo

@@ -12,7 +12,7 @@ import { age, aWeek, count, gap, holiday, span } from "../../../../web/src/fligh
 import { flightSource, showing, viewOf } from "../../../src/flights/store.ts";
 import { PickMenu, type Picking } from "../../../src/menu.tsx";
 import { Results, type Section } from "../../../src/side/results.tsx";
-import { Nearby, Note, Segments } from "../../../src/side/rows.tsx";
+import { Empty, Nearby, Note, Segments } from "../../../src/side/rows.tsx";
 import { openHotels } from "../../../src/store.ts";
 import { C, T } from "../../../src/theme.ts";
 import { Button, Pill, Say } from "../../../src/ui.tsx";
@@ -37,8 +37,6 @@ export default function Show() {
   // A city and one of its own airports are no route.
   return <Showing net={net} view={to && overlap(from!, to) ? { ...view, to: "" } : view} />;
 }
-
-const Empty = ({ text, children }: { text: string; children?: React.ReactNode }) => <View style={s.empty}><Text style={T.text}>{text}</Text>{children}</View>;
 
 interface Body {
   page: Page;
@@ -175,6 +173,5 @@ function Showing({ net, view }: { net: Net; view: Shown }) {
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: C.white },
   pad: { paddingHorizontal: 20, paddingVertical: 6 },
-  empty: { paddingHorizontal: 20, paddingVertical: 10, gap: 14 },
   foot: { paddingHorizontal: 20, paddingTop: 14 },
 });

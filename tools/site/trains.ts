@@ -9,6 +9,7 @@ import { km } from "../../shared/geo.ts";
 import type { LineRow, LinesFile, StopRow, TownRow, TownsFile } from "../../shared/packed.ts";
 import { fold, slug, townId } from "../../shared/text.ts";
 import { spotKey, tooOld, type StationsFile, type TrainsFile } from "../../shared/trains.ts";
+import { WITHOUT_LICENSE } from "./paid.ts";
 import { merge, spotOf, type Place } from "../trains/merge.ts";
 
 /** A mile, in kilometres: how far from its station a hotel still counts. */
@@ -159,6 +160,9 @@ export function packTrains(all: Map<string, TrainsFile>, stations: StationsFile,
 
 /** Who each timetable is from, for the page about the site: country code, source, licence. */
 export type TrainCredit = [country: string, source: string, license: string];
+
+/** The same goes for the App Store, which can ask for one. The free site credits them, but the app does without. */
+export const NOT_IN_APP = WITHOUT_LICENSE;
 
 /** The packed files from the committed data, and a folder name that changes when they do. Null when there are none to show. */
 export function packCommittedTrains(folder = join(import.meta.dirname, "../../data"), today = new Date().toISOString().slice(0, 10), without: string[] = []): { version: string; files: Map<string, string>; credits: TrainCredit[] } | null {

@@ -38,3 +38,11 @@ export function frame({ dots, routes }: Scene, width: number, height: number, { 
   }
   return found;
 }
+
+/** Whether a name written to the right of its dot would run off a map `width` points wide, with `size` the letters' height. */
+export function runsOff({ center: [lon], zoom }: Frame, place: { lon: number }, name: string, size: number, width: number): boolean {
+  const across = ((((place.lon - lon + 180) % 360) + 360) % 360) - 180;
+  const x = width / 2 + (across / 360) * 512 * 2 ** zoom;
+  // A letter is about 0.6 of its height wide, and the name starts 0.8 from the dot.
+  return x < width && x + (0.8 + name.length * 0.6) * size > width;
+}

@@ -49,6 +49,9 @@ export interface Remark { title: string; text: string }
 /** For a country whose timetable is hidden for its age. */
 export const staleRemark = (country: string): Remark => ({ title: `Our timetable for ${the(country)} is out of date.`, text: "The weekly update hasn't come through, so its trains are hidden until it does." });
 
+export const NO_BRIGHTLINE: Remark = { title: "Brightline trains aren't included.", text: "They run between Miami and Orlando." };
+export const NO_ITALY: Remark = { title: "Some trains to and from Italy are missing.", text: "We don't have Italy's own timetable, so some trains end at its border here, or aren't here at all." };
+
 /** What to say about places and files that aren't complete. */
 export function remarks(net: Net, spots: Spot[], feeds: Feed[]): Remark[] {
   const out: Remark[] = [];
@@ -59,7 +62,9 @@ export function remarks(net: Net, spots: Spot[], feeds: Feed[]): Remark[] {
     const more = net.gaps(cc);
     if (more.length && net.covered.has(cc)) out.push({ title: `Some trains in ${the(country)} are missing.`, text: more.join(" ") });
   }
+  if (spots.some(net.noBrightline)) out.push(NO_BRIGHTLINE);
   const [from, to] = spots;
+  if (from && (to ? net.noTransit(from, to) : net.noItaly(from))) out.push(NO_ITALY);
   if (from && (to ? net.slower(from, to) : from.town.cc === "GB")) out.push({ title: "Slower local trains aren't included.", text: to ? "There may be more direct trains between these two than the ones here." : "Only long-distance trains are here." });
   // On every page about that country, even one with no train to show.
   for (const f of net.feeds) if (f.asOf && (feeds.includes(f) || open.some(([cc]) => cc === f.country))) out.push({ title: `Timetable from ${fullDay(f.asOf)}.`, text: "Nobody has published a newer one, so check with the railway." });

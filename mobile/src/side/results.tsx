@@ -7,10 +7,8 @@ import type { Scene } from "../../../web/src/side/scene.ts";
 import { LineMap } from "./lines.tsx";
 import { Head, Row, type RowWords } from "./rows.tsx";
 
-export interface Item extends RowWords {
-  key: string;
-  onPress: () => void;
-}
+/** A row, or something drawn its own way. */
+export type Item = { key: string } & ((RowWords & { onPress: () => void; draw?: undefined }) | { draw: () => ReactElement });
 export interface Section {
   key: string;
   title: string;
@@ -55,8 +53,8 @@ export function Results({ name, hint, action, onFind, pills, title, onClear, sce
       head={<SheetHead title={title}>{onClear && <Pressable accessibilityRole="button" hitSlop={12} onPress={onClear}><Text style={[T.bold, { color: C.teal }]}>Clear</Text></Pressable>}</SheetHead>}>
       <SectionList<Item, Section> ref={rows} sections={sections} keyExtractor={(item) => item.key} contentContainerStyle={end} initialNumToRender={12}
         ListHeaderComponent={before} ListFooterComponent={<View style={{ gap: 14 }}>{after}</View>}
-        renderSectionHeader={({ section }) => <Head text={section.title} right={section.right} />}
-        renderItem={({ item: { key: _, ...item } }) => <Row {...item} />} />
+        renderSectionHeader={({ section }) => (section.title ? <Head text={section.title} right={section.right} /> : null)}
+        renderItem={({ item }) => { if (item.draw) return item.draw(); const { key: _, draw: __, ...row } = item; return <Row {...row} />; }} />
     </Stage>
   );
 }

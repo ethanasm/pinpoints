@@ -5,14 +5,7 @@ import { Dialog } from "../dialog.tsx";
 import { CloseIcon, SearchIcon } from "../icons.tsx";
 import { mark } from "../search.ts";
 import { getState } from "../store.ts";
-
-/** One line of what it offers. */
-export interface Offer {
-  kind: string;
-  title: string;
-  sub: string;
-  right: string;
-}
+import type { Offer } from "./offer.ts";
 
 export interface Box<T extends Offer> {
   /** The id of its text field. */

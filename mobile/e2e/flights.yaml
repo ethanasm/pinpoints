@@ -112,6 +112,11 @@ name: flights
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 20000
+# The names on the map fade in after everything else has stopped, so give them time.
+- extendedWaitUntil:
+    visible: "Nothing says this, it only waits"
+    timeout: 6000
+    optional: true
 - takeScreenshot: 30-united
 
 # A route to an airport that isn't in a place of its own: its hotels are the area around it.

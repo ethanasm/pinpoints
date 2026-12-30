@@ -82,9 +82,12 @@ name: pay
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: 66-sign-out
+# The alert's own button: they are counted from the top, and the page's is further down.
 - tapOn:
     text: "Sign out"
-    index: 1
+    index: 0
 - extendedWaitUntil:
     visible: "You're signed out."
     timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 67-signed-out

@@ -58,6 +58,8 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
   const [group, setGroup] = useState<Hotel[]>();
   const [menu, setMenu] = useState<Menu>("");
   const [stop, setStop] = useState(1);
+  // Its pin then stands for more or fewer hotels.
+  useEffect(() => setGroup(undefined), [filters]);
   useEffect(() => {
     setGroup((was) => (was?.every((h) => shown.includes(h)) ? was : undefined));
     // A hotel that the filters now hide closes, as its pin is gone. One that isn't here at all does too, or it would open by itself later.

@@ -200,17 +200,17 @@ test("restoring finds a purchase, or says that there is none", async () => {
   expect(pay.get().status).toBe("open");
 });
 
-test("with no connection a subscriber still gets in, for 16 days past a renewal and no longer", async () => {
+test("with no connection a subscriber still gets in, for a day past a renewal and no longer", async () => {
   await world.open().start();
   const pay = world.open();
   await pay.start();
   await pay.buy("monthly");
   online = false;
-  now += 31 * DAY;
+  now += 30.5 * DAY;
   const later = world.open();
   await later.start();
   expect(later.get().status).toBe("open");
-  now += 16 * DAY;
+  now += DAY;
   // Coming back to the app is enough to notice.
   await later.refresh();
   expect(later.get().status).toBe("shut");
@@ -243,6 +243,51 @@ test("a subscription that ended shuts the app at the next look", async () => {
   now += 3600;
   await pay.refresh();
   expect(pay.get().status).toBe("shut");
+});
+
+test("a renewal that fails shuts the app until it is paid, and nothing is sold meanwhile", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  world.calls = [];
+  world.owned.set(null, [sub({ expiresAt: now + 100, paymentProblem: true })]);
+  now += 60;
+  await pay.check();
+  // Paid for until then.
+  expect(pay.get().status).toBe("open");
+  now += 60;
+  await pay.refresh();
+  expect(pay.get().status).toBe("shut");
+  await pay.buy("monthly");
+  expect(pay.get().said).toMatch(/don't pay twice/);
+  await pay.restore();
+  expect(pay.get().said).toMatch(/last payment didn't go through/);
+  await pay.check();
+  expect(pay.get().status).toBe("shut");
+  expect(pay.get().said).toMatch(/hasn't gone through yet/);
+  expect(world.calls).toEqual(["restore"]);
+  world.owned.set(null, [sub()]);
+  await pay.check();
+  expect(pay.get()).toMatchObject({ status: "open", said: "" });
+});
+
+test("a website payment that fails shuts the app too, sells nothing, and opens it once paid", async () => {
+  world.kept.token = "t";
+  const server = world.server.account;
+  world.server.account = async (token) => { const answer = await server(token); return answer && { ...answer, access: !world.web.some((s) => s.paymentProblem) }; };
+  world.web = [sub({ store: "stripe" })];
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("open");
+  world.web = [sub({ store: "stripe", expiresAt: now + 60, paymentProblem: true })];
+  now += 3600;
+  await pay.refresh();
+  expect(pay.get().status).toBe("shut");
+  await pay.buy("monthly");
+  expect(world.calls).toEqual([]);
+  world.web = [sub({ store: "stripe" })];
+  await pay.check();
+  expect(pay.get().status).toBe("open");
 });
 
 test("signing out forgets the account and shuts the app, also with no connection", async () => {

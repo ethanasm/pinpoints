@@ -108,6 +108,8 @@ interface Props {
   hotels: Hotel[];
   /** What the map should show when nothing is open: the place's hotels, whatever the filters. */
   whole: Point[];
+  /** Goes up to bring the map back to that, after someone moved it. */
+  turn?: number;
   /** Where the phone is, when it was asked. */
   me?: Point | undefined;
   picked: Hotel | undefined;
@@ -118,7 +120,7 @@ interface Props {
   onGroup: (hotels: Hotel[]) => void;
 }
 
-export function HotelMap({ hotels, whole, me, picked, top, bottom, onHotel, onGroup }: Props) {
+export function HotelMap({ hotels, whole, turn = 0, me, picked, top, bottom, onHotel, onGroup }: Props) {
   const style = useMapStyle();
   const camera = useRef<CameraRef>(null);
   const map = useRef<MapRef>(null);
@@ -138,12 +140,13 @@ export function HotelMap({ hotels, whole, me, picked, top, bottom, onHotel, onGr
     setView((before) => (moving && before?.level === level ? before : { box: bounds as Box, level }));
   }, []);
 
-  // Another place, such as one picked from the search.
+  // Another place, such as one picked from the search. An open hotel keeps the map where it is.
+  const spot = home?.join();
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
-    if (home) camera.current?.fitBounds(home, { padding, duration: 0 });
-  }, [home]);
+    if (home && !picked) camera.current?.fitBounds(home, { padding, duration: 0 });
+  }, [spot, turn]);
 
   useEffect(() => {
     if (!picked) return;

@@ -24,7 +24,7 @@ export function Programs({ first, onDone }: { first?: boolean; onDone?: () => vo
       <ScrollView contentContainerStyle={[s.inside, { paddingTop: top + (first ? 28 : 12) }]}>
         {!first && <View style={s.bar}><Round icon="xmark" label="Close" onPress={() => onDone?.()} /></View>}
         <Text accessibilityRole="header" style={[T.head, s.title]}>Which programs do you use?</Text>
-        <Text style={[T.text, s.sub]}>Every place starts with only these. One tap shows the rest.{first && " You can change this later."}</Text>
+        <Text style={[T.text, s.sub]}>The Hotels tab starts with only these. One tap shows the rest.{first && " You can change this later."}</Text>
         {CHAINS.map(({ id, name }) => {
           const on = ticked.has(id);
           return (

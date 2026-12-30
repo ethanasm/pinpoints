@@ -33,6 +33,11 @@ interface Props {
   filters: Filters;
   /** What the map opens on. */
   whole: Point[];
+  turn?: number;
+  /** What the filters offer, where that is more than the hotels here, and what to call it. */
+  offer?: { hotels: Hotel[]; unit: string } | undefined;
+  /** Called when a filter opens. */
+  onMenu?: () => void;
   /** Where the phone is. Each hotel then says how far it is. */
   me?: Point | undefined;
   title: string;
@@ -45,7 +50,7 @@ interface Props {
   foot?: ReactElement | undefined;
 }
 
-export function HotelsView({ name, open, all, shown, filters, whole, me, title, sub, button, say, groups, foot }: Props) {
+export function HotelsView({ name, open, all, shown, filters, whole, turn, offer, onMenu, me, title, sub, button, say, groups, foot }: Props) {
   const router = useRouter();
   const own = useMine();
   const end = useListEnd();
@@ -55,8 +60,8 @@ export function HotelsView({ name, open, all, shown, filters, whole, me, title, 
   const [stop, setStop] = useState(1);
   useEffect(() => {
     setGroup(undefined);
-    // A hotel that the filters now hide closes, as its pin is gone.
-    if (hotel && !shown.includes(hotel)) router.setParams({ hotel: undefined });
+    // A hotel that the filters now hide closes, as its pin is gone. One that isn't here at all does too, or it would open by itself later.
+    if (open && all.length && !shown.some((h) => h.id === open)) router.setParams({ hotel: undefined });
   }, [shown]);
 
   const pick = useCallback((h: Hotel | undefined) => {
@@ -70,6 +75,7 @@ export function HotelsView({ name, open, all, shown, filters, whole, me, title, 
     setStop(1);
   }, [pick]);
 
+  const show = (which: Menu) => { onMenu?.(); setMenu(which); };
   const row = (h: Hotel, whose: boolean) => {
     const away = me && miles(milesTo(me, h));
     return (
@@ -86,11 +92,11 @@ export function HotelsView({ name, open, all, shown, filters, whole, me, title, 
     <>
       <Stage name={name} hint="Change the place" onFind={() => router.push("/find")} at={stop} onStop={setStop} credit={whole.length ? MAP_CREDIT : ""}
         // It waits for the hotels, so that it opens in the right spot.
-        map={(top, bottom) => !!whole.length && <HotelMap hotels={shown} whole={whole} me={me} picked={hotel} top={top} bottom={bottom} onHotel={pick} onGroup={showGroup} />}
+        map={(top, bottom) => !!whole.length && <HotelMap hotels={shown} whole={whole} {...(turn !== undefined && { turn })} me={me} picked={hotel} top={top} bottom={bottom} onHotel={pick} onGroup={showGroup} />}
         pills={!!all.length && (
           <>
-            <Pill on={!!filters.chains.size} onPress={() => setMenu("chain")}>{programLabel(filters.chains, own)}</Pill>
-            <Pill on={!!filters.brands.size} onPress={() => setMenu("brand")}>{label("Brand", [...filters.brands].map((key) => key.slice(key.indexOf("/") + 1)))}</Pill>
+            <Pill on={!!filters.chains.size} onPress={() => show("chain")}>{programLabel(filters.chains, own)}</Pill>
+            <Pill on={!!filters.brands.size} onPress={() => show("brand")}>{label("Brand", [...filters.brands].map((key) => key.slice(key.indexOf("/") + 1)))}</Pill>
           </>
         )}
         head={(
@@ -105,7 +111,7 @@ export function HotelsView({ name, open, all, shown, filters, whole, me, title, 
               renderSectionHeader={({ section: { chain, data } }) => (chain ? <View style={s.chain}><Swatch chain={chain} /><Text accessibilityRole="header" style={[T.head, s.chainName]}>{chainName(chain)}</Text><Text style={T.sub}>{data.length.toLocaleString("en-US")}</Text></View> : null)} />
           )}
       </Stage>
-      <FilterMenu menu={menu} all={all} filters={filters} shown={shown.length} onClose={() => setMenu("")} />
+      <FilterMenu menu={menu} all={offer?.hotels ?? all} unit={offer?.unit} filters={filters} shown={shown.length} onClose={() => setMenu("")} />
     </>
   );
 }

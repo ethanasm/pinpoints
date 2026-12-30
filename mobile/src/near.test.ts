@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { areaBox, holds } from "../../shared/geo.ts";
 import type { Hotel } from "../../web/src/data.ts";
-import { areaAround, around, further, miles, milesTo, opening, REACHES } from "./near.ts";
+import { areaAround, around, further, miles, milesTo, REACHES } from "./near.ts";
 
 const PARIS = { lat: 48.8716, lon: 2.332 };
 /** A hotel this many miles north. */
@@ -26,6 +26,9 @@ test("looks further for the programs that are ticked, and keeps the other hotels
   const found = await around(PARIS, 0, (h) => h.chain === "rosewood", reader([...many(20, 1), ...many(8, 40, "rosewood")]));
   expect(found.miles).toBe(50);
   expect(found.hotels).toHaveLength(28);
+  // The map opens on where you are and the ones that are ticked.
+  expect(found.opening).toHaveLength(9);
+  expect(found.opening.slice(1).every((h) => (h as Hotel).chain === "rosewood")).toBe(true);
 });
 
 test("gives what there is at the furthest reach", async () => {
@@ -52,5 +55,4 @@ test("works across the date line and at the poles", async () => {
 test("the words and the next step", () => {
   expect([0, 0.44, 9.94, 9.96, 12.4, 1234].map(miles)).toEqual(["0.1", "0.4", "9.9", "10", "12", "1,234"]);
   expect([further(0), further(25), further(250)]).toEqual([2, 50, undefined]);
-  expect(opening(PARIS, many(30, 1))).toHaveLength(13);
 });

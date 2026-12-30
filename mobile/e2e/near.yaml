@@ -86,6 +86,26 @@ name: near
     timeout: 20000
 - takeScreenshot: 56-rosewood
 
+# A hotel far away stays open when clearing the filter finds plenty close by. The first is in Paris itself.
+- tapOn:
+    id: "row"
+    index: 1
+- extendedWaitUntil:
+    visible: "[0-9.]+ miles from you.*"
+    timeout: 20000
+- tapOn:
+    text: "Rosewood"
+    index: 0
+- extendedWaitUntil:
+    visible: "Hotels within 250 miles"
+    timeout: 30000
+- tapOn: "Clear"
+- waitForAnimationToEnd
+- takeScreenshot: 58-far-programs
+- tapOn: "Show [0-9,]+ hotels?"
+- waitForAnimationToEnd
+- assertVisible: "[0-9.]+ miles from you.*"
+
 # The programs are still there the next time, and without a position it says why.
 - stopApp
 - launchApp:

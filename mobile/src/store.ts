@@ -40,7 +40,7 @@ function saved(): ChainId[] | null {
     return null;
   }
 }
-/** The programs someone said they use, which every place starts with. None means all of them, and null that they weren't asked yet. */
+/** The programs someone said they use, which places opened from the start screen start with. None means all of them, and null that they weren't asked yet. */
 let own = saved();
 let filters = yours(own);
 const listeners = new Set<() => void>();

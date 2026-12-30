@@ -167,6 +167,13 @@ export class BillingStore {
        ON CONFLICT (subscription) DO UPDATE SET refunded_at = COALESCE(refunded_at, excluded.refunded_at), untold_at = excluded.untold_at`).bind(subscription, userId, at, ms).run();
   }
 
+  /** Where the buyer lives. Nothing to note once the account is gone. */
+  async keepCountry(userId: string, subscription: string, country: string): Promise<void> {
+    await this.db.prepare(
+      `INSERT INTO web_subscriptions (subscription, user_id, country) SELECT ?1, id, ?2 FROM users WHERE id = ?3
+       ON CONFLICT (subscription) DO UPDATE SET country = excluded.country`).bind(subscription, country, userId).run();
+  }
+
   /** Takes the turn at telling RevenueCat about a subscription, until `until`. False means that someone else is at it. In milliseconds. */
   async takePost(userId: string, subscription: string, until: number, at: number): Promise<boolean> {
     return (await this.db.prepare(

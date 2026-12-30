@@ -24,7 +24,7 @@ export interface BillingDeps {
   /** Milliseconds, to tell which of two answers is newer. */
   clock: () => number;
   wait?: (ms: number) => Promise<void>;
-  /** Takes no email, name or customer id, or anything else about a person, but the account id of a sale that somebody has to look at. */
+  /** Takes no email, name or customer id, or anything else about a person. */
   log: Log;
   /** What Stripe last said its prices are. */
   prices: Map<Currency, { at: number; value: Record<Plan, Price> }>;
@@ -263,7 +263,9 @@ async function stripeWebhook(request: Request, billing: Billing, mode: AccountsC
       // before the first charge. Only here, as the return page would say it twice.
       const sold = await billing.stripe.soldTo(news.subscription);
       if (!sold) throw new Error("Stripe doesn't say yet where a buyer lives");
-      if (!sellsIn(sold, mode, billing.config.europe)) log(JSON.stringify({ event: "sold_elsewhere", account: news.userId, country: sold }));
+      // The log says only the country. Whose sale it is stands in our own database.
+      await billing.store.keepCountry(news.userId, news.subscription, sold);
+      if (!sellsIn(sold, mode, billing.config.europe)) log(JSON.stringify({ event: "sold_elsewhere", country: sold }));
     }
   }
   return json({ received: true });

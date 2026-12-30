@@ -855,7 +855,8 @@ describe("webhooks", () => {
     await stripeWebhook(news({ type: "updated", status: "active", was: "past_due" }));
     expect(lines).toEqual([]);
     expect((await stripeWebhook(news())).status).toBe(200);
-    expect(lines.flat()).toEqual([JSON.stringify({ event: "sold_elsewhere", account: userId, country: "CA" })]);
+    expect(lines.flat()).toEqual([JSON.stringify({ event: "sold_elsewhere", country: "CA" })]);
+    expect(d1.sqlite.prepare("SELECT user_id, subscription, country FROM web_subscriptions").all()).toEqual([{ user_id: userId, subscription: "sub_1", country: "CA" }]);
     // Without a trial it begins as "incomplete".
     await stripeWebhook(news({ status: "incomplete" }));
     expect(lines).toHaveLength(1);
@@ -959,7 +960,7 @@ describe("webhooks", () => {
         // Even if RevenueCat makes a refund of it.
         setPurchase("pinpoints_monthly", paid({ refunded_at: iso(now) }));
         expect([await look(), stripe.subs[0]!.status, rc.posted]).toEqual([true, "active", []]);
-        expect(lines.flat()).toEqual([JSON.stringify({ event: "refund_left_alone", account: userId })]);
+        expect(lines.flat()).toEqual([JSON.stringify({ event: "refund_left_alone" })]);
       };
       givenBack = 100;
       await alone();

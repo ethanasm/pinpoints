@@ -118,7 +118,7 @@ npm ci
 npm run dev         # the site at http://localhost:5173
 npm run typecheck
 npm test            # Vitest
-npm run e2e         # Playwright, phone and desktop, against the built site
+npm run e2e         # Playwright, against the built site: Chromium, WebKit (Safari) and Firefox
 npm run build       # web/dist
 npm run thumbs      # redraw the start screen's still maps (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)

@@ -103,7 +103,7 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .under b { font-size: 18px; }
 .under span { color: var(--soft); font-size: 15px; }
 .end { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; color: var(--soft); font-size: 14px; }
-.end a, .foot button { color: var(--soft); }
+.end a, .foot button, .foot a { color: var(--soft); }
 .foot { color: var(--soft); font-size: 14px; }
 .foot button { padding: 6px 0; text-decoration: underline; }
 
@@ -152,6 +152,8 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .links a { min-height: 44px; padding: 2px 18px; }
 .fine { margin-top: 12px; overflow-wrap: anywhere; }
 /* Google draws what is inside, edge to edge. These are the settings it offers. */
+.ask-google { margin-top: 14px; }
+.ask-google p { margin-top: 6px; color: var(--soft); font-size: 14px; }
 .google { position: relative; margin: 12px calc(-1 * var(--pad)) 0; color-scheme: light; }
 /* As tall as Google's panel: a photo and the lines under it. */
 .google.waiting { background: linear-gradient(#f0f0f4, #f0f0f4) top / 100% calc(100% - 123px) no-repeat; overflow: hidden; }

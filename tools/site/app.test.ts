@@ -96,7 +96,8 @@ test("what is missing without those is said, never that there are no trains", as
   }
   const ITALY = "Some trains to and from Italy are missing.";
   const [zurich, frankfurt, lugano, bern] = ["zurich-ch", "frankfurt-de", "lugano-ch", "bern-ch"].map((id) => net.spot(id)!);
-  expect(placePage(net, zurich!, START).remarks.map((r) => r.title)).toContain(ITALY);
+  for (const spot of [zurich!, frankfurt!, net.spot("lyon-fr")!, net.spot("lucerne-ch")!]) expect(placePage(net, spot, START).remarks.map((r) => r.title)).toContain(ITALY);
+  expect(placePage(net, net.spot("berlin-de")!, START).remarks.map((r) => r.title)).not.toContain(ITALY);
   // The train between these two goes on to Milan, and isn't whole without Italy's half.
   expect(net.allDirect(frankfurt!, lugano!)).toBe(false);
   expect(remarks(net, [frankfurt!, lugano!], []).map((r) => r.title)).toContain(ITALY);

@@ -100,6 +100,9 @@ const MISSING: Record<string, string> = {
 /** Files for one railway, not for the country they come from. */
 const ONE_RAILWAY = new Set(["eurostar", "trenitalia-fr", "renfe-fr", "italo", "brightline", "overland", "joined"]);
 
+/** Towns with trains into Italy that only its own timetable has in full. Swiss ones aren't listed, since most have some. */
+const INTO_ITALY = new Set(["frankfurt-de", "mannheim-de", "karlsruhe-de", "freiburg-im-breisgau-de", "ringsheim-de", "lyon-fr"]);
+
 const canBoard = (line: Line, i: number) => line.use[i] !== "2";
 const canLeave = (line: Line, j: number) => line.use[j] !== "1";
 const length = ({ line, i, j }: Ride) => line.arrives[j]! - line.leaves[i]!;
@@ -198,11 +201,11 @@ export class Net {
   readonly noBrightline = ({ town }: Spot) => town.cc === "US" && town.where === "Florida" && !this.brightline;
   get brightline() { return this.feeds.some((f) => f.id === "brightline"); }
   /** Whether trains from here go on into Italy, whose own timetable isn't here, so that some could be missing. */
-  readonly noItaly = ({ town }: Spot) => this.toItaly.has(town);
+  readonly noItaly = ({ town }: Spot) => !this.covered.has("IT") && (this.toItaly.has(town) || town.cc === "CH" || INTO_ITALY.has(town.id));
   /** Whether a route that ends here could go on into Italy. */
   readonly atItaly = (town: Town) => this.border.has(town);
-  /** Trains between Germany and Italy by way of Switzerland are only whole with Italy's timetable, and without it nothing says which German towns they serve. */
-  readonly noTransit = (from: Spot, to: Spot) => [from.town.cc, to.town.cc].sort().join() === "CH,DE" && this.noItaly(from.town.cc === "CH" ? from : to);
+  /** Trains between Germany and Italy by way of Switzerland are only whole with Italy's timetable, and without it nothing in the files says which German towns they serve. */
+  readonly noTransit = (from: Spot, to: Spot) => [from.town.cc, to.town.cc].sort().join() === "CH,DE" && this.toItaly.has((from.town.cc === "CH" ? from : to).town);
   /** Whether only a few of a railway's trains are here: Trenitalia's in France, without those in Italy. */
   readonly partly = (company: Company) => company.id === "trenitalia" && !this.covered.has("IT");
   /** Whether the direct trains here between two places are all there are. */

@@ -1,0 +1,167 @@
+// The page that sells Pinpoints, from the paid build on its own port. The server's answers are played here;
+// worker/test has the server's own tests.
+import { expect, test, type Page } from "@playwright/test";
+
+const SITE = "http://localhost:5181";
+const DAY = 86_400;
+const now = () => Math.floor(Date.now() / 1000);
+const USD = { currency: "usd", taxIncluded: false, monthly: 199, yearly: 1999 };
+const EUR = { currency: "eur", taxIncluded: true, monthly: 249, yearly: 2299 };
+const PERSON = { signedIn: true, providers: ["google", "apple"], identities: [{ provider: "google", email: "sam@example.com" }], access: false, free: false, subscriptions: [] as object[], trialUsed: false, canSubscribe: true };
+const PAID = (over: object = {}) => ({ ...PERSON, access: true, trialUsed: true, subscriptions: [{ store: "stripe", plan: "monthly", trial: true, expiresAt: now() + 9 * DAY, graceUntil: null, willRenew: true, paymentProblem: false, ...over }] });
+
+/** Plays the server. `account` is read at each request, so a test can change it. */
+async function server(page: Page, o: { account: object | (() => object); prices?: object; more?: Record<string, (body: Record<string, unknown>) => { status?: number; json: object }> }) {
+  const asked: { path: string; method: string; body: Record<string, unknown> }[] = [];
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
+    asked.push({ path, method: request.method(), body });
+    const more = o.more?.[`${request.method()} ${path}`];
+    if (more) return route.fulfill(more(body));
+    if (path === "/api/account" && request.method() === "GET") return route.fulfill({ json: typeof o.account === "function" ? o.account() : o.account });
+    if (path === "/api/billing/prices") return route.fulfill({ json: o.prices ?? USD });
+    return route.fulfill({ json: {} });
+  });
+  return asked;
+}
+
+test("someone new sees what it costs and signs in, keeping the place they came for", async ({ page }) => {
+  await server(page, { account: { signedIn: false, providers: ["google", "apple"] } });
+  await page.goto(`${SITE}/account?in=maui-us-hi`);
+  await expect(page.getByText("Try it free for 14 days. After that it's $1.99 a month or $19.99 a year, plus tax where it applies.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/auth/google?return=%2Faccount%3Fin%3Dmaui-us-hi");
+  await expect(page.getByRole("link", { name: "Continue with Apple" })).toBeVisible();
+  for (const name of ["Terms", "Privacy policy", "Support"]) await expect(page.getByRole("link", { name })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("subscribing sends the plan and the price that the button showed", async ({ page }) => {
+  const asked = await server(page, { account: PERSON, prices: EUR, more: { "POST /api/billing/checkout": () => ({ json: { url: "/support" } }) } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByRole("button", { name: "Start free trial, then €2.49 a month" })).toBeVisible();
+  await expect(page.getByText("withdraw from the contract here within 14 days")).toBeVisible();
+  await page.getByRole("radio", { name: /Yearly/ }).check();
+  await expect(page.getByText(/Your first payment of €22\.99, VAT included, is on that day/)).toBeVisible();
+  await page.getByRole("button", { name: "Start free trial, then €22.99 a year" }).click();
+  await page.waitForURL("**/support");
+  expect(asked.find((a) => a.path === "/api/billing/checkout")!.body).toEqual({ plan: "yearly", trial: true, currency: "eur", amount: 2299 });
+});
+
+test("a price that changed is shown before anyone pays it", async ({ page }) => {
+  let prices = USD;
+  await server(page, { account: PERSON, more: { "POST /api/billing/checkout": () => { prices = { ...USD, monthly: 299 }; return { status: 409, json: {} }; }, "GET /api/billing/prices": () => ({ json: prices }) } });
+  await page.goto(`${SITE}/account`);
+  await page.getByRole("button", { name: "Start free trial, then $1.99 a month" }).click();
+  await expect(page.getByRole("button", { name: "Start free trial, then $2.99 a month" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Something changed");
+});
+
+test("someone in a country we don't sell to is told so, and can still sign in", async ({ page }) => {
+  let account: object = { signedIn: false, providers: ["google"] };
+  await server(page, { account: () => account, more: { "GET /api/billing/prices": () => ({ status: 403, json: {} }) } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByText("Pinpoints isn't sold on our website in your country yet.")).toBeVisible();
+  await expect(page.getByText("Already subscribed? Sign in.")).toBeVisible();
+  account = PERSON;
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Subscribe to Pinpoints" })).toBeVisible();
+  await expect(page.getByText("Pinpoints isn't sold on our website in your country yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /free trial|Subscribe and pay/ })).toHaveCount(0);
+});
+
+test("after paying it waits for the purchase and says so", async ({ page }) => {
+  let access = false;
+  await server(page, { account: () => (access ? PAID() : PERSON), more: { "POST /api/billing/refresh": () => { access = true; return { json: { access } }; } } });
+  await page.goto(`${SITE}/account?subscribe=checking`);
+  await expect(page.getByRole("status")).toHaveText("You're subscribed. Thank you!");
+  await expect(page.getByRole("link", { name: "Open Pinpoints" })).toBeVisible();
+  await expect(page.getByText("Your free trial ends on")).toBeVisible();
+  expect(new URL(page.url()).search).toBe("");
+});
+
+test("the address alone never says that someone paid", async ({ page }) => {
+  await server(page, { account: { signedIn: false, providers: ["google"] }, more: { "POST /api/billing/refresh": () => ({ status: 401, json: {} }) } });
+  await page.goto(`${SITE}/account?subscribe=done`);
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.getByText("You're subscribed")).toHaveCount(0);
+});
+
+test("withdrawing takes a second step, then says what comes back", async ({ page }) => {
+  const asked = await server(page, { account: PAID({ trial: false }), more: {
+    "GET /api/billing/withdrawal": () => ({ json: { until: now() + 9 * DAY, refund: { amount: 249, currency: "eur" } } }),
+    "POST /api/billing/withdrawal": () => ({ json: { at: now(), refund: { amount: 249, currency: "eur" }, emailed: true } }),
+  } });
+  await page.goto(`${SITE}/account`);
+  const start = page.getByRole("button", { name: "Withdraw from contract here" });
+  await start.click();
+  await expect(page.getByText("You get your last payment of €2.49 back.")).toBeFocused();
+  await page.getByRole("button", { name: "Keep my subscription" }).click();
+  await expect(start).toBeFocused();
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByText("Deleting doesn't give your money back.")).toBeVisible();
+  await page.getByRole("button", { name: "Keep my account" }).click();
+  await expect(page.getByRole("button", { name: "Delete my account" })).toBeFocused();
+  await start.click();
+  expect(asked.some((a) => a.method === "POST")).toBe(false);
+  await page.getByRole("button", { name: "Confirm withdrawal" }).click();
+  await expect(page.getByRole("heading", { name: "You've withdrawn from the contract" })).toBeFocused();
+  await expect(page.getByText("We've emailed you a confirmation.")).toBeVisible();
+});
+
+test("withdrawing isn't offered outside its time and places", async ({ page }) => {
+  const asked = await server(page, { account: PAID(), more: { "GET /api/billing/withdrawal": () => ({ json: { until: null } }) } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByRole("button", { name: "Manage subscription" })).toBeVisible();
+  await expect.poll(() => asked.some((a) => a.path === "/api/billing/withdrawal")).toBe(true);
+  await expect(page.getByRole("button", { name: /Withdraw/ })).toHaveCount(0);
+});
+
+test("deleting the account asks first, and a failure says so", async ({ page }) => {
+  let status = 503;
+  const asked = await server(page, { account: PAID({ store: "app_store" }), more: { "DELETE /api/account": () => ({ status, json: {} }) } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByRole("link", { name: "Manage subscription with Apple" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByRole("status")).toContainText("may not have been deleted");
+  status = 200;
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await page.waitForURL(`${SITE}/`);
+  expect(asked.filter((a) => a.method === "DELETE")).toHaveLength(2);
+});
+
+test("someone whose address Apple hides is asked about Google", async ({ page }) => {
+  await server(page, { account: { ...PERSON, identities: [{ provider: "apple", email: "x1@privaterelay.appleid.com" }] } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByRole("link", { name: "Add Google sign-in" })).toHaveAttribute("href", "/api/auth/google?return=%2Faccount&connect=1");
+});
+
+test("the paid map links to the account, and isn't called free", async ({ page }) => {
+  await page.goto(`${SITE}/`);
+  await expect(page.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/account");
+  await page.getByRole("button", { name: "About and credits" }).click();
+  await expect(page.getByText("A map of the hotels that belong to seven chains")).toBeVisible();
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^A map/);
+});
+
+test("where the law asks for it, Google waits for a yes", async ({ page }) => {
+  let google = 0;
+  await page.route("https://maps.googleapis.com/**", (route) => { google++; return route.abort(); });
+  await page.route((url) => url.origin === SITE && url.pathname === "/", async (route) => {
+    const page = await route.fetch();
+    await route.fulfill({ response: page, body: (await page.text()).replace("<html ", "<html data-ask-google ") });
+  });
+  await page.goto(`${SITE}/?in=tuscany-it`);
+  await page.locator(".row").first().click();
+  const yes = page.getByRole("button", { name: "Show Google ratings and photos" });
+  await expect(yes).toBeVisible();
+  await expect(page.getByRole("link", { name: "Google Maps" })).toBeVisible();
+  await page.waitForTimeout(700);
+  expect(google).toBe(0);
+  await yes.click();
+  await expect(page.locator(".ask-google")).toHaveCount(0);
+  await expect(page.locator(".card h2")).toBeFocused();
+  await expect.poll(() => google).toBe(1);
+});

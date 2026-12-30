@@ -457,8 +457,7 @@ export function lostPage(net: Net, lost: Lost): Page & { note: Remark; hotels: b
     brief: lost.whole ? "No long-distance trains here" : stale ? "No train data right now" : "No train data here yet", tab: `Trains from ${lost.name}`, feeds: [], remarks: [], follow: () => undefined,
     scene: { key: lost.id, routes: [], dots: [] },
     note: lost.whole ? { title: "Only long-distance trains are here.", text: `${lost.name} may still have local ones, or a station in the next town.` }
-      : lost.only ?? (stale ? staleRemark(lost.country)
-        : net.covered.has(lost.cc) ? { title: `Some trains in ${the(lost.country)} are missing.`, text: net.gaps(lost.cc).join(" ") }
+      : stale ? staleRemark(lost.country) : lost.only ?? (net.covered.has(lost.cc) ? { title: `Some trains in ${the(lost.country)} are missing.`, text: net.gaps(lost.cc).join(" ") }
           : { title: own ? "There may well be plenty of trains." : `We don't have train data for ${the(lost.country)} yet.`, text: `${own ? "" : "There may well be plenty of trains. "}We just haven't found a timetable we're allowed to publish.` }),
     hotels: !own, where: `${coveredList(net)}, and the trains from there into the countries next door.`,
   };

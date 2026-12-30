@@ -9,7 +9,7 @@ declare const __PAID__: boolean;
 declare const __TRAIN_CREDITS__: [country: string, source: string, license: string][];
 
 export const FootNote = () => (
-  <footer class="foot">Not affiliated with, or endorsed by, any hotel company, airline or railway. <button type="button" onClick={() => set({ about: true })}>About and credits</button>{__PAID__ && <> <a href="/account">Account</a></>}</footer>
+  <footer class="foot">Not affiliated with, or endorsed by, any hotel company, airline or railway. <button type="button" onClick={() => set({ about: true })}>About and credits</button> <a href="/privacy">Privacy policy</a> <a href="/terms">Terms</a>{__PAID__ && <> <a href="/account">Account</a></>}</footer>
 );
 
 const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noopener noreferrer">{children}</a>;
@@ -56,7 +56,7 @@ export function About() {
           <ul>
             {__TRAIN_CREDITS__.map(([country, source, license]) => <li key={country + source}><Linked text={`${country}: ${source} (${license})`} /></li>)}
             <li>Trains that cross from one of these into another are put together, and that file is under the ODbL.</li>
-            <li>Which town each station is in: <Out to="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</Out>, <Out to="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</Out> (ODbL)</li>
+            <li>Which town each station is in, and where the tracks go: <Out to="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</Out>, <Out to="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</Out> (ODbL)</li>
           </ul>
         </>
       )}

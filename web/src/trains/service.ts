@@ -34,6 +34,8 @@ export interface Service {
   stops: Set<Station>;
   /** The track it goes along, without the shortcuts that a map would show for trains that pass a station by. */
   track: [Station, Station][];
+  /** The stretches where its other trains stop in between. */
+  fast: [Station, Station][];
 }
 
 /** Companies whose kinds of train are names of routes, and the ones that are at others. Elsewhere a kind is only a kind: Intercity, ICE. */
@@ -79,19 +81,19 @@ function along(line: Line, other: Line): boolean {
   return x * p + y * q >= 0;
 }
 
-/** Every stretch between two stops, except where another of these trains stops in between. */
-function trackOf(lines: Line[]): [Station, Station][] {
+/** Every stretch between two stops. Those where another of these trains stops in between are apart, as `fast`: a straight line there would only be beside the others, but the railway can be another. */
+function trackOf(lines: Line[]): Pick<Service, "track" | "fast"> {
   const where = lines.map((l) => new Map(l.stops.map((s, i) => [s, i])));
-  const out = new Map<string, [Station, Station]>();
+  const [track, fast]: [Station, Station][][] = [[], []];
   const seen = new Set<string>();
   for (const { stops } of lines) for (let i = 1; i < stops.length; i++) {
     const [a, b] = [stops[i - 1]!, stops[i]!];
     const key = [a.id, b.id].sort().join(" ");
     if (seen.has(key)) continue;
     seen.add(key);
-    if (!where.some((at) => at.has(a) && at.has(b) && Math.abs(at.get(a)! - at.get(b)!) > 1)) out.set(key, [a, b]);
+    (where.some((at) => at.has(a) && at.has(b) && Math.abs(at.get(a)! - at.get(b)!) > 1) ? fast! : track!).push([a, b]);
   }
-  return [...out.values()];
+  return { track: track!, fast: fast! };
 }
 
 /** `own` are the trains that give it its name, and `lines` has the shorter ones too. */
@@ -116,7 +118,7 @@ function make(net: Net, company: Company, own: Line[], lines: Line[], named: boo
     id: "", company, lines, ways, ends, endNames, oneWay: !ways[1].length, named: named || !!known, name: named ? kind : known ?? (ends[0] === ends[1] ? `${ends[0].name} and back` : endNames.join(" to ")), kind: named || kind === company.name ? "" : kind,
     also: [...starts].map(([t, own]) => ({ t, n: runs(own) })).filter(({ n }) => n >= total / 10).sort((a, b) => b.n - a.n).map(({ t }) => t),
     n: named || known ? every : through, total: every, through, best: Math.min(...lines.filter((l) => pair(l) === pair(longest)).map(time)), night: lines.map(whole).every(overnight),
-    stops: new Set(lines.flatMap((l) => l.stops)), track: trackOf(lines),
+    stops: new Set(lines.flatMap((l) => l.stops)), ...trackOf(lines),
   };
 }
 

@@ -1,10 +1,13 @@
-import { expect, test } from "vitest";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test, vi } from "vitest";
 import type { Hotel } from "../../shared/data.ts";
 import type { LinesFile, TownsFile } from "../../shared/packed.ts";
 import { townId } from "../../shared/text.ts";
 import type { StationsFile, TrainsFile } from "../../shared/trains.ts";
 import { Net } from "../../web/src/trains/net.ts";
-import { nameWithin, packTrains } from "./trains.ts";
+import { nameWithin, packCommittedTrains, packTrains } from "./trains.ts";
 
 const at = (name: string, lat: number, lon: number): [string, number, number, number] => [name, lat, lon, 0];
 const file = (country: string, more: Partial<TrainsFile>): TrainsFile => ({ source: country, license: "", country, week: "2027-01-11", read: "2026-12-30", zone: "Europe/Paris", stations: [], trains: [], ...more });
@@ -74,4 +77,18 @@ test("a station is named without its town, or what every station is", () => {
   expect(name("Gand-Saint-Pierre / Gent-Sint-Pieters", "Ghent", ["Gent"], "BE")).toBe("Sint-Pieters");
   expect(name("Denver Amtrak Station", "Denver", [], "US")).toBe("");
   expect(name("Nîmes Pont du Gard", "Nîmes")).toBe("Pont du Gard");
+});
+
+test("railways that can't be read cost only their lines", () => {
+  const folder = mkdtempSync(join(tmpdir(), "trains-"));
+  cpSync("web/e2e/data", folder, { recursive: true });
+  const good = packCommittedTrains(folder, "2026-12-30")!;
+  writeFileSync(join(folder, "tracks.json"), "{}");
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const bad = packCommittedTrains(folder, "2026-12-30")!;
+  expect(warn).toHaveBeenCalledOnce();
+  expect([good.tracks?.name, bad.tracks]).toEqual([expect.stringMatching(/^tracks-\w{10}\.json$/), null]);
+  // The app reads its trains again only when they change.
+  expect(bad.version).toBe(good.version);
+  rmSync(folder, { recursive: true });
 });

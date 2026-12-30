@@ -1,6 +1,8 @@
 // The Trains side's state. Like the hotel side's in ../store.ts, and drawn by it.
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { getState, placeOf, placesNamed, redraw, set as setPage, visit, whenAddress, type MapProblem } from "../store.ts";
+import type { SiteTracks } from "../../../shared/tracks.ts";
+import { Tracks } from "../side/tracks.ts";
 import { sideOf } from "../url.ts";
 import { Net, type Destination, type Spot } from "./net.ts";
 import { lostOf, type Lost } from "./page.ts";
@@ -10,9 +12,13 @@ import { weekday } from "./words.ts";
 
 declare const __TRAINS__: string;
 declare const __TRAIN_FILES__: string[];
+/** Whether this build has the railways' own lines. */
+declare const __TRACKS__: string;
 
 export interface TrainState {
   net: Net | "loading" | "failed";
+  /** Where the railways go, for the map. Undefined when that can't be had, and the lines are straight. */
+  tracks: Tracks | "loading" | undefined;
   view: View;
   finding: boolean;
   query: string;
@@ -26,7 +32,7 @@ export interface TrainState {
 }
 
 const SHUT = { finding: false, query: "", row: -1, menu: "" } as const;
-let state: TrainState = { net: "loading", view: readTrains(location.search), ...SHUT, tall: false, open: "", mapProblem: "" };
+let state: TrainState = { net: "loading", tracks: __TRACKS__ ? "loading" : undefined, view: readTrains(location.search), ...SHUT, tall: false, open: "", mapProblem: "" };
 let index: TrainIndex = [];
 
 /** Two stations of one town are no route, so only the first is kept, in the address too. */
@@ -57,6 +63,12 @@ export function loadTrains(): void {
     index = buildTrainIndex(net);
     // Someone may have gone to another side while this was loading, and that address isn't ours to change.
     setTrains({ net, view: sideOf(location.search) === "trains" ? settle(net, state.view) : state.view });
+    // After the list, which never waits for it.
+    if (!__TRACKS__ || state.tracks instanceof Tracks) return;
+    get<SiteTracks>(__TRACKS__).then((file) => setTrains({ tracks: new Tracks(file, net.all) })).catch((error: unknown) => {
+      console.warn(error);
+      setTrains({ tracks: undefined });
+    });
   }).catch((error: unknown) => {
     console.warn(error);
     setTrains({ net: "failed" });

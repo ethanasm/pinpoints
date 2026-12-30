@@ -36,6 +36,8 @@ export interface Feed {
   railway?: (t: Raw, kind: string) => string;
   /** A file that nobody rebuilds. Its date is shown, and it isn't hidden for being old. */
   dated?: boolean;
+  /** Its shapes are the railway its trains really take, so the map's lines keep to them. Italy's, say, are a guess that keeps fast trains off the fast line. */
+  paths?: boolean;
   repair?: (t: Timetable) => Timetable;
 }
 
@@ -140,7 +142,7 @@ export const FEEDS: Feed[] = [
     kind: (t) => (t.type === 101 || t.type === 102 || t.type === 103 || t.type === 105 ? swiss(letters(t.short)) : t.type === 107 ? scenic[letters(t.short)] : undefined),
     railway: (t, kind) => (kind === "TGV" ? "TGV Lyria" : railwayName(t.agency)),
   },
-  { id: "nl", country: "NL", url: "https://gtfs.openov.nl/gtfs-rt/gtfs-openov-nl.zip", license: CC0, source: "OpenOV, https://gtfs.openov.nl", kind: (t) => { const k = letters(t.short); return !rail(t) ? undefined : k === "ICD" ? "Intercity Direct" : k === "IC" ? "Intercity" : oneOf("ICE NJ EST ES EC")(k)?.replace("EST", "Eurostar"); } },
+  { id: "nl", paths: true, country: "NL", url: "https://gtfs.openov.nl/gtfs-rt/gtfs-openov-nl.zip", license: CC0, source: "OpenOV, https://gtfs.openov.nl", kind: (t) => { const k = letters(t.short); return !rail(t) ? undefined : k === "ICD" ? "Intercity Direct" : k === "IC" ? "Intercity" : oneOf("ICE NJ EST ES EC")(k)?.replace("EST", "Eurostar"); } },
   { id: "be", country: "BE", url: "https://sncb-opendata.hafas.de/gtfs/static/c21ac6758dd25af84cca5b707f3cb3de", license: CC_BY, source: "SNCB/NMBS, Belgian Mobility Company", kind: (t) => oneOf("IC EC NJ OTC ICE EST")(letters(t.short))?.replace("EST", "Eurostar").replace("OTC", "IC") },
   {
     id: "lu", country: "LU", license: CC_BY, source: "Administration des transports publics, https://data.public.lu",
@@ -162,21 +164,21 @@ export const FEEDS: Feed[] = [
   },
   { id: "fi", country: "FI", url: "https://rata.digitraffic.fi/api/v1/trains/gtfs-passenger-stops.zip", license: CC_BY, source: "Fintraffic, https://www.digitraffic.fi", kind: (t) => (t.type === 102 || t.type === 103 || t.type === 105 ? ({ S: "Pendolino", IC: "InterCity", PYO: "Night train", HDM: "Railcar", H: "Railcar" })[letters(t.short)] : undefined) },
   { id: "ie", country: "IE", url: "https://www.transportforireland.ie/transitData/Data/GTFS_Irish_Rail.zip", license: CC_BY, source: "National Transport Authority, https://www.transportforireland.ie", kind: (t) => (rail(t) && t.km >= 100 ? (/belfast/i.test(t.long) ? "Enterprise" : "InterCity") : undefined) },
-  { id: "cz", country: "CZ", url: "https://motis.obehy.cz/get-feeds/cz-czptt-gtfs.zip", license: `${CC0} Station positions © OpenStreetMap contributors`, source: "Oběhy, https://obehy.cz, from Správa železnic's timetable", kind: (t) => (t.type === 101 || t.type === 102 || t.type === 103 || t.type === 105 ? czech(upper(t.number || t.short)) : undefined) },
+  { id: "cz", paths: true, country: "CZ", url: "https://motis.obehy.cz/get-feeds/cz-czptt-gtfs.zip", license: `${CC0} Station positions © OpenStreetMap contributors`, source: "Oběhy, https://obehy.cz, from Správa železnic's timetable", kind: (t) => (t.type === 101 || t.type === 102 || t.type === 103 || t.type === 105 ? czech(upper(t.number || t.short)) : undefined) },
   {
     id: "sk", country: "SK", license: "CC BY, https://creativecommons.org/licenses/by/4.0/", source: "Železnice Slovenskej republiky, https://data.slovensko.sk",
     url: async () => (await json("https://data.slovensko.sk/datasets/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ language: "sk", page: 1, pageSize: 1, filters: { id: ["ebeeedf1-aca2-451a-bdc0-35d536714888"] }, requiredFacets: [] }) })).items[0].distributions[0].downloadUrl as string,
     kind: (t) => (t.type >= 100 && t.type <= 105 ? czech(upper(t.short)) : undefined),
   },
-  { id: "pl", country: "PL", url: "https://gtfs.kasznia.net/static/polish-trains.zip", license: CC_BY, source: "PKP Polskie Linie Kolejowe, converted by kasznia.net", kind: (t) => (t.type === 101 || t.type === 102 || t.type === 105 ? ({ IC: "IC", EIC: "EIC", EIP: "EIP", TLK: "TLK", MP: "International", LEO: "Leo Express", RJ: "RegioJet", ŁS: "ŁKA Sprinter", EC: "EC", EN: "EN" })[letters(t.short)] : undefined) },
+  { id: "pl", paths: true, country: "PL", url: "https://gtfs.kasznia.net/static/polish-trains.zip", license: CC_BY, source: "PKP Polskie Linie Kolejowe, converted by kasznia.net", kind: (t) => (t.type === 101 || t.type === 102 || t.type === 105 ? ({ IC: "IC", EIC: "EIC", EIP: "EIP", TLK: "TLK", MP: "International", LEO: "Leo Express", RJ: "RegioJet", ŁS: "ŁKA Sprinter", EC: "EC", EN: "EN" })[letters(t.short)] : undefined) },
   { id: "ee", country: "EE", url: "https://eu-gtfs.remix.com/elron.zip", license: CC0, source: "Elron, https://elron.ee", kind: (t) => (rail(t) && t.km >= 100 ? (/^E\d/.test(t.short) ? "Express" : "Elron") : undefined) },
   { id: "lv", country: "LV", url: "https://gsvalbe.id.lv/pieturas/dati/latvia.zip", license: CC0, source: "pieturas.lv, by Gustavs Svalbe", kind: (t) => (rail(t) && t.km >= 100 ? "Vivi" : undefined) },
   {
-    id: "us", country: "US", url: "https://content.amtrak.com/content/gtfs/GTFS.zip", license: "No license needed to use it to Amtrak's benefit, by Amtrak's reply to a records request, https://community.openstreetmap.org/t/gtfs-data-for-amtrak-us/98342", source: "Amtrak", repair: repairAmtrak,
+    id: "us", paths: true, country: "US", url: "https://content.amtrak.com/content/gtfs/GTFS.zip", license: "No license needed to use it to Amtrak's benefit, by Amtrak's reply to a records request, https://community.openstreetmap.org/t/gtfs-data-for-amtrak-us/98342", source: "Amtrak", repair: repairAmtrak,
     kind: (t) => (rail(t) && /^(?:Amtrak|Via Rail)/i.test(t.agency) ? t.long.trim() || "Amtrak" : undefined),
   },
   { id: "brightline", country: "US", url: "https://feed.gobrightline.com/bl_gtfs.zip", license: NONE, source: "Brightline, https://www.gobrightline.com", kind: (t) => (rail(t) ? "Brightline" : undefined) },
-  { id: "ca", country: "CA", url: "https://www.viarail.ca/sites/all/files/gtfs/viarail.zip", license: "Open Government Licence - Canada, https://open.canada.ca/en/open-government-licence-canada", source: "VIA Rail Canada", kind: (t) => (rail(t) ? "VIA Rail" : undefined) },
+  { id: "ca", paths: true, country: "CA", url: "https://www.viarail.ca/sites/all/files/gtfs/viarail.zip", license: "Open Government Licence - Canada, https://open.canada.ca/en/open-government-licence-canada", source: "VIA Rail Canada", kind: (t) => (rail(t) ? "VIA Rail" : undefined) },
   {
     id: "vic", country: "AU", url: "https://opendata.transport.vic.gov.au/dataset/3f4e292e-7f8a-4ffe-831f-1953be0fe448/resource/8af7737c-5c9e-4022-aa98-911aa04370a7/download/gtfs.zip", inside: "1/google_transit.zip", license: CC_BY, source: "Transport Victoria, https://opendata.transport.vic.gov.au",
     kind: (t) => (rail(t) && t.km >= 100 ? "V/Line" : undefined), railway: () => "V/Line",

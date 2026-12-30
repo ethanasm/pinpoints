@@ -133,15 +133,11 @@ function unique(net: Net, hits: Hit[]): Hit[] {
 }
 
 const NAMED = /^\s*(?:from\s+)?(.+?)\s*(?:\s+to(?:\s+|$)|[–—→>/])\s*(.*)$/i;
-/** Words that say nothing here, since everything is a nonstop flight. Followed by something, so that typing "direct" still finds an airline called that. */
-const FILLER = /(^|\s)(?:non-?stop|direct|flights?)\s+(?=\S)/gi;
-/**
- * "Flights from SFO", "United from Denver" and "Tokyo from SFO", put the way the rest is read: "SFO", "United Denver",
- * "SFO to Tokyo". `picked` is the airport already chosen, which "from Tokyo" then goes to.
- */
-function plain(index: FlightIndex, typed: string, picked: string): string {
-  const text = typed.replace(FILLER, "$1").replace(FILLER, "$1");
-  if (picked && /^\s*from\s+\S/i.test(text) && !NAMED.exec(text)) return `${text.replace(/^\s*from\s+/i, "")} to ${picked}`;
+/** Words that say nothing here, since everything is a nonstop flight. Alone, one can still be the start of an airline's name. */
+const FILLER = /(?:^|\s)(?:non-?stop|direct|flights?)(?=\s|$)/gi;
+const useful = (text: string) => { const rest = text.replace(FILLER, ""); return rest.trim() ? rest : text; };
+/** "From SFO", "United from Denver" and "Tokyo from SFO", put the way the rest is read: "SFO", "United Denver", "SFO to Tokyo". */
+function plain(index: FlightIndex, text: string): string {
   const asked = text.replace(/^\s*from\s+/i, "").replace(/^\s*to\s+(?=.*\bfrom\s)/i, "");
   const [, what, start] = /^\s*(.+?)\s+from(?:\s+(.*))?$/i.exec(asked) ?? [];
   if (what === undefined) return asked;
@@ -164,7 +160,16 @@ function halves(index: FlightIndex, text: string): [left: string, right: string]
 export function searchFlights(net: Net, index: FlightIndex, typed: string, now: View, limit = 8): Hit[] {
   const { chain } = now;
   const onward = now.from && !now.to ? net.spot(now.from) : undefined;
-  const text = plain(index, typed, onward?.code ?? "");
+  const flying = net.airlines.get(now.airline);
+  const said = useful(typed);
+  // With an airport picked, "from Tokyo" is the way back to it.
+  const [, back] = (onward && !NAMED.test(said) && /^\s*from\s+(.+)/i.exec(said)) || [];
+  if (onward && back) {
+    const found = rank(index, searchKey(back), "spot").slice(0, 5).filter(({ entry }) => !overlap(entry.spot!, onward));
+    const ways = found.map(({ entry, tier }) => ({ tier, hit: routeHit(net, entry.spot!, onward, chain, flying) })).filter(({ hit, tier }, i) => !i || tier > 4 || hit.right !== NONSTOP_NONE);
+    if (ways.length) return unique(net, ways.map(({ hit }) => hit)).slice(0, limit);
+  }
+  const text = plain(index, said);
   // "SFO to Tokyo", "SFO-NRT", "from San Francisco to Tokyo". searchKey() would lose the marks between.
   for (const [left, right] of halves(index, text)) {
     const found = searchKey(left) ? routes(net, index, searchKey(left), searchKey(right), chain) : [];
@@ -181,7 +186,7 @@ export function searchFlights(net: Net, index: FlightIndex, typed: string, now: 
   const hits: Hit[] = [];
   if (onward) {
     for (const { entry, tier } of best.slice(0, 5)) {
-      const route = entry.spot && !overlap(onward, entry.spot) ? routeHit(net, onward, entry.spot, chain, net.airlines.get(now.airline)) : undefined;
+      const route = entry.spot && !overlap(onward, entry.spot) ? routeHit(net, onward, entry.spot, chain, flying) : undefined;
       // Somewhere it doesn't fly is only worth offering when that is clearly what was typed.
       if (route && (route.right !== NONSTOP_NONE || tier > 4 || entry === best[0]!.entry)) hits.push(route);
       if (entry.airline && placesFrom(net, onward, entry.airline.code)) hits.push(airlineHit(net, entry.airline, chain, onward));

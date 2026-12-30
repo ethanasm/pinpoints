@@ -10,7 +10,7 @@ everywhere it goes nonstop, or a route for who flies it and about how often.
 **Hotels: everything in Tuscany, by chain**
 
 <p>
-  <img src="docs/hotels-desktop.webp" height="380" alt="The Hotels side on a computer: a list of 36 hotels in Tuscany by chain, beside a map with a pin for each.">
+  <img src="docs/hotels-desktop.webp" height="380" alt="The Hotels side on a computer: a list of 36 hotels in Tuscany by chain, beside a map with their pins.">
   <img src="docs/hotels-phone.webp" height="380" alt="The same on a phone, with the map above the list.">
 </p>
 

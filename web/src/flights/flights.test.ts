@@ -54,6 +54,10 @@ test("an airline can lead a route, and isn't lost when a destination is added", 
   expect(go("nonstop sfo to tokyo")).toBe("?fly=SFO~TYO");
   expect(go("united flights from sfo to tokyo")).toBe("?fly=SFO~TYO&airline=UAL");
   expect(go("from tokyo", "?fly=SFO")).toBe("?fly=TYO~SFO");
+  expect(go("from tokyo", "?fly=SFO&airline=UAL")).toBe("?fly=TYO~SFO&airline=UAL");
+  expect(go("from sfo", "?fly=SFO")).toBe("?fly=SFO");
+  expect(go("sfo to tokyo nonstop")).toBe("?fly=SFO~TYO");
+  expect(go("united flights")).toBe("?airline=UAL");
   expect(go("flights to tokyo", "?fly=SFO")).toBe("?fly=SFO~TYO");
   expect(["flights from sfo", "flights to sfo", "from sfo", "sfo from"].map((text) => go(text))).toEqual(["?fly=SFO", "?fly=SFO", "?fly=SFO", "?fly=SFO"]);
   expect(go("tokyo", "?fly=SFO&airline=UAL")).toBe("?fly=SFO~TYO&airline=UAL");

@@ -13,6 +13,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `web/` the site (Vite, Preact): static files in `public/`, Playwright tests in `e2e/`, and in
   `src/`: `store.ts` holds all state and every change to it, `map.ts` is the MapLibre half (loaded
   after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
+- `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
+  JavaScript, and has to stay open to everyone
 - `web/src/flights/` and `web/src/trains/` the other two sides, each loaded only when someone opens it, with the
   same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
@@ -68,7 +70,7 @@ there, not into this repo.
 - **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the
   day's limit is used up.
 - **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.
-- **Keep the `noindex` tag** in `web/index.html` until the maintainer says the
+- **Keep the `noindex` tag** in `web/index.html` and `web/support.html` until the maintainer says the
   site is ready to share.
 - **Every data source is listed in `NOTICE.md`** with its license and credit,
   and credited on the site where its terms ask for it. Ask before adding one.

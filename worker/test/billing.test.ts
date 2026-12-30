@@ -1285,8 +1285,8 @@ describe("the hourly run", () => {
       setPurchase("pinpoints_yearly", paid({ period_type: o.trial ? "trial" : "normal", purchase_date: iso(started), expires_date: iso(next) }));
       await look();
     };
-    it("reminds them once, a month ahead, with all that the law wants said", async () => {
-      const next = now + 30 * DAY + 60;
+    it("reminds them once, 35 days ahead, with all that the law wants said", async () => {
+      const next = now + 35 * DAY + 60;
       await yearly(next);
       await run();
       expect(mails).toEqual([]);
@@ -1294,8 +1294,8 @@ describe("the hourly run", () => {
       await run();
       await run();
       expect(mails).toHaveLength(1);
-      expect(mails[0]!.subject).toBe("Reminder: your Pinpoints subscription renews on 14 February 2027");
-      for (const part of ["charged £19.99, VAT included", "last payment was £17.99, so this one is £2.00 more", "next payment would be on 14 February 2028", "cancel before 14 February 2027 at 08:01 UTC", "pinpoints.ethanasm.me/account"]) expect(mails[0]!.text).toContain(part);
+      expect(mails[0]!.subject).toBe("Reminder: your Pinpoints subscription renews on 19 February 2027");
+      for (const part of ["charged £19.99, VAT included", "last payment was £17.99, so this one is £2.00 more", "next payment would be on 19 February 2028", "cancel before 19 February 2027 at 08:01 UTC", "pinpoints.ethanasm.me/account"]) expect(mails[0]!.text).toContain(part);
       now += 20 * DAY;
       await run();
       expect(mails).toHaveLength(1);

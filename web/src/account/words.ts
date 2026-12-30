@@ -45,7 +45,7 @@ export function terms(prices: Prices, plan: Plan, trial: boolean, now: number): 
     lines.push(
       `You can also withdraw from the contract here within ${TRIAL_DAYS} days of subscribing, of the first payment and of each yearly renewal. It ends at once and you get that payment back in full.`,
       plan === "yearly"
-        ? `You'll get ${trial ? "two emails to remind you before the trial ends, the first about 10 days ahead, and two" : "two emails to remind you"} before each yearly renewal, about 30 and 15 days ahead.`
+        ? `You'll get ${trial ? "two emails to remind you before the trial ends, the first about 10 days ahead, and two" : "two emails to remind you"} before each yearly renewal, the first about 35 days ahead.`
         : `You'll get an email ${trial ? "before the trial ends and " : ""}about every six months, to remind you that it renews.`,
     );
   }

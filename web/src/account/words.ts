@@ -43,7 +43,7 @@ export function terms(prices: Prices, plan: Plan, trial: boolean, now: number): 
     : [`You pay ${amount} today, ${tax}. It renews every ${EVERY[plan]} until you cancel.`, "Cancel any time here, under Manage subscription. You keep Pinpoints until the time you paid for ends."];
   if (prices.taxIncluded) {
     // UK guidance wants what a longer plan comes to a month.
-    if (plan === "yearly") lines.push(`That is about ${money(Math.round(prices.yearly / 12), prices.currency)} a month, paid once a year.`);
+    if (plan === "yearly") lines.push(`The yearly price comes to about ${money(Math.round(prices.yearly / 12), prices.currency)} a month, paid once a year.`);
     lines.push(
       `You can also withdraw from the contract here within ${TRIAL_DAYS} days of subscribing, of the first payment and of each yearly renewal. It ends at once and you get that payment back in full.`,
       plan === "yearly"

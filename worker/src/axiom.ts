@@ -1,6 +1,6 @@
 // Sends the Worker's log lines to Axiom, in the shape the other apps use. They share one dataset, and
-// `app` says whose line it is. Lines still go to the console, which Cloudflare
-// keeps for seven days. Without AXIOM_TOKEN (local dev, tests) the console is the only place.
+// `app` says whose line it is. Lines still go to the console, which Cloudflare keeps for seven days.
+// Without AXIOM_TOKEN (local dev, tests) the console is the only place.
 
 export interface AxiomEnv {
   /** Can only write logs. A Worker secret, set with `wrangler secret put`. */

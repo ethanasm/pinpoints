@@ -36,7 +36,7 @@ wanted() {
   missing "$1" || { echo "$1 is already set."; return 1; }
 }
 put() {
-  printf '%s' "$2" | wrangler secret put "$1" >/dev/null || { echo "Couldn't save $1. Run this again."; exit 1; }
+  printf '%s' "$2" | wrangler secret put "$1" >/dev/null || { echo "Couldn't save $1. Run: scripts/test-site-keys.sh $1"; exit 1; }
   echo "Saved $1."
 }
 

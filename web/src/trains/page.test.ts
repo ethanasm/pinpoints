@@ -74,3 +74,11 @@ test("a place without trains here is never said to have none", () => {
   expect(page.note.text).toContain("There may well be plenty of trains.");
   expect(lostOf(net, { id: "@1,2,3,4", name: "Map area", kind: "area", where: "", box: [1, 2, 3, 4] })).toBeUndefined();
 });
+
+test("trains that don't stop on the way are on the map too, for where their railway is another", () => {
+  const all = [...net.companies.keys()].flatMap((id) => servicesOf(net, id));
+  const service = all.find((s) => s.fast.length)!;
+  const ends = new Set([...service.track, ...service.fast].map((pair) => pair.map((s) => s.id).sort().join()));
+  for (const { stops } of service.lines) for (let i = 1; i < stops.length; i++) expect(ends).toContain([stops[i - 1]!.id, stops[i]!.id].sort().join());
+  expect(companyPage(net, service.company.id, readTrains("?rail=" + service.company.id)).scene.fast!.length).toBeGreaterThan(0);
+});

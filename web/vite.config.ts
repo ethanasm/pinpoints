@@ -20,10 +20,10 @@ function packedData(): Plugin {
   const flights = packCommittedFlights(folder);
   // The day the fixed set is from, so that its trains never get too old.
   const trains = packCommittedTrains(folder, process.env.PINPOINTS_TODAY, PAID ? WITHOUT_LICENSE : []);
-  const sets = [hotels, ...(flights ? [flights] : []), ...(trains ? [trains] : [])];
+  const sets = [hotels, ...(flights ? [flights] : []), ...(trains ? [{ version: trains.version, files: new Map([...trains.files, ...(trains.tracks ? [[trains.tracks.name, trains.tracks.body] as const] : [])]) }] : [])];
   return {
     name: "packed-data",
-    config: () => ({ define: { __DATA__: JSON.stringify(`/data/${hotels.version}`), __FEATURED__: JSON.stringify(featured(hotels.files)), __FLIGHTS__: JSON.stringify(flights ? `/data/${flights.version}` : ""), __TRAINS__: JSON.stringify(trains ? `/data/${trains.version}` : ""), __TRAIN_FILES__: JSON.stringify([...(trains?.files.keys() ?? [])].filter((name) => name !== "towns.json")), __TRAIN_CREDITS__: JSON.stringify((trains?.credits ?? []).map(([cc, ...rest]) => [countryName(cc), ...rest])) } }),
+    config: () => ({ define: { __DATA__: JSON.stringify(`/data/${hotels.version}`), __FEATURED__: JSON.stringify(featured(hotels.files)), __FLIGHTS__: JSON.stringify(flights ? `/data/${flights.version}` : ""), __TRAINS__: JSON.stringify(trains ? `/data/${trains.version}` : ""), __TRAIN_FILES__: JSON.stringify([...(trains?.files.keys() ?? [])].filter((name) => name !== "towns.json")), __TRACKS__: JSON.stringify(trains?.tracks?.name ?? ""), __TRAIN_CREDITS__: JSON.stringify((trains?.credits ?? []).map(([cc, ...rest]) => [countryName(cc), ...rest])) } }),
     transformIndexHtml: (html) => (PAID ? html.replace("A free map for", "A map for") : html),
     configureServer(server) {
       for (const { version, files } of sets) {
@@ -58,5 +58,5 @@ export default defineConfig({
   preview: { port: 4173 },
   // MapLibre is most of it, loads on its own after the page, and can't be split further.
   worker: { format: "es" },
-  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1200, rolldownOptions: { input: ["index.html", "support.html", "privacy.html", ...(PAID ? ["account.html"] : [])].map((page) => join(import.meta.dirname, page)) } },
+  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1200, rolldownOptions: { input: ["index.html", "support.html", "privacy.html", "terms.html", ...(PAID ? ["account.html"] : [])].map((page) => join(import.meta.dirname, page)) } },
 });

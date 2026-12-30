@@ -22,7 +22,7 @@ the same for train companies, cities and routes, with every long-distance train 
   <img src="docs/flights-phone.webp" height="380" alt="San Francisco to Tokyo on a phone: the four airlines that fly it nonstop, and about how often.">
 </p>
 
-**Trains: everywhere from Paris without a change, and Paris to Lyon**
+**Trains: the routes Amtrak runs, and one of them with its stops**
 
 <p>
   <img src="docs/trains-desktop.webp" height="380" alt="The Trains side on a computer: Amtrak's 45 routes, listed and drawn on a map.">
@@ -50,6 +50,7 @@ npm run build       # web/dist
 npm run data        # rebuild the hotel data from its sources
 npm run flights     # rebuild the flight data (see Flights below)
 npm run trains      # rebuild the train data (see Trains below)
+npm run tracks      # find the railways that new trains run on
 ```
 
 ## Data
@@ -92,6 +93,12 @@ timetables that railways and governments publish, for one ordinary week in the n
 two, and keeps the long-distance trains. A train listed in two countries' files counts once, and one
 that is cut at a border is joined again. Each source has its own file in
 `data/trains/`, on its own terms.
+
+The lines on the map follow the railway. `npm run tracks` takes the tracks from
+Overture Maps, which has them from OpenStreetMap, finds the way between every two
+stops and writes `data/tracks.json`, with track that several trains share kept once.
+Where a timetable says which railway its trains take, as Amtrak's does, the lines keep
+to it. Elsewhere it is the likeliest way, by distance and the track other trains use.
 
 A workflow does this every Wednesday. A source that can't be read, or that lost
 more than 15% of its trains, keeps its last good file.

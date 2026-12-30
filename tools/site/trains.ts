@@ -8,6 +8,7 @@ import type { Hotel } from "../../shared/data.ts";
 import { km } from "../../shared/geo.ts";
 import type { LineRow, LinesFile, StopRow, TownRow, TownsFile } from "../../shared/packed.ts";
 import { fold, slug, townId } from "../../shared/text.ts";
+import { stretchesOf, trackFinder, type SiteTracks, type TracksFile } from "../../shared/tracks.ts";
 import { spotKey, tooOld, type StationsFile, type TrainsFile } from "../../shared/trains.ts";
 import { WITHOUT_LICENSE } from "./paid.ts";
 import { merge, spotOf, type Place } from "../trains/merge.ts";
@@ -158,23 +159,57 @@ export function packTrains(all: Map<string, TrainsFile>, stations: StationsFile,
   return out;
 }
 
+/** The track under every stretch that some train here runs over, by the numbers of its stations. */
+export function packTracks(files: Map<string, string>, { license, source, grid, ...known }: TracksFile): string {
+  const stops = (JSON.parse(files.get("towns.json")!) as TownsFile).towns.flatMap((t) => t[5]);
+  const lists = [...files].filter(([name]) => name !== "towns.json").flatMap(([, body]) => (JSON.parse(body) as LinesFile).trains.map((row) => { let at = 0; return row[2].map((step) => (at += step)); }));
+  const find = trackFinder(known);
+  const spot = (i: number) => ({ lat: stops[i]![1], lon: stops[i]![2] });
+  const lines: number[][] = [];
+  const numbers = new Map<number, number>();
+  const ways: number[][] = [];
+  let last = 0;
+  for (const [a, b] of stretchesOf(lists)) {
+    const way = find(spot(a), spot(b));
+    if (!way?.length) continue;
+    ways.push([a - last, b, ...way.map((d) => {
+      let n = numbers.get(d >> 1);
+      if (n === undefined) { n = lines.length; numbers.set(d >> 1, n); lines.push(known.lines[d >> 1]!); }
+      return n * 2 + (d & 1);
+    })]);
+    last = a;
+  }
+  return JSON.stringify({ license, source, grid, lines, ways } satisfies SiteTracks);
+}
+
 /** Who each timetable is from, for the page about the site: country code, source, licence. */
 export type TrainCredit = [country: string, source: string, license: string];
 
 /** The same goes for the App Store, which can ask for one. The free site credits them, but the app does without. */
 export const NOT_IN_APP = WITHOUT_LICENSE;
 
-/** The packed files from the committed data, and a folder name that changes when they do. Null when there are none to show. */
-export function packCommittedTrains(folder = join(import.meta.dirname, "../../data"), today = new Date().toISOString().slice(0, 10), without: string[] = []): { version: string; files: Map<string, string>; credits: TrainCredit[] } | null {
+/** The packed files from the committed data, the railways under those trains, and a folder name that changes when the trains do. The railways have a name of their own, or the app would fetch its trains again for them. Null when there are none to show. */
+export function packCommittedTrains(folder = join(import.meta.dirname, "../../data"), today = new Date().toISOString().slice(0, 10), without: string[] = []): { version: string; files: Map<string, string>; tracks: { name: string; body: string } | null; credits: TrainCredit[] } | null {
   const read = <T>(name: string) => JSON.parse(readFileSync(join(folder, name), "utf8")) as T;
   if (!existsSync(join(folder, "trains")) || !existsSync(join(folder, "stations.json"))) return null;
   try {
     const sources = new Map(readdirSync(join(folder, "trains")).filter((f) => f.endsWith(".json") && !without.includes(f.slice(0, -5))).sort().map((f) => [f.slice(0, -5), read<TrainsFile>(`trains/${f}`)]));
     const files = packTrains(sources, read<StationsFile>("stations.json"), read<{ hotels: Hotel[] }>("hotels.json").hotels, today);
+    // Without it the lines are straight, and all the rest is as it was.
+    let tracks: { name: string; body: string } | null = null;
+    try {
+      if (existsSync(join(folder, "tracks.json"))) {
+        const body = packTracks(files, read<TracksFile>("tracks.json"));
+        tracks = { name: `tracks-${createHash("sha256").update(body).digest("hex").slice(0, 10)}.json`, body };
+      }
+    } catch (error) {
+      console.warn(`::warning::Built with straight train lines: ${error instanceof Error ? error.message : error}`);
+    }
     const hash = createHash("sha256");
     for (const [name, body] of files) hash.update(name).update(body);
+    const version = `trains-${hash.digest("hex").slice(0, 10)}`;
     const credits = new Map([...sources].filter(([id]) => files.has(`${id}.json`)).map(([, f]) => [`${f.country} ${f.source}`, [f.country, f.asOf ? `${f.source}, from ${new Date(f.asOf).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })} and not updated since` : f.source, f.license] as TrainCredit]));
-    return { version: `trains-${hash.digest("hex").slice(0, 10)}`, files, credits: [...credits.values()] };
+    return { version, files, tracks, credits: [...credits.values()] };
   } catch (error) {
     console.warn(`::warning::Built without trains: ${error instanceof Error ? error.message : error}`);
     return null;

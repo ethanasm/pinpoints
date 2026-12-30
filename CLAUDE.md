@@ -15,8 +15,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
 - `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
   JavaScript, and has to stay open to everyone
-- `web/privacy.html` the privacy policy, made the same way. It is a promise in the maintainer's name: they approve every change to its
-  wording, and a change to what is collected changes it first
+- `web/privacy.html` and `web/terms.html` the privacy policy and the terms, made the same way. Each is a promise in the maintainer's name: they approve every change to the
+  wording, and a change to what is collected changes the policy first
 - `worker/` the server for the paid site (Cloudflare Worker, D1), switched off and deployed only as a private test site,
   https://pinpoints-next.ethanasm.me (`wrangler.test.jsonc`, `.github/workflows/deploy-test.yml`): `src/accounts/` signs people
   in with Google and Apple, `src/billing/` is Stripe, RevenueCat and who has access, `gate.ts` decides who gets the
@@ -45,13 +45,14 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `tools/trains/` the train data build: `feeds.ts` lists each timetable and which of its trains count as
   long-distance, `gtfs.ts` and `british.ts` read them, `merge.ts` counts each train once and joins those cut at a
   border, `gates.ts` holds back a bad file, `known.ts` has routes to check against, `private.ts` fetches the two
-  that need a login, `build.ts` runs it all
+  that need a login, `build.ts` runs it all. `tracks.ts` finds the railway between every two stops for the lines on the
+  map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, `faults.ts` checks the file before it is written, all pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
   `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
   generated: never edit them. `four-seasons.json`, `rosewood.json`,
   `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand.
   `flights.json`, `airports.json`, `trains/` (one file a source) and `stations.json` (the town of each
-  station) are generated too. `airlines.json` is kept by hand: airline names, which ones are
+  station) and `tracks.json` (the railways, for the map) are generated too. `airlines.json` is kept by hand: airline names, which ones are
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
@@ -90,7 +91,7 @@ there, not into this repo.
 - **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the
   day's limit is used up.
 - **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.
-- **Keep the `noindex` tag** in `web/index.html`, `web/support.html` and `web/privacy.html` until the maintainer says the
+- **Keep the `noindex` tag** in `web/index.html`, `web/support.html`, `web/privacy.html` and `web/terms.html` until the maintainer says the
   site is ready to share.
 - **Every data source is listed in `NOTICE.md`** with its license and credit,
   and credited on the site where its terms ask for it. Ask before adding one.
@@ -179,6 +180,7 @@ npm run thumbs      # redraw the start screen's still maps (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
 npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
 npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only de,fr for some of it)
+npm run tracks      # find the railways that new trains run on (about 5 minutes; -- --all for every train)
 npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
 (cd mobile && npm ci && npm run typecheck && npm run bundle)   # check the iPhone app without a Mac
 (cd mobile && npm run ios)   # run it in a simulator (needs a Mac with Xcode)

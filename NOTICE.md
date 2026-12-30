@@ -101,6 +101,13 @@ them it is offered under the ODbL, with the credits of all of them.
 be found, come from the files above. The rest comes from the same Overture divisions as
 `data/regions.json`, with the same credit, so it is offered under the ODbL too.
 
+`data/tracks.json` is where the railways between stations go, for the lines on the map. It is made from the rail
+lines of [Overture Maps](https://docs.overturemaps.org/attribution/), transportation, which come from
+[OpenStreetMap](https://www.openstreetmap.org/copyright): only track that a train here uses, simplified and joined up.
+The timetables of Amtrak, VIA Rail, OpenOV, Oběhy and PKP, credited above, say which of it their trains take.
+It is a database derived from OpenStreetMap, © OpenStreetMap contributors, Overture Maps Foundation, so it is offered
+under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) too.
+
 ### Changes to hotel records
 
 The Foursquare and Overture records were changed: filtered to these chains,

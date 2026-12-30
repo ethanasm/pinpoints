@@ -67,4 +67,4 @@ export function remarks(net: Net, spots: Spot[], feeds: Feed[]): Remark[] {
 }
 
 /** Who the timetables are from, for the line under a list. */
-export const credit = (feeds: Feed[]) => list(feeds.map((f) => f.source.replace(/,?\s*https?:\/\/[^\s,]+/g, "").replace(/^(?=\s*$)/, "opentransportdata.swiss"))).replace(/\.$/, "");
+export const credit = (feeds: Feed[]) => list(feeds.map((f) => f.source.replace(/,\s*https?:\/\/[^\s,]+/g, "").replace(/https?:\/\/(?:www\.)?/g, ""))).replace(/\.$/, "");

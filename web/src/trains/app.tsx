@@ -400,7 +400,7 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
         <Head text={`${whole ? "Every train" : "Trains"} on a ${dayName}`} right={whole && trips.length ? String(trips.length) : ""} />
         <DayPicker />
         {trips.map((t) => <TripRow key={keyOf(t)} trip={t} open={t === opened} many={sorted.length > 1} />)}
-        {!trips.length && <div class="empty"><p role="status">None on a {dayName}. Pick another day.</p></div>}
+        {!trips.length && <div class="empty"><p role="status">{whole ? "None" : "None that we have"} on a {dayName}. Pick another day.</p></div>}
         <Hotels stations={sorted.map(({ own }) => own[0]!.line.stops[own[0]!.j]!)} />
       </>
     ),

@@ -160,7 +160,9 @@ export class Net {
         }
       }
     }
-    for (const f of files) if (tooOld(f, today) && !ONE_RAILWAY.has(f.id) && !this.covered.has(f.country)) this.stale.add(f.country);
+    // Hidden here, or already left out when the site was built.
+    const old = [...files.filter((f) => tooOld(f, today)).map((f) => [f.id, f.country] as const), ...(file.old ?? [])];
+    for (const [id, country] of old) if (!ONE_RAILWAY.has(id) && !this.covered.has(country)) this.stale.add(country);
     // Towns that no train left here stops in.
     for (const [id, town] of this.towns) if (!town.stations.some((s) => this.through.has(s))) this.towns.delete(id);
   }

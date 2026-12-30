@@ -101,6 +101,7 @@ export function packTrains(all: Map<string, TrainsFile>, stations: StationsFile,
   // One that is too old to show can't take the place of another source's copy of the same train.
   const files = new Map([...all].filter(([, f]) => !tooOld(f, today)));
   if (!files.size) throw new Error("no train data is recent enough");
+  const old = [...all].filter(([id]) => !files.has(id)).map(([id, f]): [string, string] => [id, f.country]);
   const { places, trains } = merge(files);
   const { towns, at } = townsOf(places, new Set(trains.flatMap((t) => t.calls.map((c) => c.at))), stations);
 
@@ -136,6 +137,7 @@ export function packTrains(all: Map<string, TrainsFile>, stations: StationsFile,
   const townsFile: TownsFile = {
     license: "ODbL-1.0, https://opendatacommons.org/licenses/odbl/1-0/",
     source: "© OpenStreetMap contributors, Overture Maps Foundation and the timetables in this folder. More at https://github.com/ethanasm/pinpoints/blob/main/NOTICE.md",
+    ...(old.length && { old }),
     towns: towns.map((t) => t.row),
   };
   out.set("towns.json", JSON.stringify(townsFile));
@@ -164,7 +166,7 @@ export function packCommittedTrains(folder = join(import.meta.dirname, "../../da
     const files = packTrains(sources, read<StationsFile>("stations.json"), read<{ hotels: Hotel[] }>("hotels.json").hotels, today);
     const hash = createHash("sha256");
     for (const [name, body] of files) hash.update(name).update(body);
-    const credits = new Map([...sources].filter(([id]) => files.has(`${id}.json`)).map(([, f]) => [`${f.country} ${f.source}`, [f.country, f.asOf ? `${f.source}, from ${f.asOf} and not updated since` : f.source, f.license] as TrainCredit]));
+    const credits = new Map([...sources].filter(([id]) => files.has(`${id}.json`)).map(([, f]) => [`${f.country} ${f.source}`, [f.country, f.asOf ? `${f.source}, from ${new Date(f.asOf).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })} and not updated since` : f.source, f.license] as TrainCredit]));
     return { version: `trains-${hash.digest("hex").slice(0, 10)}`, files, credits: [...credits.values()] };
   } catch (error) {
     console.warn(`::warning::Built without trains: ${error instanceof Error ? error.message : error}`);

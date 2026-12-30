@@ -68,6 +68,8 @@ export type TownRow = [id: string, name: string, where: string, country: string,
 export interface TownsFile {
   license: string;
   source: string;
+  /** Files left out because they are too old, and their countries. */
+  old?: [file: string, country: string][];
   towns: TownRow[];
 }
 

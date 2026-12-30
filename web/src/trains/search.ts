@@ -21,7 +21,7 @@ interface Entry {
 export type TrainIndex = Entry[];
 
 const NONE = "No direct train";
-/** When trains are known to be missing, none here isn\'t none. */
+/** When trains are known to be missing, none here isn't none. */
 const UNSURE = "None that we have";
 const direct = (hit: Hit) => hit.right !== NONE && hit.right !== UNSURE;
 /** What people call a railway, where that isn't its name here. */
@@ -94,7 +94,7 @@ export const busiest = (net: Net, from: Spot, chain: View["chain"], limit: numbe
 
 function unique(hits: Hit[]): Hit[] {
   const seen = new Set<string>();
-  return hits.filter((h) => { const key = writeTrains(h.go); return !seen.has(key) && !!seen.add(key); });
+  return hits.filter((h) => { const key = `${h.title} ${h.sub}`; return !seen.has(key) && !!seen.add(key); });
 }
 
 /** Routes between the best matches for two names, those with a direct train first. */

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import type { Hotel } from "../../shared/data.ts";
 import type { LinesFile, TownsFile } from "../../shared/packed.ts";
 import type { StationsFile, TrainsFile } from "../../shared/trains.ts";
+import { Net } from "../../web/src/trains/net.ts";
 import { nameWithin, packTrains } from "./trains.ts";
 
 const at = (name: string, lat: number, lon: number): [string, number, number, number] => [name, lat, lon, 0];
@@ -40,6 +41,13 @@ test("trains are packed in steps, in UTC", () => {
 test("a file too old to show is left out, and with none left there is nothing to pack", () => {
   expect(() => pack(files, "2027-03-01")).toThrow("no train data");
   expect(pack(new Map([["fr", { ...files.get("fr")!, asOf: "2026-11-01" }]]), "2027-03-01").has("fr.json")).toBe(true);
+});
+
+test("a site built with a timetable too old to show says so, not that it never had one", () => {
+  const two = pack(new Map([["fr", files.get("fr")!], ["kr", { ...files.get("fr")!, country: "KR", asOf: "2026-11-01" }]]), "2027-03-01");
+  const towns = JSON.parse(two.get("towns.json")!) as TownsFile;
+  expect(towns.old).toEqual([["fr", "FR"]]);
+  expect([...new Net(towns, [JSON.parse(two.get("kr.json")!) as LinesFile], "2027-03-01").stale]).toEqual(["FR"]);
 });
 
 test("a station is named without its town, or what every station is", () => {

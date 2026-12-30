@@ -155,6 +155,8 @@ test("counts, times and clocks read as people say them", () => {
 test("the committed data makes a network with every country in it", () => {
   const { files } = packCommittedTrains(undefined, "2026-12-30")!;
   const real = new Net(JSON.parse(files.get("towns.json")!) as TownsFile, [...files].filter(([n]) => n !== "towns.json").map(([, body]) => JSON.parse(body) as LinesFile), "2026-12-30");
+  // Each credit reads whole, with no address cut out of a sentence.
+  for (const f of real.feeds) expect(credit([f]), f.id).toMatch(/^(?!.*(?:https?:|from$)).{3,}$/);
   // Every name in the search leads to a page.
   expect(buildTrainIndex(real).every((e) => e.company || e.spot)).toBe(true);
   expect(real.covered.size).toBeGreaterThanOrEqual(22);

@@ -13,6 +13,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "e2e": "playwright test -c web/playwright.config.ts",
     "data": "NODE_USE_ENV_PROXY=1 node tools/data/build.ts",
+    "flights": "NODE_USE_ENV_PROXY=1 node tools/flights/build.ts",
+    "flights:day": "NODE_USE_ENV_PROXY=1 node tools/flights/day.ts",
     "thumbs": "NODE_USE_ENV_PROXY=1 node tools/site/thumbs.ts"
   },
   "license": "MIT",

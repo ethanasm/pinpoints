@@ -1,0 +1,150 @@
+// Works out which airports each flight went between. Most flights are seen low near both. For the
+// rest, the missing end comes from the same callsign on other days, then from where the aircraft
+// was next or before, then from a public list of callsigns. Pure.
+import type { Leg } from "./legs.ts";
+
+export interface Airport {
+  code: string;
+  lat: number;
+  lon: number;
+}
+
+/** How the two ends are known. Only "seen" is proof that a route exists. */
+export type How = "seen" | "callsign" | "aircraft" | "list";
+
+export interface Flight {
+  callsign: string;
+  from: string;
+  to: string;
+  how: How;
+  hex: string;
+  reg: string;
+  type: string;
+  at: number;
+}
+
+export type Pair = readonly [from: string, to: string];
+
+const RAD = Math.PI / 180;
+export function km(lat0: number, lon0: number, lat1: number, lon1: number): number {
+  const h = Math.sin(((lat1 - lat0) * RAD) / 2) ** 2 + Math.cos(lat0 * RAD) * Math.cos(lat1 * RAD) * Math.sin(((lon1 - lon0) * RAD) / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+const HOUR = 3600;
+/** Faster than any airliner manages over a whole flight, even with the wind behind it. */
+const TOO_FAST = 1200;
+const isLow = (alt: number, ground: boolean) => ground || alt <= 7000;
+
+export function finder(airports: Iterable<Airport>) {
+  const byCode = new Map<string, Airport>();
+  const grid = new Map<string, Airport[]>();
+  const cell = (lat: number, lon: number) => `${lat},${((lon + 540) % 360) - 180}`;
+  for (const a of airports) {
+    byCode.set(a.code, a);
+    const key = cell(Math.floor(a.lat), Math.floor(a.lon));
+    grid.set(key, [...(grid.get(key) ?? []), a]);
+  }
+  /** The nearest airport within reach, or one the callsign is known to use if that is near too. */
+  function near(lat: number, lon: number, reach: number, known: string[]): string | undefined {
+    for (const code of known) {
+      const a = byCode.get(code);
+      if (a && km(lat, lon, a.lat, a.lon) <= Math.max(reach, 35)) return code;
+    }
+    let best: string | undefined;
+    let least = reach;
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        for (const a of grid.get(cell(Math.floor(lat) + i, Math.floor(lon) + j)) ?? []) {
+          const d = km(lat, lon, a.lat, a.lon);
+          if (d < least) [best, least] = [a.code, d];
+        }
+      }
+    }
+    return best;
+  }
+  return { byCode, near };
+}
+
+/** Puts back together a flight that was cut in two by midnight, an ocean or a gap in coverage. */
+export function join(legs: Leg[]): Leg[] {
+  const sorted = [...legs].sort((a, b) => (a.hex < b.hex ? -1 : a.hex > b.hex ? 1 : a.t0 - b.t0));
+  const out: Leg[] = [];
+  for (const leg of sorted) {
+    const last = out.at(-1);
+    if (last && last.hex === leg.hex && !last.ground1 && !leg.ground0 && (last.callsign === leg.callsign || !last.callsign || !leg.callsign)) {
+      const gap = leg.t0 - last.t1;
+      const far = km(last.lat1, last.lon1, leg.lat0, leg.lon0);
+      const speed = (far / Math.max(gap, 1)) * HOUR;
+      const cruising = !isLow(last.alt1, false) && !isLow(leg.alt0, false);
+      if ((gap < 900 && far < 300) || (cruising && gap < 14 * HOUR && speed > 450 && speed < TOO_FAST)) {
+        out[out.length - 1] = { ...last, t1: leg.t1, lat1: leg.lat1, lon1: leg.lon1, alt1: leg.alt1, ground1: leg.ground1, top: Math.max(last.top, leg.top), callsign: last.callsign || leg.callsign };
+        continue;
+      }
+    }
+    out.push(leg);
+  }
+  return out;
+}
+
+export function findEnds(legs: Leg[], airports: Iterable<Airport>, list: Map<string, Pair[]>): Flight[] {
+  const { byCode, near } = finder(airports);
+  const rows = join(legs).map((leg) => {
+    const known = list.get(leg.callsign) ?? [];
+    return {
+      leg,
+      from: isLow(leg.alt0, leg.ground0) ? near(leg.lat0, leg.lon0, leg.ground0 ? 12 : 25, known.map((p) => p[0])) : undefined,
+      to: isLow(leg.alt1, leg.ground1) ? near(leg.lat1, leg.lon1, leg.ground1 ? 12 : 25, known.map((p) => p[1])) : undefined,
+    };
+  });
+  const learned = new Map<string, Map<string, Pair>>();
+  for (const { leg, from, to } of rows) {
+    if (!from || !to || from === to || !leg.callsign) continue;
+    const pairs = learned.get(leg.callsign) ?? new Map<string, Pair>();
+    learned.set(leg.callsign, pairs.set(`${from}-${to}`, [from, to]));
+  }
+
+  /** Whether what was seen of the flight lies on the way between these two, in the right direction and in time. */
+  function fits(leg: Leg, [from, to]: Pair): boolean {
+    const [a, b] = [byCode.get(from), byCode.get(to)];
+    if (!a || !b || from === to) return false;
+    const whole = km(a.lat, a.lon, b.lat, b.lon);
+    const along = km(a.lat, a.lon, leg.lat0, leg.lon0) + km(leg.lat0, leg.lon0, leg.lat1, leg.lon1) + km(leg.lat1, leg.lon1, b.lat, b.lon);
+    return along < whole * 1.2 + 120 && km(leg.lat0, leg.lon0, b.lat, b.lon) > km(leg.lat1, leg.lon1, b.lat, b.lon);
+  }
+
+  const flights: Flight[] = [];
+  rows.forEach(({ leg, from, to }, i) => {
+    const { callsign, hex, reg, type, t0, t1 } = leg;
+    if (!callsign) return;
+    const add = ([a, b]: Pair, how: How) => { if (a !== b) flights.push({ callsign, from: a, to: b, how, hex, reg, type, at: t0 }); };
+    if (from && to) {
+      const [a, b] = [byCode.get(from)!, byCode.get(to)!];
+      // Two flights stuck together, or a position from another aircraft.
+      if ((km(a.lat, a.lon, b.lat, b.lon) / Math.max(t1 - t0, 1)) * HOUR > TOO_FAST) return;
+      return add([from, to], "seen");
+    }
+    const only = (pairs: Iterable<Pair>): Pair | undefined => {
+      const left = [...new Map([...pairs].filter((p) => (!from || p[0] === from) && (!to || p[1] === to) && fits(leg, p)).map((p) => [p.join("-"), p])).values()];
+      return left.length === 1 ? left[0] : undefined;
+    };
+    const own = only(learned.get(callsign)?.values() ?? []);
+    if (own) return add(own, "callsign");
+    const [before, after] = [rows[i - 1], rows[i + 1]];
+    const start = from ?? (before && before.leg.hex === hex && t0 - before.leg.t1 < 20 * HOUR ? before.to : undefined);
+    const end = to ?? (after && after.leg.hex === hex && after.leg.t0 - t1 < 20 * HOUR ? after.from : undefined);
+    if ((from || to) && start && end && fits(leg, [start, end])) return add([start, end], "aircraft");
+    const listed = only(list.get(callsign) ?? []);
+    if (listed) add(listed, "list");
+  });
+
+  // A flight whose signal dropped out twice can still appear as two.
+  const seen = new Map<string, number>();
+  return flights.sort((a, b) => a.at - b.at).filter((f) => {
+    const key = `${f.callsign} ${f.from} ${f.to}`;
+    const last = seen.get(key);
+    if (last !== undefined && f.at - last < 6 * HOUR) return false;
+    seen.set(key, f.at);
+    return true;
+  });
+}

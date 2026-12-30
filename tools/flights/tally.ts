@@ -1,0 +1,93 @@
+// Counts a week's flights by airline and route, leaving out everything that isn't an airline's
+// passenger flight. Pure.
+import type { Flight, Pair } from "./ends.ts";
+import type { Sales } from "./sold.ts";
+import { dayIn } from "./weeks.ts";
+
+/** data/airlines.json, kept by hand. */
+export interface Airlines {
+  /** Passenger airlines: callsign code to name, two-letter code and other names people search for. */
+  airlines: Record<string, [name: string, iata: string, ...also: string[]]>;
+  /** Airlines sold under another's name, by code, or by a pattern for some of their flight numbers. */
+  same: Record<string, string>;
+  /** Callsign codes that are not passenger airlines, by why. */
+  not: Record<string, string>;
+  /** Airlines that also fly freight: the flight numbers they use for it, and the aircraft types they only have as freighters. */
+  freight: Record<string, { numbers?: string; types?: string }>;
+  /** Routes the tracking gets wrong, as "SFO-VIE AIC". */
+  wrong: string[];
+}
+
+export interface Tally {
+  /** "SFO-NRT UAL" to flights a day, Monday first. */
+  routes: Map<string, number[]>;
+  /** Routes that are certain, because a flight was seen at both ends. */
+  proven: Set<string>;
+  /** Callsign codes in no list, and how many airliner flights each had. */
+  unknown: Map<string, number>;
+  freight: number;
+  unsold: number;
+}
+
+/** Aircraft big enough that an unknown operator of them may be an airline. */
+const AIRLINER = /^(?:A[1-3]\d[A-Z0-9]|B[37]\w\w|BCS\d|E1[3-9]\w|E[27]\w\w|CRJ[79X]|AT[4-7]\w|DH8D|C9\w\w|SU95|AJ27|MD\d\d)$/;
+
+/** Aircraft that carry only freight, whoever flies them. */
+const FREIGHTERS = new Set(["MD11", "A3ST", "A306", "A30B", "A310", "B74S", "B742", "B743", "B721", "B722", "DC10", "DC87", "A124", "IL76", "AN12", "AN26", "C5M", "C17"]);
+
+/** Aircraft of passenger airlines that fly freight: those that mostly use freight flight numbers. */
+export function freighters(flights: Flight[], freight: Airlines["freight"]): { isFreight: (f: Flight) => boolean } {
+  const rules = new Map(Object.entries(freight).map(([code, { numbers, types }]) => [code, { numbers: numbers ? new RegExp(`^(?:${numbers})$`) : undefined, types: new Set(types?.split(" ")) }]));
+  const byNumber = (f: Flight) => rules.get(f.callsign.slice(0, 3))?.numbers?.test(f.callsign.slice(3)) ?? false;
+  const planes = new Map<string, [freight: number, all: number]>();
+  for (const f of flights) {
+    const count = planes.get(f.hex) ?? [0, 0];
+    count[1]++;
+    if (byNumber(f)) count[0]++;
+    planes.set(f.hex, count);
+  }
+  return {
+    isFreight: (f) => {
+      const [some, all] = planes.get(f.hex) ?? [0, 1];
+      return FREIGHTERS.has(f.type) || byNumber(f) || some / all > 0.5 || !!rules.get(f.callsign.slice(0, 3))?.types.has(f.type);
+    },
+  };
+}
+
+export function tally(monday: string, flights: Flight[], lon: (airport: string) => number, lists: Airlines, sales: Pick<Sales, "majorOf">, list: Map<string, Pair[]>): Tally {
+  const patterns = Object.entries(lists.same).filter(([code]) => code.length > 3).map(([code, to]) => [new RegExp(`^${code}$`), to] as const);
+  const { isFreight } = freighters(flights, lists.freight);
+  const wrong = new Set(lists.wrong);
+  const out: Tally = { routes: new Map(), proven: new Set(), unknown: new Map(), freight: 0, unsold: 0 };
+  const listed = new Set<string>();
+  for (const f of flights) {
+    const day = dayIn(monday, f.at, lon(f.from));
+    if (day === undefined) continue;
+    const code = f.callsign.slice(0, 3);
+    if (code in lists.not) continue;
+    if (isFreight(f)) {
+      out.freight++;
+      continue;
+    }
+    const major = sales.majorOf(f.callsign, f.reg, f.from, f.to);
+    const airline = major ?? lists.same[code] ?? patterns.find(([p]) => p.test(f.callsign))?.[1] ?? code;
+    if (!lists.airlines[airline]) {
+      if (AIRLINER.test(f.type)) out.unknown.set(airline, (out.unknown.get(airline) ?? 0) + 1);
+      continue;
+    }
+    const key = `${f.from}-${f.to} ${airline}`;
+    if (wrong.has(key)) continue;
+    const days = out.routes.get(key) ?? [0, 0, 0, 0, 0, 0, 0];
+    days[day]!++;
+    out.routes.set(key, days);
+    if (f.how === "seen") out.proven.add(key);
+    else if (list.get(f.callsign)?.some(([a, b]) => a === f.from && b === f.to)) listed.add(key);
+  }
+  // Airlines fly back the way they came, so the public list is believed when the way back was seen.
+  for (const key of listed) {
+    const [route, airline] = key.split(" ") as [string, string];
+    const [from, to] = route.split("-");
+    if (out.proven.has(`${to}-${from} ${airline}`)) out.proven.add(key);
+  }
+  return out;
+}

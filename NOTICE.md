@@ -10,8 +10,9 @@ materials, datasets and trademarks keep their own terms.
 
 Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood and their
 brand names are trademarks of their owners. They are used here only to say
-which hotels are shown. This project is not affiliated with, sponsored by or
-endorsed by any hotel company. No hotel logos are included.
+which hotels are shown. Airline names are used the same way, to say who flies a
+route. This project is not affiliated with, sponsored by or endorsed by any
+hotel company or airline. No hotel or airline logos are included.
 
 ## Data and map sources
 
@@ -30,6 +31,22 @@ the sources it is made from.
 `data/regions.json`, `data/hotel-regions.json` and `data/region-ids.json` are databases derived from
 OpenStreetMap, so they are offered under the ODbL too: reuse them freely, keep
 the credit, and share changes to them on the same terms.
+
+### Flights
+
+| Source | Used for | License | Credit |
+|:--|:--|:--|:--|
+| [adsb.lol](https://www.adsb.lol/docs/open-data/historical/) daily archive | Which airline flew between which airports, and how often (`data/flights.json`) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | Contains information from adsb.lol, which is made available under the ODbL. |
+| [VRS standing data](https://vrs-standing-data.adsb.lol/) | Where a callsign usually flies, for flights that were only partly tracked (`data/flights.json`) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
+| [US Bureau of Transportation Statistics](https://www.transtats.bts.gov/), on-time performance | Which airline a US regional flight is sold by. It never adds a route (`data/flights.json`) | Public domain, as a work of the US government | None required. Credited anyway. |
+| [WhatFliesWhere](https://whatflieswhere.com/data) `airports.csv` | Airport names, positions and usual departures a week (`data/airports.json`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | WhatFliesWhere, whatflieswhere.com/data. Shortened: some columns are left out, positions rounded, city names cut at the first comma or bracket. |
+| [Wikidata](https://www.wikidata.org/) | Starting point for airline names, then checked and edited by hand (`data/airlines.json`) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
+
+`data/flights.json` is a database derived from adsb.lol's, so it is offered under the ODbL: reuse it
+freely, keep the credit, and share changes to it on the same terms. `data/airports.json` is kept
+apart because its terms are different.
+
+### Changes to hotel records
 
 The Foursquare and Overture records were changed: filtered to these chains,
 renamed, merged and rounded.

@@ -207,8 +207,8 @@ export class Billing {
   }
 
   /**
-   * RevenueCat doesn't answer. What was bought here is still right by Stripe alone. A first purchase waits:
-   * it counts once RevenueCat has it, or it would never open the iPhone app.
+   * RevenueCat doesn't answer. What was bought here is still right by Stripe alone. A first purchase waits
+   * until RevenueCat has it, as the record of who bought what is kept there.
    */
   private async withoutRevenueCat(userId: string, stored: Saved[], now: number, readAt: number): Promise<void> {
     const mine = stored.filter((s) => s.store === "stripe");

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Asks for the keys the servers need and puts each one where it belongs: the Cloudflare token in GitHub's
 # `cloudflare` environment, Google's and Apple's in both Workers (`pinpoints`, the live site, and
-# `pinpoints-next`, the private test site), and the payment ones, all for test mode, in the test site's alone.
+# `pinpoints-next`, the private test site), and the payment ones in one of them: test keys in the test site's,
+# and with `live`, live keys in the live site's.
 # Sign-in comes first, and it is fine to stop after it. It opens the page each key
 # comes from. Run it on a Mac with Node and `gh` signed in as a repo admin.
 #
@@ -14,6 +15,8 @@
 # It refuses a live Stripe key for the test site and a test one for the live site.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Not whatever the shell it runs in may have exported: these say which site a key goes to.
+CONFIG='' SKIP=''
 
 REPO=ethanasm/pinpoints
 ACCOUNT=20eadc390a42cdff8f84502d5aaa2297
@@ -179,8 +182,11 @@ done
 echo
 if [ -n "$left" ]; then echo "Still missing:$left. Run this again to add them. Everything else is saved."; else echo "All set."; fi
 if [ -z "$LIVE" ] && missing TEST_PEOPLE; then echo "Nobody can sign in to one of the two sites yet: a Worker has no TEST_PEOPLE secret, the addresses allowed in."; fi
+if [ -n "$LIVE" ]; then
+  echo "Paying also needs both live webhooks switched on, at Stripe and at RevenueCat. They stay off until the test site has been tried."
+fi
 if gh workflow run deploy-test.yml --repo "$REPO" --ref main; then
-  echo "Both sites are being deployed. The test site will be at https://pinpoints-next.ethanasm.me"
+  echo "Both sites are being deployed. The test site is at https://pinpoints-next.ethanasm.me"
 else
   echo "The keys are saved, but the deploy didn't start. It runs after the next merge to main."
 fi

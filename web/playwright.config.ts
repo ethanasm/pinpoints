@@ -24,7 +24,7 @@ export default defineConfig({
     trace: isCI ? "on-all-retries" : "off",
     screenshot: "only-on-failure",
   },
-  // CI runs each of these on its own machine: add new ones to .github/workflows/ci.yml too.
+  // CI runs each of these on its own machine, listed in .github/workflows/ci.yml.
   projects: [
     {
       name: "phone",
@@ -35,7 +35,8 @@ export default defineConfig({
     { name: "webkit-phone", use: { ...devices["iPhone 15"], viewport: { width: 390, height: 844 } } },
     { name: "webkit-desktop", use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } } },
     // Without a graphics card, Firefox only has WebGL in a window. CI gives it one on a virtual screen.
-    { name: "firefox-desktop", use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 }, headless: !isCI, launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } } } },
+    // It draws the map on the processor, and with more than two at a time the map tests run out of time.
+    { name: "firefox-desktop", workers: 2, use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 }, headless: !isCI, launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } } } },
   ],
   webServer: {
     // Built from the small fixed set in e2e/data/, into its own folder so it is never deployed.

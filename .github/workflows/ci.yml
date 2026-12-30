@@ -41,7 +41,7 @@ jobs:
       - run: npm ci --prefer-offline
       - run: npm run build
 
-  # One machine per project in web/playwright.config.ts. A project missing here doesn't run in CI.
+  # One machine per project in web/playwright.config.ts. A unit test checks that none is missing.
   e2e:
     name: E2E (${{ matrix.project }})
     runs-on: ubuntu-latest

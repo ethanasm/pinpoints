@@ -78,9 +78,10 @@ which asks for credit to adsb.lol and for changes to be shared alike.
 
 ## Trains
 
-Train data is being added. `npm run trains` reads the timetables that railways and
-governments publish, for one ordinary week in the next two, and keeps the
-long-distance trains. A train listed in two countries' files counts once, and one
+Search a train company for its map, a city for everywhere it goes by direct train,
+or a route for who runs it and every train of a day. `npm run trains` reads the
+timetables that railways and governments publish, for one ordinary week in the next
+two, and keeps the long-distance trains. A train listed in two countries' files counts once, and one
 that is cut at a border is joined again. Each source has its own file in
 `data/trains/`, on its own terms.
 

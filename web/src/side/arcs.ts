@@ -1,5 +1,5 @@
 // The shortest way over the globe, as points a flat map can join up. Pure.
-import { distance } from "./net.ts";
+import { distance } from "./globe.ts";
 
 interface Point { lat: number; lon: number }
 const RAD = Math.PI / 180;

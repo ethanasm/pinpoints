@@ -1,4 +1,4 @@
-/* Only what the Flights side adds. The rest is in ../style.css. */
+/* Only what the Flights and Trains sides add. The rest is in ../style.css. */
 .fly i, .find i, .menu i { color: var(--soft); font-size: 14px; font-style: normal; font-weight: 400; }
 .fly .chip { max-width: 250px; min-width: 0; flex-shrink: 1; }
 .chip .cut { overflow: hidden; text-overflow: ellipsis; }
@@ -42,6 +42,7 @@
 .start.fly .end > p { max-width: 640px; }
 .start .say { padding: 14px 0; }
 
+.fly .chain .sub { white-space: nowrap; }
 @media (max-width: 1240px) {
   /* Two names and their codes don't fit, and the names matter more. */
   .fly .chip:has(~ .swap) i, .fly .swap ~ .chip i { display: none; }

@@ -111,6 +111,7 @@ mark { background: transparent; color: var(--teal); font-weight: 700; }
 .results { position: fixed; inset: 0; display: grid; grid-template: auto minmax(0, 1fr) / clamp(300px, 31vw, 440px) minmax(0, 1fr); padding-left: var(--left); }
 .results > header { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) clamp(130px, 17vw, 200px) clamp(130px, 17vw, 200px); align-items: center; gap: 12px; padding: 16px max(24px, var(--right)) 15px 24px; border-bottom: 1px solid var(--rule); }
 .results > header .brand { min-height: 48px; margin-right: 8px; }
+.switch .icon { display: none; }
 .results > header:has(.switch) { grid-template-columns: auto auto minmax(0, 1fr) clamp(130px, 17vw, 200px) clamp(130px, 17vw, 200px); }
 .drop { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; height: 56px; padding: 0 18px; border: 1.5px solid var(--edge); border-radius: 28px; background: #fff; font-weight: 600; }
 .drop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -257,6 +258,7 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .results > header .brand { display: none; }
   .results > header .switch { grid-column: 1 / -1; }
   .start .switch { flex: 1; }
+  .start .switch button { padding: 0 8px; }
   .top { gap: 14px; }
   .results > header .where { grid-column: 1 / -1; height: 52px; }
   .drop { height: 46px; padding: 0 12px; gap: 4px; }
@@ -309,6 +311,10 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .results > header:has(.switch) { grid-template-columns: auto minmax(70px, 1fr) fit-content(180px) fit-content(180px); }
   .results > header .switch, .results > header:has(.switch) :is(.where, .drop) { grid-column: auto; }
   .results > header .seg button { min-height: 40px; padding: 0 9px; }
+  /* Three names leave none for the filters: the other two are pictures, still named for a screen reader. */
+  .results > header .switch button:not([aria-pressed="true"]) { padding: 0 6px; }
+  .results > header .switch button:not([aria-pressed="true"]) .icon { display: block; }
+  .results > header .switch button:not([aria-pressed="true"]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .results > header:has(.switch) .where { padding: 0 12px; }
   .results > header:has(.switch) .where :is(.icon, b) { display: none; }
   .drop { padding: 0 16px; gap: 10px; }

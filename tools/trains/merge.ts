@@ -26,6 +26,8 @@ export interface Call {
 
 export interface Service {
   feed: string;
+  /** Every source it was put together from, for a train joined at a border. */
+  parts?: string[];
   /** The country of its source. */
   country: string;
   railway: string;
@@ -248,7 +250,7 @@ function joinHalves(trains: Service[], places: Place[]): { trains: Service[]; jo
       const calls = u.calls.map((c) => ({ ...c, arrives: c.arrives + move + offset * DAY, leaves: c.leaves + move + offset * DAY }));
       const at = made.calls[made.calls.length - 1 - drop]!;
       const total = offset + Math.round(move / DAY);
-      follow({ ...made, main, days: both, number: made.number || u.number, calls: [...made.calls.slice(0, made.calls.length - 1 - drop), { ...at, leaves: calls[0]!.leaves, use: 0 }, ...calls.slice(1)] }, j, total);
+      follow({ ...made, main, parts: [...new Set([...(made.parts ?? [made.feed]), u.feed])], days: both, number: made.number || u.number, calls: [...made.calls.slice(0, made.calls.length - 1 - drop), { ...at, leaves: calls[0]!.leaves, use: 0 }, ...calls.slice(1)] }, j, total);
     }
     if (left) { const { main: { railway, kind }, ...train } = made; whole.push({ ...train, railway, kind, days: left }); }
   };

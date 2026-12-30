@@ -1,62 +1,90 @@
-/* Only what the Trains side adds to ../side/side.css. */
-.row.flat:hover { background: transparent; }
-.ways { display: flex; gap: 8px; margin: 12px 16px 6px; }
-.way { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 1.5px solid var(--edge); border-radius: 16px; line-height: 1.3; }
+/* Only what the Trains side adds. The rest is in ../style.css. */
+.group .dot { margin-right: 8px; }
+.list > .fine { padding: 18px 12px 4px; }
+.card .fine { margin-top: 18px; }
+.tip { padding: 10px 12px; color: var(--soft); font-size: 14px; }
+.list .chips { padding: 10px 8px 4px; }
+
+/* A way from one place to another */
+.swap { display: inline-flex; align-items: center; gap: 6px; margin-left: -4px; }
+.card .chips { padding: 12px 0 0; }
+.phone .card .chips { margin: 0 -20px; padding: 12px 20px 0; }
+.card .pick { margin: 6px 0 4px; }
+.card .note { margin: 12px 0 0; }
+.split { display: flex; justify-content: space-between; gap: 10px; }
+.ways { display: flex; gap: 8px; margin-top: 14px; }
+.way { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border-radius: 16px; box-shadow: inset 0 0 0 1.5px var(--line); }
 .way > span:first-child { display: flex; align-items: center; gap: 7px; font-weight: 600; }
 .way b { font-size: 17px; }
-.way.on { border-color: var(--teal); background: var(--tint); color: var(--deep); }
-button.way:hover { border-color: var(--teal); }
-.seg.days { margin: 4px 16px 8px; }
-.seg.days button { min-height: 40px; padding: 0 4px; font-size: 15px; }
-
-.seg.days button:disabled { opacity: 0.35; cursor: default; }
-
-/* One route: what it is, then which of its trains. */
-.facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 8px 24px 4px; line-height: 1.35; }
-.facts div:first-child { flex: 1 0 min-content; }
-@media (max-width: 359px) { .facts div:first-child { flex-basis: 100%; } }
-.facts dt { color: var(--soft); font-size: 14px; }
-.facts dd { margin: 0; font-weight: 600; }
-.pick { display: flex; gap: 8px; margin: 4px 16px 8px; }
-.pick select { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--edge); border-radius: 22px; background: #fff; color: inherit; font: inherit; font-size: 15px; text-overflow: ellipsis; }
-.pick button { flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid var(--edge); border-radius: 22px; color: var(--teal); }
-.pick button:disabled { opacity: 0.35; cursor: default; }
-.pick button:first-child .icon { transform: rotate(90deg); }
-.pick button:last-child .icon { transform: rotate(-90deg); }
-
-.trip .icon { color: var(--soft); transition: transform 0.15s; }
-.trip.open .icon { transform: rotate(180deg); }
-.trip .row .two:first-child { flex: 1; }
-.trip.open { margin: 4px 12px; border-radius: 16px; background: #f5f9f9; }
+.way.on { background: var(--tint); box-shadow: none; }
+button.way:hover { background: var(--hover); }
+.trip .icon { color: var(--soft); transition: transform 0.18s; }
+.trip.open { margin: 4px -12px; border-radius: 16px; background: var(--hover); }
 .trip.open .row { width: 100%; margin: 0; }
-.stops { margin: 0; padding: 2px 12px 12px; list-style: none; }
-.stops li { display: flex; align-items: stretch; gap: 12px; min-height: 40px; }
-.stops li > span:first-child { flex-shrink: 0; align-self: center; width: 70px; font-size: 15px; font-weight: 600; text-align: right; white-space: nowrap; }
-.stops li > span:last-child { align-self: center; display: flex; flex-direction: column; padding: 4px 0; line-height: 1.3; }
-.stops button { padding: 0; border: 0; background: none; font-weight: 500; text-align: left; }
-.stops button:hover { color: var(--teal); text-decoration: underline; }
-.stops .last button { font-weight: 600; }
-.stops i { position: relative; flex-shrink: 0; width: 13px; }
-.stops i::before { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 3px; background: var(--teal); }
+.trip.open .icon { transform: rotate(180deg); }
+.trip .stops { padding: 0 6px 8px; }
+.change { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; padding: 14px; border-radius: 16px; background: var(--hover); font-size: 14px; }
+.change h4 { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
+.change i { color: var(--soft); font-style: normal; font-weight: 500; }
+.change h4 span:last-child { white-space: nowrap; }
+.change p { display: flex; gap: 10px; }
+.change p span:first-child { flex: none; width: 66px; color: var(--soft); text-align: right; }
+.by div { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 0 -8px 8px; }
+.by div button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 8px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+.by div button:hover { background: var(--hover); }
+.by div button.on { background: var(--tint); }
+.by .solid { width: 100%; }
+
+/* One route: which of its trains, and its stops */
+.which { display: flex; gap: 6px; margin: 4px 4px 0; }
+.which select { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--tint); font-size: 14px; font-weight: 600; text-overflow: ellipsis; }
+.which button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--tint); color: var(--deep); }
+.which button:disabled { opacity: 0.45; }
+.which button:first-child .icon { transform: rotate(90deg); }
+.which button:last-child .icon { transform: rotate(-90deg); }
+.stops li { position: relative; display: flex; align-items: center; min-height: 46px; padding-right: 10px; border-radius: 13px; }
+.stops .when { flex: none; align-self: stretch; display: flex; align-items: center; gap: 12px; margin-right: 12px; padding-left: 6px; }
+.stops time { width: 66px; font-size: 14px; font-weight: 600; text-align: right; white-space: nowrap; }
+.stops i { position: relative; align-self: stretch; width: 18px; }
+.stops i::before { content: ""; position: absolute; left: 7px; top: 0; bottom: 0; width: 4px; background: var(--line); }
 .stops li:first-child i::before { top: 50%; }
 .stops li:last-child i::before { bottom: 50%; }
-.stops i::after { content: ""; position: absolute; left: 0; top: 50%; width: 13px; height: 13px; margin-top: -6.5px; border: 3px solid var(--teal); border-radius: 50%; background: #fff; }
-.stops .last i::after { background: var(--teal); }
+.stops i::after { content: ""; position: absolute; left: 2px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; border: 3px solid var(--soft); background: var(--panel); }
+.stops .two { padding: 4px 0; }
+.stops .two button { align-self: flex-start; font-weight: 500; line-height: 1.3; }
+.stops .two button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.stops .last .two button { font-weight: 600; }
+.stops.riding .two button { min-height: 24px; }
+.riding .past i::before { background: var(--coral); }
+.riding .now i::before { background: linear-gradient(var(--coral) 50%, var(--line) 50%); }
+.riding .now.gone i::before { background: var(--coral); }
+.riding .now.last:last-child i::before { background: var(--coral); }
+.riding :is(.past, .now) i::after { border-color: var(--coral); }
+.riding .now { background: var(--tint); }
+.riding .now i::after { background: var(--coral); }
 
-.change { display: flex; flex-direction: column; gap: 6px; margin: 8px 16px; padding: 14px; border: 1.5px solid var(--rule); border-radius: 18px; }
-.change h3 { display: flex; justify-content: space-between; gap: 8px; font: 600 17px/1.35 "Figtree Variable", "Segoe UI", system-ui, sans-serif; }
-.change h3 span:last-child { white-space: nowrap; }
-.change p { display: flex; gap: 10px; font-size: 15px; line-height: 1.35; }
-.change p span:first-child { flex-shrink: 0; width: 70px; color: var(--soft); text-align: right; }
-.tip { padding: 8px 24px; color: var(--soft); font-size: 15px; }
-
-.map .legend { position: absolute; left: 14px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 14px; border-radius: 18px; background: rgb(255 255 255 / 0.95); box-shadow: 0 1px 6px rgb(42 43 54 / 0.18); font-size: 14px; pointer-events: none; }
+/* On the map: the bar that plays a trip, the train, and what the colours mean */
+.ride { position: absolute; left: 16px; right: 78px; bottom: 48px; display: flex; align-items: center; gap: 14px; max-width: 560px; min-height: 74px; margin: 0 auto; padding: 12px 18px 12px 12px; border-radius: 22px; background: var(--panel); box-shadow: var(--shadow); animation: up 0.35s ease-out; }
+.ride button { flex: none; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 16px; background: var(--coral); color: #10292d; }
+.ride label { flex: 1; min-width: 0; padding-left: 6px; }
+.ride label > span { display: flex; justify-content: space-between; gap: 10px; font-weight: 600; white-space: nowrap; }
+.ride label > span span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.ride input { display: block; width: 100%; height: 26px; margin: 0; appearance: none; background: none; cursor: pointer; }
+.ride input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--coral) var(--p), var(--line) var(--p)); }
+.ride input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--coral) var(--p), var(--line) var(--p)); }
+.ride input::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; border: 5px solid var(--coral); background: #fff; box-shadow: 0 1px 5px rgb(6 35 42 / 0.35); }
+.ride input::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; border-radius: 50%; border: 5px solid var(--coral); background: #fff; box-shadow: 0 1px 5px rgb(6 35 42 / 0.35); }
+.ride input:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; border-radius: 8px; }
+.train { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--coral); color: #fff; box-shadow: 0 0 0 6px rgb(255 107 74 / 0.3); pointer-events: none; }
+.legend { position: absolute; left: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: calc(100% - 94px); padding: 8px 14px; border-radius: 16px; background: var(--panel); box-shadow: var(--shadow); font-size: 14px; }
+.over > .legend { pointer-events: none; }
 .legend span { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
-.legend i { width: 13px; height: 13px; border: 1.2px solid #083e47; border-radius: 50%; }
-@media (max-width: 759px) {
-  .map .legend { left: 8px; right: auto; bottom: auto; top: 8px; gap: 4px 10px; padding: 6px 10px; font-size: 13px; }
-}
+.phone .ride { left: 12px; right: 12px; top: 0; bottom: auto; max-width: none; }
+.phone .legend { left: 12px; top: 0; bottom: auto; gap: 2px 10px; padding: 7px 12px; font-size: 13px; }
+.phone:has(.ride) .tools { top: calc(166px + var(--safe-top)); }
+.phone:has(.ride) .trouble { top: calc(166px + var(--safe-top)); max-width: calc(100% - 140px); }
 @media (max-height: 500px) {
-  .map .legend { display: none; }
+  .wide .ride { bottom: 40px; min-height: 0; padding: 7px 14px 7px 7px; border-radius: 18px; }
+  .wide .ride button { width: 44px; height: 44px; border-radius: 13px; }
+  .wide .legend { display: none; }
 }
-.seg.toward button { display: block; overflow: hidden; padding: 0 10px; text-overflow: ellipsis; white-space: nowrap; }

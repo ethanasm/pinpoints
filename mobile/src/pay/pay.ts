@@ -1,0 +1,274 @@
+// Paying, signing in and what each changes. Everything outside is handed in, so the tests can run all of it.
+import { type Plan, type Provider, SIGN_IN_RESULT } from "../../../web/src/account/words.ts";
+import { type AppleAnswer, appleOpen, isOpen, type Memory, NOTHING, readMemory } from "./pass.ts";
+import type { Server } from "./server.ts";
+import type { Offer } from "./words.ts";
+
+/** The App Store, through RevenueCat. */
+export interface Shop {
+  /** `account` is who was signed in last, or null. `changed` hears of purchases made outside the app. */
+  start(account: string | null, changed: (answer: AppleAnswer) => void): void;
+  offers(): Promise<Offer[]>;
+  buy(plan: Plan): Promise<AppleAnswer | "cancelled" | "pending">;
+  /** Asks the App Store, which may ask for a password. */
+  restore(): Promise<AppleAnswer>;
+  /** Moves what this phone bought to whoever is signed in, without asking for anything. */
+  move(): Promise<AppleAnswer>;
+  purchases(): Promise<AppleAnswer>;
+  /** The account that purchases are recorded under, or null for none. */
+  account(): Promise<string | null>;
+  signIn(account: string): Promise<AppleAnswer>;
+  signOut(): Promise<AppleAnswer>;
+}
+
+/** Google's or Apple's own sign-in. */
+export type Login = (provider: Provider) => Promise<{ code: string; verifier: string } | "cancelled" | "expired" | "failed">;
+
+export interface Keep {
+  token(): Promise<string | null>;
+  setToken(token: string | null): Promise<void>;
+  memory(): string | null;
+  setMemory(text: string): void;
+}
+
+export type Doing = "buying" | "restoring" | "signing in" | "signing out" | "deleting";
+
+export interface PayState {
+  /** "starting" until it is known whether to open. */
+  status: "starting" | "open" | "shut";
+  memory: Memory;
+  offers: Offer[] | "loading" | "failed";
+  /** Just paid without an account: the moment to offer one. */
+  welcome: boolean;
+  doing: Doing | null;
+  /** What happened, for the person. Empty when there is nothing to say. */
+  said: string;
+}
+
+export interface Pay {
+  get(): PayState;
+  subscribe(listener: () => void): () => void;
+  start(): Promise<void>;
+  /** Asks again, at most every few minutes. */
+  refresh(): Promise<void>;
+  loadOffers(): Promise<void>;
+  buy(plan: Plan): Promise<void>;
+  restore(): Promise<void>;
+  signIn(provider: Provider): Promise<void>;
+  signOut(): Promise<void>;
+  remove(): Promise<void>;
+  /** "Not now". */
+  later(): void;
+  hush(): void;
+}
+
+/** How long opening waits for an answer before showing the pay screen. */
+const PATIENCE = 10_000;
+const AGAIN = 10 * 60;
+
+export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; server: Server; login: Login; keep: Keep; now: () => number; wait: (ms: number) => Promise<void> }): Pay {
+  let state: PayState = { status: "starting", memory: NOTHING, offers: "loading", welcome: false, doing: null, said: "" };
+  let started: Promise<void> | undefined;
+  let refreshing: Promise<void> | undefined;
+  let lastTry = -Infinity;
+  const listeners = new Set<() => void>();
+
+  const set = (change: Partial<PayState>) => {
+    state = { ...state, ...change };
+    for (const listener of listeners) listener();
+  };
+  const remember = (change: Partial<Memory>) => {
+    const memory = { ...state.memory, ...change };
+    keep.setMemory(JSON.stringify(memory));
+    set({ memory });
+  };
+  /** Opens or shuts the app by what is known now. Opening leaves the pay screen, and what it said, behind. */
+  const decide = () => {
+    const status = isOpen(state.memory, now()) ? "open" : "shut";
+    set({ status, ...(status === "open" && state.status === "shut" && { said: "" }) });
+  };
+
+  /**
+   * Makes RevenueCat record purchases under whoever is signed in. What this phone bought before that
+   * goes along, unless the account already had such a purchase once: then it has to be moved.
+   */
+  async function settle(): Promise<void> {
+    const id = state.memory.account?.id ?? null;
+    const current = await shop.account();
+    let answer: AppleAnswer;
+    if (id === current) answer = await shop.purchases();
+    else if (id === null) answer = await shop.signOut();
+    else {
+      if (appleOpen(state.memory, now())) remember({ moving: true });
+      answer = await shop.signIn(id);
+    }
+    if (id !== null && state.memory.moving) {
+      if (!appleOpen({ ...NOTHING, apple: answer }, now())) answer = await shop.move();
+      remember({ apple: answer, moving: false });
+    } else remember({ apple: answer });
+  }
+
+  async function readAccount(token: string): Promise<boolean> {
+    const account = await server.account(token);
+    if (account) remember({ account });
+    else {
+      await keep.setToken(null);
+      remember({ account: null, moving: false });
+    }
+    return !!account;
+  }
+
+  /** After a purchase or a move, so that the website knows at once. It finds out by itself otherwise. */
+  async function tell(token: string): Promise<void> {
+    try {
+      await server.recheck(token);
+      await readAccount(token);
+    } catch (error) {
+      console.warn(error);
+    }
+  }
+
+  async function ask(): Promise<void> {
+    let failed = false;
+    const token = await keep.token();
+    if (token) {
+      try {
+        if (!(await readAccount(token))) set({ said: "You've been signed out. Sign in again to use your account." });
+      } catch (error) {
+        console.warn(error);
+        failed = true;
+      }
+    } else if (state.memory.account) remember({ account: null, moving: false });
+    try {
+      const { moving } = state.memory;
+      await settle();
+      if (token && moving && state.memory.account) await tell(token);
+    } catch (error) {
+      console.warn(error);
+      failed = true;
+    }
+    if (failed) lastTry = -Infinity;
+  }
+
+  function refresh(): Promise<void> {
+    // Whatever is being done ends with an answer of its own.
+    if (state.doing) return Promise.resolve();
+    // Time alone can end a subscription.
+    if (state.status !== "starting") decide();
+    if (now() - lastTry < AGAIN && state.status === "open") return refreshing ?? Promise.resolve();
+    lastTry = now();
+    return (refreshing ??= ask().then(decide).finally(() => { refreshing = undefined; }));
+  }
+
+  async function act(doing: Doing, failed: string, what: () => Promise<string>): Promise<void> {
+    if (state.doing) return;
+    set({ doing, said: "" });
+    // One that is under way would write over the outcome.
+    await refreshing;
+    let said: string;
+    try {
+      said = await what();
+    } catch (error) {
+      console.warn(error);
+      said = failed;
+    }
+    set({ doing: null, said });
+    decide();
+  }
+
+  /** Signed out on this phone, whatever the server and RevenueCat can be told right now. */
+  async function leave(): Promise<void> {
+    await keep.setToken(null);
+    remember({ account: null, apple: null, moving: false });
+    // Tried again at the next look when it fails.
+    await settle().catch(console.warn);
+  }
+
+  return {
+    get: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    start() {
+      return (started ??= (async () => {
+        set({ memory: readMemory(keep.memory()) });
+        if (isOpen(state.memory, now())) set({ status: "open" });
+        shop.start(state.memory.account?.id ?? null, (apple) => {
+          if (state.doing || refreshing) return;
+          remember({ apple });
+          decide();
+        });
+        await Promise.race([refresh(), wait(PATIENCE)]);
+        if (state.status === "starting") decide();
+      })());
+    },
+    refresh,
+    async loadOffers() {
+      if (Array.isArray(state.offers)) return;
+      set({ offers: "loading" });
+      try {
+        const offers = await shop.offers();
+        set({ offers: offers.length ? offers : "failed" });
+      } catch (error) {
+        console.warn(error);
+        set({ offers: "failed" });
+      }
+    },
+    buy: (plan) => act("buying", "The App Store couldn't finish that. You can check your purchases with “Restore purchases” before you try again.", async () => {
+      // Under the wrong name the purchase would be recorded for somebody else.
+      await settle();
+      if (appleOpen(state.memory, now())) return "You're already subscribed.";
+      const answer = await shop.buy(plan);
+      if (answer === "cancelled") return "You haven't been charged.";
+      if (answer === "pending") return "Your purchase is waiting for approval. Pinpoints opens once it's approved.";
+      remember({ apple: answer });
+      if (!appleOpen(state.memory, now())) return "Apple took your order, but it hasn't come through yet. Don't buy again. Press “Restore purchases” in a few minutes.";
+      const token = await keep.token();
+      if (token) await tell(token);
+      else set({ welcome: true });
+      return "";
+    }),
+    restore: () => act("restoring", "We couldn't reach the App Store. Check your connection and try again.", async () => {
+      await settle();
+      remember({ apple: await shop.restore() });
+      const token = await keep.token();
+      if (token) await tell(token);
+      return isOpen(state.memory, now()) ? "Your subscription is back." : "We found no active subscription for the Apple Account on this iPhone. If you subscribed on the website, sign in instead.";
+    }),
+    signIn: (provider) => act("signing in", "Sign-in didn't work. Check your connection and try again.", async () => {
+      const answer = await login(provider);
+      if (typeof answer === "string") return SIGN_IN_RESULT[answer]!;
+      const token = await server.trade(provider, answer.code, answer.verifier);
+      if (!token) return SIGN_IN_RESULT["expired"]!;
+      if (!(await readAccount(token))) throw new Error("Signed in to nothing");
+      await keep.setToken(token);
+      const had = appleOpen(state.memory, now());
+      try {
+        await settle();
+        if (had) await tell(token);
+      } catch (error) {
+        // They are signed in, and the purchase is moved at the next look.
+        console.warn(error);
+        lastTry = -Infinity;
+      }
+      set({ welcome: false });
+      return isOpen(state.memory, now()) ? "You're signed in. Your subscription works here and on the website." : "You're signed in, but this account has no subscription. If you used your other sign-in before, sign out and try that one.";
+    }),
+    signOut: () => act("signing out", "We couldn't sign you out. Please try again.", async () => {
+      const token = await keep.token();
+      if (token) await server.signOut(token).catch(console.warn);
+      await leave();
+      return "You're signed out.";
+    }),
+    remove: () => act("deleting", "Your account may not have been deleted. Check your connection and try again.", async () => {
+      const token = await keep.token();
+      if (!token) return "You're signed out.";
+      await server.remove(token);
+      await leave();
+      return "Your account is deleted. If you subscribed with Apple, that goes on until you cancel it with Apple.";
+    }),
+    later: () => set({ welcome: false }),
+    hush: () => { if (state.said) set({ said: "" }); },
+  };
+}

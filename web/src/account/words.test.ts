@@ -26,6 +26,7 @@ test("the terms give the date and amount of the first payment, and tax the way e
 
 test("a subscription says where it stands", () => {
   expect(standing(sub(), NOW)).toBe("Monthly plan, paid on this website. Renews on January 25, 2027.");
+  expect(standing(sub({ store: "stripe" }), NOW, "the website")).toContain("paid on the website.");
   expect(standing(sub({ trial: true, plan: "yearly", store: "app_store" }), NOW)).toBe("Yearly plan, paid through Apple. Your free trial ends on January 25, 2027, and your first payment is on that day.");
   expect(standing(sub({ willRenew: false }), NOW)).toContain("Cancelled. You can use Pinpoints until January 25");
   expect(standing(sub({ paymentProblem: true, graceUntil: NOW + 12 * DAY }), NOW)).toContain("Fix it by January 27, 2027");

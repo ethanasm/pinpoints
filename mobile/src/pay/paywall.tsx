@@ -1,0 +1,89 @@
+// What someone without a subscription sees, and what they see right after getting one.
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import type { Plan } from "../../../web/src/account/words.ts";
+import { standing } from "../../../web/src/account/words.ts";
+import { Icon } from "../icons.tsx";
+import { C, T } from "../theme.ts";
+import { Button } from "../ui.tsx";
+import { APPLE_SUBSCRIPTIONS, SignedIn } from "./account.tsx";
+import { Head, Legal, Page, Title } from "./parts.tsx";
+import { subscriptionsOf } from "./pass.ts";
+import { usePay } from "./store.ts";
+import { Ways } from "./ways.tsx";
+import { buttonText, NAMES, type Offer, priceOf, terms } from "./words.ts";
+
+const GETS = [
+  ["bed.double", "Hotels from Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood, in any place you search"],
+  ["airplane", "Which airlines fly nonstop, and where"],
+  ["tram", "Where long-distance trains go"],
+  ["wifi.slash", "All of it on your phone, with no connection needed"],
+] as const;
+
+function Plans({ offers }: { offers: Offer[] }) {
+  const { pay } = usePay();
+  const [plan, setPlan] = useState<Plan>(offers[0]!.plan);
+  const offer = offers.find((o) => o.plan === plan) ?? offers[0]!;
+  return (
+    <>
+      <View accessibilityRole="radiogroup" style={s.plans}>
+        {offers.map((o) => {
+          const on = o === offer;
+          return (
+            <Pressable key={o.plan} testID={o.plan} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${NAMES[o.plan]}, ${priceOf(o)}`} onPress={() => setPlan(o.plan)} style={[s.plan, on && s.on]}>
+              <Icon name={on ? "checkmark.circle.fill" : "circle"} color={on ? C.teal : C.edge} />
+              <Text style={[T.bold, { flex: 1 }]}>{NAMES[o.plan]}</Text><Text style={T.text}>{priceOf(o)}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {terms(offer).map((line) => <Text key={line} style={T.text}>{line}</Text>)}
+      <Button onPress={() => void pay.buy(offer.plan)}>{buttonText(offer)}</Button>
+      <Text style={T.sub}>Apple takes the payment through your Apple Account, and asks you to confirm first.</Text>
+    </>
+  );
+}
+
+export function Paywall() {
+  const { offers, memory, pay } = usePay();
+  const { account } = memory;
+  useEffect(() => { void pay.loadOffers(); }, []);
+  const ended = subscriptionsOf(memory);
+  const trial = Array.isArray(offers) ? offers[0]!.trialDays : null;
+  return (
+    <Page>
+      <Title>{trial ? `Try Pinpoints free for ${trial} days` : "Hotels, flights and trains on one map"}</Title>
+      {ended.map((e) => <Text key={e.store} style={T.text}>{standing(e, Date.now() / 1000, "the website")}</Text>)}
+      {ended.some((e) => e.store === "app_store" && e.paymentProblem) && <Button link onPress={() => void Linking.openURL(APPLE_SUBSCRIPTIONS)}>Fix the payment with Apple</Button>}
+      <View style={s.gets}>{GETS.map(([icon, text]) => <View key={icon} style={s.get}><Icon name={icon} /><Text style={[T.text, { flex: 1 }]}>{text}</Text></View>)}</View>
+      {offers === "loading" && <ActivityIndicator color={C.teal} style={{ height: 160 }} />}
+      {offers === "failed" && <><Text style={T.text}>We couldn't get the plans from the App Store. Check your connection and try again.</Text><Button quiet onPress={() => void pay.loadOffers()}>Try again</Button></>}
+      {Array.isArray(offers) && <Plans offers={offers} />}
+      <Button quiet onPress={() => void pay.restore()}>Restore purchases</Button>
+      {account ? <SignedIn /> : <><Head>Already subscribed? Sign in</Head><Text style={T.text}>A subscription from our website works here too.</Text><Ways /></>}
+      <Legal />
+    </Page>
+  );
+}
+
+/** Paid, with no account: Apple doesn't let an app insist on one, so it is offered. */
+export function Welcome() {
+  const { pay } = usePay();
+  return (
+    <Page>
+      <Title>You're subscribed. Thank you!</Title>
+      <Text style={T.text}>Sign in to use Pinpoints on the website and on your other devices too, with this same subscription. You can also do it later, under About.</Text>
+      <Ways />
+      <Button quiet onPress={pay.later}>Not now</Button>
+      <Legal />
+    </Page>
+  );
+}
+
+const s = StyleSheet.create({
+  gets: { gap: 10 },
+  get: { flexDirection: "row", gap: 12 },
+  plans: { gap: 10 },
+  plan: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderColor: C.edge },
+  on: { borderColor: C.teal, backgroundColor: C.tint },
+});

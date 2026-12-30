@@ -10,6 +10,7 @@ on:
       - "shared/**"
       - "tools/site/**"
       - "web/src/*.ts"
+      - "web/src/account/words.ts"
       - "web/src/flights/*.ts"
       - "web/src/side/*.ts"
       - "web/src/trains/*.ts"
@@ -91,6 +92,16 @@ jobs:
           xcrun simctl install "$udid" mobile/ios/build/Build/Products/Release-iphonesimulator/Pinpoints.app
           mkdir -p "$RUNNER_TEMP/shots"
           maestro --device "$udid" test --debug-output "$RUNNER_TEMP/maestro" --test-output-dir "$RUNNER_TEMP/shots" mobile/e2e/
+          # The same app once more, asking people to subscribe, with the pretend store in mobile/src/pay/demo.ts.
+          # Only its settings differ (mobile/app.config.ts), so there is nothing to build again.
+          app=mobile/ios/build/Build/Products/Release-iphonesimulator/Pinpoints.app
+          settings=$(find "$app" -name app.config)
+          test -f "$settings" || { echo "::error::The app's settings aren't where they were: $settings"; exit 1; }
+          jq '.extra.pay = {mode: "demo", key: "", site: "https://pinpoints.ethanasm.me"}' "$settings" > "$RUNNER_TEMP/app.config"
+          cp "$RUNNER_TEMP/app.config" "$settings"
+          xcrun simctl uninstall "$udid" me.ethanasm.pinpoints
+          xcrun simctl install "$udid" "$app"
+          maestro --device "$udid" test --debug-output "$RUNNER_TEMP/maestro" --test-output-dir "$RUNNER_TEMP/shots" mobile/e2e/paid/
       - name: Look for crash reports
         if: always()
         run: |

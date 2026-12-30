@@ -12,6 +12,11 @@ name: TestFlight
 #  - ASC_API_KEY_ID: the key ID shown beside it
 #  - ASC_API_KEY_ISSUER_ID: the issuer ID at the top of that page
 #
+# The app this sends doesn't ask anyone to subscribe. Turning that on takes PINPOINTS_PAID=1 and
+# REVENUECAT_IOS_PUBLIC_KEY in the first job's last two steps (see mobile/app.config.ts), and a
+# dry run that shows the signed app has the entitlements for Apple sign-in and the site: the unsigned
+# archive carries none.
+#
 # The version is in mobile/app.config.ts. The build number is this workflow's run number, so it only
 # goes up. To send another build, start a new run: a rerun would use the same number, which App
 # Store Connect refuses.

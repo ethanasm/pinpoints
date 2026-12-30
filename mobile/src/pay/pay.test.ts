@@ -1,0 +1,333 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import type { Subscription } from "../../../web/src/account/words.ts";
+import type { AccountAnswer, AppleAnswer } from "./pass.ts";
+import { type Keep, type Login, makePay, type Shop } from "./pay.ts";
+import { makeServer, type Server } from "./server.ts";
+
+const DAY = 86_400;
+let now: number;
+let online: boolean;
+const sub = (over: Partial<Subscription> = {}): Subscription => ({ store: "app_store", plan: "monthly", trial: false, expiresAt: now + 30 * DAY, graceUntil: null, willRenew: true, paymentProblem: false, ...over });
+
+/** RevenueCat and our server as they behave, small enough to follow. */
+class World {
+  /** What each RevenueCat customer owns. null is the phone's anonymous one. */
+  owned = new Map<string | null, Subscription[]>([[null, []]]);
+  /** Accounts that already had an anonymous customer merged in, so another one isn't. */
+  merged = new Set<string>();
+  user: string | null = null;
+  web: Subscription[] = [];
+  session: string | null = null;
+  signedIn = true;
+  kept: { token: string | null; memory: string | null } = { token: null, memory: null };
+  buying: "ok" | "cancelled" | "pending" | "error" = "ok";
+  loginSays: Awaited<ReturnType<Login>> = { code: "c", verifier: "v" };
+  calls: string[] = [];
+  changed: (answer: AppleAnswer) => void = () => {};
+
+  net() { if (!online) throw new Error("offline"); }
+  mine = (): AppleAnswer => ({ at: now, subscriptions: this.owned.get(this.user) ?? [] });
+  /** "Transfer to new App User ID". */
+  take(): AppleAnswer {
+    const all = [...this.owned.entries()].filter(([who]) => who !== this.user).flatMap(([who, subs]) => { this.owned.set(who, []); return subs; });
+    this.owned.set(this.user, [...(this.owned.get(this.user) ?? []), ...all]);
+    return this.mine();
+  }
+
+  shop: Shop = {
+    start: (account, changed) => { this.user = account; this.changed = changed; },
+    offers: async () => { this.net(); return [{ plan: "monthly", price: "$1", trialDays: 14 }]; },
+    buy: async (plan) => {
+      this.calls.push(`buy ${plan} as ${this.user}`);
+      this.net();
+      if (this.buying === "error") throw new Error("no");
+      if (this.buying !== "ok") return this.buying;
+      this.owned.set(this.user, [sub({ plan })]);
+      return this.mine();
+    },
+    restore: async () => { this.net(); this.calls.push("restore"); return this.take(); },
+    move: async () => { this.net(); this.calls.push("move"); return this.take(); },
+    purchases: async () => { this.net(); return this.mine(); },
+    account: async () => this.user,
+    signIn: async (account) => {
+      this.net();
+      if (this.user === null && !this.merged.has(account)) {
+        this.owned.set(account, [...(this.owned.get(account) ?? []), ...(this.owned.get(null) ?? [])]);
+        this.owned.set(null, []);
+        this.merged.add(account);
+      }
+      this.user = account;
+      return this.mine();
+    },
+    signOut: async () => { this.net(); this.user = null; this.owned.delete("old"); return { at: now, subscriptions: [] }; },
+  };
+  server: Server = {
+    trade: async () => { this.net(); this.signedIn = true; return this.session ?? "t"; },
+    account: async (): Promise<AccountAnswer | null> => {
+      this.net();
+      const subscriptions = [...this.web, ...(this.owned.get("a") ?? [])];
+      return this.signedIn ? { at: now, id: "a", identities: [{ provider: "apple", email: null }], access: subscriptions.length > 0, free: false, subscriptions } : null;
+    },
+    recheck: async () => { this.net(); this.calls.push("recheck"); },
+    signOut: async () => { this.net(); this.calls.push("sign out"); },
+    remove: async () => { this.net(); this.owned.delete("a"); this.calls.push("remove"); },
+  };
+  keep: Keep = {
+    token: async () => this.kept.token, setToken: async (t) => { this.kept.token = t; },
+    memory: () => this.kept.memory, setMemory: (t) => { this.kept.memory = t; },
+  };
+  /** Opening the app. A second one is the app opened again. */
+  open = () => makePay({ shop: this.shop, server: this.server, login: async () => this.loginSays, keep: this.keep, now: () => now, wait: () => new Promise((done) => setTimeout(done, 20)) });
+}
+
+let world: World;
+beforeEach(() => {
+  now = 1_800_000_000;
+  online = true;
+  world = new World();
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+test("nobody gets in without paying, and buying opens it and then offers an account", async () => {
+  const pay = world.open();
+  expect(pay.get().status).toBe("starting");
+  await pay.start();
+  expect(pay.get().status).toBe("shut");
+  await pay.buy("yearly");
+  expect(pay.get()).toMatchObject({ status: "open", welcome: true, doing: null, said: "" });
+  expect(world.calls).toEqual(["buy yearly as null"]);
+  pay.later();
+  expect(pay.get()).toMatchObject({ status: "open", welcome: false });
+});
+
+test("signing in after paying moves the purchase to the account and tells the website", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  await pay.signIn("apple");
+  expect(world.owned.get("a")).toHaveLength(1);
+  expect(world.calls).toEqual(["buy monthly as null", "recheck"]);
+  expect(world.kept.token).toBe("t");
+  expect(pay.get()).toMatchObject({ status: "open", welcome: false, memory: { account: { id: "a", access: true }, moving: false } });
+});
+
+test("an account that already had a purchase merged in gets this one moved to it", async () => {
+  world.merged.add("a");
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  await pay.signIn("google");
+  expect(world.calls).toEqual(["buy monthly as null", "move", "recheck"]);
+  expect(world.owned.get("a")).toHaveLength(1);
+  expect(pay.get().status).toBe("open");
+});
+
+test("a move that fails is finished the next time the app opens, and nobody is locked out meanwhile", async () => {
+  world.merged.add("a");
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  const { move } = world.shop;
+  world.shop.move = async () => { throw new Error("no"); };
+  await pay.signIn("apple");
+  expect(pay.get()).toMatchObject({ status: "open", memory: { moving: true } });
+  world.shop.move = move;
+  const again = world.open();
+  await again.start();
+  expect(world.owned.get("a")).toHaveLength(1);
+  expect(again.get()).toMatchObject({ status: "open", memory: { moving: false, account: { access: true } } });
+});
+
+test("a website subscriber signs in and gets in, without being sold anything", async () => {
+  world.web = [sub({ store: "stripe" })];
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("shut");
+  await pay.signIn("google");
+  expect(pay.get()).toMatchObject({ status: "open", welcome: false });
+  expect(world.calls).toEqual([]);
+});
+
+test("signed in with no subscription: it says so, and a purchase goes to the account", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.signIn("google");
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("no subscription") });
+  await pay.buy("monthly");
+  expect(world.calls).toEqual(["buy monthly as a", "recheck"]);
+  expect(pay.get()).toMatchObject({ status: "open", welcome: false });
+});
+
+test("a sign-in that RevenueCat didn't hear of is put right before anything is bought", async () => {
+  const pay = world.open();
+  await pay.start();
+  const { signIn } = world.shop;
+  world.shop.signIn = async () => { throw new Error("no"); };
+  await pay.signIn("google");
+  await pay.buy("monthly");
+  expect(world.calls).toEqual([]);
+  world.shop.signIn = signIn;
+  await pay.buy("monthly");
+  expect(world.calls).toEqual(["buy monthly as a", "recheck"]);
+});
+
+test.each([["cancelled", "charged"], ["pending", "approval"], ["error", "Restore"]] as const)("a purchase that is %s says so and opens nothing", async (how, says) => {
+  world.buying = how;
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  expect(pay.get()).toMatchObject({ status: "shut", welcome: false, doing: null, said: expect.stringContaining(says) });
+});
+
+test("a purchase approved later opens the app by itself", async () => {
+  world.buying = "pending";
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  world.changed({ at: now, subscriptions: [sub()] });
+  expect(pay.get()).toMatchObject({ status: "open", said: "" });
+});
+
+test("restoring finds a purchase, or says that there is none", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.restore();
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("no active subscription") });
+  world.owned.set("old", [sub()]);
+  await pay.restore();
+  expect(pay.get().status).toBe("open");
+});
+
+test("with no connection a subscriber still gets in, for 16 days past a renewal and no longer", async () => {
+  await world.open().start();
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  online = false;
+  now += 31 * DAY;
+  const later = world.open();
+  await later.start();
+  expect(later.get().status).toBe("open");
+  now += 16 * DAY;
+  // Coming back to the app is enough to notice.
+  await later.refresh();
+  expect(later.get().status).toBe("shut");
+});
+
+test("with no connection and nothing known, the pay screen shows and opens by itself later", async () => {
+  world.web = [sub({ store: "stripe" })];
+  world.kept.token = "t";
+  online = false;
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("shut");
+  online = true;
+  await pay.refresh();
+  expect(pay.get().status).toBe("open");
+});
+
+test("an answer that never comes doesn't keep the app from starting", async () => {
+  world.shop.purchases = () => new Promise(() => {});
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("shut");
+});
+
+test("a subscription that ended shuts the app at the next look", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  world.owned.set(null, [sub({ expiresAt: now + 100, willRenew: false })]);
+  now += 3600;
+  await pay.refresh();
+  expect(pay.get().status).toBe("shut");
+});
+
+test("signing out forgets the account and shuts the app, also with no connection", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  await pay.signIn("apple");
+  online = false;
+  await pay.signOut();
+  expect(world.kept.token).toBeNull();
+  expect(pay.get()).toMatchObject({ status: "shut", said: "You're signed out.", memory: { account: null } });
+  online = true;
+  await pay.refresh();
+  // The purchase stays with the account until someone asks for it here.
+  expect(world.user).toBeNull();
+  expect(pay.get().status).toBe("shut");
+  expect(world.owned.get("a")).toHaveLength(1);
+});
+
+test("a session that ended elsewhere signs this phone out and says so", async () => {
+  world.web = [sub({ store: "stripe" })];
+  const pay = world.open();
+  await pay.start();
+  await pay.signIn("google");
+  world.signedIn = false;
+  now += 3600;
+  await pay.refresh();
+  expect(world.kept.token).toBeNull();
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("signed out") });
+});
+
+test("deleting the account only counts once the server says so", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  await pay.signIn("apple");
+  online = false;
+  await pay.remove();
+  expect(world.kept.token).toBe("t");
+  expect(pay.get().said).toContain("may not");
+  online = true;
+  await pay.remove();
+  expect(world.kept.token).toBeNull();
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("cancel it with Apple") });
+});
+
+test("a cancelled sign-in changes nothing", async () => {
+  world.loginSays = "cancelled";
+  const pay = world.open();
+  await pay.start();
+  await pay.signIn("google");
+  expect(pay.get()).toMatchObject({ status: "shut", said: "Sign-in was cancelled.", memory: { account: null } });
+});
+
+test("two taps buy once", async () => {
+  const pay = world.open();
+  await pay.start();
+  await Promise.all([pay.buy("monthly"), pay.buy("monthly")]);
+  expect(world.calls).toEqual(["buy monthly as null"]);
+});
+
+test("plans that couldn't be read can be asked for again", async () => {
+  const pay = world.open();
+  online = false;
+  await pay.loadOffers();
+  expect(pay.get().offers).toBe("failed");
+  online = true;
+  await pay.loadOffers();
+  expect(pay.get().offers).toHaveLength(1);
+});
+
+test("the server is asked with the session, and only a real answer counts", async () => {
+  const asked: [string, RequestInit][] = [];
+  let answer: [number, object] = [200, { signedIn: true, id: "a", access: true, subscriptions: [], identities: [] }];
+  const server = makeServer("https://site.test", (async (url: string, init: RequestInit) => {
+    asked.push([url, init]);
+    return new Response(JSON.stringify(answer[1]), { status: answer[0] });
+  }) as typeof fetch, () => now);
+  expect(await server.account("t")).toMatchObject({ id: "a", access: true, at: now });
+  expect(asked[0]).toMatchObject(["https://site.test/api/account", { method: "GET", headers: { authorization: "Bearer t" } }]);
+  answer = [200, { signedIn: false }];
+  expect(await server.account("t")).toBeNull();
+  answer = [401, { error: "expired" }];
+  expect(await server.trade("apple", "c", "v")).toBeNull();
+  // Switched off, or broken: neither may sign anyone out.
+  for (const bad of [[404, {}], [503, {}], [200, {}]] as [number, object][]) {
+    answer = bad;
+    await expect(server.account("t")).rejects.toThrow();
+  }
+});

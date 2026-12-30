@@ -1,4 +1,35 @@
 import type { ExpoConfig } from "expo/config";
+import { withEntitlementsPlist, type ConfigPlugin } from "expo/config-plugins";
+
+/**
+ * Asking people to subscribe, off unless PINPOINTS_PAID is set:
+ *  - "1" sells through the App Store. It needs REVENUECAT_IOS_PUBLIC_KEY, which every copy of the app
+ *    contains, and takes PINPOINTS_SITE to use the test server.
+ *  - "demo" is a pretend store for ios.yml, and never goes to TestFlight.
+ * testflight.yml sets neither. Before it can, its signing has to be shown to keep the two entitlements
+ * below: the archive is unsigned and carries none.
+ */
+function paying() {
+  const mode = process.env.PINPOINTS_PAID;
+  if (!mode) return null;
+  const site = process.env.PINPOINTS_SITE ?? "https://pinpoints.ethanasm.me";
+  if (!/^https:\/\/[a-z0-9.-]+$/.test(site)) throw new Error("PINPOINTS_SITE has to be an https address with nothing after the name");
+  if (mode === "demo") {
+    if (process.env.BUILD_NUMBER) throw new Error("The demo store can't go to TestFlight");
+    return { mode, key: "", site };
+  }
+  if (mode !== "1") throw new Error("PINPOINTS_PAID has to be 1 or demo");
+  const key = process.env.REVENUECAT_IOS_PUBLIC_KEY ?? "";
+  if (!/^appl_\w+$/.test(key)) throw new Error("REVENUECAT_IOS_PUBLIC_KEY is missing, or isn't the public key for the iPhone app");
+  return { mode: "live", key, site };
+}
+const pay = paying();
+
+/** expo-apple-authentication asks for this just by being installed. */
+const withoutAppleSignIn: ConfigPlugin = (config) => withEntitlementsPlist(config, (made) => {
+  delete made.modResults["com.apple.developer.applesignin"];
+  return made;
+});
 
 const config: ExpoConfig = {
   name: "Pinpoints",
@@ -18,6 +49,8 @@ const config: ExpoConfig = {
     supportsTablet: false,
     // Only standard HTTPS, so App Store Connect needn't ask about encryption for each build.
     config: { usesNonExemptEncryption: false },
+    // Google's sign-in ends on a page of the site, which iOS hands only to the app that the site names.
+    ...(pay && { usesAppleSignIn: true, associatedDomains: [`webcredentials:${new URL(pay.site).host}`] }),
   },
   plugins: [
     "expo-router",
@@ -31,7 +64,8 @@ const config: ExpoConfig = {
       ],
     }],
   ],
+  ...(pay && { extra: { pay } }),
   experiments: { typedRoutes: true },
 };
 
-export default config;
+export default pay ? config : withoutAppleSignIn(config);

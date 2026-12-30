@@ -1,0 +1,90 @@
+# The app when it asks people to subscribe, with the pretend store in src/pay/demo.ts. Run after the
+# others by .github/workflows/ios.yml.
+appId: me.ethanasm.pinpoints
+name: pay
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Try Pinpoints free for 14 days"
+    timeout: 90000
+- extendedWaitUntil:
+    visible: "Start free trial, then .* a month"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 60-pay
+- tapOn:
+    id: "yearly"
+- extendedWaitUntil:
+    visible: "Start free trial, then .* a year"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Privacy policy.*|.*Terms.*"
+    direction: DOWN
+- waitForAnimationToEnd
+- takeScreenshot: 61-pay-rest
+
+# Nothing to restore.
+- scrollUntilVisible:
+    element: "Restore purchases"
+    direction: UP
+- tapOn: "Restore purchases"
+- extendedWaitUntil:
+    visible: "We found no active subscription.*"
+    timeout: 20000
+
+# Pay, then put the account off.
+- scrollUntilVisible:
+    element: "Start free trial, then .* a year"
+    direction: DOWN
+- tapOn: "Start free trial, then .* a year"
+- extendedWaitUntil:
+    visible: "You're subscribed. Thank you!"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 62-welcome
+- tapOn: "Not now"
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 60000
+
+# The account, from About.
+- tapOn: "About and credits"
+- extendedWaitUntil:
+    visible: "Subscription and account"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 63-about
+- tapOn: "Subscription and account"
+- extendedWaitUntil:
+    visible: "Yearly plan, paid through Apple.*"
+    timeout: 20000
+- assertVisible: "Manage subscription"
+- waitForAnimationToEnd
+- takeScreenshot: 64-account
+- scrollUntilVisible:
+    element: "Continue with Google"
+    direction: DOWN
+- tapOn: "Continue with Google"
+- extendedWaitUntil:
+    visible: "You're signed in.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Delete my account"
+    direction: DOWN
+- waitForAnimationToEnd
+- takeScreenshot: 65-signed-in
+
+# Signing out shuts the app.
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Sign out?"
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: 66-sign-out
+- tapOn:
+    text: "Sign out"
+    index: 1
+- extendedWaitUntil:
+    visible: "You're signed out."
+    timeout: 20000

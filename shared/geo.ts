@@ -2,7 +2,7 @@
 /** [west, south, east, north]. East passes 180 when the box crosses the date line. */
 export type Box = [number, number, number, number];
 
-interface Point {
+export interface Point {
   lat: number;
   lon: number;
 }

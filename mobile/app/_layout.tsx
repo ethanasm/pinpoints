@@ -5,7 +5,8 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 // Each looks for newer data in the order they are here, so the hotels come first. The flights and
 // trains are here so that they are kept fresh before their tabs are ever opened.
-import { hotelSource, useStore } from "../src/store.ts";
+import { Programs } from "../src/programs.tsx";
+import { hotelSource, useMine, useStore } from "../src/store.ts";
 import "../src/flights/store.ts";
 import "../src/trains/store.ts";
 import { Paywall, Welcome } from "../src/pay/paywall.tsx";
@@ -17,6 +18,7 @@ void SplashScreen.preventAutoHideAsync();
 export default function Root() {
   const { data } = useStore();
   const { status, welcome } = useAccess();
+  const asked = useMine() !== null;
   useEffect(() => {
     void hotelSource.load().then(refresh);
     void pay?.start();
@@ -30,5 +32,5 @@ export default function Root() {
   const ready = data !== "loading" && status !== "starting";
   useEffect(() => { if (ready) SplashScreen.hide(); }, [ready]);
   if (status === "starting") return null;
-  return <><StatusBar style="dark" />{status === "shut" ? <Paywall /> : welcome ? <Welcome /> : <Stack screenOptions={{ headerShown: false }}><Stack.Screen name="account" options={{ presentation: "fullScreenModal" }} /></Stack>}</>;
+  return <><StatusBar style="dark" />{status === "shut" ? <Paywall /> : welcome ? <Welcome /> : !asked ? <Programs first /> : <Stack screenOptions={{ headerShown: false }}><Stack.Screen name="account" options={{ presentation: "fullScreenModal" }} /><Stack.Screen name="programs" options={{ presentation: "fullScreenModal" }} /></Stack>}</>;
 }

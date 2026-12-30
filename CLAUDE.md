@@ -31,7 +31,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
   on the phone and fetches newer copies, `src/source.ts` hands each kind to its screens, `src/map.tsx` is the hotel map, and `src/side/`
-  is what Flights and Trains share. `src/cluster.ts`, `src/fresh.ts` and `src/side/frame.ts` are pure functions with tests
+  is what Flights and Trains share. `src/cluster.ts`, `src/fresh.ts`, `src/near.ts`, `src/position.ts` (when to ask where the phone is), `src/mine.ts` (the programs someone uses) and `src/side/frame.ts` are pure functions with tests
 - `mobile/src/pay/` subscribing through Apple, off unless the app is built with `PINPOINTS_PAID` (`mobile/app.config.ts`).
   `pay.ts` decides everything and `pass.ts` who gets in, both with tests; `shop.ts` is RevenueCat, `login.ts` Google and Apple,
   `demo.ts` a pretend store for the simulator. It talks to `worker/` as `worker/test/iphone.test.ts` checks
@@ -81,6 +81,7 @@ there, not into this repo.
   note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on
   only with that chain's written permission.
 - **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.
+- **Where the phone is stays on the phone.** The app asks only after a tap on "Hotels near me" and only while it is open. Never send, log or keep the position.
 - **The app works with no connection.** The hotels, flights and trains each ship inside it as one file (`shared/pack.ts`), and the site serves newer ones
   at the address in `/data/app.json`. Raise `FORMAT` when an older app could no longer read it.
 - **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one. `WITHOUT_LICENSE` in `tools/site/paid.ts` lists them, for the app and the paid site.

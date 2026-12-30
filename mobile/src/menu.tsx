@@ -8,12 +8,12 @@ import { Icon } from "./icons.tsx";
 import { C, T } from "./theme.ts";
 import { Button, Swatch } from "./ui.tsx";
 
-export const MenuPage = ({ open, title, done, onClear, onClose, children }: { open: boolean; title: string; done?: string; onClear?: (() => void) | undefined; onClose: () => void; children: ReactNode }) => (
+export const MenuPage = ({ open, title, done, other, onClose, children }: { open: boolean; title: string; done?: string; /** What else a tap at the top does. */ other?: { text: string; onPress: () => void } | undefined; onClose: () => void; children: ReactNode }) => (
   <Modal visible={open} animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={onClose}>
     <SafeAreaProvider>
       <SafeAreaView edges={["bottom"]} style={s.page}>
         <View style={s.head}><Text accessibilityRole="header" style={[T.head, s.title]}>{title}</Text>
-          {(onClear || !done) && <Pressable accessibilityRole="button" hitSlop={12} onPress={onClear ?? onClose}><Text style={[T.bold, { color: C.teal }]}>{onClear ? "Clear" : "Close"}</Text></Pressable>}</View>
+          {(other || !done) && <Pressable accessibilityRole="button" hitSlop={12} onPress={other?.onPress ?? onClose}><Text style={[T.bold, { color: C.teal }]}>{other?.text ?? "Close"}</Text></Pressable>}</View>
         {children}
         {!!done && <Button onPress={onClose} style={s.done}>{done}</Button>}
       </SafeAreaView>

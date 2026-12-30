@@ -17,7 +17,7 @@ const GETS = [
   ["bed.double", "Hotels from Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood, in any place you search"],
   ["airplane", "Which airlines fly nonstop, and where"],
   ["tram", "Where long-distance trains go"],
-  ["wifi.slash", "All of it on your phone, with no connection needed"],
+  ["wifi.slash", "Search all of it on your phone, even with no connection"],
 ] as const;
 
 function Plans({ offers }: { offers: Offer[] }) {

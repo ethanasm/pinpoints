@@ -3,11 +3,7 @@
 appId: me.ethanasm.pinpoints
 name: flights
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: "Where are you headed.*"
-    timeout: 90000
+- runFlow: parts/start.yaml
 - tapOn: "Flights"
 - extendedWaitUntil:
     visible: "United.*, [0-9,]+ routes"

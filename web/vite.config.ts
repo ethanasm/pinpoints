@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { GOOGLE_KEY } from "../shared/google.ts";
 import { appFiles } from "../tools/site/app.ts";
@@ -49,5 +50,5 @@ export default defineConfig({
   preview: { port: 4173 },
   // MapLibre is most of it, loads on its own after the page, and can't be split further.
   worker: { format: "es" },
-  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1200 },
+  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1200, rolldownOptions: { input: ["index.html", "support.html"].map((page) => join(import.meta.dirname, page)) } },
 });

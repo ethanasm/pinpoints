@@ -13,6 +13,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `web/` the site (Vite, Preact): static files in `public/`, Playwright tests in `e2e/`, and in
   `src/`: `store.ts` holds all state and every change to it, `map.ts` is the MapLibre half (loaded
   after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
+- `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
+  JavaScript, and has to stay open to everyone
 - `web/src/flights/` and `web/src/trains/` the other two sides, each loaded only when someone opens it, with the
   same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.

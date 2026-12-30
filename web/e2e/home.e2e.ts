@@ -225,6 +225,27 @@ test("the credits the sources ask for are on the site", async ({ page }) => {
   await expect(about).toHaveCount(0);
 });
 
+test("the support page opens from the credits, and says how to reach us", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "About and credits" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Support" }).click();
+  await expect(page).toHaveURL("/support");
+  await expect(page.getByRole("heading", { level: 1, name: "Support" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "pinpoints@ethanasm.me" })).toHaveAttribute("href", "mailto:pinpoints@ethanasm.me");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.getByRole("link", { name: "Open Pinpoints" }).click();
+  await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the support page can still be read", async ({ page }) => {
+    await page.goto("/support");
+    await expect(page.getByRole("heading", { level: 1, name: "Support" })).toBeVisible();
+  });
+});
+
 test("on a phone the list can cover the map, and nothing scrolls sideways", async ({ page }) => {
   test.skip(!phone(page), "wide screens show both");
   await page.goto("/?in=tuscany-it~los-cabos-mx-bcs");

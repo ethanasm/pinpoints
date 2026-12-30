@@ -3,7 +3,7 @@ import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.
 import { redraw, set as setPage, visit, whenAddress, type MapProblem } from "../store.ts";
 import { Net, overlap, type Destination, type Spot } from "./net.ts";
 import { airlineHit, buildFlightIndex, busiest, routeHit, searchFlights, spotHit, type FlightIndex, type Hit } from "./search.ts";
-import { isFlights } from "../url.ts";
+import { sideOf } from "../url.ts";
 import { readFlights, START, writeFlights, type View } from "./view.ts";
 
 declare const __FLIGHTS__: string;
@@ -52,7 +52,7 @@ export function loadFlights(): void {
       const net = new Net(routes, airports, near);
       index = buildFlightIndex(net);
       // Someone may have gone back to the hotels while this was loading, and that address isn't ours to change.
-      setFlights({ net, view: isFlights(location.search) ? settle(net, state.view) : state.view });
+      setFlights({ net, view: sideOf(location.search) === "flights" ? settle(net, state.view) : state.view });
     },
   ).catch((error: unknown) => {
     console.warn(error);
@@ -60,7 +60,7 @@ export function loadFlights(): void {
   });
 }
 
-whenAddress(() => { state = { ...state, ...SHUT, view: settle(state.net, readFlights(location.search)), tall: false }; });
+whenAddress("flights", () => { state = { ...state, ...SHUT, view: settle(state.net, readFlights(location.search)), tall: false }; });
 loadFlights();
 
 /** Whether the list's heading should take the focus once it is drawn, after a move. Read once. */

@@ -29,5 +29,7 @@ export function writeView(view: View): string {
   return text ? `?${text}` : "/";
 }
 
-/** Whether an address is for the Flights side. */
-export const isFlights = (query: string) => ["fly", "airline"].some((name) => new URLSearchParams(query).has(name));
+export type Side = "hotels" | "flights" | "trains";
+/** The words in an address that say which side it is for. */
+const MARKS: [Side, string[]][] = [["flights", ["fly", "airline"]], ["trains", ["train", "rail"]]];
+export const sideOf = (query: string): Side => MARKS.find(([, names]) => names.some((name) => new URLSearchParams(query).has(name)))?.[0] ?? "hotels";

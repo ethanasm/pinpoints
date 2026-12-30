@@ -25,6 +25,11 @@ export function repairAmtrak(t: Timetable): Timetable {
   return { ...t, stations: new Map(t.stations).set("VAN", { ...van, zone: "America/Los_Angeles" }), trains };
 }
 
+/** Italo's file puts Treviso's station 5 km east of the town, away from everyone else's. */
+export function repairItalo(t: Timetable): Timetable {
+  return { ...t, stations: new Map([...t.stations].map(([id, s]) => [id, s.name === "Treviso Centrale" ? { ...s, lat: 45.6595, lon: 12.2461 } : s])) };
+}
+
 /** Faster than any train, over a distance where rounding to the minute doesn't matter. */
 const FASTEST = 420;
 /** Hours between two stops that no train takes, unless it covers the ground. */

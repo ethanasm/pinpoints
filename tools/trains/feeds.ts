@@ -4,7 +4,7 @@
 // train are listed here. NOTICE.md has each source's terms.
 
 import type { Timetable } from "./gtfs.ts";
-import { repairAmtrak } from "./repair.ts";
+import { repairAmtrak, repairItalo } from "./repair.ts";
 
 /** A train as it stands in a feed, for deciding whether to keep it and what to call it. */
 export interface Raw {
@@ -153,7 +153,7 @@ export const FEEDS: Feed[] = [
   },
   { id: "es", country: "ES", url: "https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip", license: CC_BY, source: "Renfe, https://data.renfe.com", kind: (t) => ({ AVE: "AVE", "AVE Euromed": "Euromed", AVANT: "Avant", "AVANT EXP": "Avant", AVLO: "Avlo", Intercity: "Intercity", ALVIA: "Alvia", Alvia: "Alvia" })[t.short.trim()] },
   { id: "it", country: "IT", url: "https://raw.githubusercontent.com/deryclem/trenitalia-gtfs/refs/heads/main/gtfs-trenitalia.zip", license: "CC BY 4.0 for the conversion. No license stated by the national access point", source: "Trenitalia, from Italy's national access point (CCISS), converted by deryclem", kind: (t) => italian[t.short.split("_").at(-1)!] },
-  { id: "italo", country: "IT", url: "https://raw.githubusercontent.com/deryclem/italo-gtfs/refs/heads/main/gtfs-italo.zip", license: "CC BY 4.0 for the conversion. No license stated by the national access point", source: "Italo, from Italy's national access point (CCISS), converted by deryclem", kind: () => "Italo" },
+  { id: "italo", country: "IT", url: "https://raw.githubusercontent.com/deryclem/italo-gtfs/refs/heads/main/gtfs-italo.zip", license: "CC BY 4.0 for the conversion. No license stated by the national access point", source: "Italo, from Italy's national access point (CCISS), converted by deryclem", kind: () => "Italo", repair: repairItalo },
   { id: "dk", country: "DK", url: "https://www.rejseplanen.info/labs/GTFS.zip", license: CC_BY, source: "Rejseplanen, https://www.rejseplanen.dk", kind: (t) => (rail(t) ? ({ IC: "InterCity", ICL: "InterCityLyn", IL: "InterCityLyn", LYN: "InterCityLyn", EC: "EC", ICE: "ICE", X2: "SJ", SJ: "SJ" })[letters(t.short)] : undefined) },
   {
     id: "no", country: "NO", url: "https://storage.googleapis.com/marduk-production/outbound/gtfs/rb_norway-aggregated-gtfs.zip", license: "Norwegian Licence for Open Government Data, https://data.norge.no/nlod/en/2.0", source: "Entur, https://entur.no",

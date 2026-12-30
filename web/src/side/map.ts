@@ -1,27 +1,39 @@
-// The map of routes: lines and dots drawn by MapLibre, with a few names on top. Loaded after the page.
+// The map of routes on the Flights and Trains sides: lines and dots drawn by MapLibre, with a few names on top. Loaded after the page.
 import { Marker, type GeoJSONSource } from "maplibre-gl";
 import { openGround } from "../ground.ts";
 import type { MapProblem } from "../store.ts";
 import { arc } from "./arcs.ts";
-import { distance, type Airport } from "./net.ts";
+import { distance } from "./globe.ts";
 
 const TEAL = "#0e6470";
 const INK = "#2a2b36";
 
+/** An airport or a town. */
+export interface Place {
+  id: string;
+  label: string;
+  /** What it shares with others of the same city. */
+  city: string;
+  lat: number;
+  lon: number;
+}
+
 export interface Dot {
-  airport: Airport;
+  place: Place;
   /** How much it matters, for its size and for whose name shows first. */
   weight: number;
   /** An end of the search, always named. */
   main?: boolean;
   /** After its name: the number of hotels. */
   note?: string;
+  /** Its own colour, in place of the scene's. */
+  color?: string;
 }
 
 export interface Scene {
   /** Changes when the map should move to show it all. */
   key: string;
-  routes: [Airport, Airport][];
+  routes: [Place, Place][];
   dots: Dot[];
   /** The colour of the dots, when a hotel chain is picked. */
   color?: string;
@@ -29,27 +41,36 @@ export interface Scene {
   bold?: boolean;
 }
 
-export interface FlightMap {
+/** What differs between the sides: the credit for the lines, and whether they curve over the globe. */
+export interface Look {
+  credit: { wide: string; narrow: string };
+  curved: boolean;
+  /** How near to look, for a scene with little in it. */
+  closest: number;
+}
+
+export interface LineMap {
   draw(scene: Scene): void;
-  hover(code: string): void;
+  hover(id: string): void;
   retry(): void;
   destroy(): void;
 }
 
-export function createFlightMap(container: HTMLElement, phone: () => boolean, events: { pick(code: string): void; problem(problem: MapProblem): void }): FlightMap {
-  const { map, retry, destroy } = openGround(container, phone(), { wide: 'Flights: <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL)', narrow: '<a href="https://www.adsb.lol/">adsb.lol</a>' }, events.problem);
+export function createLineMap(container: HTMLElement, phone: () => boolean, look: Look, events: { pick(id: string): void; problem(problem: MapProblem): void }): LineMap {
+  const { map, retry, destroy } = openGround(container, phone(), look.credit, events.problem);
   let scene: Scene = { key: "", routes: [], dots: [] };
   let hovered = "";
   let labels: Marker[] = [];
   let tip: Marker | undefined;
 
+  const way = (a: Place, b: Place): [number, number][] => (look.curved ? arc(a, b) : [[a.lon, a.lat], [b.lon, b.lat]]);
   const lines = () => ({
     type: "FeatureCollection" as const,
-    features: scene.routes.map(([a, b]) => ({ type: "Feature" as const, properties: { a: a.code, b: b.code }, geometry: { type: "LineString" as const, coordinates: arc(a, b) } })),
+    features: scene.routes.map(([a, b]) => ({ type: "Feature" as const, properties: { a: a.id, b: b.id }, geometry: { type: "LineString" as const, coordinates: way(a, b) } })),
   });
   const dots = () => ({
     type: "FeatureCollection" as const,
-    features: scene.dots.map(({ airport, weight, main }) => ({ type: "Feature" as const, properties: { code: airport.code, weight, main: !!main }, geometry: { type: "Point" as const, coordinates: [airport.lon, airport.lat] } })),
+    features: scene.dots.map(({ place, weight, main, color }) => ({ type: "Feature" as const, properties: { id: place.id, weight, main: !!main, color: color ?? "" }, geometry: { type: "Point" as const, coordinates: [place.lon, place.lat] } })),
   });
 
   function paint(): void {
@@ -57,7 +78,7 @@ export function createFlightMap(container: HTMLElement, phone: () => boolean, ev
     const many = scene.routes.length > 300;
     map.setPaintProperty("routes", "line-width", scene.bold ? 3 : ["interpolate", ["linear"], ["zoom"], 1, many ? 0.6 : 1, 5, many ? 1.2 : 1.8]);
     map.setPaintProperty("routes", "line-opacity", scene.bold ? 1 : many ? 0.28 : 0.42);
-    map.setPaintProperty("dots", "circle-color", ["case", ["get", "main"], INK, scene.color ?? TEAL]);
+    map.setPaintProperty("dots", "circle-color", ["case", ["get", "main"], INK, ["!=", ["get", "color"], ""], ["get", "color"], scene.color ?? TEAL]);
     map.setPaintProperty("dots", "circle-radius", ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 5.5, ["+", many ? 1.6 : 2.4, ["*", many ? 3 : 2.4, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 4, ["*", 4, ["get", "weight"]]]]]);
     map.setFilter("lit", ["any", ["==", ["get", "a"], hovered], ["==", ["get", "b"], hovered]]);
   }
@@ -78,12 +99,12 @@ export function createFlightMap(container: HTMLElement, phone: () => boolean, ev
 
   // --- Names ---
   /** A city's airports share one name when the search is for all of them. */
-  const called = (airport: Airport) => (scene.dots.filter((d) => d.main && d.airport.city === airport.city).length > 1 ? airport.city : airport.label);
-  function nameTag({ airport, main, note }: Dot, lit = false): HTMLElement {
+  const called = (place: Place) => (scene.dots.filter((d) => d.main && d.place.city === place.city).length > 1 ? place.city : place.label);
+  function nameTag({ place, main, note }: Dot, lit = false): HTMLElement {
     const element = document.createElement("div");
     element.className = main || lit ? "tag main" : "tag";
     element.setAttribute("aria-hidden", "true");
-    element.textContent = [called(airport), note].filter(Boolean).join(" ");
+    element.textContent = [called(place), note].filter(Boolean).join(" ");
     return element;
   }
   /** Names wherever one fits without touching another, the ones that matter most first. */
@@ -98,7 +119,7 @@ export function createFlightMap(container: HTMLElement, phone: () => boolean, ev
     const taken: [number, number, number, number][] = [];
     const sorted = [...scene.dots].sort((a, b) => Number(!!b.main) - Number(!!a.main) || b.weight - a.weight);
     const at = (dot: Dot) => {
-      const p = map.project([dot.airport.lon, dot.airport.lat]);
+      const p = map.project([dot.place.lon, dot.place.lat]);
       const world = 512 * 2 ** map.getZoom();
       // The copy of the world nearest the middle.
       return { x: p.x - Math.round((p.x - width / 2) / world) * world, y: p.y };
@@ -109,15 +130,15 @@ export function createFlightMap(container: HTMLElement, phone: () => boolean, ev
     for (const dot of sorted) {
       if (labels.length >= most) break;
       const { x, y } = at(dot);
-      if (x < 0 || y < 0 || x > width || y > height || cities.has(dot.airport.city)) continue;
-      const w = [called(dot.airport), dot.note].filter(Boolean).join(" ").length * 7.2 + 18;
+      if (x < 0 || y < 0 || x > width || y > height || cities.has(dot.place.city)) continue;
+      const w = [called(dot.place), dot.note].filter(Boolean).join(" ").length * 7.2 + 18;
       for (const [anchor, left, top] of [["left", x + 10, y - 12], ["right", x - 10 - w, y - 12], ["bottom", x - w / 2, y - 34], ["top", x - w / 2, y + 10]] as const) {
         const box = [left - 3, top - 3, left + w + 3, top + 27] as [number, number, number, number];
         if (left < 4 || left + w > width - 4 || top < 4 || top + 24 > floor || (!phone() && left + w > width - 60 && top < 110)) continue;
         if (taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
         taken.push(box);
-        cities = cities.add(dot.airport.city);
-        labels.push(new Marker({ element: nameTag(dot), anchor, offset: anchor === "left" ? [10, 0] : anchor === "right" ? [-10, 0] : anchor === "bottom" ? [0, -10] : [0, 10] }).setLngLat([dot.airport.lon, dot.airport.lat]).addTo(map));
+        cities = cities.add(dot.place.city);
+        labels.push(new Marker({ element: nameTag(dot), anchor, offset: anchor === "left" ? [10, 0] : anchor === "right" ? [-10, 0] : anchor === "bottom" ? [0, -10] : [0, 10] }).setLngLat([dot.place.lon, dot.place.lat]).addTo(map));
         break;
       }
     }
@@ -137,19 +158,19 @@ export function createFlightMap(container: HTMLElement, phone: () => boolean, ev
     if (!scene.dots.length) return name();
     const padding = phone() ? { top: 40, left: 34, right: 34, bottom: 64 } : { top: 56, left: 56, right: 72, bottom: 48 };
     const mains = scene.dots.filter((d) => d.main);
-    const home = (mains[0] ?? [...scene.dots].sort((a, b) => b.weight - a.weight)[0]!).airport;
-    const near = [...scene.dots].sort((a, b) => Number(!!b.main) - Number(!!a.main) || distance(home, a.airport) - distance(home, b.airport));
+    const home = (mains[0] ?? [...scene.dots].sort((a, b) => b.weight - a.weight)[0]!).place;
+    const near = [...scene.dots].sort((a, b) => Number(!!b.main) - Number(!!a.main) || distance(home, a.place) - distance(home, b.place));
     const least = phone() ? 1.4 : 0.65;
     for (const share of [1, 0.9, 0.75, 0.6]) {
       const part = near.slice(0, Math.max(mains.length || 1, Math.ceil(near.length * share)));
       // Longitudes east or west of home, so that home stays in the middle rather than the shortest box.
       const across = (lon: number) => home.lon + ((((lon - home.lon + 180) % 360) + 360) % 360) - 180;
-      const points = part.map(({ airport }) => ({ lat: airport.lat, lon: across(airport.lon) }));
-      const inside = new Set(part.map((d) => d.airport));
+      const points = part.map(({ place }) => ({ lat: place.lat, lon: across(place.lon) }));
+      const inside = new Set(part.map((d) => d.place.id));
       // The curves too, except far north, where a flat map stretches without end.
-      if (scene.routes.length < 60) for (const [a, b] of scene.routes) if (inside.has(a) && inside.has(b)) points.push(...arc(a, b).map(([lon, lat]) => ({ lat: Math.min(lat, 72), lon: across(lon) })));
+      if (scene.routes.length < 60) for (const [a, b] of scene.routes) if (inside.has(a.id) && inside.has(b.id)) points.push(...way(a, b).map(([lon, lat]) => ({ lat: Math.min(lat, 72), lon: across(lon) })));
       const [lats, lons] = [points.map((p) => p.lat), points.map((p) => p.lon)];
-      const view = map.cameraForBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: 7 });
+      const view = map.cameraForBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: look.closest });
       if (!view || view.zoom === undefined) continue;
       if (view.zoom < least && share > 0.6 && near.length > 4) continue;
       map.jumpTo({ ...view, zoom: Math.max(view.zoom, phone() ? 0.4 : 0.65) });
@@ -164,25 +185,25 @@ export function createFlightMap(container: HTMLElement, phone: () => boolean, ev
     const reach = phone() ? 16 : 8;
     const found = map.queryRenderedFeatures([[point.x - reach, point.y - reach], [point.x + reach, point.y + reach]], { layers: ["dots"] });
     const off = (f: (typeof found)[number]) => { const [lon, lat] = (f.geometry as unknown as { coordinates: [number, number] }).coordinates; const p = map.project([lon, lat]); return Math.hypot(p.x - point.x, p.y - point.y); };
-    return (found.sort((a, b) => off(a) - off(b))[0]?.properties["code"] as string | undefined) ?? "";
+    return (found.sort((a, b) => off(a) - off(b))[0]?.properties["id"] as string | undefined) ?? "";
   };
-  function hover(code: string): void {
-    if (code === hovered) return;
-    hovered = code;
+  function hover(id: string): void {
+    if (id === hovered) return;
+    hovered = id;
     tip?.remove();
-    const dot = scene.dots.find((d) => d.airport.code === code);
-    tip = dot && new Marker({ element: nameTag(dot, true), anchor: "bottom", offset: [0, -10] }).setLngLat([dot.airport.lon, dot.airport.lat]).addTo(map);
+    const dot = scene.dots.find((d) => d.place.id === id);
+    tip = dot && new Marker({ element: nameTag(dot, true), anchor: "bottom", offset: [0, -10] }).setLngLat([dot.place.lon, dot.place.lat]).addTo(map);
     paint();
   }
   map.on("mousemove", (event) => {
-    const code = under(event.point);
-    map.getCanvas().style.cursor = code ? "pointer" : "";
-    hover(code);
+    const id = under(event.point);
+    map.getCanvas().style.cursor = id ? "pointer" : "";
+    hover(id);
   });
   map.on("mouseout", () => hover(""));
   map.on("click", (event) => {
-    const code = under(event.point);
-    if (code) events.pick(code);
+    const id = under(event.point);
+    if (id) events.pick(id);
   });
 
   return {

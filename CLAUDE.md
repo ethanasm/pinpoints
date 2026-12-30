@@ -2,7 +2,7 @@
 
 A free map for finding hotels by region and loyalty program: Marriott Bonvoy,
 Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood. A static site on GitHub
-Pages, with free data that refreshes weekly. A second side shows which airline flies where, nonstop.
+Pages, with free data that refreshes weekly. Two more sides show which airline flies where, nonstop, and where long-distance trains go.
 
 ## Layout
 
@@ -13,10 +13,11 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `web/` the site (Vite, Preact): static files in `public/`, Playwright tests in `e2e/`, and in
   `src/`: `store.ts` holds all state and every change to it, `map.ts` is the MapLibre half (loaded
   after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
-- `web/src/flights/` the Flights side, loaded only when someone opens it, with the same split:
-  `store.ts`, `map.ts`, and `view.ts`, `search.ts`, `words.ts` and `arcs.ts` as pure functions.
-  `web/src/ground.ts` is the map both sides share
-- `tools/site/` `pack.ts` and `flights.ts` turn `data/` into the files the site downloads, during the Vite build;
+- `web/src/flights/` and `web/src/trains/` the other two sides, each loaded only when someone opens it, with the
+  same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions.
+  `web/src/side/` is what those two share: the map of lines, the search box, menus and rows.
+  `web/src/ground.ts` is the map under all three
+- `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build;
   `thumbs.ts` draws the start screen's still maps
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the hotels
@@ -78,6 +79,7 @@ there, not into this repo.
 - **Trains are the published timetable** of one ordinary week. Each source keeps its own file and terms, so never
   combine two in `data/`. A source that fails keeps its last good file. South Korea's is a file nobody updates: every
   result from it shows its date. Never use a key found in somebody else's code. Austria isn't in yet.
+  A place we have no timetable for says so, and never that it has no trains.
 - **Data refreshes itself.** `.github/workflows/data.yml` rebuilds `data/` every Monday and
   pushes to `main` with a deploy key that only the `data-refresh` environment holds. It
   commits nothing if a chain loses more than 10% of its hotels. Don't put that key anywhere

@@ -1,6 +1,7 @@
 // The network of flights: who flies where from every airport. Pure once loaded, so it can be tested without a page.
 import { CITIES, cityOf } from "../../../shared/airports.ts";
 import { CHAINS, type ChainId } from "../../../shared/chains.ts";
+import { distance } from "../side/globe.ts";
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 
 export interface Airport {
@@ -186,13 +187,6 @@ export class Net {
 }
 
 export const overlap = (a: Spot, b: Spot) => a.airports.some((x) => b.airports.includes(x));
-
-/** Kilometres over the globe. The hotel side's sum is only good for neighbours. */
-export function distance(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
-  const rad = Math.PI / 180;
-  const h = Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((b.lon - a.lon) * rad) / 2) ** 2;
-  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
 
 export const chainAt = (chain: ChainId) => CHAINS.findIndex((c) => c.id === chain);
 export const nearOf = (airport: Airport, chain: ChainId | "") => (chain ? airport.near[chainAt(chain)]! : airport.near.reduce((a, b) => a + b, 0));

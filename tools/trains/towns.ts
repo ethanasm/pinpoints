@@ -7,12 +7,12 @@ import { displayName } from "../data/regions.ts";
 /** Regions that are one city, which the source gives as the region alone. */
 const CITIES = new Set(["AT/Vienna", "BE/Brussels", "CZ/Prague", "DE/Berlin", "DE/Hamburg", "DE/Bremen", "HU/Budapest", "LV/Riga", "NO/Oslo", "KR/Seoul", "KR/Busan", "KR/Daegu", "KR/Incheon", "KR/Gwangju", "KR/Daejeon", "KR/Ulsan", "KR/Sejong", "UA/Kyiv"]);
 /** Stations outside the city they are for, by country and part of the name. */
-const FOR: [country: string, name: RegExp, town: string][] = [["AU", /^East Perth\b/, "Perth"], ["US", /^Albany-Rensselaer/, "Albany"], ["DE", /^D-Flughafen/, "Düsseldorf"]];
+const FOR: [country: string, name: RegExp, town: string][] = [["AU", /^East Perth\b/, "Perth"], ["US", /^Albany-Rensselaer/, "Albany"], ["FR", /^N[iî]mes[- ]Pont/, "Nîmes"], ["DE", /^D-Flughafen/, "Düsseldorf"]];
 /** Countries whose big cities are given as counties, and how many people one has. Any smaller can be a town with villages. */
 const COUNTIES = new Set(["DE", "DK", "SE", "NO", "GR"]);
 const CITY = 200_000;
 /** Cities the source has no English name for. */
-const ENGLISH: Record<string, string> = { "SE/Göteborg": "Gothenburg" };
+const ENGLISH: Record<string, string> = { "SE/Göteborg": "Gothenburg", "UA/Злочів": "Zolochiv" };
 /** Areas around a city that count as a place in it. */
 const NOT_TOWNS = new Set(["ES/Barcelones", "DE/Stadtbezirk 6"]);
 /** A town with fewer people than this isn't named for a station that is called something else. */

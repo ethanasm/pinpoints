@@ -48,19 +48,24 @@ function Start() {
   );
 }
 
-/** The Flights side is its own download, for people who go there. */
-function FlightsSide() {
+const SIDES: Record<"flights" | "trains", () => Promise<ComponentType>> = {
+  flights: () => import("./flights/app.tsx").then((m) => m.Flights),
+  trains: () => import("./trains/app.tsx").then((m) => m.Trains),
+};
+
+/** The Flights and Trains sides are downloads of their own, for people who go there. */
+function OtherSide({ side }: { side: "flights" | "trains" }) {
   const [{ View, failed }, set] = useState<{ View?: ComponentType; failed?: boolean }>({});
   const load = () => {
     set({});
-    import("./flights/app.tsx").then(({ Flights }) => set({ View: Flights }), (error: unknown) => { console.warn(error); set({ failed: true }); });
+    SIDES[side]().then((View) => set({ View }), (error: unknown) => { console.warn(error); set({ failed: true }); });
   };
   useEffect(load, []);
   if (View) return <View />;
   return (
     <main class="start wait">
       <div class="lead"><div class="top"><p class="brand">Pinpoints</p><SideSwitch /></div>
-        {failed ? <div class="say" role="status"><p>We couldn't load the flights. Check your connection and try again.</p><button type="button" class="solid" onClick={load}>Try again</button></div> : <p class="say" role="status">Loading flights…</p>}
+        {failed ? <div class="say" role="status"><p>We couldn't load the {side}. Check your connection and try again.</p><button type="button" class="solid" onClick={load}>Try again</button></div> : <p class="say" role="status">Loading {side}…</p>}
       </div>
     </main>
   );
@@ -69,9 +74,9 @@ function FlightsSide() {
 export function App() {
   const { side, places, active, phone, finding, about } = getState();
   const name = placeOf(active)?.name;
-  // The Flights side names its own pages.
+  // The other sides name their own pages.
   useEffect(() => { if (side === "hotels") document.title = name ? `${name} hotels · Pinpoints` : "Pinpoints"; }, [name, side]);
-  if (side === "flights") return <><FlightsSide />{about && <About />}</>;
+  if (side !== "hotels") return <><OtherSide key={side} side={side} />{about && <About />}</>;
   return (
     <>
       {places.length ? <Results /> : <Start />}

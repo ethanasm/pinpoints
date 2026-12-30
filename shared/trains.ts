@@ -48,3 +48,11 @@ export const spotKey = (lat: number, lon: number) => `${lat.toFixed(3)},${lon.to
 export const daysIn = (days: number) => { let n = 0; for (let d = days; d; d >>= 1) n += d & 1; return n; };
 /** The same days, `by` days later. */
 export const later = (days: number, by: number) => { const n = ((by % 7) + 7) % 7; return ((days << n) | (days >> (7 - n))) & 127; };
+
+const DAY = 86_400_000;
+/** Days since a source was last read. One that nobody updates says its date on every result instead, and is never too old. */
+const since = ({ read, asOf }: Pick<TrainsFile, "read" | "asOf">, today: string) => (asOf ? 0 : (Date.parse(today) - Date.parse(read)) / DAY);
+/** Too old to go by, so its trains aren't shown. */
+export const tooOld = (file: Pick<TrainsFile, "read" | "asOf">, today: string) => since(file, today) > 42;
+/** Old enough to say so. */
+export const aging = (file: Pick<TrainsFile, "read" | "asOf">, today: string) => since(file, today) > 14;

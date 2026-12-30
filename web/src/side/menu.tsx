@@ -1,0 +1,51 @@
+// A button that opens a list, and the list: each picks one thing.
+import type { ComponentChildren } from "preact";
+import { useState } from "preact/hooks";
+import { fold } from "../../../shared/text.ts";
+import { Dialog } from "../dialog.tsx";
+import { DownIcon, SearchIcon, TickIcon } from "../icons.tsx";
+import { getState } from "../store.ts";
+
+export function DropButton({ text, on, open, onClick }: { text: string; on: boolean; open: boolean; onClick: () => void }) {
+  return <button type="button" class={on || open ? "drop on" : "drop"} aria-haspopup="dialog" aria-expanded={open} onClick={onClick}><span>{text}</span><DownIcon /></button>;
+}
+
+export interface Choice { key: string; name: string; count: number; before?: ComponentChildren; off?: boolean }
+
+export function PickMenu({ title, any, unit, find, now, choices, right = false, onChoose, onClose }: {
+  title: string;
+  /** The choice that takes the pick away. */
+  any: string;
+  /** What the numbers are. */
+  unit: string;
+  /** What the search in a long list says. */
+  find: string;
+  now: string;
+  choices: Choice[];
+  /** Under the second button, not the first. */
+  right?: boolean;
+  onChoose: (key: string) => void;
+  onClose: () => void;
+}) {
+  const { phone } = getState();
+  const [query, setQuery] = useState("");
+  const asked = fold(query);
+  const shown = choices.filter((c) => ` ${fold(c.name)}`.includes(` ${asked}`));
+  const option = ({ key, name, count, before, off }: Choice, bold = false) => (
+    <button type="button" class="option" role="radio" key={key} aria-checked={now === key} disabled={!!off && now !== key} onClick={() => onChoose(key)}>
+      <span class="box round"><TickIcon /></span>{before}<span class={bold ? "name bold" : "name"}>{name}</span>{!!key && <span class="sub">{count.toLocaleString("en-US")}</span>}
+    </button>
+  );
+  return (
+    <Dialog label={title} class={`menu at-${right ? "brand" : "chain"}`} onClose={onClose}>
+      {phone && <h2 tabIndex={-1} autofocus>{title}</h2>}
+      {choices.length > 9 && <div class="field small"><SearchIcon /><input type="text" autocomplete="off" spellcheck={false} aria-label={find} placeholder={find} value={query} onInput={(event) => setQuery(event.currentTarget.value)} /></div>}
+      <p class="hint">{unit}</p>
+      <div class="options" role="radiogroup" aria-label={title}>
+        {!asked && option({ key: "", name: any, count: 0 }, true)}
+        {shown.map((c) => option(c))}
+        {!!asked && !shown.length && <p class="say" role="status">Nothing here called “{query.trim()}”.</p>}
+      </div>
+    </Dialog>
+  );
+}

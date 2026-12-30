@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 import { packCommittedFlights, packFlights } from "../../../tools/site/flights.ts";
 import type { RouteRow } from "../../../shared/flights.ts";
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
-import { isFlights } from "../url.ts";
-import { arc } from "./arcs.ts";
+import { sideOf } from "../url.ts";
+import { arc } from "../side/arcs.ts";
 import { nearOf, Net, sharedCity } from "./net.ts";
 import { buildFlightIndex, searchFlights } from "./search.ts";
 import { readFlights, START, writeFlights } from "./view.ts";
@@ -32,7 +32,7 @@ test("an address reads back as it was written, and nonsense in one is dropped", 
   for (const url of ["?fly", "?fly=SFO", "?fly=SFO~TYO", "?fly=SFO&by=airline", "?airline=UAL", "?fly=SFO&airline=UAL", "?fly=SFO&chain=hyatt"]) expect(writeFlights(readFlights(url))).toBe(url);
   expect(readFlights("?fly=sfo~sfo")).toEqual({ ...START, from: "SFO" });
   expect(readFlights("?fly=../x&chain=motel6&airline=<b>")).toEqual(START);
-  expect([isFlights("?fly"), isFlights("?airline=UAL"), isFlights("?in=maui-us-hi"), isFlights("")]).toEqual([true, true, false, false]);
+  expect(["?fly", "?airline=UAL", "?train=paris-fr", "?rail=amtrak", "?in=maui-us-hi", ""].map(sideOf)).toEqual(["flights", "flights", "trains", "trains", "hotels", "hotels"]);
 });
 
 test("the one box takes an airline, an airport and a route", () => {

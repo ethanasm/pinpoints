@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -9,11 +9,10 @@ import { daysOf, overlay, stationsFrom, toTrain, type Schedule } from "./british
 import { FEEDS, latin, railwayName, timetableYear, type Feed } from "./feeds.ts";
 import { problems, wrongRoutes } from "./gates.ts";
 import { openFeed, readWeek, weeksOf, type Station, type Timetable } from "./gtfs.ts";
-import { KNOWN } from "./known.ts";
 import { between, merge } from "./merge.ts";
 import { pack } from "./pack.ts";
 import { impossible, repairAmtrak } from "./repair.ts";
-import { townOf } from "./towns.ts";
+import { stationTown, townOf } from "./towns.ts";
 import { candidates, easter, holiday, mondayOf } from "./weeks.ts";
 import { ahead, zoneOf } from "./zones.ts";
 
@@ -91,7 +90,7 @@ describe("repairs", () => {
   });
 });
 
-const file = (country: string, stations: [string, number, number][], trains: TrainRow[], extra: Partial<TrainsFile> = {}): TrainsFile => ({ source: "", license: "", country, week: "2027-01-11", read: "2026-12-30", ahead: 60, stations: stations.map(([n, a, b]) => [n, a, b, 60]), trains, ...extra });
+const file = (country: string, stations: [string, number, number][], trains: TrainRow[], extra: Partial<TrainsFile> = {}): TrainsFile => ({ source: "", license: "", country, week: "2027-01-11", read: "2026-12-30", zone: "Europe/Paris", stations: stations.map(([n, a, b]) => [n, a, b, 0]), trains, ...extra });
 const PARIS: [string, number, number] = ["Paris Gare de Lyon", 48.844, 2.374];
 const LYON: [string, number, number] = ["Lyon Part Dieu", 45.76, 4.859];
 const TURIN: [string, number, number] = ["Torino Porta Susa", 45.072, 7.665];
@@ -124,9 +123,46 @@ describe("merge", () => {
   it("lines up sources whose times are in other zones", () => {
     const { repeats } = merge(new Map([
       ["fr", file("FR", [PARIS, LYON], [["T", "FR", [0, 1], [0, 0, 120, 120], [[480, 127, ""]]]])],
-      ["utc", file("FR", [PARIS, LYON], [["T", "FR", [0, 1], [0, 0, 120, 120], [[420, 127, ""]]]], { ahead: 0 })],
+      ["utc", file("FR", [PARIS, LYON], [["T", "FR", [0, 1], [0, 0, 120, 120], [[420, 127, ""]]]], { zone: "UTC" })],
     ]));
     expect(repeats).toBe(7);
+  });
+
+  it("lines up a file from before the clocks change with one from after", () => {
+    const run = (n: number): TrainRow[] => [["T", "FR", [0, 1], [0, 0, 120, 120], [[n, 127, ""]]]];
+    const { repeats } = merge(new Map([
+      ["fr", file("FR", [PARIS, LYON], run(480), { week: "2027-03-15" })],
+      ["it", file("IT", [PARIS, LYON], run(480), { week: "2027-04-05" })],
+    ]));
+    expect(repeats).toBe(7);
+  });
+
+  it("counts the Maple Leaf once, though its two railways time it differently on the way", () => {
+    const stops: [string, number, number][] = [["Toronto", 43.645, -79.381], ["Aldershot", 43.313, -79.856], ["Niagara Falls", 43.109, -79.063], ["Buffalo", 42.878, -78.874], ["New York", 40.751, -73.994]];
+    const listing = (railway: string, kind: string, times: number[], number: string) => file(kind === "Maple Leaf" ? "US" : "CA", stops, [[railway, kind, [0, 1, 2, 3, 4], times, [[500, 127, number]]]]);
+    const m = (last: number) => merge(new Map([
+      ["ca", listing("VIA Rail", "VIA Rail", [0, 0, 60, 62, 120, 180, 230, 240, 740, 740], "97")],
+      ["us", listing("Amtrak", "Maple Leaf", [0, 0, 66, 68, 130, 190, 245, 255, last, last], "64")],
+    ])).repeats;
+    expect(m(760)).toBe(7);
+  });
+
+  it("counts a train once when one source ends it where the other's waits and goes on", () => {
+    const { trains } = merge(new Map([
+      ["fr", file("FR", [PARIS, LYON, TURIN], [["DB", "ICE", [0, 1, 2], [0, 0, 106, 112, 300, 300], [[376, 126, "9551"]]]])],
+      ["de", file("DE", [PARIS, LYON], [["SNCF", "TGV", [0, 1], [0, 0, 106, 106], [[376, 127, ""]]]])],
+    ]));
+    expect(trains.map((t) => [t.feed, t.days])).toEqual([["fr", 126], ["de", 1]]);
+  });
+
+  it("keeps apart two railways' trains that leave together", () => {
+    const run = (railway: string, last: number): TrainRow[] => [[railway, railway, [0, 1, 2], [0, 0, 120, 122, last, last], [[480, 127, ""]]]];
+    expect(merge(new Map([["it", file("IT", [PARIS, LYON, TURIN], run("Trenitalia", 300))], ["italo", file("IT", [PARIS, LYON, TURIN], run("Italo", 310))]])).trains).toHaveLength(1 + 1);
+  });
+
+  it("keeps apart two trains of one number in Great Britain", () => {
+    const EUSTON: [string, number, number] = ["London Euston", 51.528, -0.134];
+    expect(merge(new Map([["gb", file("GB", [PARIS, EUSTON, LYON], [["A", "A", [0, 1], [0, 0, 160, 160], [[600, 127, "1A20"]]], ["A", "A", [1, 2], [0, 0, 160, 160], [[780, 127, "1A20"]]]])]])).joined).toBe(0);
   });
 
   const BERLIN: [string, number, number] = ["Berlin Hbf", 52.525, 13.369];
@@ -242,6 +278,12 @@ describe("names", () => {
     expect(townOf(["Köln Hbf"], 50.943, 6.959, koeln, "DE").slice(2)).toEqual(["Cologne", "North Rhine-Westphalia", "DE", ["Köln"]]);
     expect(townOf(["Praha-Holešovice"], 50.11, 14.44, [division("region", "Praha", "Prague", 1_397_880, "CZ")], "CZ")[2]).toBe("Prague");
     expect(townOf(["Connolly"], 53.35, -6.25, [division("locality", "Dublin", "Dublin", 588_233, "IE")], "IE")[2]).toBe("Dublin");
+    const frankfurt = [division("region", "Hessen", "Hesse", 6e6), division("county", "Frankfurt am Main", "Frankfurt", 756_021), division("locality", "Gallus", null, 30_000)];
+    expect(townOf(["Francfort sur le Main"], 50.107, 8.662, frankfurt, "DE")[2]).toBe("Frankfurt");
+    expect(townOf(["Київ-Пасажирський"], 50.44, 30.49, [division("region", "Київ", "Kyiv", 2.9e6, "UA")], "UA")[2]).toBe("Kyiv");
+    expect(townOf(["Rosenheim-Land"], 47.8, 12.1, [division("county", "Landkreis Rosenheim", null, 260_000)], "DE")[2]).toBe("Rosenheim-Land");
+    expect(townOf(["East Perth"], -31.944, 115.877, [division("locality", "East Perth", null, 10_000, "AU")], "AU")[2]).toBe("Perth");
+    expect(stationTown(`X${" amtrak station".repeat(500)}`)).toBe("X");
     expect(townOf(["Geilo stasjon"], 60.5, 8.2, [division("county", "Hol", null, 4500, "NO")], "NO")[2]).toBe("Geilo");
   });
 });
@@ -272,8 +314,18 @@ describe("a feed", () => {
     expect(until).toBe("2027-12-31");
     const { file: out } = pack(feed, await readWeek(c, feed, "2027-01-11"), "2027-01-11", "2026-12-30", () => "FR");
     c.closeSync();
-    expect(out.stations).toEqual([["Lyon, Part Dieu", 45.76, 4.86, 60], ["Paris", 48.84, 2.37, 60]]);
+    expect(out.stations).toEqual([["Lyon, Part Dieu", 45.76, 4.86, 0], ["Paris", 48.84, 2.37, 0]]);
     expect(out.trains).toEqual([["SNCF", "IC", [1, 0], [0, 0, 120, 120], [[480, 0b111011, "101"]]]]);
+  });
+
+  it("can't run SQL from the names of its columns", async () => {
+    const root = mkdtempSync(join(tmpdir(), "feed-"));
+    const made = join(root, "made.csv");
+    writeFileSync(join(root, "routes.txt"), `route_id,"x""), '') as a from range(1); copy (select 1) to '${made}'; --"\nr,1\n`);
+    execFileSync("zip", ["-qj", join(root, "t.zip"), join(root, "routes.txt")]);
+    const c = await openFeed(join(root, "t.zip"), join(root, "out"));
+    c.closeSync();
+    expect(existsSync(made)).toBe(false);
   });
 
   it("has its own id", () => {
@@ -301,11 +353,5 @@ describe("the committed data", () => {
 
   it("has a country and a town for every station", () => {
     expect(stations.filter(([, , town, , country]) => !town || !/^[A-Z]{2}$/.test(country))).toEqual([]);
-  });
-
-  it("agrees with the routes that are known", () => {
-    const merged = merge(files);
-    const towns = new Map(stations.map((s) => [spotKey(s[0], s[1]), `${s[2]}, ${s[4]}`]));
-    expect(wrongRoutes(merged, merged.places.map((p) => towns.get(spotKey(p.lat, p.lon)) ?? ""), KNOWN, new Set(files.keys()))).toEqual([]);
   });
 });

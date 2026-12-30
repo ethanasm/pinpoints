@@ -5,17 +5,28 @@ import type { Division } from "../data/geo.ts";
 import { displayName } from "../data/regions.ts";
 
 /** Regions that are one city, which the source gives as the region alone. */
-const CITIES = new Set(["AT/Vienna", "BE/Brussels", "CZ/Prague", "DE/Berlin", "DE/Hamburg", "DE/Bremen", "HU/Budapest", "LV/Riga", "NO/Oslo", "KR/Seoul", "KR/Busan", "KR/Daegu", "KR/Incheon", "KR/Gwangju", "KR/Daejeon", "KR/Ulsan", "KR/Sejong"]);
+const CITIES = new Set(["AT/Vienna", "BE/Brussels", "CZ/Prague", "DE/Berlin", "DE/Hamburg", "DE/Bremen", "HU/Budapest", "LV/Riga", "NO/Oslo", "KR/Seoul", "KR/Busan", "KR/Daegu", "KR/Incheon", "KR/Gwangju", "KR/Daejeon", "KR/Ulsan", "KR/Sejong", "UA/Kyiv"]);
+/** Stations outside the city they are for, by country and part of the name. */
+const FOR: [country: string, name: RegExp, town: string][] = [["AU", /^East Perth\b/, "Perth"], ["US", /^Albany-Rensselaer/, "Albany"], ["DE", /^D-Flughafen/, "Düsseldorf"]];
+/** Countries whose big cities are given as counties, and how many people one has. Any smaller can be a town with villages. */
+const COUNTIES = new Set(["DE", "DK", "SE", "NO", "GR"]);
+const CITY = 200_000;
+/** Cities the source has no English name for. */
+const ENGLISH: Record<string, string> = { "SE/Göteborg": "Gothenburg" };
 /** Areas around a city that count as a place in it. */
-const NOT_TOWNS = new Set(["ES/Barcelones"]);
+const NOT_TOWNS = new Set(["ES/Barcelones", "DE/Stadtbezirk 6"]);
 /** A town with fewer people than this isn't named for a station that is called something else. */
 const TOWN = 40_000;
 
-const bare = (name: string) => name.replace(/^(?:Δήμος|Dimos|Ville de|Stadt|Gemeente|Comune di|Municipality of|Town of) /, "").replace(/s? (?:Kommune|kommun|Kommunn?a?|Municipality|kunta|Capital Region)$/i, "").replace(/(?:-si|-gun|-gu)$/, "");
-const ENDS = /(?: (?:stasjon|station|railway station|bahnhof|hbf\.?|hauptbahnhof|hlavn[íé] n[áa]dra[žz][íi]|hl\. ?n\.|st\.?|bf|centraal|centrale|gł[óo]wn[ya]|gare|halt|amtrak station|amtrak|asema|h))+$/i;
+const bare = (name: string) => name.replace(/^(?:Δήμος|Dimos|Ville de|Stadt|Gemeente|Comune di|Municipality of|Town of) /, "").replace(/s? (?:Kommune|kommun|Kommunn?a?|Municipality|kunta|stad|Capital Region)$/i, "").replace(/(?:-si|-gun|-gu)$/, "");
+const END = / (?:stasjon|station|railway|bahnhof|hbf\.?|hauptbahnhof|hlavn[íé] n[áa]dra[žz][íi]|hl\. ?n\.|st\.?|bf|centraal|centrale|centralstation|gł[óo]wn[ya]|gare|halt|amtrak|asema|h)$/i;
 
 /** A station's name as a town's: without what kind of station it is. */
-export const stationTown = (name: string) => name.replace(/\s*\([^)]*\)/g, "").replace(/^(?:Estación de tren|Gare de|S\+U|S|Bahnhof) /, "").replace(/, .*$/, "").replace(/ Stn Transwa .*$/, "").replace(ENDS, "").trim();
+export function stationTown(name: string): string {
+  let town = name.replace(/\s*\([^)]*\)/g, "").replace(/^(?:Estación de tren|Gare de|S\+U|S|Bahnhof) /, "").replace(/, .*$/, "").replace(/ Stn Transwa .*$/, "").trim();
+  while (END.test(town)) town = town.replace(END, "").trim();
+  return town;
+}
 
 export function townOf(names: string[], lat: number, lon: number, around: Division[], country: string): SpotRow {
   const shown = around.flatMap((d) => {
@@ -24,13 +35,19 @@ export function townOf(names: string[], lat: number, lon: number, around: Divisi
   });
   const region = shown.find((s) => s.d.subtype === "region");
   const where = region?.name ?? "";
-  const row = (town: string, alias: string[] = []): SpotRow => [Number(lat.toFixed(3)), Number(lon.toFixed(3)), town, where === town ? "" : where, country, alias.filter((a, i) => a && fold(a) !== fold(town) && alias.indexOf(a) === i && a.length < 40)];
+  const row = (own: string, others: string[] = []): SpotRow => {
+    const town = ENGLISH[`${country}/${own}`] ?? own;
+    const alias = [own, ...others];
+    return [Number(lat.toFixed(3)), Number(lon.toFixed(3)), town, where === town ? "" : where, country, alias.filter((a, i) => a && fold(a) !== fold(town) && alias.indexOf(a) === i && a.length < 40)];
+  };
 
   if (around.some((d) => /^London Borough|^City of London$|^City of Westminster$|^Royal Borough of (?:Kensington|Greenwich|Kingston)/.test(d.en ?? d.name))) return row("London");
-  if (region && [region.name, ...region.alias].some((n) => CITIES.has(`${country}/${n.split(" ")[0]!.replace(/-Capital$/, "")}`))) {
-    const name = [region.name, ...region.alias].map((n) => n.split(" ")[0]!.replace(/-Capital$/, "")).find((n) => CITIES.has(`${country}/${n}`))!;
+  if (region && [region.name, ...region.alias].some((n) => !/oblast/i.test(n) && CITIES.has(`${country}/${n.split(" ")[0]!.replace(/-Capital$/, "")}`))) {
+    const name = [region.name, ...region.alias].filter((n) => !/oblast/i.test(n)).map((n) => n.split(" ")[0]!.replace(/-Capital$/, "")).find((n) => CITIES.has(`${country}/${n}`))!;
     return row(name, region.alias.filter((a) => !a.includes(" ")));
   }
+  const special = FOR.find(([code, name]) => code === country && names.some((n) => name.test(n)));
+  if (special) return row(special[2]);
   const towns = shown.filter((s) => ["locality", "localadmin", "county"].includes(s.d.subtype) && !NOT_TOWNS.has(`${country}/${fold(s.name).replace(/^./, (c) => c.toUpperCase())}`));
   const said = names.map((name) => ` ${fold(name)} `);
   // The town in the station's own name, the biggest first: "Köln Hbf" is in Köln, not in its centre's district.
@@ -39,6 +56,7 @@ export function townOf(names: string[], lat: number, lon: number, around: Divisi
   const best = named.sort((a, b) => b.people - a.people || level[b.d.subtype]! - level[a.d.subtype]!)[0];
   if (best) return row(best.name, best.alias);
   // "Connolly" says nothing, so the town around it.
-  const big = towns.filter((s) => s.people >= TOWN && s.d.subtype !== "county").sort((a, b) => b.people - a.people)[0] ?? towns.find((s) => s.d.subtype === "localadmin" && s.people >= TOWN);
+  const city = (s: (typeof towns)[number]) => COUNTIES.has(country) && s.people >= CITY && !/kreis|region/i.test(s.d.name);
+  const big = towns.filter((s) => (s.d.subtype === "county" ? city(s) : s.people >= TOWN)).sort((a, b) => b.people - a.people)[0];
   return big ? row(big.name, big.alias) : row(stationTown(names[0]!));
 }

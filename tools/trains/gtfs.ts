@@ -41,6 +41,8 @@ export interface Timetable {
 }
 
 const TABLES = ["agency", "routes", "trips", "stops", "stop_times", "calendar", "calendar_dates", "feed_info", "translations"];
+/** A column name as SQL. They come from downloaded files, so one could hold anything. */
+const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const names = (zip: string) => execFileSync("unzip", ["-Z1", zip], { maxBuffer: 1 << 26 }).toString().split("\n");
 
 async function extract(zip: string, entry: string, to: string): Promise<void> {
@@ -74,7 +76,7 @@ export async function openFeed(zip: string, folder: string, inside?: string): Pr
     const source = `read_csv('${path}', header = true, all_varchar = true, quote = '"', escape = '"', null_padding = true, strict_mode = false, parallel = ${table === "stop_times"})`;
     const columns = (await c.runAndReadAll(`describe select * from ${source}`)).getRowObjectsJson().map((r) => String(r["column_name"]));
     // Some feeds pad their columns or start with a byte order mark.
-    const picked = columns.map((name) => `nullif(trim("${name}"), '') as "${name.replace(/^\uFEFF/, "").trim()}"`);
+    const picked = columns.map((name) => `nullif(trim(${quoted(name)}), '') as ${quoted(name.replace(/^\uFEFF/, "").trim())}`);
     await c.run(`create ${table === "stop_times" ? "view" : "table"} ${table} as select ${picked.join(", ")} from ${source}`);
   }
   return c;

@@ -1,10 +1,10 @@
-{"source":"Brightline, https://www.gobrightline.com","license":"No license stated by the source","country":"US","week":"2027-01-11","read":"2026-12-30","ahead":-300,"stations":[
-["Aventura",25.9585,-80.1473,-300],
-["Boca Raton",26.3538,-80.0875,-300],
-["Fort Lauderdale",26.1236,-80.1455,-300],
-["Miami",25.78,-80.1956,-300],
-["Orlando",28.4117,-81.3076,-300],
-["West Palm Beach",26.712,-80.0554,-300]
+{"source":"Brightline, https://www.gobrightline.com","license":"No license stated by the source","country":"US","week":"2027-01-11","read":"2026-12-30","zone":"America/New_York","stations":[
+["Aventura",25.9585,-80.1473,0],
+["Boca Raton",26.3538,-80.0875,0],
+["Fort Lauderdale",26.1236,-80.1455,0],
+["Miami",25.78,-80.1956,0],
+["Orlando",28.4117,-81.3076,0],
+["West Palm Beach",26.712,-80.0554,0]
 ],"trains":[
 ["Brightline","Brightline",[3,0,2,1,5,4],[0,0,17,19,33,35,51,53,76,78,210,210],[[525,127,"5316"],[780,96,"5332"],[1185,24,"5360"],[1320,64,"5368"]]],
 ["Brightline","Brightline",[3,0,2,1,5,4],[0,0,17,19,33,35,51,53,76,78,214,214],[[345,127,"5304"],[462,127,"5312"],[595,127,"5320"],[720,119,"5330"],[765,8,"5332"],[885,63,"5340"],[1005,127,"5348"],[1125,127,"5356"],[1245,119,"5364"],[1260,8,"5364"]]],

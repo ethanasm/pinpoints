@@ -1,13 +1,16 @@
 // Puts the sources together: one station for each place, and each train once. Pure.
 import { km } from "../../shared/geo.ts";
 import { fold } from "../../shared/text.ts";
-import { daysIn, later, type TrainsFile, type Use } from "../../shared/trains.ts";
+import { daysIn, later, spotKey, type SpotRow, type TrainsFile, type Use } from "../../shared/trains.ts";
+import { ahead } from "./zones.ts";
 
 export interface Place {
   /** Every name it has, with the source of each. */
   names: { feed: string; name: string }[];
   lat: number;
   lon: number;
+  /** Everywhere the sources put it, the one above first. */
+  spots: [lat: number, lon: number][];
   /** Minutes its clock is ahead of UTC. */
   ahead: number;
 }
@@ -23,6 +26,8 @@ export interface Call {
 
 export interface Service {
   feed: string;
+  /** The country of its source. */
+  country: string;
   railway: string;
   kind: string;
   number: string;
@@ -108,14 +113,31 @@ function overlap(t: Service, u: Service): { cut: number; move: number } | undefi
   return there < 1 || there === u.calls.length - 1 || u.calls.some((c) => been.has(c.at)) ? undefined : { cut, move };
 }
 
+/**
+ * One train that two sources time differently on the way: same first and last stations, at least three and
+ * most of the shorter listing in common, and the same minute at one end.
+ */
+function sameEnds(t: Service, u: Service, by: number): boolean {
+  const [a, b, y, z] = [t.calls[0]!, u.calls[0]!, t.calls.at(-1)!, u.calls.at(-1)!];
+  if (a.at !== b.at || y.at !== z.at) return false;
+  const close = (p: number, q: number) => Math.abs(p - q - by * DAY) <= SLACK;
+  if (!close(a.leaves, b.leaves) && !close(y.arrives, z.arrives)) return false;
+  const here = new Set(t.calls.map((c) => c.at));
+  const both = u.calls.filter((c) => here.has(c.at)).length;
+  return both >= 3 && both >= 0.6 * Math.min(t.calls.length, u.calls.length);
+}
+
 /** Takes out trains that a longer listing in another source already has. */
 function dropRepeats(trains: Service[]): { trains: Service[]; repeats: number } {
-  const calls = new Map<number, { train: number; leaves: number }[]>();
+  const calls = new Map<number, { train: number; time: number }[]>();
   trains.forEach((t, i) => t.calls.forEach((c) => {
-    const key = c.at * DAY + wrap(c.leaves);
-    const list = calls.get(key);
-    if (list) list.push({ train: i, leaves: c.leaves });
-    else calls.set(key, [{ train: i, leaves: c.leaves }]);
+    // By both times, since one source's last stop is where another's train waits and goes on.
+    for (const time of new Set([c.arrives, c.leaves])) {
+      const key = c.at * DAY + wrap(time);
+      const list = calls.get(key);
+      if (list) list.push({ train: i, time });
+      else calls.set(key, [{ train: i, time }]);
+    }
   }));
   const days = trains.map((t) => t.days);
   let repeats = 0;
@@ -128,16 +150,19 @@ function dropRepeats(trains: Service[]): { trains: Service[]; repeats: number } 
     const common = new Map<string, number>();
     for (const c of t.calls) {
       const seen = new Set<string>();
-      for (let d = -SLACK; d <= SLACK; d++) for (const o of calls.get(c.at * DAY + wrap(c.leaves + d)) ?? []) {
+      for (const time of new Set([c.arrives, c.leaves])) for (let d = -SLACK; d <= SLACK; d++) for (const o of calls.get(c.at * DAY + wrap(time + d)) ?? []) {
         if (trains[o.train]!.feed === t.feed || rank.get(o.train)! < rank.get(i)!) continue;
-        seen.add(`${o.train} ${dayOf(c.leaves + d) - dayOf(o.leaves)}`);
+        seen.add(`${o.train} ${dayOf(time + d) - dayOf(o.time)}`);
       }
       for (const key of seen) common.set(key, (common.get(key) ?? 0) + 1);
     }
     for (const [key, n] of common) {
       const [o, by] = key.split(" ").map(Number) as [number, number];
       const other = trains[o]!;
-      if (n < 2 || n < 0.6 * (other.calls.length - 1) || overlap(t, other) || overlap(other, t)) continue;
+      // Two railways of one country can have trains that leave together, as Italy's do.
+      if (t.country === other.country && t.railway !== other.railway) continue;
+      if (!(n >= 2 && n >= 0.6 * (other.calls.length - 1)) && !sameEnds(t, other, by)) continue;
+      if (overlap(t, other) || overlap(other, t)) continue;
       const both = days[o]! & later(days[i]!, by);
       repeats += daysIn(both);
       days[o]! &= ~both;
@@ -171,7 +196,8 @@ function joinHalves(trains: Service[], places: Place[]): { trains: Service[]; jo
     const [end, start] = [t.calls.at(-1)!, u.calls[0]!];
     const minutes = wrap(start.leaves - end.arrives);
     if (t === u || minutes > WAIT) return undefined;
-    const named = !!t.number && t.number === u.number;
+    // Great Britain uses its numbers more than once a day.
+    const named = !!t.number && t.number === u.number && !(t.feed === "gb" && u.feed === "gb");
     if (!named && ((t.number && u.number) || !border[end.at] || sort(t.kind) !== sort(u.kind) || (t.feed === u.feed && t.railway === u.railway) || minutes > SHORT_WAIT)) return undefined;
     const been = new Set(t.calls.slice(0, -1).map((c) => c.at));
     return u.calls.slice(1).some((c) => been.has(c.at)) ? undefined : minutes;
@@ -230,33 +256,47 @@ function joinHalves(trains: Service[], places: Place[]): { trains: Service[]; jo
 
 /** All the trains of some sources, given as id and file. */
 export function merge(files: Map<string, TrainsFile>): Merged {
+  // One day for every clock, or a file from before the clocks changed would be an hour off the others.
+  const day = [...files.values()].map((f) => f.week).sort().at(-1) ?? "";
+  const clock = new Map([...new Set([...files.values()].map((f) => f.zone))].map((zone) => [zone, ahead(zone, day)]));
   const spots: Spot[] = [];
   const first = new Map<string, number>();
   for (const [feed, file] of files) {
     first.set(feed, spots.length);
-    for (const [name, lat, lon, ahead] of file.stations) spots.push({ feed, name, plain: plain(name), lat, lon, ahead, clock: new Set() });
+    for (const [name, lat, lon, shift] of file.stations) spots.push({ feed, name, plain: plain(name), lat, lon, ahead: clock.get(file.zone)! + shift, clock: new Set() });
   }
   const trains: Service[] = [];
   for (const [feed, file] of files) {
     const base = first.get(feed)!;
     for (const [railway, kind, stops, times, runs, use] of file.trains) for (const [leaves, days, number] of runs) {
-      const start = leaves - file.ahead;
+      const start = leaves - clock.get(file.zone)!;
       const calls = stops.map((s, i): Call => ({ at: base + s, arrives: start + times[2 * i]!, leaves: start + times[2 * i + 1]!, use: Number(use?.[i] ?? 0) as Use }));
       for (const c of calls) spots[c.at]!.clock.add(wrap(c.leaves));
-      trains.push({ feed, railway, kind, number, days, calls });
+      trains.push({ feed, country: file.country, railway, kind, number, days, calls });
     }
   }
   const root = joinStations(spots);
   const ids = [...new Set(root)];
   const index = new Map(ids.map((r, i) => [r, i]));
-  const places = ids.map((r): Place => ({ names: [], lat: spots[r]!.lat, lon: spots[r]!.lon, ahead: spots[r]!.ahead }));
-  spots.forEach(({ feed, name }, i) => places[index.get(root[i]!)!]!.names.push({ feed, name }));
+  const places = ids.map((r): Place => ({ names: [], spots: [[spots[r]!.lat, spots[r]!.lon]], lat: spots[r]!.lat, lon: spots[r]!.lon, ahead: spots[r]!.ahead }));
+  spots.forEach(({ feed, name, lat, lon }, i) => {
+    const place = places[index.get(root[i]!)!]!;
+    place.names.push({ feed, name });
+    if (!place.spots.some(([a, b]) => a === lat && b === lon)) place.spots.push([lat, lon]);
+  });
   for (const t of trains) t.calls = t.calls.map((c) => ({ ...c, at: index.get(root[c.at]!)! })).filter((c, i, all) => !i || c.at !== all[i - 1]!.at);
   const { trains: once, repeats } = dropRepeats(trains.filter((t) => t.calls.length > 1));
   const { trains: whole, joined } = joinHalves(once, places);
   // A joined train can be one that some source has whole.
   const last = dropRepeats(whole);
   return { places, trains: last.trains, repeats: repeats + last.repeats, joined };
+}
+
+/** The town of a station, when its sources put it in slightly different places: the one most of them are in. */
+export function spotOf(place: Place, spots: Map<string, SpotRow>): SpotRow | undefined {
+  const all = place.spots.flatMap(([lat, lon]) => { const spot = spots.get(spotKey(lat, lon)); return spot ? [spot] : []; });
+  const votes = (s: SpotRow) => all.filter((o) => o[2] === s[2]).length;
+  return all.sort((a, b) => votes(b) - votes(a))[0];
 }
 
 /** Trains a week from one set of places to another, by railway, and the fastest in minutes. Trains coupled together count once. */

@@ -21,7 +21,7 @@ import { FEEDS, type Feed } from "./feeds.ts";
 import { count, problems, wrongRoutes } from "./gates.ts";
 import { madeOn, openFeed, readWeek, weeksOf, type Timetable } from "./gtfs.ts";
 import { KNOWN } from "./known.ts";
-import { merge } from "./merge.ts";
+import { merge, spotOf } from "./merge.ts";
 import { pack, stationName } from "./pack.ts";
 import { townOf } from "./towns.ts";
 import { candidates } from "./weeks.ts";
@@ -39,6 +39,8 @@ const today = option("--today") ?? new Date().toISOString().slice(0, 10);
 const only = option("--only")?.split(",");
 const accept = args.includes("--accept");
 const folder = args.find((a, i) => !a.startsWith("--") && !["--today", "--only"].includes(args[i - 1]!));
+const unknown = only?.filter((id) => id !== "gb" && !FEEDS.some((f) => f.id === id));
+if (unknown?.length) throw new Error(`No source is called ${unknown.join(" or ")}`);
 mkdirSync(OUT, { recursive: true });
 mkdirSync(CACHE, { recursive: true });
 
@@ -156,19 +158,24 @@ for (const [id, { feed, timetable, week }] of read) {
 // --- Check them together ---
 const townAt = (all: typeof now) => {
   const merged = merge(all);
-  return { merged, town: merged.places.map((p) => { const s = spotAt(p.lat, p.lon); return s ? `${s[2]}, ${s[4]}` : ""; }) };
+  return { merged, town: merged.places.map((p) => { const s = spotOf(p, spots); return s ? `${s[2]}, ${s[4]}` : ""; }) };
 };
 let { merged, town } = townAt(now);
-for (const { feeds, why } of wrongRoutes(merged, town, KNOWN, new Set(now.keys()))) {
-  console.log(`::${accept ? "warning" : "error"}::${why}`);
-  if (accept) continue;
-  for (const id of feeds) if (read.has(id) && !held.has(id)) {
-    hold(id, why);
-    if (old.has(id)) now.set(id, old.get(id)!);
-    else now.delete(id);
+// Putting an old file back can upset another route, so this goes on until nothing more is held.
+for (let again = true; again;) {
+  again = false;
+  for (const { feeds, why } of wrongRoutes(merged, town, KNOWN, new Set(now.keys()))) {
+    const suspects = accept ? [] : feeds.filter((id) => read.has(id) && !held.has(id));
+    if (!suspects.length) console.log(`::warning::${why}`);
+    for (const id of suspects) {
+      hold(id, why);
+      if (old.has(id)) now.set(id, old.get(id)!);
+      else now.delete(id);
+      again = true;
+    }
   }
+  if (again) ({ merged, town } = townAt(now));
 }
-({ merged, town } = townAt(now));
 
 // --- Write ---
 const lines = (head: object, lists: Record<string, object[]>) => `${JSON.stringify(head).slice(0, -1)}${Object.entries(lists).map(([key, items]) => `,"${key}":[\n${items.map((item) => JSON.stringify(item)).join(",\n")}\n]`).join("")}}\n`;

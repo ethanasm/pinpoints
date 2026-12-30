@@ -140,8 +140,7 @@ export const FEEDS: Feed[] = [
     kind: (t) => (t.type === 101 || t.type === 102 || t.type === 103 || t.type === 105 ? swiss(letters(t.short)) : t.type === 107 ? scenic[letters(t.short)] : undefined),
     railway: (t, kind) => (kind === "TGV" ? "TGV Lyria" : railwayName(t.agency)),
   },
-  { id: "nl", country: "NL", url: "https://gtfs.openov.nl/gtfs-rt/gtfs-openov-nl.zip", license: CC0, source: "OpenOV, https://gtfs.openov.nl", // Lines 82 to 84 are the TGVs to Paris and Marseille, and 90 is the Railjet between Munich and Vienna.
-    kind: (t) => { const k = letters(t.short); return /^8[234]$/.test(t.short) || k === "TGD" ? "TGV" : t.short === "90" ? "RJX" : !rail(t) ? undefined : k === "ICD" ? "Intercity Direct" : k === "IC" ? "Intercity" : oneOf("ICE NJ EST ES EC")(k)?.replace("EST", "Eurostar"); } },
+  { id: "nl", country: "NL", url: "https://gtfs.openov.nl/gtfs-rt/gtfs-openov-nl.zip", license: CC0, source: "OpenOV, https://gtfs.openov.nl", kind: (t) => { const k = letters(t.short); return !rail(t) ? undefined : k === "ICD" ? "Intercity Direct" : k === "IC" ? "Intercity" : oneOf("ICE NJ EST ES EC")(k)?.replace("EST", "Eurostar"); } },
   { id: "be", country: "BE", url: "https://sncb-opendata.hafas.de/gtfs/static/c21ac6758dd25af84cca5b707f3cb3de", license: CC_BY, source: "SNCB/NMBS, Belgian Mobility Company", kind: (t) => oneOf("IC EC NJ OTC ICE EST")(letters(t.short))?.replace("EST", "Eurostar").replace("OTC", "IC") },
   {
     id: "lu", country: "LU", license: CC_BY, source: "Administration des transports publics, https://data.public.lu",

@@ -65,8 +65,8 @@ are fixed.
 | `be.json` | Belgium | [SNCB/NMBS](https://data.belgianmobility.io/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | SNCB/NMBS, Belgian Mobility Company |
 | `lu.json` | Luxembourg | [Administration des transports publics](https://data.public.lu/en/datasets/horaires-et-arrets-des-transport-publics-gtfs/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Administration des transports publics, data.public.lu |
 | `es.json` | Spain | [Renfe](https://data.renfe.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Renfe, data.renfe.com |
-| `it.json` | Italy | Trenitalia, from the national access point (CCISS), as converted by [deryclem](https://github.com/deryclem/trenitalia-gtfs) | None stated. Used with credit, and taken down if they ask. | Trenitalia, CCISS and deryclem |
-| `italo.json` | Italy | Italo, from the national access point (CCISS), as converted by [deryclem](https://github.com/deryclem/italo-gtfs) | None stated. Used with credit, and taken down if they ask. | Italo, CCISS and deryclem |
+| `it.json` | Italy | Trenitalia, from the national access point (CCISS), as converted by [deryclem](https://github.com/deryclem/trenitalia-gtfs) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the conversion. None stated by the access point. Used with credit, and taken down if they ask. | Trenitalia, CCISS and deryclem |
+| `italo.json` | Italy | Italo, from the national access point (CCISS), as converted by [deryclem](https://github.com/deryclem/italo-gtfs) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the conversion. None stated by the access point. Used with credit, and taken down if they ask. | Italo, CCISS and deryclem |
 | `dk.json` | Denmark | [Rejseplanen](https://www.rejseplanen.dk) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Rejseplanen |
 | `no.json` | Norway | [Entur](https://entur.no) | [NLOD 2.0](https://data.norge.no/nlod/en/2.0) | Contains data under the Norwegian licence for Open Government data (NLOD) distributed by Entur |
 | `fi.json` | Finland | [Fintraffic](https://www.digitraffic.fi/en/railway-traffic/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Fintraffic, digitraffic.fi |
@@ -88,8 +88,9 @@ are fixed.
 | `gb.json` | Great Britain | [Network Rail](https://publicdatafeeds.networkrail.co.uk), and station positions from [NaPTAN](https://beta-naptan.dft.gov.uk) | [OGL 3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) | Contains information of Network Rail Infrastructure Limited licensed under the Open Government Licence. Contains public sector information licensed under the Open Government Licence v3.0. |
 
 `data/trains/fr.json` is derived from an ODbL database, so it is offered under the ODbL.
-`data/stations.json`, which says what town each station is in, comes from the same Overture divisions as
-`data/regions.json`, with the same credit, and is offered under the ODbL too.
+`data/stations.json` says what town each station is in. The positions, and the names of towns too small to
+be found, come from the files above. The rest comes from the same Overture divisions as
+`data/regions.json`, with the same credit, so it is offered under the ODbL too.
 
 ### Changes to hotel records
 

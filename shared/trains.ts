@@ -4,8 +4,8 @@
 /** Where people can use a stop. 0 is on and off, 1 only on, 2 only off. Stops with neither are left out. */
 export type Use = 0 | 1 | 2;
 
-/** Name, latitude, longitude, and how many minutes ahead of UTC its clock is. */
-export type StationRow = [name: string, lat: number, lon: number, ahead: number];
+/** Name, latitude, longitude, and how many minutes its clock is ahead of the one its file is on. */
+export type StationRow = [name: string, lat: number, lon: number, shift: number];
 
 /** Minutes after midnight when it leaves its first stop, the days it runs (Monday is 1, Sunday 64), and its number. */
 export type Run = [leaves: number, days: number, number: string];
@@ -27,8 +27,8 @@ export interface TrainsFile {
   read: string;
   /** The day the source made its timetable, for one that nobody updates. Shown on every result, and never too old. */
   asOf?: string;
-  /** How many minutes ahead of UTC the clock is that `leaves` is read on. */
-  ahead: number;
+  /** The time zone `leaves` is read in, such as Europe/Paris. */
+  zone: string;
   stations: StationRow[];
   trains: TrainRow[];
 }

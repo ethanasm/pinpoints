@@ -1,4 +1,4 @@
-{"source":"Trenitalia France, transport.data.gouv.fr","license":"Licence Ouverte 2.0, https://www.etalab.gouv.fr/licence-ouverte-open-licence/","country":"FR","week":"2027-01-11","read":"2026-12-30","ahead":0,"stations":[
+{"source":"Trenitalia France, transport.data.gouv.fr","license":"Licence Ouverte 2.0, https://www.etalab.gouv.fr/licence-ouverte-open-licence/","country":"FR","week":"2027-01-11","read":"2026-12-30","zone":"UTC","stations":[
 ["Aix-en-Provence-TGV",43.4552,5.3175,60],
 ["Avignon-TGV",43.9219,4.7861,60],
 ["Chambéry-Challes-les-Eaux",45.5714,5.9194,60],

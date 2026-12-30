@@ -33,7 +33,7 @@ export function pack(feed: Feed, timetable: Timetable, week: string, read: strin
   const index = new Map(order.map(({ id }, i) => [id, i]));
   const stations = order.map(({ s }): StationRow => {
     const [lat, lon] = [Number(s.lat.toFixed(4)), Number(s.lon.toFixed(4))];
-    return [stationName(s.name), lat, lon, ahead(s.zone ?? zoneOf(countryAt(lat, lon) ?? feed.country, lat, lon) ?? t.zone, week)];
+    return [stationName(s.name), lat, lon, ahead(s.zone ?? zoneOf(countryAt(lat, lon) ?? feed.country, lat, lon) ?? t.zone, week) - ahead(t.zone, week)];
   });
 
   const rows = new Map<string, TrainRow>();
@@ -54,7 +54,7 @@ export function pack(feed: Feed, timetable: Timetable, week: string, read: strin
   const trains = [...rows].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, row]) => row);
   return {
     dropped,
-    file: { source: feed.source, license: feed.license, country: feed.country, week, read, ...(feed.dated && t.made && { asOf: t.made }), ahead: ahead(t.zone, week), stations, trains },
+    file: { source: feed.source, license: feed.license, country: feed.country, week, read, ...(feed.dated && t.made && { asOf: t.made }), zone: t.zone, stations, trains },
   };
 }
 

@@ -12,10 +12,9 @@ name: TestFlight
 #  - ASC_API_KEY_ID: the key ID shown beside it
 #  - ASC_API_KEY_ISSUER_ID: the issuer ID at the top of that page
 #
-# The app this sends doesn't ask anyone to subscribe. Turning that on takes PINPOINTS_PAID=1 and
-# REVENUECAT_IOS_PUBLIC_KEY in the first job's last two steps (see mobile/app.config.ts), and a
-# dry run that shows the signed app has the entitlements for Apple sign-in and the site: the unsigned
-# archive carries none.
+# The app asks people to subscribe only when `subscribe` says with which server. It then needs Apple's
+# sign-in and the site's address among its entitlements. An unsigned archive carries none, so the first
+# job writes them into it, and the second checks that they are still there before anything is uploaded.
 #
 # The version is in mobile/app.config.ts. The build number is this workflow's run number, so it only
 # goes up. To send another build, start a new run: a rerun would use the same number, which App
@@ -27,6 +26,11 @@ on:
         description: "Build and sign, but upload nothing"
         type: boolean
         default: false
+      subscribe:
+        description: "Ask people to subscribe, with this server"
+        type: choice
+        options: ["off", "pinpoints-next.ethanasm.me", "pinpoints.ethanasm.me"]
+        default: "off"
 
 permissions:
   contents: read
@@ -45,6 +49,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: xcode-27
     timeout-minutes: 60
+    env:
+      # See mobile/app.config.ts.
+      PINPOINTS_PAID: ${{ inputs.subscribe != 'off' && '1' || '' }}
+      PINPOINTS_SITE: ${{ inputs.subscribe != 'off' && format('https://{0}', inputs.subscribe) || 'https://pinpoints.ethanasm.me' }}
+      # Public: every copy of the app contains it.
+      REVENUECAT_IOS_PUBLIC_KEY: appl_UlzColFpvWSnGCeTbgFEBDVStIf
     steps:
       - uses: actions/checkout@v7
         with:
@@ -81,6 +91,11 @@ jobs:
             echo "::error::The archive is build $got, expected $BUILD_NUMBER."
             exit 1
           fi
+          # The export signs with what the archive asks for, which it reads from a signature. This one is
+          # nobody's, and is replaced there.
+          app="$RUNNER_TEMP/Pinpoints.xcarchive/Products/Applications/Pinpoints.app"
+          find "$app/Frameworks" -mindepth 1 -maxdepth 1 -exec codesign --force --sign - {} +
+          codesign --force --sign - --entitlements Pinpoints/Pinpoints.entitlements "$app"
           # tar keeps the links and permissions inside the app.
           tar -czf "$RUNNER_TEMP/archive.tgz" -C "$RUNNER_TEMP" Pinpoints.xcarchive
       - uses: actions/upload-artifact@v7
@@ -111,6 +126,7 @@ jobs:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
           DRY_RUN: ${{ inputs.dry_run }}
+          SITE: ${{ inputs.subscribe }}
         run: |
           for name in ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID; do
             [ -n "${!name}" ] || { echo "::error::$name is not set in the testflight environment. See the top of testflight.yml."; exit 1; }
@@ -118,14 +134,40 @@ jobs:
           tar -xzf "$RUNNER_TEMP/archive.tgz" -C "$RUNNER_TEMP"
           options="$RUNNER_TEMP/ExportOptions.plist"
           cp mobile/ExportOptions.plist "$options"
-          if [ "$DRY_RUN" = true ]; then /usr/libexec/PlistBuddy -c 'Set :destination export' "$options"; fi
+          # Signed here first, and uploaded only once it has been looked at.
+          /usr/libexec/PlistBuddy -c 'Set :destination export' "$options"
           # The key goes to a private file, never to the log.
           mkdir -m 700 "$RUNNER_TEMP/asc"
           key="$RUNNER_TEMP/asc/AuthKey_${ASC_API_KEY_ID}.p8"
           (umask 077 && printf '%s\n' "$ASC_API_KEY_P8" > "$key")
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Pinpoints.xcarchive" \
-            -exportOptionsPlist "$options" -exportPath "$RUNNER_TEMP/export" -allowProvisioningUpdates \
-            -authenticationKeyPath "$key" -authenticationKeyID "$ASC_API_KEY_ID" -authenticationKeyIssuerID "$ASC_API_KEY_ISSUER_ID"
+          export_to() {
+            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Pinpoints.xcarchive" \
+              -exportOptionsPlist "$options" -exportPath "$1" -allowProvisioningUpdates \
+              -authenticationKeyPath "$key" -authenticationKeyID "$ASC_API_KEY_ID" -authenticationKeyIssuerID "$ASC_API_KEY_ISSUER_ID"
+          }
+          export_to "$RUNNER_TEMP/export"
+
+          # What the signed app may do, and what Apple's profile lets it.
+          unzip -q "$RUNNER_TEMP"/export/*.ipa -d "$RUNNER_TEMP/signed"
+          app="$RUNNER_TEMP/signed/Payload/Pinpoints.app"
+          codesign --verify --strict "$app"
+          codesign -d --entitlements - --xml "$app" 2> /dev/null | plutil -convert json -o "$RUNNER_TEMP/app.json" -
+          security cms -D -i "$app/embedded.mobileprovision" | plutil -extract Entitlements json -o "$RUNNER_TEMP/profile.json" -
+          jq . "$RUNNER_TEMP/app.json"
+          asked() { jq -c '[."com.apple.developer.applesignin", ."com.apple.developer.associated-domains"]' "$RUNNER_TEMP/app.json"; }
+          want='[null,null]'
+          if [ "$SITE" != off ]; then want="[[\"Default\"],[\"webcredentials:$SITE\"]]"; fi
+          if [ "$(asked)" != "$want" ]; then
+            echo "::error::The signed app asks for $(asked), expected $want."
+            exit 1
+          fi
+          jq -e --slurpfile app "$RUNNER_TEMP/app.json" '. as $profile | $app[0] | keys - ($profile | keys) | . == []' "$RUNNER_TEMP/profile.json" ||
+            { echo "::error::The profile doesn't cover everything the app asks for."; exit 1; }
+
+          if [ "$DRY_RUN" != true ]; then
+            /usr/libexec/PlistBuddy -c 'Set :destination upload' "$options"
+            export_to "$RUNNER_TEMP/upload"
+          fi
       - name: Delete the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"

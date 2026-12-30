@@ -192,7 +192,7 @@ scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh l
 ```
 
 `.github/workflows/ios.yml` builds the app and opens it in a simulator on PRs that change it, and keeps screenshots.
-`testflight.yml` sends a build to TestFlight, by hand from the Actions tab.
+`testflight.yml` sends a build to TestFlight, by hand from the Actions tab. Its `subscribe` choice makes the app ask people to subscribe, and `dry_run` signs without uploading.
 
 CI (`.github/workflows/ci.yml`) runs typecheck and tests, the build, the
 Playwright tests and actionlint on every PR and on pushes to `main`. Node 26

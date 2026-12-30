@@ -99,7 +99,7 @@ Conventional Commits, everywhere: commit subjects and PR titles.
   trailing period. Breaking changes add `!` before the colon.
 - Types: `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`,
   `chore`, `revert`.
-- Scopes (optional): `web`, `data`, `tools`, `deps`, `deps-dev` (Dependabot
+- Scopes (optional): `web`, `mobile`, `data`, `tools`, `deps`, `deps-dev` (Dependabot
   uses the last two).
 - PRs are squash-merged and the PR title becomes the commit on `main`, so the
   PR title is the one that must be right. The `Conventional PR title` check

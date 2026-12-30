@@ -46,7 +46,7 @@ const folder = args.find((a, i) => !a.startsWith("--") && !["--today", "--out"].
 const have = new Set(existsSync(folder) ? readdirSync(folder).map((name) => name.slice(0, 10)) : []);
 const lists = read<Airlines>("airlines.json");
 const airports = await getAirports(existsSync(join(DATA, "airports.json")) ? read<AirportsFile>("airports.json").airports : []);
-const places = airports.map(([code, , , , lat, lon]) => ({ code, lat, lon }));
+const places = airports.map(([code, , , , lat, lon, busy]) => ({ code, lat, lon, busy }));
 const lon = new Map(places.map((a) => [a.code, a.lon]));
 const list = await getCallsigns(new Map(airports.map((a) => [a[7], a[0]])));
 const sales = await getSales(today);

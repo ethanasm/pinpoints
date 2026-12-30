@@ -30,7 +30,7 @@ export interface Tally {
 }
 
 /** Aircraft big enough that an unknown operator of them may be an airline. */
-const AIRLINER = /^(?:A[1-3]\d[A-Z0-9]|B[37]\w\w|BCS\d|E1[3-9]\w|E[27]\w\w|CRJ[79X]|AT[4-7]\w|DH8D|C9\w\w|SU95|AJ27|MD\d\d)$/;
+const AIRLINER = /^(?:A[1-3]\d[A-Z0-9]|B7\w\w|B3[789XJ]M|BCS\d|E1[3-9]\w|E[27]\w\w|CRJ[79X]|AT[4-7]\w|DH8D|C9\w\w|SU95|AJ27|MD\d\d)$/;
 
 /** Aircraft that carry only freight, whoever flies them. */
 const FREIGHTERS = new Set(["MD11", "A3ST", "A306", "A30B", "A310", "B74S", "B742", "B743", "B721", "B722", "DC10", "DC87", "A124", "IL76", "AN12", "AN26", "C5M", "C17"]);

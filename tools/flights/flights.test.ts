@@ -3,7 +3,7 @@ import { gzipSync } from "node:zlib";
 import { expect, test } from "vitest";
 import { weekly, type Week } from "../../shared/flights.ts";
 import { findDay, places, untar } from "./archive.ts";
-import { findEnds, type Airport, type Pair } from "./ends.ts";
+import { findEnds, type Airport, type Pair, finder } from "./ends.ts";
 import { changes, problems } from "./gates.ts";
 import { cut, fromLine, legsOf, toLine, type Leg } from "./legs.ts";
 import { fields, Sales } from "./sold.ts";
@@ -213,4 +213,13 @@ test("every code in airlines.json is in one list, and stands for an airline that
   for (const code of Object.keys(airlines.airlines)) expect([code, airlines.not[code], airlines.same[code]]).toEqual([code, undefined, undefined]);
   for (const [code, to] of Object.entries(airlines.same)) expect([code, !!airlines.airlines[to], airlines.not[code]]).toEqual([code, true, undefined]);
   for (const { numbers } of Object.values(airlines.freight)) if (numbers) new RegExp(numbers);
+});
+
+test("a plane lost on the way down goes to the big airport, one seen on the ground to the one it's at", () => {
+  const nairobi = [{ code: "NBO", lat: -1.319, lon: 36.928, busy: 834 }, { code: "WIL", lat: -1.322, lon: 36.815, busy: 150 }];
+  const { near } = finder(nairobi);
+  expect(near(-1.33, 36.83, 25, [], false)).toBe("NBO");
+  expect(near(-1.322, 36.814, 12, [], true)).toBe("WIL");
+  expect(near(-1.33, 36.83, 25, ["WIL"], false)).toBe("WIL");
+  expect(near(-3, 36.8, 25, [], false)).toBeUndefined();
 });

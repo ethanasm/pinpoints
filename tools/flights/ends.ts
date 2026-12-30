@@ -7,6 +7,8 @@ export interface Airport {
   code: string;
   lat: number;
   lon: number;
+  /** Flights a week that usually leave it. */
+  busy?: number;
 }
 
 /** How the two ends are known. Only "seen" is proof that a route exists. */
@@ -36,6 +38,9 @@ const HOUR = 3600;
 const TOO_FAST = 1200;
 const isLow = (alt: number, ground: boolean) => ground || alt <= 7000;
 
+const LITTLE = 10;
+const MUCH = 4;
+
 export function finder(airports: Iterable<Airport>) {
   const byCode = new Map<string, Airport>();
   const grid = new Map<string, Airport[]>();
@@ -45,23 +50,29 @@ export function finder(airports: Iterable<Airport>) {
     const key = cell(Math.floor(a.lat), Math.floor(a.lon));
     grid.set(key, [...(grid.get(key) ?? []), a]);
   }
-  /** The nearest airport within reach, or one the callsign is known to use if that is near too. */
-  function near(lat: number, lon: number, reach: number, known: string[]): string | undefined {
+  /**
+   * The nearest airport within reach, or one the callsign is known to use if that is near too. An
+   * aircraft lost on the way down to a big airport can be nearer a small one, so when it was still in
+   * the air (`landed` is false) a much busier airport a little further off wins.
+   */
+  function near(lat: number, lon: number, reach: number, known: string[], landed: boolean): string | undefined {
     for (const code of known) {
       const a = byCode.get(code);
       if (a && km(lat, lon, a.lat, a.lon) <= Math.max(reach, 35)) return code;
     }
-    let best: string | undefined;
-    let least = reach;
+    const found: [d: number, a: Airport][] = [];
     for (let i = -1; i <= 1; i++) {
       for (let j = -1; j <= 1; j++) {
         for (const a of grid.get(cell(Math.floor(lat) + i, Math.floor(lon) + j)) ?? []) {
           const d = km(lat, lon, a.lat, a.lon);
-          if (d < least) [best, least] = [a.code, d];
+          if (d < reach) found.push([d, a]);
         }
       }
     }
-    return best;
+    found.sort((a, b) => a[0] - b[0]);
+    const [least, nearest] = found[0] ?? [];
+    if (!nearest || landed) return nearest?.code;
+    return (found.find(([d, a]) => d < least! + LITTLE && (a.busy ?? 0) > (nearest.busy ?? 0) * MUCH) ?? found[0]!)[1].code;
   }
   return { byCode, near };
 }
@@ -93,8 +104,8 @@ export function findEnds(legs: Leg[], airports: Iterable<Airport>, list: Map<str
     const known = list.get(leg.callsign) ?? [];
     return {
       leg,
-      from: isLow(leg.alt0, leg.ground0) ? near(leg.lat0, leg.lon0, leg.ground0 ? 12 : 25, known.map((p) => p[0])) : undefined,
-      to: isLow(leg.alt1, leg.ground1) ? near(leg.lat1, leg.lon1, leg.ground1 ? 12 : 25, known.map((p) => p[1])) : undefined,
+      from: isLow(leg.alt0, leg.ground0) ? near(leg.lat0, leg.lon0, leg.ground0 ? 12 : 25, known.map((p) => p[0]), leg.ground0) : undefined,
+      to: isLow(leg.alt1, leg.ground1) ? near(leg.lat1, leg.lon1, leg.ground1 ? 12 : 25, known.map((p) => p[1]), leg.ground1) : undefined,
     };
   });
   const learned = new Map<string, Map<string, Pair>>();

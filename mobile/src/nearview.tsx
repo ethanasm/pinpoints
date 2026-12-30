@@ -24,15 +24,24 @@ function useAround(data: Ready<Data>, at: Point | undefined, filters: Filters, l
   // An open hotel isn't dropped because the filters now find enough of them closer by.
   const reach = useRef(0);
   reach.current = open && typeof found !== "string" ? found.miles : 0;
+  const held = useRef(false);
+  const [closed, setClosed] = useState(0);
   useEffect(() => {
     if (!(data instanceof Data) || !at) return;
     let gone = false;
     setBusy(true);
+    held.current = reach.current > least;
     around(at, Math.max(least, reach.current), (h) => matches(h, filters), (area) => data.hotelsIn(data.place(area)!))
       .then((all) => { if (!gone) setFound(all); }, (error: unknown) => { console.warn(error); if (!gone) setFound("failed"); })
       .finally(() => { if (!gone) setBusy(false); });
     return () => { gone = true; };
-  }, [data, at, filters, least]);
+  }, [data, at, filters, least, closed]);
+  // Once it closes, the list goes back to what is close by.
+  useEffect(() => {
+    if (open || !held.current) return;
+    held.current = false;
+    setClosed((n) => n + 1);
+  }, [open]);
   return { found: data === "failed" ? data : found, busy };
 }
 

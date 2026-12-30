@@ -32,21 +32,30 @@ export function useWhere(): { where: Where; busy: boolean; again: () => void } {
   const navigation = useNavigation();
   const [where, setWhere] = useState<Where>({ state: "looking" });
   const [busy, setBusy] = useState(false);
-  const now = useRef({ where, since: 0, running: false, gone: false });
+  const now = useRef({ where, since: 0, running: false, asked: false, gone: false });
   const find = useCallback(async (how: "first" | "again" | "renew") => {
     const { current } = now;
-    if (current.running) return;
-    current.running = true;
     if (how === "again") {
       setBusy(true);
       AccessibilityInfo.announceForAccessibility("Finding where you are");
     }
+    if (current.running) {
+      // A tap while it looks by itself gets its turn after that.
+      current.asked ||= how === "again";
+      return;
+    }
+    current.running = true;
     const found = keep(current.where, await look(phone, how));
     current.running = false;
     if (current.gone) return;
     current.where = found;
     current.since = Date.now();
     setWhere(found);
+    if (current.asked) {
+      current.asked = false;
+      void find("again");
+      return;
+    }
     setBusy(false);
     if (how === "again") AccessibilityInfo.announceForAccessibility(found.state === "here" && !found.old ? "Found where you are" : "We couldn't find where you are now");
   }, []);

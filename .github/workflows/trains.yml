@@ -1,7 +1,7 @@
 name: Weekly train refresh
 
-# Rebuilds data/trains/ and data/stations.json from the railways' published timetables and commits
-# them to main. A source that can't be read or looks wrong (tools/trains/gates.ts) keeps its last good
+# Rebuilds data/trains/, data/stations.json and, when a train goes somewhere new, data/tracks.json
+# from the railways' published timetables and OpenStreetMap's tracks, and commits them to main. A source that can't be read or looks wrong (tools/trains/gates.ts) keeps its last good
 # file while the others go ahead, and the last job fails so that somebody looks. Separate from the
 # hotel and flight refreshes, so that one failing never holds up the others.
 on:
@@ -63,7 +63,7 @@ jobs:
     needs: private
     if: "!cancelled() && github.ref == 'refs/heads/main'"
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     outputs:
       held: ${{ steps.held.outputs.held }}
     steps:
@@ -89,6 +89,11 @@ jobs:
           if [ "$ACCEPT" = true ]; then args+=(--accept); fi
           if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
           npm run trains -- private "${args[@]}"
+      # Only the lines on the map. Without it the new trains' are straight until next week.
+      - name: Find the tracks of new trains
+        continue-on-error: true
+        timeout-minutes: 20
+        run: npm run tracks
       - name: Test the new data
         run: npx vitest run tools/trains
       - id: held
@@ -99,6 +104,7 @@ jobs:
           path: |
             data/trains
             data/stations.json
+            data/tracks.json
           retention-days: 14
           if-no-files-found: error
 
@@ -128,7 +134,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/trains data/stations.json
+          git add data/trains data/stations.json data/tracks.json
           git commit -m "chore(data): refresh trains"
           for attempt in 1 2 3; do
             git push origin HEAD:main && exit 0

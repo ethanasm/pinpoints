@@ -181,6 +181,16 @@ test("trains that won't download can be tried again, and hotels still work", asy
   await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
 });
 
+test("the list doesn't wait for the railways' lines, or need them", async ({ page }) => {
+  let asked = 0;
+  await page.route("**/tracks-*.json", (route) => { asked++; return route.abort(); });
+  await page.goto("/?rail=amtrak");
+  await expect(title(page)).toContainText(/\d+ routes/);
+  await expect.poll(() => asked).toBe(1);
+  await list(page).getByRole("button", { name: /^California Zephyr/ }).click();
+  await expect(list(page).locator(".stops li").first()).toContainText("Chicago");
+});
+
 test("every timetable is credited", async ({ page }) => {
   await page.goto("/?train");
   await page.getByRole("button", { name: "About and credits" }).click();

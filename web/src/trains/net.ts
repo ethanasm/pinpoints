@@ -110,6 +110,8 @@ const length = ({ line, i, j }: Ride) => line.arrives[j]! - line.leaves[i]!;
 export class Net {
   readonly towns = new Map<string, Town>();
   readonly stations = new Map<string, Station>();
+  /** Those in the order the files count them in. */
+  readonly all: Station[] = [];
   readonly companies = new Map<string, Company>();
   readonly today: string;
   readonly feeds: Feed[] = [];
@@ -127,7 +129,7 @@ export class Net {
 
   constructor(file: TownsFile, files: LinesFile[], today: string) {
     this.today = today;
-    const all: Station[] = [];
+    const { all } = this;
     for (const [own, name, where, cc, alias, stops, nearest] of file.towns) {
       const id = own || townId(name, cc);
       const town: Town = { id, name, where, cc, country: cc ? countryName(cc) : "", alias, nearest: nearest ?? "", stations: [] };

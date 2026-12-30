@@ -28,6 +28,8 @@ export interface Scene {
   key: string;
   /** `on` is what runs there, to light it up while its row is pointed at, or to open it from the map. */
   routes: [from: Place, to: Place, on?: { id: string; name: string }[]][];
+  /** More of them that pass a stop of another. They are only drawn where their own track is known. */
+  fast?: Scene["routes"];
   dots: Dot[];
   /** The colour of the dots, when a hotel chain is picked. */
   color?: string;

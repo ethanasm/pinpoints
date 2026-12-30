@@ -30,3 +30,9 @@ export const RouteIcon = () => (
 export const WarnIcon = () => (
   <svg class="icon" width="20" height="20" viewBox="0 0 20 20" stroke-width="2" {...line}><path d="M10 3l8 14H2zM10 8.500v4M10 15v.1" /></svg>
 );
+export const TrainIcon = () => (
+  <svg class="icon teal" width="20" height="20" viewBox="0 0 20 20" stroke-width="1.8" {...line}><rect x="4" y="2.500" width="12" height="12" rx="3" /><path d="M4 8.500h12M7 11.600v.1M13 11.600v.1M6.500 14.500l-2 3.200M13.500 14.500l2 3.200" /></svg>
+);
+export const CityIcon = () => (
+  <svg class="icon teal" width="20" height="20" viewBox="0 0 20 20" stroke-width="1.8" {...line}><path d="M2.500 17.500V8h5v9.500M7.500 17.500V3h6v14.500M13.500 17.500V9.500h4v8M1.500 17.500h17M10.500 6.500v.1M10.500 10v.1M10.500 13.500v.1" /></svg>
+);

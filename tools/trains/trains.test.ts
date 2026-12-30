@@ -11,7 +11,7 @@ import { problems, wrongRoutes } from "./gates.ts";
 import { openFeed, readWeek, weeksOf, type Station, type Timetable } from "./gtfs.ts";
 import { between, merge } from "./merge.ts";
 import { pack } from "./pack.ts";
-import { impossible, repairAmtrak } from "./repair.ts";
+import { impossible, repairAmtrak, repairItalo } from "./repair.ts";
 import { stationTown, townOf } from "./towns.ts";
 import { candidates, easter, holiday, mondayOf } from "./weeks.ts";
 import { ahead, zoneOf } from "./zones.ts";
@@ -78,6 +78,11 @@ describe("repairs", () => {
   it("leaves the feed alone once it is right", () => {
     const right = amtrak("America/Los_Angeles");
     expect(repairAmtrak(right)).toBe(right);
+  });
+
+  it("puts Italo's Treviso where the station is", () => {
+    const t = { ...amtrak(""), stations: new Map([["1", { name: "Treviso Centrale", lat: 45.6522, lon: 12.3064 }], ["2", { name: "Ferrara", lat: 44.843, lon: 11.6036 }]]) };
+    expect([...repairItalo(t).stations.values()].map((s) => s.lon)).toEqual([12.2461, 11.6036]);
   });
 
   it("finds trains that go back in time or too fast", () => {

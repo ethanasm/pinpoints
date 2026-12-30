@@ -5,20 +5,21 @@ import { CHAINS, chainColor, type ChainId } from "../../../shared/chains.ts";
 import { FLIGHT_STILLS, pixelOn, STILL } from "../../../shared/featured.ts";
 import { areaId, boxAround } from "../../../shared/geo.ts";
 import { chainName } from "../filter.ts";
-import { SearchIcon, WarnIcon } from "../icons.tsx";
+import { SearchIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
 import { getState, visitHotels } from "../store.ts";
 import { SideSwitch } from "../switch.tsx";
-import { arc } from "./arcs.ts";
+import { arc } from "../side/arcs.ts";
+import type { Dot, Look, Place, Scene } from "../side/map.ts";
+import { MapView } from "../side/mapview.tsx";
+import { Head, Note, Row } from "../side/rows.tsx";
 import { Finder, FindScreen, HINT, KindIcon } from "./finder.tsx";
-import type { Dot, Scene } from "./map.ts";
-import { hoverSpot, MapView } from "./mapview.tsx";
 import { chainText, Drop, Menu } from "./menu.tsx";
 import { bestNear, nearOf, Net, sharedCity, type Airport, type Destination, type Leg, type Spot } from "./net.ts";
 import { destinationsFrom, examples, getFlights, go, goStart, loadFlights, openAbout, openFind, setFlights, takesFocus, tweak } from "./store.ts";
 import { START } from "./view.ts";
 import { age, aWeek, count, daysBefore, gap, holiday, names, span, UNCOUNTED } from "./words.ts";
-import "./flights.css";
+import "../side/side.css";
 
 /** How near its airport a hotel has to be to count, in miles. tools/site/flights.ts counts them. */
 const HOTEL = 40;
@@ -67,7 +68,7 @@ function Start({ lost, children }: { lost: string; children?: ComponentChildren 
   const ready = net instanceof Net ? net : null;
   useEffect(() => {
     // The map is next, so fetch it while the person is choosing.
-    const id = setTimeout(() => void import("./map.ts").catch(() => {}), 1500);
+    const id = setTimeout(() => void import("../side/map.ts").catch(() => {}), 1500);
     return () => clearTimeout(id);
   }, []);
   return (
@@ -108,24 +109,14 @@ function Start({ lost, children }: { lost: string; children?: ComponentChildren 
 
 // --- Rows ---
 
-function Row({ code, name, tag, sub, right, under, strong, onClick }: { code?: string; name: string; tag?: string; sub?: string; right?: string; under?: string; strong?: boolean; onClick: () => void }) {
-  const light = code ? { onMouseEnter: () => hoverSpot(code), onMouseLeave: () => hoverSpot(""), onBlur: () => hoverSpot("") } : {};
-  return (
-    <button type="button" class="row split" onClick={onClick} {...light}>
-      <span class="two"><span class="name">{name}{tag && <> <i>{tag}</i></>}</span>{sub && <span class="sub">{sub}</span>}</span>
-      {(right || under) && <span class="two right"><span class={strong ? "bold" : "sub"}>{right}</span>{under && <span class="sub">{under}</span>}</span>}
-    </button>
-  );
-}
-const Head = ({ text, right }: { text: string; right?: string }) => <h2 class="chain"><span>{text}</span><span class="sub">{right}</span></h2>;
-
 const place = (d: Destination, onClick: () => void, chain: ChainId | "", airline: string) => (
-  <Row key={d.to.code} code={d.to.code} name={d.to.label} tag={d.to.code} sub={airline ? (d.n ? "" : UNCOUNTED) : d.n ? names(d.legs) : `${names(d.legs)}. ${UNCOUNTED.toLowerCase()}`} {...(chain ? { right: `${nearOf(d.to, chain)} ${shortChain(chain)}`, under: aWeek(d.n), strong: true } : { right: aWeek(d.n) })} onClick={onClick} />
+  <Row key={d.to.code} id={d.to.code} name={d.to.label} tag={d.to.code} sub={airline ? (d.n ? "" : UNCOUNTED) : d.n ? names(d.legs) : `${names(d.legs)}. ${UNCOUNTED.toLowerCase()}`} {...(chain ? { right: `${nearOf(d.to, chain)} ${shortChain(chain)}`, under: aWeek(d.n), strong: true } : { right: aWeek(d.n) })} onClick={onClick} />
 );
 
-function Note({ airports }: { airports: Airport[] }) {
+/** Says where tracking misses flights. */
+function Gap({ airports }: { airports: Airport[] }) {
   const missing = gap(airports);
-  return missing && <div class="note" role="note"><WarnIcon /><p><b>{missing.title}</b> {missing.text}</p></div>;
+  return missing && <Note title={missing.title} text={missing.text} />;
 }
 
 // --- What each search shows ---
@@ -143,11 +134,15 @@ interface Page {
   clear?: boolean;
 }
 
+const spotOn = ({ code, label, city, lat, lon }: Airport): Place => ({ id: code, label, city, lat, lon });
+const way = (from: Airport, to: Airport): [Place, Place] => [spotOn(from), spotOn(to)];
+const LOOK: Look = { credit: { wide: 'Flights: <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL)', narrow: '<a href="https://www.adsb.lol/">adsb.lol</a>' }, curved: true, closest: 7 };
+
 const dotsFor = (list: { airport: Airport; size: number }[], mains: Airport[], chain: ChainId | ""): Dot[] => {
   const top = Math.max(1, ...list.map((l) => l.size));
   return [
-    ...list.filter((l) => !mains.includes(l.airport)).map(({ airport, size }) => ({ airport, weight: Math.sqrt(size / top), ...(chain && { note: String(nearOf(airport, chain)) }) })),
-    ...mains.map((airport) => ({ airport, weight: 1, main: true })),
+    ...list.filter((l) => !mains.includes(l.airport)).map(({ airport, size }) => ({ place: spotOn(airport), weight: Math.sqrt(size / top), ...(chain && { note: String(nearOf(airport, chain)) }) })),
+    ...mains.map((airport) => ({ place: spotOn(airport), weight: 1, main: true })),
   ];
 };
 const colored = (chain: ChainId | "") => (chain ? { color: chainColor(chain) } : {});
@@ -180,7 +175,7 @@ function airportPage(net: Net, from: Spot): Page {
     tab: airline ? `${airline.name} from ${from.label}` : `Flights from ${from.label}`,
     clear: !!chain && !airlines,
     onPick: (to) => { if (!from.airports.some((a) => a.code === to)) toPlace(to); },
-    scene: { key: `${from.code} ${code}`, routes: list.flatMap((d) => [...new Set(d.legs.map((l) => l.from))].map((a): [Airport, Airport] => [a, d.to])), dots: dotsFor(max, from.airports, chain), ...colored(chain) },
+    scene: { key: `${from.code} ${code}`, routes: list.flatMap((d) => [...new Set(d.legs.map((l) => l.from))].map((a) => way(a, d.to))), dots: dotsFor(max, from.airports, chain), ...colored(chain) },
     body: (
       <>
         {!airline && !nothing && (
@@ -189,7 +184,7 @@ function airportPage(net: Net, from: Spot): Page {
             <button type="button" aria-pressed={airlines} onClick={() => tweak({ by: "airline" })}>Airlines</button>
           </div>
         )}
-        <Note airports={from.airports} />
+        <Gap airports={from.airports} />
         {airline && <button type="button" class="text more" onClick={() => go({ from: "", to: "", by: "place" })}>See all of {airline.name}'s routes</button>}
         {nothing && (
           <div class="empty">
@@ -254,12 +249,12 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
     ...(stops.length && { foot: "We don't check connection times, so look these up with the airline." }),
     scene: {
       key: `${from.code}-${to.code} ${view.airline}`, bold: !!legs.length,
-      routes: legs.length ? pairs.map((p): [Airport, Airport] => [p.from, p.to]) : hubs.flatMap((h): [Airport, Airport][] => [[from.airports[0]!, h], [h, to.airports[0]!]]),
+      routes: legs.length ? pairs.map((p) => way(p.from, p.to)) : hubs.flatMap((h) => [way(from.airports[0]!, h), way(h, to.airports[0]!)]),
       dots: dotsFor(stops.map((s) => ({ airport: s.hub, size: Math.min(s.first, s.then) })), mains, ""),
     },
     body: (
       <>
-        {!city && <Note airports={legs.length ? mains : [...from.airports, ...to.airports]} />}
+        {!city && <Gap airports={legs.length ? mains : [...from.airports, ...to.airports]} />}
         {pairs.map((p) => <section key={p.from.code + p.to.code}>{many ? <Head text={heading(p)} right={p.legs.length > 1 ? aWeek(p.n) : ""} /> : <Head text="Nonstop" right={p.legs.length > 1 ? aWeek(p.n) : ""} />}{p.legs.map(flier)}</section>)}
         {!legs.length && (
           <>
@@ -268,7 +263,7 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
               {!!others && <div><button type="button" class="solid" onClick={() => go({ airline: "" })}>See airlines that fly nonstop</button></div>}
             </div>
             {!!stops.length && <Head text="One stop, same airline" right={String(stops.length)} />}
-            {stops.slice(0, 40).map((s) => <Row key={s.airline.code + s.hub.code} code={s.hub.code} name={s.airline.name} sub={`Change in ${s.hub.label}`} right={`${aWeek(s.first).replace(" a week", "")}, then`} under={aWeek(s.then)} onClick={() => go({ to: s.hub.code, airline: "" })} />)}
+            {stops.slice(0, 40).map((s) => <Row key={s.airline.code + s.hub.code} id={s.hub.code} name={s.airline.name} sub={`Change in ${s.hub.label}`} right={`${aWeek(s.first).replace(" a week", "")}, then`} under={aWeek(s.then)} onClick={() => go({ to: s.hub.code, airline: "" })} />)}
           </>
         )}
         <Hotels to={to} />
@@ -293,13 +288,13 @@ function airlinePage(net: Net, code: string): Page {
     clear: !!chain,
     ...(airline.also.length && { foot: `Includes ${new Intl.ListFormat("en-US").format(airline.also)}.` }),
     onPick: show,
-    scene: { key: code, routes: routes.filter((r) => open.has(r.from) && open.has(r.to)).map((r): [Airport, Airport] => [r.from, r.to]), dots: dotsFor(list.map((l) => ({ airport: l.airport, size: chain ? nearOf(l.airport, chain) : l.places })), [], chain), ...colored(chain) },
+    scene: { key: code, routes: routes.filter((r) => open.has(r.from) && open.has(r.to)).map((r) => way(r.from, r.to)), dots: dotsFor(list.map((l) => ({ airport: l.airport, size: chain ? nearOf(l.airport, chain) : l.places })), [], chain), ...colored(chain) },
     body: (
       <>
         <Head text={chain ? `Most ${word} hotels first` : "Most destinations first"} />
         {!list.length && <div class="empty"><p role="status">None of them.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {count(airports.length, "airport")}</button></div></div>}
         {(chain ? [...list].sort((a, b) => nearOf(b.airport, chain) - nearOf(a.airport, chain)) : list).map(({ airport, places }) => (
-          <Row key={airport.code} code={airport.code} name={airport.label} tag={airport.code} {...(chain ? { right: `${nearOf(airport, chain)} ${word}`, under: leaving(places), strong: true } : { right: leaving(places) })} onClick={() => show(airport.code)} />
+          <Row key={airport.code} id={airport.code} name={airport.label} tag={airport.code} {...(chain ? { right: `${nearOf(airport, chain)} ${word}`, under: leaving(places), strong: true } : { right: leaving(places) })} onClick={() => show(airport.code)} />
         ))}
       </>
     ),
@@ -310,7 +305,7 @@ function airlinePage(net: Net, code: string): Page {
 
 function Results({ net, page }: { net: Net; page: Page }) {
   const { phone } = getState();
-  const { view, menu, tall } = getFlights();
+  const { view, menu, tall, mapProblem } = getFlights();
   const { from, to, airline, chain, by } = view;
   const [a, b, flown] = [net.spot(from), net.spot(to), net.airlines.get(airline)];
   const title = useRef<HTMLHeadingElement>(null);
@@ -342,13 +337,13 @@ function Results({ net, page }: { net: Net; page: Page }) {
           {phone && <button type="button" class="text" aria-expanded={tall} onClick={() => setFlights({ tall: !tall })}>{tall ? "Show map" : "Full list"}</button>}
         </div>
         <div class="scroll" ref={list}>
-          {late === "old" && <div class="note" role="note"><WarnIcon /><p><b>These flights are from {span(net.from, net.to)}.</b> The weekly update hasn't come through since.</p></div>}
+          {late === "old" && <Note title={`These flights are from ${span(net.from, net.to)}.`} text="The weekly update hasn't come through since." />}
           {page.body}
           {phone && <Foot net={net} page={page} />}
         </div>
         {!phone && <Foot net={net} page={page} />}
       </div></div>
-      <MapView scene={scene} name={page.tab} onPick={page.onPick} />
+      <MapView scene={scene} look={LOOK} name={page.tab} problem={mapProblem} onProblem={(mapProblem) => setFlights({ mapProblem })} onPick={page.onPick} />
       {menu && <Menu key={menu} net={net} />}
     </main>
   );

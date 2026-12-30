@@ -26,6 +26,8 @@ export interface Call {
 
 export interface Service {
   feed: string;
+  /** Every source it was put together from, for a train joined at a border. */
+  parts?: string[];
   /** The country of its source. */
   country: string;
   railway: string;
@@ -44,7 +46,7 @@ export interface Merged {
 }
 
 /** A name without the words that only some sources add. */
-const plain = (name: string) => fold(name.replace(/\([A-Z]{2}\)/, "")).replace(/\b(?:hbf|hauptbahnhof|bahnhof|bf|gare|station|estacion|railway|train|amtrak|centraal|central|centrale|hl n|hlavni nadrazi|gl|hall|de|la|le|du|di|the|at)\b|\d+| /g, "");
+const plain = (name: string) => fold(name.replace(/\([A-Z]{2}\)/, "")).replace(/\b(?:hbf|hauptbahnhof|bahnhof|bf|gare|station|stasjon|estacion|railway|train|amtrak|centraal|central|centrale|hl n|hlavni nadrazi|gl|hall|de|la|le|du|di|the|at)\b|\d+| /g, "");
 
 interface Spot { feed: string; name: string; plain: string; lat: number; lon: number; ahead: number; clock: Set<number> }
 
@@ -248,7 +250,7 @@ function joinHalves(trains: Service[], places: Place[]): { trains: Service[]; jo
       const calls = u.calls.map((c) => ({ ...c, arrives: c.arrives + move + offset * DAY, leaves: c.leaves + move + offset * DAY }));
       const at = made.calls[made.calls.length - 1 - drop]!;
       const total = offset + Math.round(move / DAY);
-      follow({ ...made, main, days: both, number: made.number || u.number, calls: [...made.calls.slice(0, made.calls.length - 1 - drop), { ...at, leaves: calls[0]!.leaves, use: 0 }, ...calls.slice(1)] }, j, total);
+      follow({ ...made, main, parts: [...new Set([...(made.parts ?? [made.feed]), u.feed])], days: both, number: made.number || u.number, calls: [...made.calls.slice(0, made.calls.length - 1 - drop), { ...at, leaves: calls[0]!.leaves, use: 0 }, ...calls.slice(1)] }, j, total);
     }
     if (left) { const { main: { railway, kind }, ...train } = made; whole.push({ ...train, railway, kind, days: left }); }
   };
@@ -310,9 +312,12 @@ export function between({ trains }: Merged, from: Set<number>, to: Set<number>):
     const j = t.calls.findIndex((c, n) => n > i && to.has(c.at) && c.use !== 1);
     if (i < 0 || j < 0) continue;
     const [on, off] = [t.calls[i]!, t.calls[j]!];
-    const key = `${t.railway} ${on.at} ${on.leaves} ${off.at} ${off.arrives}`;
-    const fresh = t.days & ~(seen.get(key) ?? 0);
-    seen.set(key, (seen.get(key) ?? 0) | t.days);
+    // Two halves can have set out on different days, so both go by the day they leave here.
+    const by = Math.floor(on.leaves / 1440);
+    const days = later(t.days, by);
+    const key = `${t.railway} ${on.at} ${on.leaves - by * 1440} ${off.at} ${off.arrives - by * 1440}`;
+    const fresh = days & ~(seen.get(key) ?? 0);
+    seen.set(key, (seen.get(key) ?? 0) | days);
     const row = out.get(t.railway) ?? { week: 0, fastest: Infinity };
     row.week += daysIn(fresh);
     row.fastest = Math.min(row.fastest, off.arrives - on.leaves);

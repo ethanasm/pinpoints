@@ -52,6 +52,16 @@ export const FLIGHT_STILLS: (Featured & { from: string; airline: string })[] = [
   { id: "fly-sin", from: "SIN", airline: "", lat: 10, lon: 105, zoom: 1.7 },
 ];
 
+/** The stills on the Trains start screen: a town's or a railway's trains. */
+export const TRAIN_STILLS: (Featured & { from: string; company: string })[] = [
+  { id: "train-paris", from: "paris-fr", company: "", lat: 47.2, lon: 4.4, zoom: 3.6 },
+  { id: "train-amtrak", from: "", company: "amtrak", lat: 38.5, lon: -97, zoom: 2.35 },
+  { id: "train-milan", from: "milan-it", company: "", lat: 44.2, lon: 11, zoom: 4.1 },
+  { id: "train-db", from: "", company: "deutsche-bahn", lat: 50.6, lon: 9.6, zoom: 4.2 },
+  { id: "train-new-york", from: "new-york-us", company: "", lat: 39.4, lon: -80, zoom: 3.3 },
+  { id: "train-korail", from: "", company: "korail", lat: 36.1, lon: 127.9, zoom: 5.1 },
+];
+
 /** Where a position falls on a still, in its pixels, even when that is off the picture. */
 export function pixelOn(view: Featured, lat: number, lon: number): [number, number] {
   const world = 512 * 2 ** view.zoom;

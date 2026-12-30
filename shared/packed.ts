@@ -55,3 +55,37 @@ export interface AirportSpots {
 
 /** For each airport with any: the hotels of each chain within reach, in the order of CHAINS, then the place to open on the hotel side, if there is one. */
 export type NearFile = Record<string, (number | string)[]>;
+
+// --- Trains ---
+// One file per source, on that source's terms, and one for the towns. tools/site/trains.ts writes them, web/src/trains/net.ts reads them.
+
+/** Its name inside its town, or "" when that says nothing more, lat, lon, minutes ahead of UTC, and the hotels of each chain within a mile, in the order of CHAINS, if there are any. */
+export type StopRow = [name: string, lat: number, lon: number, ahead: number, near?: number[]];
+
+/** Id, name, state or region, country code, other names, stations, and the bigger city it is the nearest station to, if it is known for that. */
+export type TownRow = [id: string, name: string, where: string, country: string, alias: string[], stops: StopRow[], nearest?: string];
+
+export interface TownsFile {
+  license: string;
+  source: string;
+  /** Files left out because they are too old, and their countries. */
+  old?: [file: string, country: string][];
+  towns: TownRow[];
+}
+
+/**
+ * Trains with the same stops and times between them. Stops are the steps between their numbers, counted through every town's stations.
+ * Times are the minutes to the second stop, the wait there, the minutes to the third, and so on. `leaves` in a run is in UTC. `use` is as in shared/trains.ts.
+ */
+export type LineRow = [railway: string, kind: string, stops: number[], times: number[], runs: [leaves: number, days: number, number: string][], use: string, parts?: string[]];
+
+export interface LinesFile {
+  id: string;
+  source: string;
+  license: string;
+  country: string;
+  week: string;
+  read: string;
+  asOf?: string;
+  trains: LineRow[];
+}

@@ -2,7 +2,7 @@
 import { searchKey } from "../../../shared/text.ts";
 import type { Offer } from "../side/box.tsx";
 import { weekly, type Company, type Net, type Spot } from "./net.ts";
-import { servicesOf, type Service } from "./service.ts";
+import { namedServices, servicesOf, type Service } from "./service.ts";
 import { START, writeTrains, type View } from "./view.ts";
 import { count, often } from "./words.ts";
 
@@ -55,7 +55,7 @@ export function buildTrainIndex(net: Net): TrainIndex {
   }
   for (const [company, n] of run) add({ company }, [company.name, ...(ALSO[company.id] ?? [])], "", Math.log10(n + 1) + 0.6);
   // Only those with a name of their own. The others are found as a route between two cities.
-  for (const company of run.keys()) for (const service of servicesOf(net, company.id)) if (service.named) add({ service }, [service.name, `${company.name} ${service.name}`], "", Math.log10(service.n + 1) + 0.9);
+  for (const service of namedServices(net)) add({ service }, [service.name, `${service.company.name} ${service.name}`], "", Math.log10(service.n + 1) + 0.9);
   return out;
 }
 
@@ -93,7 +93,7 @@ export function routeHit(net: Net, from: Spot, to: Spot, chain: View["chain"]): 
   return { kind: "route", title: `${from.label} to ${to.label}`, sub: "Route", right: !n ? (whole ? NONE : UNSURE) : whole ? often(n) : "Direct", go: { ...START, chain, from: from.id, to: to.id } };
 }
 
-export const serviceHit = (s: Service, chain: View["chain"]): Hit => ({ kind: "train", title: s.name, sub: `${s.company.name}, ${s.ends[0].name} to ${s.ends[1].name}`, right: often(s.n), go: { ...START, chain, company: s.company.id, line: s.id } });
+export const serviceHit = (s: Service, chain: View["chain"]): Hit => ({ kind: "train", title: s.name, sub: `${s.company.name}, ${s.endNames.join(" to ")}`, right: often(s.n), go: { ...START, chain, company: s.company.id, line: s.id } });
 
 /** The busiest routes from a place, for when only its name is typed. */
 export const busiest = (net: Net, from: Spot, chain: View["chain"], limit: number): Hit[] => net.destinations(from).sort((a, b) => b.n * Math.min(b.best, 120) - a.n * Math.min(a.best, 120)).slice(0, limit).map((d) => routeHit(net, from, net.spot(d.town.id)!, chain));

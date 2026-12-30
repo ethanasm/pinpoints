@@ -3,7 +3,7 @@ import { CHAINS, type ChainId } from "../../../shared/chains.ts";
 import { Swatch } from "../logo.tsx";
 import { DropButton, PickMenu, type Choice } from "../side/menu.tsx";
 import { nearOf, nearTown, weekly, type Company, type Net } from "./net.ts";
-import { servicesOf } from "./service.ts";
+import { isWhole, servicesOf } from "./service.ts";
 import { START } from "./view.ts";
 import { destinationsFrom, getTrains, go, setTrains, tweak, type TrainState } from "./store.ts";
 
@@ -25,7 +25,7 @@ export function Menu({ net }: { net: Net }) {
     return <PickMenu title={`Where ${net.companies.get(view.company)?.name ?? "it"} runs from`} any="From anywhere" find="Search cities" now={view.from} choices={choices} onClose={onClose} onChoose={(key) => go({ from: key, by: "" })} unit="Places by direct train from each" />;
   }
   if (menu === "line") {
-    const choices = servicesOf(net, view.company).map((s) => ({ key: s.id, name: s.kind ? `${s.name}, ${s.kind}` : s.name, count: s.n }));
+    const choices = servicesOf(net, view.company).map((s) => ({ key: s.id, name: s.kind ? `${s.name}, ${s.kind}` : s.name, ...(isWhole(s) && { count: s.n }) }));
     return <PickMenu title={`${net.companies.get(view.company)?.name ?? ""} routes`} any="All routes" find="Search routes" now={view.line} choices={choices} onClose={onClose} onChoose={(key) => go({ ...START, company: view.company, line: key, chain: view.chain })} unit="Trains a week each way" />;
   }
   const rides = from && to ? net.rides(from, to) : [];

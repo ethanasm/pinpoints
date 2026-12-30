@@ -16,7 +16,7 @@ import { SideSwitch } from "../switch.tsx";
 import { Finder, FindScreen, HINT, KindIcon } from "./finder.tsx";
 import { Drop, Menu } from "./menu.tsx";
 import { countryName, fastest, minutes, nearOf, nearTown, Net, stopsBetween, stretches, weekly, type Change, type Company, type Destination, type Feed, type Ride, type Spot, type Station, type Town, type Trip } from "./net.ts";
-import { isNamed, serviceOf, servicesAt, servicesOf, whole as end, type Service } from "./service.ts";
+import { isNamed, isWhole, serviceOf, servicesAt, servicesOf, whole as end, type Service } from "./service.ts";
 import { planesBetween, type Planes } from "./plane.ts";
 import { dayShown, destinationsFrom, examples, getTrains, go, goStart, loadTrains, lostPlace, openAbout, openFind, setTrains, takesFocus, tweak, type Lost } from "./store.ts";
 import { START } from "./view.ts";
@@ -203,8 +203,8 @@ function placePage(net: Net, from: Spot): Page {
         {by === "station" && own.sort((x, y) => y.to.length - x.to.length).map(({ s, to }) => (
           <Row key={s.id} name={s.name} sub={`To ${[...to].sort((x, y) => worth(y) - worth(x)).slice(0, 3).map((d) => d.town.name).join(", ")}`} right={count(to.length, "place")} onClick={() => go({ from: s.id, by: "" })} />
         ))}
-        {by === "route" && !!through.length && <Head text="Busiest first" right={counted && through.some((t) => tellable(t.service.company, from.town.cc)) ? "Stopping here, each way" : ""} />}
-        {by === "route" && through.map(({ service, n }) => <ServiceRow key={`${service.company.id} ${service.id}`} service={service} right={counted && tellable(service.company, from.town.cc) ? often(n) : ""} company />)}
+        {by === "route" && !!through.length && <Head text="Busiest first" right={counted && through.some((t) => isWhole(t.service)) ? "Stopping here, each way" : ""} />}
+        {by === "route" && through.map(({ service, n }) => <ServiceRow key={`${service.company.id} ${service.id}`} service={service} right={counted && isWhole(service) ? often(n) : ""} company />)}
       </>
     ),
   };
@@ -221,7 +221,7 @@ function carriers(d: Destination): string {
 
 /** One route in a list. `company` says whose it is, where the list has several. */
 function ServiceRow({ service: s, right, company }: { service: Service; right: string; company?: boolean }) {
-  const sub = [company && s.company.name, s.kind, s.named && `${s.ends[0].name} to ${s.ends[1].name}`, !company && long(s.best)].filter(Boolean).join(", ");
+  const sub = [company && s.company.name, s.kind, s.named && s.endNames.join(" to "), !company && long(s.best), s.oneWay && "one way only"].filter(Boolean).join(", ");
   return <Row id={markOf(s)} name={s.name} sub={sub} right={right} onClick={() => openService(s)} />;
 }
 const markOf = (s: Service) => `line:${s.company.id}:${s.id}`;
@@ -443,7 +443,7 @@ function trackOf(services: Service[]): Scene["routes"] {
   return [...out.values()];
 }
 
-function companyPage(net: Net, id: string): Page {
+function companyPage(net: Net, id: string, lost: boolean): Page {
   const { chain, by } = getTrains().view;
   const company = net.companies.get(id)!;
   const { towns, lines } = net.whole(id);
@@ -466,6 +466,7 @@ function companyPage(net: Net, id: string): Page {
     scene: { key: id, lines: listed === "route", routes: trackOf(services), dots: picked.map(({ town, places }) => ({ place: placeAt(town, at.get(town)!), weight: Math.sqrt((chain ? near(town) : places) / most), ...(chain && { note: String(near(town)) }) })), ...colored(chain) },
     body: (
       <>
+        {lost && <Note title="That route isn't in this timetable." text={`It may have changed. These are all of ${company.name}'s.`} />}
         {!chain && (
           <div class="seg by" role="group" aria-label="List">
             <button type="button" aria-pressed={listed === "route"} onClick={() => tweak({ by: "" })}>Routes</button>
@@ -474,7 +475,7 @@ function companyPage(net: Net, id: string): Page {
         )}
         {/* Only the railway's own remarks: it isn't about every country it reaches. */}
         <Remarks net={net} spots={spots.filter((s) => s.town.cc === home && (!net.covered.has(s.town.cc) || !tellable(company, home)))} feeds={feedsOf(lines.map(end))} />
-        {listed === "route" && <><Head text="Busiest first" right={tellable(company, home) ? "Each way" : ""} />{services.map((s) => <ServiceRow key={s.id} service={s} right={tellable(company, home) ? often(s.n) : ""} />)}</>}
+        {listed === "route" && <><Head text="Busiest first" right={services.some(isWhole) ? "Each way" : ""} />{services.map((s) => <ServiceRow key={s.id} service={s} right={isWhole(s) ? often(s.n) : ""} />)}</>}
         {listed === "place" && <Head text={chain ? `Most ${word} hotels first` : "Best connected"} right={chain ? "" : "Direct to"} />}
         {!picked.length && <div class="empty"><p role="status">None of them.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {places}</button></div></div>}
         {listed === "place" && (chain ? [...picked].sort((x, y) => near(y.town) - near(x.town)) : picked).map(({ town, places }) => (
@@ -497,11 +498,12 @@ function servicePage(net: Net, service: Service): Page {
   const today = dayShown();
   const day = view.day >= 0 ? view.day : ([0, 1, 2, 3, 4, 5, 6].map((n) => (today + n) % 7).find((d) => days[d]!.length) ?? today);
   const trips = days[day]!;
-  // Without a choice, the train that goes furthest.
-  const trip = trips.find((t) => keyOf(t) === open) ?? trips.reduce<Trip | undefined>((x, y) => (!x || y.j > x.j ? y : x), undefined);
+  const goes = (t: Trip) => ends.every((town) => t.line.stops.some((s) => s.town === town));
+  // Without a choice, one that goes all the way, and of those the one with most stops.
+  const trip = trips.find((t) => keyOf(t) === open) ?? [...trips].sort((x, y) => Number(goes(y)) - Number(goes(x)) || y.j - x.j)[0];
   const at = trip ? trips.indexOf(trip) : -1;
   const label = (t: Trip) => `${leavesAt(t)}, ${t.line.stops[0]!.town.name} to ${t.line.stops[t.j]!.town.name}`;
-  const own = tellable(company, ends[0].cc);
+  const own = isWhole(service);
   const towns = new Map<Town, Station>();
   for (const s of trip?.line.stops ?? []) towns.set(s.town, s);
   const calls = new Set(towns.keys());
@@ -520,8 +522,8 @@ function servicePage(net: Net, service: Service): Page {
       <>
         <button type="button" class="text more" onClick={() => go({ ...START, company: company.id })}>See all of {company.name}'s routes</button>
         <dl class="facts">
-          <div><dt>{service.kind || (service.named ? company.name : "Train")}</dt><dd>{ends[0].name} to {ends[1].name}</dd></div>
-          {own && <div><dt>Each way</dt><dd>{often(service.n)}</dd></div>}
+          <div><dt>{service.kind || (service.named ? company.name : "Train")}</dt><dd>{service.endNames.join(" to ")}</dd></div>
+          {own && <div><dt>{service.oneWay ? "One way only" : "Each way"}</dt><dd>{often(service.n)}</dd></div>}
           <div><dt>End to end</dt><dd>{long(service.best)}</dd></div>
         </dl>
         {own && service.through < service.total && <p class="tip">{service.named ? `${service.through ? often(service.through).replace(/^a/, "A") : "None"} of them go the whole way.` : `${often(service.total).replace(/^a/, "A")} counting those that only go part of the way.`}</p>}
@@ -599,7 +601,7 @@ function Results({ net, page, said }: { net: Net; page: Page; said: string }) {
         {phone
           ? <button type="button" class="field where" aria-label={`Search: ${said}. ${a && !b ? "Add a destination" : "Change"}`} onClick={openFind}><SearchIcon /><span>{said}</span><b>{a && !b ? "Add destination" : "Change"}</b></button>
           : <Finder />}
-        {line && runs ? <Drop menu="line" text={said} on /> : a || !runs ? <Drop menu="company" text={runs?.name ?? "All companies"} on={!!runs} /> : <Drop menu="from" text="From anywhere" on={false} />}
+        {line && runs && said !== runs.name ? <Drop menu="line" text={said} on /> : a || !runs ? <Drop menu="company" text={runs?.name ?? "All companies"} on={!!runs} /> : <Drop menu="from" text="From anywhere" on={false} />}
         <Drop menu="chain" text={chain ? chainName(chain) : "Any hotel chain"} on={!!chain} />
       </header>
       <div class="side"><div class="pane">
@@ -639,7 +641,7 @@ export function Trains() {
   const waiting = net === "loading" || (gone && !lost && data === "loading");
   const unknown = !ready || waiting ? "" : gone && !lost ? "We don't know a place with trains at that address. Try searching for it." : view.company && !company ? "We don't have that train company's trains." : "";
   const service = ready && company && !from && view.line ? servicesOf(ready, company.id).find((s) => s.id === view.line) : undefined;
-  const page = ready && asked && !unknown && !waiting ? (lost ? lostPage(ready, lost) : from && to ? routePage(ready, from, to) : from ? placePage(ready, from) : service ? servicePage(ready, service) : companyPage(ready, company!.id)) : null;
+  const page = ready && asked && !unknown && !waiting ? (lost ? lostPage(ready, lost) : from && to ? routePage(ready, from, to) : from ? placePage(ready, from) : service ? servicePage(ready, service) : companyPage(ready, company!.id, !!view.line)) : null;
   const said = lost?.name ?? (from && to ? `${from.label} to ${to.label}` : from?.label ?? service?.name ?? company?.name ?? "");
   useEffect(() => { if (!page) document.title = "Trains · Pinpoints"; }, [!page]);
   return (

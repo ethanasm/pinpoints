@@ -116,6 +116,12 @@ test("a train company lists its routes, and each opens to its line and every sto
   await expect(page).toHaveURL("/?train=denver-us&rail=amtrak");
 });
 
+test("an address of a route that has gone says so", async ({ page }) => {
+  await page.goto("/?rail=amtrak&line=gone");
+  await expect(list(page).getByText("That route isn't in this timetable.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "From anywhere" })).toBeVisible();
+});
+
 test("a route with many trains a day shows the stops of the one picked", async ({ page }) => {
   await page.goto("/?train");
   await look(page, "acela");

@@ -12,8 +12,9 @@ button.way:hover { border-color: var(--teal); }
 .seg.days button:disabled { opacity: 0.35; cursor: default; }
 
 /* One route: what it is, then which of its trains. */
-.facts { display: flex; gap: 10px 20px; margin: 8px 24px 4px; line-height: 1.35; }
-.facts div:first-child { flex: 1; min-width: 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 8px 24px 4px; line-height: 1.35; }
+.facts div:first-child { flex: 1 0 min-content; }
+@media (max-width: 359px) { .facts div:first-child { flex-basis: 100%; } }
 .facts dt { color: var(--soft); font-size: 14px; }
 .facts dd { margin: 0; font-weight: 600; }
 .pick { display: flex; gap: 8px; margin: 4px 16px 8px; }

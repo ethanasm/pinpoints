@@ -30,11 +30,9 @@ const LATE = DAY;
 /** Someone travelling with no connection when it renews. As long as Apple gives a failed payment. */
 const OFFLINE = 16 * DAY;
 
-const endOf = (s: Subscription) => Math.max(s.expiresAt, s.graceUntil ?? 0);
-
 /** Until when a subscription opens the app, by an answer from `at`. */
 export function openUntil(s: Subscription, at: number): number {
-  const end = endOf(s);
+  const end = s.expiresAt;
   if (!s.willRenew || s.paymentProblem) return end;
   // Asked since it ended, and it hadn't renewed. Or not asked, so nobody knows.
   return end + (at >= end ? LATE : OFFLINE);
@@ -61,7 +59,6 @@ export interface RevenueCatSubscription {
   store: string;
   productIdentifier: string;
   expiresDate: string | null;
-  gracePeriodExpiresDate: string | null;
   refundedAt: string | null;
   billingIssuesDetectedAt: string | null;
   periodType: string;
@@ -81,13 +78,12 @@ export function applePurchases(all: RevenueCatSubscription[], at: number): Apple
       plan: planOf(s.productIdentifier),
       trial: s.periodType === "TRIAL",
       expiresAt: refunded ?? unix(s.expiresDate)!,
-      graceUntil: refunded === null ? unix(s.gracePeriodExpiresDate) : null,
       willRenew: refunded === null && s.willRenew,
       paymentProblem: refunded === null && s.billingIssuesDetectedAt !== null,
     };
   });
   // Changing plan leaves the old one behind. The one that runs longest is the one in use.
-  return { at, subscriptions: subscriptions.sort((a, b) => endOf(b) - endOf(a)).slice(0, 1) };
+  return { at, subscriptions: subscriptions.sort((a, b) => b.expiresAt - a.expiresAt).slice(0, 1) };
 }
 
 /** Reads back what was kept, or nothing when it can't be used. */

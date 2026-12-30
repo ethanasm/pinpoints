@@ -5,7 +5,7 @@ const usd: Prices = { currency: "usd", taxIncluded: false, monthly: 199, yearly:
 const eur: Prices = { currency: "eur", taxIncluded: true, monthly: 249, yearly: 2299 };
 const NOW = Date.UTC(2027, 0, 15, 12) / 1000;
 const DAY = 86_400;
-const sub = (over: Partial<Subscription> = {}): Subscription => ({ store: "stripe", plan: "monthly", trial: false, expiresAt: NOW + 10 * DAY, graceUntil: null, willRenew: true, paymentProblem: false, ...over });
+const sub = (over: Partial<Subscription> = {}): Subscription => ({ store: "stripe", plan: "monthly", trial: false, expiresAt: NOW + 10 * DAY, willRenew: true, paymentProblem: false, ...over });
 
 test("the button says that it leads to paying, and how much", () => {
   expect(buttonText(usd, "monthly", true)).toBe("Start free trial, then $1.99 a month");
@@ -30,7 +30,9 @@ test("a subscription says where it stands", () => {
   expect(standing(sub({ store: "stripe" }), NOW, "the website")).toContain("paid on the website.");
   expect(standing(sub({ trial: true, plan: "yearly", store: "app_store" }), NOW)).toBe("Yearly plan, paid through Apple. Your free trial ends on January 25, 2027, and your first payment is on that day.");
   expect(standing(sub({ willRenew: false }), NOW)).toContain("Cancelled. You can use Pinpoints until January 25");
-  expect(standing(sub({ paymentProblem: true, graceUntil: NOW + 12 * DAY }), NOW)).toContain("Fix it by January 27, 2027");
+  expect(standing(sub({ paymentProblem: true }), NOW)).toContain("Fix it by January 25, 2027");
+  expect(standing(sub({ paymentProblem: true, expiresAt: NOW - 60 }), NOW)).toBe("Monthly plan, paid on this website. The last payment didn't go through. Pinpoints opens again as soon as it does.");
+  expect(standing(sub({ paymentProblem: true, expiresAt: NOW - 60, willRenew: false }), NOW)).toContain("It ended on January 15");
   expect(standing(sub({ expiresAt: NOW - 60 }), NOW)).toContain("Renewing now");
   expect(standing(sub({ expiresAt: NOW - 2 * DAY }), NOW)).toContain("It ended on January 13");
 });
@@ -50,5 +52,5 @@ test("one that ended doesn't count as a second subscription", () => {
   expect(runs(sub(), NOW)).toBe(true);
   expect(runs(sub({ expiresAt: NOW - 60 }), NOW)).toBe(true);
   expect(runs(sub({ expiresAt: NOW - 60, willRenew: false }), NOW)).toBe(false);
-  expect(runs(sub({ expiresAt: NOW - 60, graceUntil: NOW + 60, paymentProblem: true }), NOW)).toBe(true);
+  expect(runs(sub({ expiresAt: NOW - 60, paymentProblem: true }), NOW)).toBe(false);
 });

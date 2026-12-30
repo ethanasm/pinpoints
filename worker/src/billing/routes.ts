@@ -4,12 +4,12 @@ import { bearer, cookie, json, readText, reason, redirect, routeName, SESSION, s
 import type { Log } from "../axiom.ts";
 import type { AccountDeps } from "../accounts/routes.ts";
 import { AccountStore } from "../accounts/store.ts";
-import { Billing, CHECKOUT_SECONDS } from "./access.ts";
+import { Billing, CHECKOUT_SECONDS, mayStillRenew } from "./access.ts";
 import { type BillingEnv, billingConfig, type Plan, PRODUCTS } from "./config.ts";
 import { countryOf, currencyFor, type Currency, needsMail, sellsIn } from "./places.ts";
 import { webhookCustomers } from "./revenuecat.ts";
 import type { Saved } from "./store.ts";
-import type { Price } from "./stripe.ts";
+import { isOpen, type Price } from "./stripe.ts";
 import { noteActivity } from "../usage.ts";
 
 const MAX_BODY = 65_536;
@@ -38,8 +38,9 @@ const fail = (log: Log, event: string, path: string, err: unknown) => {
 
 const planOf = (productId: string) => (Object.keys(PRODUCTS) as Plan[]).find((p) => PRODUCTS[p] === productId) ?? null;
 
-const describeOne = (s: Saved) => ({
-  store: s.store, plan: planOf(s.productId), trial: s.isTrial, expiresAt: s.expiresAt, graceUntil: s.graceUntil, willRenew: s.willRenew, paymentProblem: s.problemSince !== null,
+/** With `paymentProblem`, `willRenew` says that the store is still trying to take the payment. */
+const describeOne = (s: Saved, now: number) => ({
+  store: s.store, plan: planOf(s.productId), trial: s.isTrial, expiresAt: s.expiresAt, willRenew: s.problemSince === null ? s.willRenew : mayStillRenew(s, now), paymentProblem: s.problemSince !== null,
 });
 
 /** What the account routes need to know about payment. */
@@ -69,7 +70,7 @@ export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = 
       const b = billing();
       const { until, free, subscriptions } = await b.access(userId, deps.now());
       if (until !== null) await noteActivity(accountsConfig(env)!.db, userId, deps.now(), deps.log);
-      return { access: until !== null, free, subscriptions: subscriptions.map(describeOne), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null };
+      return { access: until !== null, free, subscriptions: subscriptions.map((s) => describeOne(s, deps.now())), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null };
     },
   };
 }
@@ -203,8 +204,10 @@ async function checkout(userId: string, price: Price, promised: boolean, billing
   await billing.finishUnended(userId, now);
   // Asked fresh, so a purchase made on iPhone a moment ago isn't paid for twice.
   await billing.refresh(userId, now);
-  const taken = async () => (await billing.access(userId, now)).until !== null;
-  if (await taken()) return json({ error: "already subscribed" }, 409);
+  const { until, subscriptions } = await billing.access(userId, now);
+  if (until !== null) return json({ error: "already subscribed" }, 409);
+  // The store is still trying to take that payment, and would go on beside a new subscription.
+  if (subscriptions.some((s) => s.problemSince !== null && mayStillRenew(s, now))) return json({ error: "payment failed" }, 409);
 
   const known = await billing.store.stripeCustomer(userId);
   let customer = known;
@@ -213,16 +216,17 @@ async function checkout(userId: string, price: Price, promised: boolean, billing
     await billing.store.keepStripeCustomer(userId, customer);
   } else {
     await stripe.expireOpenSessions(customer);
-    for (const s of await stripe.subscriptions(customer)) {
-      if (s.status === "active" || s.status === "trialing") {
-        // Paid for, but the news never reached us.
-        await billing.complete({ id: "", url: null, status: "complete", app: undefined, server: undefined, userId, subscription: s.id }, now);
-        if (await taken()) return json({ error: "already subscribed" }, 409);
-        throw new Error("Stripe has a subscription that RevenueCat doesn't");
-      }
-      // One whose payment failed for good would otherwise still be charged beside the new one.
-      await stripe.cancel(s.id);
+    const running = await stripe.subscriptions(customer);
+    const paid = running.find(isOpen);
+    if (paid) {
+      // The news never reached us.
+      await billing.follow(userId, paid.id, now);
+      if ((await billing.access(userId, now)).until !== null) return json({ error: "already subscribed" }, 409);
+      throw new Error("Stripe has a subscription that RevenueCat doesn't");
     }
+    if (running.some((s) => s.status === "past_due")) return json({ error: "payment failed" }, 409);
+    // Stripe has stopped trying, or its first payment never went through. It could still be paid beside the new one.
+    for (const s of running) await stripe.cancel(s.id);
   }
   const trial = !(await billing.store.trialUsed(userId));
   // Used since the page was drawn, perhaps on an iPhone: nobody who was told "free" gets a page that charges today.
@@ -243,7 +247,7 @@ async function checkoutReturn(url: URL, userId: string | null, billing: Billing,
     const id = url.searchParams.get("session_id") ?? "";
     if (billing.stripe && userId && /^cs_\w{1,250}$/.test(id)) {
       const session = await billing.stripe.session(id);
-      if (billing.stripe.ours(session) && session.userId === userId) await billing.complete(session, now);
+      if (billing.stripe.ours(session) && session.userId === userId && session.status === "complete" && session.subscription) await billing.follow(userId, session.subscription, now);
     }
   } catch (err) {
     fail(log, "checkout_return_failed", url.pathname, err);
@@ -256,16 +260,19 @@ async function checkoutReturn(url: URL, userId: string | null, billing: Billing,
 async function stripeWebhook(request: Request, billing: Billing, mode: AccountsConfig["mode"], log: Log, now: number): Promise<Response> {
   if (!billing.stripe) return json({ error: "not set up" }, 503);
   const body = await readText(request, MAX_WEBHOOK);
-  const session = body === null ? null : await billing.stripe.webhookSession(request, body, now);
-  if (!session) return json({ error: "not from Stripe" }, 400);
+  const news = body === null ? null : await billing.stripe.webhookNews(request, body, now);
+  if (!news) return json({ error: "not from Stripe" }, 400);
   // Anything that fails is a 503, and Stripe sends it again.
-  if (session !== "other") {
-    await billing.complete(session, now);
-    // A VPN gets past the check before the sale. What they bought stays, and somebody has to look at it
-    // before the first charge. Only here, as the return page would say it twice.
-    const elsewhere = session.country && !sellsIn(session.country, mode);
+  if (news !== "other") {
+    await billing.follow(news.userId, news.subscription, now);
     // Gone when the account was deleted meanwhile, which undoes the sale.
-    if (elsewhere && session.userId && await billing.store.exists(session.userId)) log(JSON.stringify({ event: "sold_elsewhere", account: session.userId, country: session.country }));
+    if (news.bought && await billing.store.exists(news.userId)) {
+      // A VPN gets past the check before the sale. What they bought stays, and somebody has to look at it
+      // before the first charge. Only here, as the return page would say it twice.
+      const sold = await billing.stripe.soldTo(news.subscription);
+      if (!sold) throw new Error("Stripe doesn't say yet where a buyer lives");
+      if (!sellsIn(sold, mode)) log(JSON.stringify({ event: "sold_elsewhere", account: news.userId, country: sold }));
+    }
   }
   return json({ received: true });
 }

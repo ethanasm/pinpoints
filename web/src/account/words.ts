@@ -17,8 +17,8 @@ export interface Subscription {
   plan: Plan | null;
   trial: boolean;
   expiresAt: number;
-  graceUntil: number | null;
   willRenew: boolean;
+  /** With `willRenew`, the store is still trying to take the payment. */
   paymentProblem: boolean;
 }
 
@@ -56,14 +56,14 @@ export function terms(prices: Prices, plan: Plan, trial: boolean, now: number): 
 }
 
 /** Whether one still opens Pinpoints. An ended one stays in the list for a while. */
-export const runs = (s: Subscription, now: number) => Math.max(s.expiresAt, s.graceUntil ?? 0) + (s.willRenew && !s.paymentProblem ? DAY : 0) > now;
+export const runs = (s: Subscription, now: number) => s.expiresAt + (s.willRenew && !s.paymentProblem ? DAY : 0) > now;
 
 /** Where a subscription stands. The iPhone app says "the website" where the site says "this". */
 export function standing(s: Subscription, now: number, site = "this website"): string {
   const plan = s.plan === "yearly" ? "Yearly plan" : s.plan === "monthly" ? "Monthly plan" : "Subscription";
   const from = `${plan}, paid ${s.store === "app_store" ? "through Apple" : `on ${site}`}.`;
-  const until = Math.max(s.expiresAt, s.graceUntil ?? 0);
-  if (s.paymentProblem) return `${from} The last payment didn't go through.${until > now ? ` Fix it by ${day(until)} to keep access.` : ""}`;
+  const until = s.expiresAt;
+  if (s.paymentProblem) return `${from} The last payment didn't go through.${until > now ? ` Fix it by ${day(until)} to keep access.` : s.willRenew ? " Pinpoints opens again as soon as it does." : ` It ended on ${day(until)}.`}`;
   // The server keeps them in for a day while the store takes the next payment.
   if (until <= now && s.willRenew && now - until < DAY) return `${from} Renewing now.`;
   if (until <= now) return `${from} It ended on ${day(until)}.`;

@@ -106,7 +106,8 @@ function Pitch({ prices, elsewhere, children }: { prices: Prices | null; elsewhe
 function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn; prices: Prices | null; elsewhere: boolean; say: (text: string) => void; reload: () => Promise<void> }) {
   const [plan, setPlan] = useState<Plan>("monthly");
   const trial = !account.trialUsed;
-  const problem = account.subscriptions.find((s) => s.paymentProblem);
+  // While the store is still trying to take a payment, a new subscription could be charged beside the old one.
+  const problem = account.subscriptions.find((s) => s.paymentProblem && s.willRenew);
   const buy = async () => {
     const res = await send("/api/billing/checkout", "POST", { plan, trial, currency: prices!.currency, amount: prices![plan] });
     if (res.status === 409 || res.status === 403) {
@@ -117,10 +118,29 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
     keepPlace();
     location.assign(((await res.json()) as { url: string }).url);
   };
+  const other = (
+    <>
+      <h2>Already subscribed?</h2>
+      {hidesEmail(account.identities) && account.providers.includes("google")
+        ? <><p>Apple may be hiding your email address from us, so we can't tell if you also use Pinpoints with Google. If you do, add it here and both open the same account.</p><SignIn providers={["google"]} connect /></>
+        : <p>You may have used your other sign-in. Sign out and try that one.</p>}
+      <p>On iPhone, open Pinpoints and sign in there with this same account.</p>
+    </>
+  );
+  if (problem) {
+    return (
+      <>
+        <h1 tabIndex={-1}>Your payment didn't go through</h1>
+        <p>{standing(problem, now())}</p>
+        <Manage of={problem} say={say} />
+        {problem.store === "app_store" && <p>To pay here instead, cancel it with Apple first.</p>}
+        {other}
+      </>
+    );
+  }
   return (
     <>
       <h1 tabIndex={-1}>{trial && !elsewhere ? `Try Pinpoints free for ${TRIAL_DAYS} days` : "Subscribe to Pinpoints"}</h1>
-      {problem && <div class="note"><p>{standing(problem, now())}</p><Manage of={problem} say={say} /></div>}
       {!account.canSubscribe || !prices
         ? <p>{elsewhere ? NOT_SOLD : "We can't take new subscriptions right now. Please try again later."}</p>
         : (
@@ -138,23 +158,19 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
             <Act class="solid wide" does={buy} failed="We couldn't open the payment page. Please try again." onFail={say}>{buttonText(prices, plan, trial)}</Act>
           </>
         )}
-      <h2>Already subscribed?</h2>
-      {hidesEmail(account.identities) && account.providers.includes("google")
-        ? <><p>Apple may be hiding your email address from us, so we can't tell if you also use Pinpoints with Google. If you do, add it here and both open the same account.</p><SignIn providers={["google"]} connect /></>
-        : <p>You may have used your other sign-in. Sign out and try that one.</p>}
-      <p>On iPhone, open Pinpoints and sign in there with this same account.</p>
+      {other}
     </>
   );
 }
 
 function Manage({ of, say }: { of: Subscription; say: (text: string) => void }) {
-  if (of.store === "app_store") return <a class="quiet" href={APPLE_SUBSCRIPTIONS} target="_blank" rel="noopener noreferrer">Manage subscription with Apple</a>;
+  if (of.store === "app_store") return <a class={of.paymentProblem ? "solid" : "quiet"} href={APPLE_SUBSCRIPTIONS} target="_blank" rel="noopener noreferrer">{of.paymentProblem ? "Fix the payment with Apple" : "Manage subscription with Apple"}</a>;
   const open = async () => {
     const res = await send("/api/billing/portal");
     if (!res.ok) throw new Error();
     location.assign(((await res.json()) as { url: string }).url);
   };
-  return <Act does={open} failed="We couldn't open the page. Please try again." onFail={say}>Manage subscription</Act>;
+  return <Act does={open} failed="We couldn't open the page. Please try again." class={of.paymentProblem ? "solid" : "quiet"} onFail={say}>{of.paymentProblem ? "Fix the payment" : "Manage subscription"}</Act>;
 }
 
 function Withdraw({ offer, setOffer, say, done }: Withdrawing & { say: (text: string) => void }) {

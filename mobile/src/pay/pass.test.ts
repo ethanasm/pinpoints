@@ -4,7 +4,7 @@ import { accountOpen, appleOpen, applePurchases, isOpen, NOTHING, openUntil, rea
 
 const DAY = 86_400;
 const NOW = 1_800_000_000;
-const sub = (over: Partial<Subscription> = {}): Subscription => ({ store: "app_store", plan: "monthly", trial: false, expiresAt: NOW + 10 * DAY, graceUntil: null, willRenew: true, paymentProblem: false, ...over });
+const sub = (over: Partial<Subscription> = {}): Subscription => ({ store: "app_store", plan: "monthly", trial: false, expiresAt: NOW + 10 * DAY, willRenew: true, paymentProblem: false, ...over });
 const account = (over = {}) => ({ at: NOW, id: "a", identities: [], access: true, free: false, subscriptions: [], ...over });
 
 describe("until when a subscription opens the app", () => {
@@ -14,8 +14,7 @@ describe("until when a subscription opens the app", () => {
     expect(openUntil(sub(), NOW)).toBe(end + 16 * DAY);
   });
   test("a cancelled one ends on its day", () => expect(openUntil(sub({ willRenew: false }), NOW)).toBe(NOW + 10 * DAY));
-  test("a failed payment has until Apple's grace ends, and nothing more", () => {
-    expect(openUntil(sub({ expiresAt: NOW - DAY, graceUntil: NOW + 5 * DAY, paymentProblem: true }), NOW)).toBe(NOW + 5 * DAY);
+  test("a failed payment has the days that were paid for, and nothing more", () => {
     expect(openUntil(sub({ expiresAt: NOW - DAY, paymentProblem: true }), NOW)).toBe(NOW - DAY);
   });
 });
@@ -41,7 +40,7 @@ test("either store opens it", () => {
 
 const date = (at: number) => new Date(at * 1000).toISOString();
 const rc = (over: Partial<RevenueCatSubscription> = {}): RevenueCatSubscription => ({
-  store: "APP_STORE", productIdentifier: "pinpoints_monthly", expiresDate: date(NOW + DAY), gracePeriodExpiresDate: null, refundedAt: null, billingIssuesDetectedAt: null, periodType: "NORMAL", willRenew: true, ...over,
+  store: "APP_STORE", productIdentifier: "pinpoints_monthly", expiresDate: date(NOW + DAY), refundedAt: null, billingIssuesDetectedAt: null, periodType: "NORMAL", willRenew: true, ...over,
 });
 
 describe("what RevenueCat says", () => {
@@ -50,7 +49,7 @@ describe("what RevenueCat says", () => {
   });
   test("a trial", () => expect(applePurchases([rc({ periodType: "TRIAL" })], NOW)).toEqual({ at: NOW, subscriptions: [sub({ trial: true, expiresAt: NOW + DAY })] }));
   test("a refund ends it at once", () => {
-    const answer = applePurchases([rc({ refundedAt: date(NOW - 60), gracePeriodExpiresDate: date(NOW + 9 * DAY) })], NOW);
+    const answer = applePurchases([rc({ refundedAt: date(NOW - 60) })], NOW);
     expect(appleOpen({ ...NOTHING, apple: answer }, NOW)).toBe(false);
   });
   test("after a change of plan, the one that runs longest is shown", () => {

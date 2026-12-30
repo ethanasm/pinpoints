@@ -20,7 +20,7 @@ const DAY = 86_400;
 const iso = (s: number) => new Date(s * 1000).toISOString();
 
 type Purchase = Record<string, unknown>;
-interface Sub { id: string; status: string; created: number; product: string; customer: string; ends?: boolean; next?: number }
+interface Sub { id: string; status: string; created: number; product: string; customer: string; ends?: boolean; next?: number; start?: number; end?: number; ended?: number; trialEnd?: number; unpaid?: boolean }
 
 let d1: ReturnType<typeof testD1>;
 let env: BillingEnv;
@@ -36,6 +36,8 @@ let stripe: { subs: Sub[]; sessions: Record<string, unknown>[]; expired: string[
 /** What Stripe has as invoices and finished checkouts, and what was sent and given back. */
 let invoices: { id: string; subscription: string; amount_paid: number; currency: string; created: number }[];
 let buyer: { email: string | null; country: string };
+/** Stripe hasn't finished the checkout yet. */
+let checkoutOpen: boolean;
 let refunds: string[];
 /** Given back on every payment by somebody else. */
 let givenBack: number;
@@ -54,8 +56,30 @@ const AMOUNTS: Record<string, Record<string, number>> = { pinpoints_monthly: { u
 
 const paid = (over: Purchase = {}): Purchase => ({
   store: "stripe", is_sandbox: true, period_type: "normal", purchase_date: iso(now - DAY), expires_date: iso(now + 29 * DAY),
-  grace_period_expires_date: null, billing_issues_detected_at: null, unsubscribe_detected_at: null, refunded_at: null, ...over,
+  billing_issues_detected_at: null, unsubscribe_detected_at: null, refunded_at: null, ...over,
 });
+
+/**
+ * Stripe's side of the purchases that a test gave RevenueCat, unless it says otherwise in `stripe.subs`.
+ * RevenueCat's dates fill in whatever that leaves out.
+ */
+function history(customer: string): object[] {
+  const { id } = d1.sqlite.prepare("SELECT id FROM users WHERE stripe_customer = ?").get(customer) as { id: string };
+  const at = (date: unknown) => (date ? Date.parse(date as string) / 1000 : null);
+  const sold = Object.entries(rc.customers.get(id) ?? {}).filter(([, p]) => p.store === "stripe").map(([key, p]) => {
+    const [start, end, failed, off] = [at(p.purchase_date)!, at(p.expires_date)!, at(p.billing_issues_detected_at), at(p.unsubscribe_detected_at)];
+    const status = failed ? "past_due" : off && end <= now ? "canceled" : p.period_type === "trial" ? "trialing" : "active";
+    return { product: key.split(" ")[1]!, status, start: failed ? end : start, end, ends: !!off, off, ended: end, created: at(p.original_purchase_date) ?? start - 60 };
+  });
+  const mine = stripe.subs.filter((s) => s.customer === customer);
+  const all = [...(mine.length ? [] : sold).map((p) => ({ id: "sub_rc", customer, trialEnd: undefined, unpaid: undefined, ...p })),
+    ...mine.map((s) => ({ ...sold.find((p) => p.product === s.product), ...s }))];
+  return all.map((s) => ({
+    id: s.id, status: s.status, created: s.created, cancel_at_period_end: s.ends ?? false, canceled_at: "off" in s ? s.off : null, trial_end: s.trialEnd ?? null,
+    ended_at: s.status === "canceled" ? s.ended ?? now : null, cancellation_details: { reason: s.unpaid ? "payment_failed" : null },
+    items: { data: [{ current_period_start: s.start ?? s.created, current_period_end: s.end ?? s.created + 30 * DAY, price: { lookup_key: s.product } }] },
+  }));
+}
 
 const fakeFetch = (async (input: string, init: RequestInit = {}) => {
   const url = new URL(String(input));
@@ -105,6 +129,8 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
     return Response.json({ data: keys.map((key) => ({ id: `price_${key}`, product: `prod_${key}`, lookup_key: key, currency: "usd", unit_amount: AMOUNTS[key]!.usd,
       ...(form.get("expand[0]") === "data.currency_options" ? { currency_options: Object.fromEntries(Object.entries(AMOUNTS[key]!).map(([c, unit_amount]) => [c, { unit_amount, tax_behavior: c === "usd" ? "exclusive" : "inclusive" }])) } : {}) })) });
   }
+  if (path === "/subscriptions" && stripe.gone.has(form.get("customer")!)) return Response.json({ error: { code: "resource_missing" } }, { status: 400 });
+  if (path === "/subscriptions" && form.get("status") === "all") return Response.json({ data: history(form.get("customer")!) });
   if (path === "/subscriptions") {
     return Response.json({ data: stripe.subs.filter((s) => s.customer === form.get("customer") && s.status !== "canceled")
       .map((s) => ({ id: s.id, status: s.status, created: s.created, cancel_at_period_end: s.ends ?? false, currency: invoices.find((i) => i.subscription === s.id)?.currency ?? (buyer.country === "US" ? "usd" : "eur"), items: { data: [{ current_period_end: s.next, price: { lookup_key: s.product } }] } })) });
@@ -143,6 +169,9 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
     stripe.expired.push(path.split("/")[3]!);
     return Response.json({});
   }
+  if (path === "/checkout/sessions" && method === "GET" && form.has("subscription")) {
+    return Response.json({ data: [{ id: "cs_done", subscription: form.get("subscription"), customer_details: checkoutOpen ? null : { email: buyer.email, address: { country: buyer.country, line1: "1 Main Street" } } }] });
+  }
   if (path === "/checkout/sessions" && method === "GET") return Response.json({ data: stripe.sessions.filter((s) => s.status === "open") });
   if (path === "/checkout/sessions") return Response.json({ id: "cs_test_new", url: "https://checkout.stripe.com/c/new", status: "open" });
   if (path === "/billing_portal/sessions") return Response.json({ url: "https://billing.stripe.com/p/1" });
@@ -170,7 +199,10 @@ const look = async () => {
   expect((await post("/api/billing/refresh")).status).toBe(200);
   return hasAccess();
 };
-const setPurchase = (product: string, p: Purchase, user = userId) => void rc.customers.set(user, { ...rc.customers.get(user), [`${p.store as string} ${product}`]: p });
+const setPurchase = (product: string, p: Purchase, user = userId) => {
+  rc.customers.set(user, { ...rc.customers.get(user), [`${p.store as string} ${product}`]: p });
+  if (p.store === "stripe") d1.sqlite.prepare("UPDATE users SET stripe_customer = COALESCE(stripe_customer, 'cus_' || id) WHERE id = ?").run(user);
+};
 
 async function person(subject: string, provider: "google" | "apple" = "google") {
   const store = new AccountStore(d1.db);
@@ -191,6 +223,11 @@ async function stripeWebhook(event: object, o: { secret?: string; at?: number } 
   return send("/api/billing/webhooks/stripe", { method: "POST", body, headers: { "stripe-signature": `t=${at},v1=${"0".repeat(64)},v1=${v1}` } }, "");
 }
 const bought = (over: Partial<Sub> = {}): Sub => ({ id: "sub_1", status: "trialing", created: now - DAY, product: "pinpoints_monthly", customer: "cus_1", ...over });
+/** What Stripe's webhook says about a subscription. */
+const news = (over: { type?: string; status?: string; was?: string; metadata?: object } = {}) => ({
+  type: `customer.subscription.${over.type ?? "created"}`,
+  data: { object: { id: "sub_1", status: over.status ?? "trialing", metadata: { app: "pinpoints", app_user_id: userId, server: SERVER, ...over.metadata } }, ...(over.was && { previous_attributes: { status: over.was } }) },
+});
 const session = (over: object = {}) => ({ id: "cs_test_1", status: "complete", subscription: "sub_1", metadata: { app: "pinpoints", app_user_id: userId, server: SERVER }, ...over });
 
 beforeEach(async () => {
@@ -205,6 +242,7 @@ beforeEach(async () => {
   ticks = 0;
   invoices = [];
   buyer = { email: "buyer@example.com", country: "DE" };
+  checkoutOpen = false;
   refunds = [];
   givenBack = 0;
   answerLost = false;
@@ -256,16 +294,16 @@ describe("what RevenueCat says", () => {
     stripe.archived = true;
     expect(await see(paid())).toBe(true);
   });
-  it("keeps a subscription missing from the answer until its own end, and not past it", async () => {
-    expect(await see(paid({ unsubscribe_detected_at: iso(now) }))).toBe(true);
+  it("keeps an Apple purchase missing from the answer until its own end, and not past it", async () => {
+    expect(await see(paid({ store: "app_store", unsubscribe_detected_at: iso(now) }))).toBe(true);
     rc.customers.set(userId, {});
     expect(await look()).toBe(true);
     now += 29 * DAY;
     expect(await look()).toBe(false);
   });
   it("keeps a missing one that lasts longer than another in the same store", async () => {
-    await see(paid({ expires_date: iso(now + 300 * DAY) }), "pinpoints_yearly");
-    await see(paid());
+    await see(paid({ store: "app_store", expires_date: iso(now + 300 * DAY) }), "pinpoints_yearly");
+    await see(paid({ store: "app_store" }));
     expect((await account()).subscriptions.map((s) => s.plan)).toEqual(["yearly"]);
   });
   it("counts Apple's test purchases in live, for App Review, and never Stripe's", async () => {
@@ -279,28 +317,29 @@ describe("what RevenueCat says", () => {
   it("ends access at a refund", async () => {
     expect(await see(paid({ refunded_at: iso(now - 60) }))).toBe(false);
   });
-  it("gives a failed renewal 16 days with Stripe, and Apple's own grace period with Apple", async () => {
-    const failed = { billing_issues_detected_at: iso(now), expires_date: iso(now + 60 * DAY) };
-    expect(await see(paid(failed))).toBe(true);
-    expect((await account()).subscriptions[0]).toMatchObject({ expiresAt: now + 16 * DAY, paymentProblem: true });
-    now += 16 * DAY;
+  it("ends access when a renewal with Apple fails, whatever grace Apple would give, and keeps the days that were paid for", async () => {
+    const failed = { store: "app_store", billing_issues_detected_at: iso(now - 60), grace_period_expires_date: iso(now + 16 * DAY) };
+    expect(await see(paid({ ...failed, expires_date: iso(now - 60) }))).toBe(false);
+    expect((await account()).subscriptions[0]).toMatchObject({ expiresAt: now - 60, paymentProblem: true, willRenew: true });
+    expect((await account()).subscriptions[0]).not.toHaveProperty("graceUntil");
+    // Apple tries up to a day early.
+    expect(await see(paid({ ...failed, expires_date: iso(now + 60) }))).toBe(true);
+    now += 60;
     expect(await hasAccess()).toBe(false);
-    d1.sqlite.exec("DELETE FROM subscriptions");
-    expect(await see(paid({ store: "app_store", expires_date: iso(now - DAY), billing_issues_detected_at: iso(now - DAY), grace_period_expires_date: iso(now + DAY) }))).toBe(true);
-    expect(await see(paid({ store: "app_store", expires_date: iso(now - DAY), billing_issues_detected_at: iso(now - DAY) }))).toBe(false);
+    // Paid after all.
+    expect(await see(paid({ store: "app_store" }))).toBe(true);
+    // Apple stops trying after 60 days.
+    expect(await see(paid({ ...failed, expires_date: iso(now - 61 * DAY) }))).toBe(false);
+    expect((await account()).subscriptions[0]).toMatchObject({ paymentProblem: true, willRenew: false });
   });
-  it("keeps a trial to its last day when a card fails during it, and gives no grace after", async () => {
-    for (const store of ["app_store", "stripe"]) {
-      d1.sqlite.exec("DELETE FROM subscriptions");
-      const end = now + 14 * DAY;
-      const trial = { store, period_type: "trial", purchase_date: iso(now) };
-      if (store === "stripe") await see(paid({ ...trial, expires_date: iso(end) }));
-      now = end - 12 * HOUR;
-      expect(await see(paid({ ...trial, expires_date: iso(end + 14 * DAY), billing_issues_detected_at: iso(now) }))).toBe(true);
-      expect((await account()).subscriptions[0]).toMatchObject({ trial: true, expiresAt: end, paymentProblem: true });
-      now = end;
-      expect(await hasAccess()).toBe(false);
-    }
+  it("keeps an Apple trial to its last day when a card fails during it", async () => {
+    const end = now + 14 * DAY;
+    const trial = { store: "app_store", period_type: "trial", purchase_date: iso(now) };
+    now = end - 12 * HOUR;
+    expect(await see(paid({ ...trial, expires_date: iso(end + 14 * DAY), billing_issues_detected_at: iso(now) }))).toBe(true);
+    expect((await account()).subscriptions[0]).toMatchObject({ trial: true, expiresAt: end, paymentProblem: true });
+    now = end;
+    expect(await hasAccess()).toBe(false);
   });
   it("remembers the trial when the plan was switched unnoticed", async () => {
     const end = now + 14 * DAY;
@@ -319,11 +358,111 @@ describe("what RevenueCat says", () => {
     expect(await see(paid({ expires_date: iso(end + 30 * DAY) }))).toBe(true);
     expect((await account()).subscriptions[0]).toMatchObject({ trial: false, paymentProblem: false });
   });
-  it("gives grace to someone whose trial was long ago, even if no news came since", async () => {
-    await see(paid({ period_type: "trial", expires_date: iso(now + 14 * DAY) }));
-    now += 44 * DAY;
-    token = await new AccountStore(d1.db).startSession(userId, now);
-    expect(await see(paid({ billing_issues_detected_at: iso(now - DAY) }))).toBe(true);
+  describe("and Stripe knows better", () => {
+    /** RevenueCat calls it healthy all along. */
+    const healthy = () => setPurchase("pinpoints_monthly", paid({ expires_date: iso(now + 60 * DAY) }));
+    const mine = (over: Partial<Sub>) => {
+      d1.sqlite.exec("UPDATE users SET stripe_customer = 'cus_1'");
+      stripe.subs = [bought({ status: "active", created: now - 60 * DAY, start: now - DAY, end: now + 29 * DAY, ...over })];
+    };
+    it("ends access when a payment fails, and gives it back when it is paid", async () => {
+      const due = now;
+      mine({ start: due - 30 * DAY, end: due + DAY });
+      healthy();
+      expect(await look()).toBe(true);
+      now = due + DAY + HOUR;
+      mine({ status: "past_due", start: due + DAY, end: due + 31 * DAY });
+      for (const store of ["RENEWAL", "TEST"]) expect((await rcWebhook({ type: store, app_user_id: userId })).status).toBe(200);
+      expect(await hasAccess()).toBe(false);
+      expect((await account()).subscriptions[0]).toMatchObject({ expiresAt: due + DAY, paymentProblem: true, willRenew: true, trial: false });
+      now += 3 * DAY;
+      mine({ start: due + DAY, end: due + 31 * DAY });
+      expect((await stripeWebhook(news({ type: "updated", status: "active", was: "past_due" }))).status).toBe(200);
+      expect((await account()).subscriptions[0]).toMatchObject({ expiresAt: due + 31 * DAY, paymentProblem: false });
+      expect(await hasAccess()).toBe(true);
+    });
+    it("counts only one that is active or in its trial", async () => {
+      for (const [status, open] of [["active", true], ["trialing", true], ["past_due", false], ["unpaid", false], ["incomplete", false], ["incomplete_expired", false], ["paused", false], ["canceled", false]] as const) {
+        d1.sqlite.exec("DELETE FROM subscriptions");
+        mine({ status });
+        healthy();
+        expect(await look(), status).toBe(open);
+      }
+    });
+    it("ends it even when RevenueCat no longer lists it", async () => {
+      mine({});
+      healthy();
+      expect(await look()).toBe(true);
+      rc.customers.clear();
+      expect(await look()).toBe(true);
+      mine({ status: "past_due", start: now - 60 });
+      expect(await look()).toBe(false);
+    });
+    it("ends a trial at its own end when the first payment fails", async () => {
+      const end = now + 14 * DAY;
+      mine({ status: "trialing", created: now, start: now, end, trialEnd: end });
+      healthy();
+      expect(await look()).toBe(true);
+      now = end + HOUR;
+      mine({ status: "past_due", created: end - 14 * DAY, start: end, end: end + 30 * DAY, trialEnd: end });
+      expect(await look()).toBe(false);
+      expect((await account()).subscriptions[0]).toMatchObject({ trial: true, expiresAt: end, paymentProblem: true });
+    });
+    it("looks again after the charge, which comes an hour into the new period", async () => {
+      mine({ start: now, end: now + 30 * DAY });
+      healthy();
+      expect(await look()).toBe(true);
+      mine({ status: "past_due", start: now, end: now + 30 * DAY });
+      now += 2 * HOUR;
+      expect(await hasAccess()).toBe(false);
+      stripe.calls = [];
+      await hasAccess();
+      expect(stripe.calls).toEqual([]);
+    });
+    it("says when Stripe has given up", async () => {
+      mine({ status: "canceled", start: now - 14 * DAY, end: now + 16 * DAY, ended: now, unpaid: true });
+      healthy();
+      expect(await look()).toBe(false);
+      expect((await account()).subscriptions[0]).toMatchObject({ expiresAt: now - 14 * DAY, paymentProblem: true, willRenew: false });
+    });
+    it("follows a switch of plan that RevenueCat hasn't heard of", async () => {
+      mine({ product: "pinpoints_yearly", end: now + 364 * DAY });
+      healthy();
+      expect(await look()).toBe(true);
+      expect((await account()).subscriptions[0]).toMatchObject({ plan: "yearly", expiresAt: now + 364 * DAY });
+    });
+    it("keeps the last answer while Stripe is down", async () => {
+      mine({});
+      healthy();
+      expect(await look()).toBe(true);
+      stripe.down = true;
+      now += DAY + 1;
+      expect(await hasAccess()).toBe(true);
+    });
+    it("opens nothing that Stripe has never heard of, and says so", async () => {
+      healthy();
+      stripe.gone.add(d1.sqlite.prepare("SELECT stripe_customer AS c FROM users").get()!.c as string);
+      expect(await look()).toBe(false);
+      expect(vi.mocked(console.error).mock.calls.flat()).toContain(JSON.stringify({ event: "unknown_to_stripe" }));
+    });
+    it("sells no second subscription while a store is still trying to take the payment", async () => {
+      mine({ status: "past_due", start: now - 60 });
+      healthy();
+      stripe.sessions = [];
+      const res = await post("/api/billing/checkout", { plan: "monthly", trial: false });
+      expect([res.status, await res.json()]).toEqual([409, { error: "payment failed" }]);
+      expect(stripe.subs[0]!.status).toBe("past_due");
+      expect((await post("/api/billing/portal")).status).toBe(200);
+      // With Apple too, until it is cancelled there.
+      stripe.subs = [];
+      rc.customers.clear();
+      d1.sqlite.exec("DELETE FROM subscriptions");
+      const apple = { store: "app_store", expires_date: iso(now - DAY), billing_issues_detected_at: iso(now - DAY) };
+      setPurchase("pinpoints_monthly", paid(apple));
+      expect((await post("/api/billing/checkout", { plan: "monthly", trial: false })).status).toBe(409);
+      setPurchase("pinpoints_monthly", paid({ ...apple, unsubscribe_detected_at: iso(now) }));
+      expect((await post("/api/billing/checkout", { plan: "monthly", trial: false })).status).toBe(200);
+    });
   });
   it("keeps both stores' subscriptions, and opens while either lasts", async () => {
     setPurchase("pinpoints_monthly", paid());
@@ -471,13 +610,16 @@ describe("paying on the website", () => {
     await send("/api/billing/return?session_id=cs_test_1");
     expect(stripe.expired).toEqual(["cs_test_other"]);
   });
-  it("closes other open payment pages, and ends a subscription whose payment failed for good", async () => {
-    await post("/api/billing/checkout", { plan: "monthly" });
-    stripe.sessions = [{ id: "cs_test_old", status: "open" }];
-    stripe.subs = [{ id: "sub_old", status: "past_due", created: now, product: "pinpoints_monthly", customer: "cus_1" }];
-    expect((await post("/api/billing/checkout", { plan: "monthly" })).status).toBe(200);
-    expect(stripe.expired).toEqual(["cs_test_old"]);
-    expect(stripe.subs[0]!.status).toBe("canceled");
+  it("closes other open payment pages, and ends a subscription that nobody charges for any more", async () => {
+    for (const status of ["incomplete", "unpaid", "paused"]) {
+      await post("/api/billing/checkout", { plan: "monthly" });
+      stripe.expired = [];
+      stripe.sessions = [{ id: "cs_test_old", status: "open" }];
+      stripe.subs = [{ id: "sub_old", status, created: now, product: "pinpoints_monthly", customer: "cus_1" }];
+      expect((await post("/api/billing/checkout", { plan: "monthly" })).status).toBe(200);
+      expect(stripe.expired).toEqual(["cs_test_old"]);
+      expect(stripe.subs[0]!.status).toBe("canceled");
+    }
   });
   it("finishes a purchase we never heard about instead of selling a second", async () => {
     await post("/api/billing/checkout", { plan: "monthly" });
@@ -613,7 +755,7 @@ describe("webhooks", () => {
     expect((await rcWebhook(event)).status).toBe(503);
   });
   it("isn't done with a checkout until RevenueCat lists what it bought", async () => {
-    const event = { type: "checkout.session.completed", data: { object: session() } };
+    const event = news();
     stripe.subs = [bought({ created: now })];
     expect((await stripeWebhook(event)).status).toBe(503);
     // An earlier purchase of the same plan isn't this one.
@@ -632,7 +774,7 @@ describe("webhooks", () => {
     stripe.subs = [bought()];
     setPurchase("pinpoints_monthly", paid());
     rc.onRead = () => void d1.sqlite.prepare("DELETE FROM users WHERE id = ?").run(userId);
-    expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: session() } })).status).toBe(200);
+    expect((await stripeWebhook(news())).status).toBe(200);
     expect(stripe.subs[0]!.status).toBe("canceled");
     // Posting the purchase made this customer again.
     expect(rc.deleted).toEqual([userId]);
@@ -640,8 +782,7 @@ describe("webhooks", () => {
   it("leaves the checkouts of other servers in the same sandbox alone", async () => {
     stripe.subs = [bought()];
     for (const server of ["http://ben.localhost:8787", ORIGIN, undefined]) {
-      const other = session({ metadata: { app: "pinpoints", app_user_id: "gone", server } });
-      expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: other } })).status).toBe(200);
+      expect((await stripeWebhook(news({ metadata: { app_user_id: "gone", server } }))).status).toBe(200);
     }
     expect(stripe.subs[0]!.status).toBe("trialing");
   });
@@ -650,7 +791,7 @@ describe("webhooks", () => {
     d1.sqlite.prepare("UPDATE users SET stripe_customer = 'cus_1'").run();
     stripe.subs = [bought(), bought({ id: "sub_2" })];
     setPurchase("pinpoints_monthly", paid());
-    expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: session() } })).status).toBe(200);
+    expect((await stripeWebhook(news())).status).toBe(200);
     expect(lines.flat()).toEqual([JSON.stringify({ event: "duplicate_subscription", subscriptions: 2 })]);
     env.STRIPE_SECRET_KEY = "rk_live_1";
     await post("/api/billing/someone@example.com");
@@ -663,36 +804,69 @@ describe("webhooks", () => {
     const lines = vi.mocked(console.error).mock.calls;
     stripe.subs = [bought()];
     setPurchase("pinpoints_monthly", paid());
-    const from = (country: string | null) => session({ customer_details: { email: "buyer@example.com", address: { country, line1: "1 Main Street" } } });
-    for (const lives of ["US", "FR", "GB", null]) await stripeWebhook({ type: "checkout.session.completed", data: { object: from(lives) } });
-    expect(lines).toEqual([]);
-    stripe.sessions = [from("CA")];
+    for (const lives of ["US", "FR", "GB"]) {
+      buyer.country = lives;
+      expect((await stripeWebhook(news())).status).toBe(200);
+    }
+    buyer.country = "CA";
+    stripe.sessions = [session()];
     await send("/api/billing/return?session_id=cs_test_1");
-    expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: from("CA") } })).status).toBe(200);
+    // A renewal or a change is no new sale.
+    await stripeWebhook(news({ type: "updated", status: "active" }));
+    await stripeWebhook(news({ type: "updated", status: "active", was: "past_due" }));
+    expect(lines).toEqual([]);
+    expect((await stripeWebhook(news())).status).toBe(200);
     expect(lines.flat()).toEqual([JSON.stringify({ event: "sold_elsewhere", account: userId, country: "CA" })]);
-    expect(await hasAccess()).toBe(true);
-    // Undone, so there is nothing to look at.
-    const undone = { ...from("CA"), metadata: { app: "pinpoints", app_user_id: "gone", server: SERVER } };
-    expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: undone } })).status).toBe(200);
-    expect(stripe.subs[0]!.status).toBe("canceled");
+    // Without a trial it begins as "incomplete".
+    await stripeWebhook(news({ status: "incomplete" }));
     expect(lines).toHaveLength(1);
+    await stripeWebhook(news({ type: "updated", status: "active", was: "incomplete" }));
+    expect(lines).toHaveLength(2);
+    expect(await hasAccess()).toBe(true);
+    // Stripe can send this before the checkout is finished. It is sent again.
+    checkoutOpen = true;
+    expect((await stripeWebhook(news())).status).toBe(503);
+    expect(await hasAccess()).toBe(true);
+    checkoutOpen = false;
+    // Undone, so there is nothing to look at.
+    lines.length = 0;
+    expect((await stripeWebhook(news({ metadata: { app_user_id: "gone" } }))).status).toBe(200);
+    expect(stripe.subs[0]!.status).toBe("canceled");
+    expect(lines).toEqual([]);
+  });
+  it("asks RevenueCat nothing while the first payment is on its way, or about an account that is long gone", async () => {
+    let asked = 0;
+    rc.onRead = () => void asked++;
+    stripe.subs = [bought({ status: "incomplete" })];
+    expect((await stripeWebhook(news({ status: "incomplete" }))).status).toBe(200);
+    stripe.subs = [];
+    expect((await stripeWebhook(news({ type: "deleted", status: "canceled", metadata: { app_user_id: "gone" } }))).status).toBe(200);
+    expect([asked, rc.posted, rc.deleted]).toEqual([0, [], []]);
+  });
+  it("doesn't post one whose payment failed, which RevenueCat refuses", async () => {
+    setPurchase("pinpoints_monthly", paid());
+    d1.sqlite.exec("UPDATE users SET stripe_customer = 'cus_1'");
+    stripe.subs = [bought({ status: "past_due", start: now - 60 })];
+    expect((await stripeWebhook(news({ type: "updated", status: "past_due" }))).status).toBe(200);
+    expect(rc.posted).toEqual([]);
+    expect(await hasAccess()).toBe(false);
   });
   it("finishes a Stripe checkout even if the browser never came back, and any number of times", async () => {
     stripe.subs = [bought()];
     rc.onPost = () => setPurchase("pinpoints_monthly", paid());
-    const event = { type: "checkout.session.completed", data: { object: session() } };
+    const event = news();
     expect((await stripeWebhook(event)).status).toBe(200);
     expect((await stripeWebhook(event)).status).toBe(200);
     expect(await hasAccess()).toBe(true);
     expect((await account()).subscriptions).toHaveLength(1);
   });
   it("accepts and ignores other apps' checkouts and other events", async () => {
-    expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: session({ metadata: { app: "showbook", app_user_id: userId, server: SERVER } }) } })).status).toBe(200);
+    expect((await stripeWebhook(news({ metadata: { app: "showbook" } }))).status).toBe(200);
     expect((await stripeWebhook({ type: "invoice.paid", data: { object: {} } })).status).toBe(200);
     expect(rc.posted).toEqual([]);
   });
   it("refuses Stripe calls that are forged or old, and asks for a repeat when it couldn't finish", async () => {
-    const event = { type: "checkout.session.completed", data: { object: session() } };
+    const event = news();
     expect((await stripeWebhook(event, { secret: "wrong" })).status).toBe(400);
     expect((await stripeWebhook(event, { at: now - 301 })).status).toBe(400);
     expect((await send("/api/billing/webhooks/stripe", { method: "POST", body: "{}" }, "")).status).toBe(400);
@@ -701,7 +875,7 @@ describe("webhooks", () => {
   });
   it("cancels what was bought for an account deleted in the meantime", async () => {
     stripe.subs = [{ id: "sub_1", status: "trialing", created: now, product: "pinpoints_monthly", customer: "cus_9" }];
-    expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: session({ metadata: { app: "pinpoints", app_user_id: "gone", server: SERVER } }) } })).status).toBe(200);
+    expect((await stripeWebhook(news({ metadata: { app_user_id: "gone" } }))).status).toBe(200);
     expect(stripe.subs[0]!.status).toBe("canceled");
     expect(rc.posted).toEqual([]);
   });
@@ -1127,6 +1301,7 @@ describe("withdrawing from the contract", () => {
     expect(mails.map((m) => m.subject)).toEqual(["You withdrew from your Pinpoints subscription"]);
     expect(d1.sqlite.prepare("SELECT COUNT(*) AS n FROM notices WHERE sent_at IS NULL").get()).toEqual({ n: 0 });
     setPurchase("pinpoints_monthly", paid({ purchase_date: iso(now), expires_date: iso(now + 30 * DAY) }));
+    stripe.subs.push(bought({ id: "sub_2", status: "active", created: now, start: now, end: now + 30 * DAY }));
     expect(await look()).toBe(true);
   });
   it("gives back only what somebody else hasn't already", async () => {
@@ -1230,7 +1405,7 @@ describe("the hourly run", () => {
   });
   it("waits for Stripe to list a payment that RevenueCat knows of", async () => {
     customer();
-    stripe.subs = [bought({ created: now - 14 * DAY })];
+    stripe.subs = [bought({ status: "active", created: now - 14 * DAY })];
     setPurchase("pinpoints_monthly", paid({ original_purchase_date: iso(now - 14 * DAY), purchase_date: iso(now) }));
     await look();
     await run();
@@ -1277,7 +1452,7 @@ describe("the hourly run", () => {
   });
   it("tells them of the 14 days after a first payment, and not after a monthly renewal", async () => {
     customer();
-    stripe.subs = [bought({ created: now - 14 * DAY })];
+    stripe.subs = [bought({ status: "active", created: now - 14 * DAY })];
     invoices = [{ id: "in_1", subscription: "sub_1", amount_paid: 249, currency: "eur", created: now }];
     const start = { original_purchase_date: iso(now - 14 * DAY), purchase_date: iso(now) };
     setPurchase("pinpoints_monthly", paid(start));

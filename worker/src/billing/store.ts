@@ -11,11 +11,10 @@ export interface Subscription {
   isTrial: boolean;
   periodStartedAt: number;
   expiresAt: number;
-  graceUntil: number | null;
   /** When the payment that is failing now first failed. */
   problemSince: number | null;
   willRenew: boolean;
-  /** Known only when it comes from RevenueCat. */
+  /** This and the next two are known only when it comes from a store. */
   refundedAt?: number | null;
   /** When it was cancelled. */
   cancelledAt?: number | null;
@@ -62,8 +61,6 @@ export interface Saved extends Subscription {
   checkedAt: number;
 }
 
-export const accessUntil = (s: Subscription) => Math.max(s.expiresAt, s.graceUntil ?? 0);
-
 interface Row {
   store: Store;
   sandbox: number;
@@ -71,7 +68,6 @@ interface Row {
   is_trial: number;
   period_started_at: number;
   expires_at: number;
-  grace_until: number | null;
   problem_since: number | null;
   will_renew: number;
   checked_at: number;
@@ -93,13 +89,13 @@ export class BillingStore {
     return results
       .map((r) => ({
         store: r.store, sandbox: r.sandbox === 1, productId: r.product_id, isTrial: r.is_trial === 1, periodStartedAt: r.period_started_at,
-        expiresAt: r.expires_at, graceUntil: r.grace_until, problemSince: r.problem_since, willRenew: r.will_renew === 1, checkedAt: r.checked_at,
+        expiresAt: r.expires_at, problemSince: r.problem_since, willRenew: r.will_renew === 1, checkedAt: r.checked_at,
       }))
       .filter((s) => !(this.mode === "live" && s.sandbox && s.store === "stripe"));
   }
 
   /**
-   * Saves what RevenueCat said when asked at `readAt`, and notes any trial. `missing` are stored rows
+   * Saves what the stores said when asked at `readAt`, and notes any trial. `missing` are stored rows
    * it left out, which stay as they are and are only marked as checked, and `moved` are ones that now belong to another account. A
    * row saved from a later answer is left alone, which is why a moved one is ended and not deleted.
    */
@@ -109,17 +105,17 @@ export class BillingStore {
       this.db.prepare(`UPDATE subscriptions SET ${set} WHERE user_id = ? AND store = ? AND sandbox = ? AND product_id = ? AND read_at <= ?`)
         .bind(...values, userId, s.store, Number(s.sandbox), s.productId, readAt);
     const changes = [
-      ...o.moved.map((s) => change("expires_at = MIN(expires_at, ?), grace_until = NULL, will_renew = 0, checked_at = ?, read_at = ?", s, now, now, readAt)),
+      ...o.moved.map((s) => change("expires_at = MIN(expires_at, ?), will_renew = 0, checked_at = ?, read_at = ?", s, now, now, readAt)),
       ...o.missing.map((s) => change("checked_at = ?", s, now)),
       ...o.found.map((s) => this.db.prepare(
         `INSERT INTO subscriptions
-         (user_id, store, sandbox, product_id, is_trial, period_started_at, expires_at, grace_until, problem_since, will_renew, checked_at, read_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (user_id, store, sandbox, product_id, is_trial, period_started_at, expires_at, problem_since, will_renew, checked_at, read_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (user_id, store, sandbox) DO UPDATE SET
          product_id = excluded.product_id, is_trial = excluded.is_trial, period_started_at = excluded.period_started_at, expires_at = excluded.expires_at,
-         grace_until = excluded.grace_until, problem_since = excluded.problem_since, will_renew = excluded.will_renew, checked_at = excluded.checked_at, read_at = excluded.read_at
+         problem_since = excluded.problem_since, will_renew = excluded.will_renew, checked_at = excluded.checked_at, read_at = excluded.read_at
          WHERE read_at <= excluded.read_at`,
-      ).bind(userId, s.store, Number(s.sandbox), s.productId, Number(s.isTrial), s.periodStartedAt, s.expiresAt, s.graceUntil, s.problemSince, Number(s.willRenew), now, readAt)),
+      ).bind(userId, s.store, Number(s.sandbox), s.productId, Number(s.isTrial), s.periodStartedAt, s.expiresAt, s.problemSince, Number(s.willRenew), now, readAt)),
       ...trials.map((hash) => this.noteTrial(hash, now)),
       ...o.notices.map((n) => this.db.prepare("INSERT OR IGNORE INTO notices (key, user_id, kind, about_at, ends_at, created_at) VALUES (?, ?, ?, ?, ?, ?)")
         .bind(n.key, userId, n.kind, n.aboutAt, n.endsAt, now)),
@@ -177,7 +173,7 @@ export class BillingStore {
     await this.db.batch([
       ...all.map((w) => this.db.prepare("INSERT OR IGNORE INTO withdrawals (subscription, user_id, at, invoice, amount, currency, too_late, email, refunded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(w.subscription, userId, at, w.invoice, w.amount, w.currency, w.tooLate, w.email, w.refundedAt)),
-      this.db.prepare("UPDATE subscriptions SET expires_at = MIN(expires_at, ?), grace_until = NULL, will_renew = 0, read_at = ? WHERE user_id = ? AND store = 'stripe'").bind(at, readAt, userId),
+      this.db.prepare("UPDATE subscriptions SET expires_at = MIN(expires_at, ?), will_renew = 0, read_at = ? WHERE user_id = ? AND store = 'stripe'").bind(at, readAt, userId),
       // What was still to be said about it isn't true any more.
       this.db.prepare("DELETE FROM notices WHERE user_id = ? AND sent_at IS NULL AND kind <> 'withdrawn'").bind(userId),
     ]);
@@ -280,7 +276,7 @@ export class BillingStore {
   async unchecked(before: number, now: number, limit: number): Promise<string[]> {
     const { results } = await this.db.prepare(
       `SELECT user_id AS id FROM subscriptions
-       WHERE checked_at < ?1 AND (MAX(expires_at, COALESCE(grace_until, 0)) > ?2 OR (will_renew = 1 AND MAX(expires_at, COALESCE(grace_until, 0)) > ?2 - ${60 * 86_400}))
+       WHERE checked_at < ?1 AND (expires_at > ?2 OR (will_renew = 1 AND expires_at > ?2 - ${60 * 86_400}))
        GROUP BY user_id ORDER BY MIN(checked_at) LIMIT ?3`,
     ).bind(before, now, limit).all<{ id: string }>();
     return results.map((r) => r.id);

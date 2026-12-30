@@ -14,7 +14,10 @@ import { logUsage } from "./usage.ts";
 const REQUESTS = 40;
 /** A withdrawal takes 9: the payment, refund, cancellation, invoices, RevenueCat twice, Stripe's products and the email. */
 const WITHDRAWALS = 1;
-/** 20 an hour reaches 480 subscribers a day. The rest are asked about when they open Pinpoints. */
+/**
+ * At most this many. Someone who pays on the website takes two requests, RevenueCat and Stripe, so a run
+ * reaches 15 of those: 360 a day. The rest are asked about when they open Pinpoints.
+ */
 const CHECKS = 20;
 const CHECKS_UNTIL = 26;
 const AT_ONCE = 5;

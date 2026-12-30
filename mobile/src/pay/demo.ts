@@ -8,7 +8,7 @@ import type { Server } from "./server.ts";
 const DAYS = 86_400;
 const now = () => Date.now() / 1000;
 const pause = () => new Promise((done) => setTimeout(done, 400));
-const bought = (plan: "monthly" | "yearly"): Subscription => ({ store: "app_store", plan, trial: true, expiresAt: now() + 14 * DAYS, graceUntil: null, willRenew: true, paymentProblem: false });
+const bought = (plan: "monthly" | "yearly"): Subscription => ({ store: "app_store", plan, trial: true, expiresAt: now() + 14 * DAYS, willRenew: true, paymentProblem: false });
 
 export function demo(): { shop: Shop; server: Server; login: Login; keep: Keep } {
   let mine: Subscription[] = [];

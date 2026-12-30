@@ -7,7 +7,7 @@ import { makeServer, type Server } from "./server.ts";
 const DAY = 86_400;
 let now: number;
 let online: boolean;
-const sub = (over: Partial<Subscription> = {}): Subscription => ({ store: "app_store", plan: "monthly", trial: false, expiresAt: now + 30 * DAY, graceUntil: null, willRenew: true, paymentProblem: false, ...over });
+const sub = (over: Partial<Subscription> = {}): Subscription => ({ store: "app_store", plan: "monthly", trial: false, expiresAt: now + 30 * DAY, willRenew: true, paymentProblem: false, ...over });
 
 /** RevenueCat and our server as they behave, small enough to follow. */
 class World {

@@ -243,6 +243,7 @@ test.describe("without JavaScript", () => {
   test("the support page can still be read", async ({ page }) => {
     await page.goto("/support");
     await expect(page.getByRole("heading", { level: 1, name: "Support" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "pinpoints@ethanasm.me" })).toBeVisible();
   });
 });
 

@@ -56,3 +56,6 @@ const since = ({ read, asOf }: Pick<TrainsFile, "read" | "asOf">, today: string)
 export const tooOld = (file: Pick<TrainsFile, "read" | "asOf">, today: string) => since(file, today) > 42;
 /** Old enough to say so. */
 export const aging = (file: Pick<TrainsFile, "read" | "asOf">, today: string) => since(file, today) > 14;
+
+/** British companies whose every train is in the data. The others' slow and short ones are left out (tools/trains/british.ts). */
+export const BRITISH_WHOLE = new Set(["Avanti West Coast", "LNER", "CrossCountry", "TransPennine Express", "Hull Trains", "Grand Central", "Lumo", "Caledonian Sleeper"]);

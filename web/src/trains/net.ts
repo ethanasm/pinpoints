@@ -4,7 +4,7 @@ import { CHAINS, type ChainId } from "../../../shared/chains.ts";
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { km } from "../../../shared/geo.ts";
 import { fold, slug, townId } from "../../../shared/text.ts";
-import { aging, daysIn, later, tooOld } from "../../../shared/trains.ts";
+import { aging, BRITISH_WHOLE, daysIn, later, tooOld } from "../../../shared/trains.ts";
 
 export interface Station {
   id: string;
@@ -176,11 +176,16 @@ export class Net {
   gaps(cc: string): string[] {
     return [MISSING[cc] ?? "", cc === "AU" && !this.feeds.some((f) => f.id === "nsw") ? "Neither are trains run by New South Wales." : ""].filter(Boolean);
   }
-  /** Whether local trains, which Britain's file leaves out under 100 km (tools/trains/british.ts), could run between them too. */
-  readonly local = (from: Spot, to: Spot) => from.town.cc === "GB" && to.town.cc === "GB" && from.stations.some((a) => to.stations.some((b) => km(a, b) < 100));
-
+  /** British places so near each other that most trains between them could be local ones, which aren't here. Thameslink's reach furthest, to Peterborough. */
+  readonly near = (from: Spot, to: Spot) => from.town.cc === "GB" && to.town.cc === "GB" && from.stations.some((a) => to.stations.some((b) => km(a, b) < 130));
+  /** Whether slow trains could run between two British places that aren't here: unless every train that is belongs to a company whose trains all are. */
+  readonly slower = (from: Spot, to: Spot): boolean => {
+    if (from.town.cc !== "GB" || to.town.cc !== "GB") return false;
+    const rides = this.rides(from, to);
+    return !rides.length || this.near(from, to) || rides.some((r) => !BRITISH_WHOLE.has(r.line.company.name));
+  };
   /** Whether the direct trains here between two places are all there are. */
-  readonly allDirect = (from: Spot, to: Spot) => this.complete(from.town.cc) && this.complete(to.town.cc) && !this.local(from, to);
+  readonly allDirect = (from: Spot, to: Spot) => this.complete(from.town.cc) && this.complete(to.town.cc) && !this.slower(from, to);
 
   /** Whether every long-distance train there should be here, so that none here means there is none. */
   readonly complete = (cc: string) => this.covered.has(cc) && !this.gaps(cc).length;

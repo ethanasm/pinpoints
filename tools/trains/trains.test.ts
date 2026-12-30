@@ -376,5 +376,5 @@ it("a British station is in the town it is named for, and never in the county in
   const town = (name: string, around: Parameters<typeof townOf>[3] = []) => townOf([name], 52, -2, around, "GB")[2];
   expect(["Glasgow Queen Street Low Level", "Exeter St Davids", "Worcestershire Parkway", "London Bridge", "Haymarket", "Cambridge"].map((n) => town(n))).toEqual(["Glasgow", "Exeter", "Worcester", "London", "Edinburgh", "Cambridge"]);
   expect(town("Newtown (Powys)", [{ id: "p", subtype: "county", name: "Powys", country: "GB" } as Parameters<typeof townOf>[3][number]])).toBe("Newtown");
-  expect(town("Stratford-upon-Avon")).toBe("Stratford-upon-Avon");
+  expect(["Stratford-upon-Avon", "London Road (Guildford)", "Hythe (Essex)"].map((n) => town(n))).toEqual(["Stratford-upon-Avon", "London Road", "Colchester"]);
 });

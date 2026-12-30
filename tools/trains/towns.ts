@@ -7,9 +7,9 @@ import { displayName } from "../data/regions.ts";
 /** Regions that are one city, which the source gives as the region alone. */
 const CITIES = new Set(["AT/Vienna", "BE/Brussels", "CZ/Prague", "DE/Berlin", "DE/Hamburg", "DE/Bremen", "HU/Budapest", "LV/Riga", "NO/Oslo", "KR/Seoul", "KR/Busan", "KR/Daegu", "KR/Incheon", "KR/Gwangju", "KR/Daejeon", "KR/Ulsan", "KR/Sejong", "UA/Kyiv"]);
 /** Stations outside the city they are for, by country and part of the name. */
-const FOR: [country: string, name: RegExp, town: string][] = [["AU", /^East Perth\b/, "Perth"], ["US", /^Albany-Rensselaer/, "Albany"], ["FR", /^N[iî]mes[- ]Pont/, "Nîmes"], ["DE", /^D-Flughafen/, "Düsseldorf"], ["GB", /^Haymarket$/, "Edinburgh"], ["GB", /^Deansgate$/, "Manchester"], ["GB", /^University$/, "Birmingham"], ["GB", /^Meadowhall$/, "Sheffield"]];
+const FOR: [country: string, name: RegExp, town: string][] = [["AU", /^East Perth\b/, "Perth"], ["US", /^Albany-Rensselaer/, "Albany"], ["FR", /^N[iî]mes[- ]Pont/, "Nîmes"], ["DE", /^D-Flughafen/, "Düsseldorf"], ["GB", /^Haymarket$/, "Edinburgh"], ["GB", /^Deansgate$/, "Manchester"], ["GB", /^Hythe \(Essex\)/, "Colchester"], ["GB", /^University$/, "Birmingham"], ["GB", /^Meadowhall$/, "Sheffield"]];
 /** British towns whose stations have the town in their names, but where the source has no such town. */
-const BRITISH = /^(Ashford|Birmingham|Bristol|Burnley|Cambridge|Canterbury|Dumbarton|Exeter|Fishguard|Gainsborough|Glasgow|Grimsby|Harwich|Helensburgh|Inverness|Lincoln|London|Oxford|Pontefract|Port Talbot|Redcar|Retford|Smethwick|Southampton|Stourbridge|Tamworth|Telford|Warwick|Watford|Worcester|Yeovil)(?:shire Parkway)?(?= |$)/;
+const BRITISH = /^(Ashford|Birmingham|Bristol|Burnley|Cambridge|Canterbury|Dumbarton|Exeter|Fishguard|Gainsborough|Glasgow|Grimsby|Harwich|Helensburgh|Inverness|Lincoln|London(?! Road)|Oxford|Pontefract|Port Talbot|Redcar|Retford|Smethwick|Southampton|Stourbridge|Tamworth|Telford|Warwick|Watford|Worcester|Yeovil)(?:shire Parkway)?(?= |$)/;
 /** Countries whose big cities are given as counties, and how many people one has. Any smaller can be a town with villages. */
 const COUNTIES = new Set(["DE", "DK", "SE", "NO", "GR"]);
 const CITY = 200_000;

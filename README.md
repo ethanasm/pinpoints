@@ -27,6 +27,7 @@ npm run e2e         # Playwright, phone and desktop, against the built site
 npm run build       # web/dist
 npm run data        # rebuild the hotel data from its sources
 npm run flights     # rebuild the flight data (see Flights below)
+npm run trains      # rebuild the train data (see Trains below)
 ```
 
 ## Data
@@ -58,6 +59,17 @@ with `accept`.
 
 `data/flights.json` is under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/),
 which asks for credit to adsb.lol and for changes to be shared alike.
+
+## Trains
+
+Train data is being added. `npm run trains` reads the timetables that railways and
+governments publish, for one ordinary week in the next two, and keeps the
+long-distance trains. A train listed in two countries' files counts once, and one
+that is cut at a border is joined again. Each source has its own file in
+`data/trains/`, on its own terms.
+
+A workflow does this every Wednesday. A source that can't be read, or that lost
+more than 15% of its trains, keeps its last good file.
 
 ## Deploys
 

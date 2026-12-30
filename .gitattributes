@@ -3,3 +3,5 @@ data/hotels.json linguist-generated
 data/regions.json linguist-generated
 data/hotel-regions.json linguist-generated
 data/region-ids.json linguist-generated
+data/trains/*.json linguist-generated
+data/stations.json linguist-generated

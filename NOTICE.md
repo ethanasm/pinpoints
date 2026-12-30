@@ -11,8 +11,9 @@ materials, datasets and trademarks keep their own terms.
 Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood and their
 brand names are trademarks of their owners. They are used here only to say
 which hotels are shown. Airline names are used the same way, to say who flies a
-route. This project is not affiliated with, sponsored by or endorsed by any
-hotel company or airline. No hotel or airline logos are included.
+route, and railway names to say who runs a train. This project is not affiliated
+with, sponsored by or endorsed by any hotel company, airline or railway. No hotel,
+airline or railway logos are included.
 
 ## Data and map sources
 
@@ -45,6 +46,50 @@ the credit, and share changes to them on the same terms.
 `data/flights.json` is a database derived from adsb.lol's, so it is offered under the ODbL: reuse it
 freely, keep the credit, and share changes to it on the same terms. `data/airports.json` is kept
 apart because its terms are different.
+
+### Trains
+
+Each source has a file of its own in `data/trains/`, on that source's terms. Every one was changed:
+only long-distance trains of one week are kept, stations are renamed and rounded, and some mistakes
+are fixed.
+
+| File | For | Source | License | Credit |
+|:--|:--|:--|:--|:--|
+| `de.json` | Germany | [gtfs.de](https://gtfs.de/en/feeds/de_fv/), long-distance rail | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | GTFS for Germany, gtfs.de, from DELFI e.V. |
+| `fr.json` | France | [SNCF Voyageurs](https://transport.data.gouv.fr/) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | SNCF Voyageurs, by transport.data.gouv.fr |
+| `eurostar.json` | Eurostar | [Eurostar](https://transport.data.gouv.fr/) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) | Eurostar, by transport.data.gouv.fr |
+| `trenitalia-fr.json` | France | [Trenitalia France](https://transport.data.gouv.fr/) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) | Trenitalia France, by transport.data.gouv.fr |
+| `renfe-fr.json` | France | [Renfe](https://transport.data.gouv.fr/) | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) | Renfe, by transport.data.gouv.fr |
+| `ch.json` | Switzerland | [Open data platform mobility Switzerland](https://opentransportdata.swiss) | [its terms of use](https://opentransportdata.swiss/en/terms-of-use/) | https://opentransportdata.swiss. Updated regularly and at the same frequency as the underlying raw data. |
+| `nl.json` | Netherlands | [OpenOV](https://gtfs.openov.nl) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
+| `be.json` | Belgium | [SNCB/NMBS](https://data.belgianmobility.io/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | SNCB/NMBS, Belgian Mobility Company |
+| `lu.json` | Luxembourg | [Administration des transports publics](https://data.public.lu/en/datasets/horaires-et-arrets-des-transport-publics-gtfs/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Administration des transports publics, data.public.lu |
+| `es.json` | Spain | [Renfe](https://data.renfe.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Renfe, data.renfe.com |
+| `it.json` | Italy | Trenitalia, from the national access point (CCISS), as converted by [deryclem](https://github.com/deryclem/trenitalia-gtfs) | None stated. Used with credit, and taken down if they ask. | Trenitalia, CCISS and deryclem |
+| `italo.json` | Italy | Italo, from the national access point (CCISS), as converted by [deryclem](https://github.com/deryclem/italo-gtfs) | None stated. Used with credit, and taken down if they ask. | Italo, CCISS and deryclem |
+| `dk.json` | Denmark | [Rejseplanen](https://www.rejseplanen.dk) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Rejseplanen |
+| `no.json` | Norway | [Entur](https://entur.no) | [NLOD 2.0](https://data.norge.no/nlod/en/2.0) | Contains data under the Norwegian licence for Open Government data (NLOD) distributed by Entur |
+| `fi.json` | Finland | [Fintraffic](https://www.digitraffic.fi/en/railway-traffic/) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Fintraffic, digitraffic.fi |
+| `ie.json` | Ireland | [National Transport Authority](https://www.transportforireland.ie/transitData/PT_Data.html) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | National Transport Authority |
+| `cz.json` | Czechia | Správa železnic's timetable, as converted by [Oběhy](https://obehy.cz) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Oběhy. Station positions © OpenStreetMap contributors |
+| `sk.json` | Slovakia | [Železnice Slovenskej republiky](https://data.slovensko.sk) | [CC BY](https://creativecommons.org/licenses/by/4.0/) | Železnice Slovenskej republiky |
+| `pl.json` | Poland | PKP Polskie Linie Kolejowe, as converted by [kasznia.net](https://gtfs.kasznia.net) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | PKP Polskie Linie Kolejowe S.A. and kasznia.net |
+| `ee.json` | Estonia | [Elron](https://elron.ee) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
+| `lv.json` | Latvia | [pieturas.lv](https://gsvalbe.id.lv/pieturas/), by Gustavs Svalbe | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
+| `us.json` | United States | [Amtrak](https://www.amtrak.com) | No license needed to use it to Amtrak's benefit, by [its reply to a records request](https://community.openstreetmap.org/t/gtfs-data-for-amtrak-us/98342) | Amtrak |
+| `brightline.json` | Florida | [Brightline](https://www.gobrightline.com) | None stated. Used with credit, and taken down if they ask. | Brightline |
+| `ca.json` | Canada | [VIA Rail](https://www.viarail.ca/en/developer-resources) | [Open Government Licence - Canada](https://open.canada.ca/en/open-government-licence-canada) | VIA Rail Canada |
+| `vic.json` | Victoria, Australia | [Transport Victoria](https://opendata.transport.vic.gov.au) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Transport Victoria |
+| `overland.json` | Melbourne to Adelaide | [Transport Victoria](https://opendata.transport.vic.gov.au) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Transport Victoria |
+| `nsw.json` | New South Wales, Australia | [Transport for NSW](https://opendata.transport.nsw.gov.au) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Transport for NSW |
+| `wa.json` | Western Australia | [Public Transport Authority](https://www.transperth.wa.gov.au/About/Spatial-Data-Access) | [its terms](https://www.transperth.wa.gov.au/About/Spatial-Data-Access) | Public Transport Authority of Western Australia. This data is free from www.transperth.wa.gov.au |
+| `kr.json` | South Korea | Korail, as converted by [Mikołaj Kuranowski](https://mkuran.pl/gtfs) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Korail and Mikołaj Kuranowski. Not updated since November 1, 2026, which is shown on every result. |
+| `gr.json` | Greece | Hellenic Train, as converted by [jbb.ghsq.de](https://jbb.ghsq.de) | None stated. Used with credit, and taken down if they ask. | Hellenic Train and jbb.ghsq.de |
+| `gb.json` | Great Britain | [Network Rail](https://publicdatafeeds.networkrail.co.uk), and station positions from [NaPTAN](https://beta-naptan.dft.gov.uk) | [OGL 3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/) | Contains information of Network Rail Infrastructure Limited licensed under the Open Government Licence. Contains public sector information licensed under the Open Government Licence v3.0. |
+
+`data/trains/fr.json` is derived from an ODbL database, so it is offered under the ODbL.
+`data/stations.json`, which says what town each station is in, comes from the same Overture divisions as
+`data/regions.json`, with the same credit, and is offered under the ODbL too.
 
 ### Changes to hotel records
 

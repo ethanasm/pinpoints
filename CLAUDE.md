@@ -23,12 +23,17 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `tools/flights/` the flight data build: `archive.ts` and `day.ts` turn a day of adsb.lol's tracking
   archive into flights, `legs.ts`, `ends.ts`, `sold.ts`, `tally.ts`, `weeks.ts` and `gates.ts` are
   pure functions with tests, `build.ts` runs it all
+- `tools/trains/` the train data build: `feeds.ts` lists each timetable and which of its trains count as
+  long-distance, `gtfs.ts` and `british.ts` read them, `merge.ts` counts each train once and joins those cut at a
+  border, `gates.ts` holds back a bad file, `known.ts` has routes to check against, `private.ts` fetches the two
+  that need a login, `build.ts` runs it all
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
   `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
   generated: never edit them. `four-seasons.json`, `rosewood.json`,
   `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand.
-  `flights.json` and `airports.json` are generated too. `airlines.json` is kept by hand: airline names,
-  which ones are sold as another, which codes aren't passenger airlines, and how to tell freight
+  `flights.json`, `airports.json`, `trains/` (one file a source) and `stations.json` (the town of each
+  station) are generated too. `airlines.json` is kept by hand: airline names, which ones are
+  sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `scripts/` `setup-repo.sh` applies and prints the GitHub settings
 
@@ -63,11 +68,15 @@ there, not into this repo.
 - **Flights are ones that were tracked,** never a schedule. Show a route only by the rule in
   `shared/flights.ts`, count regional airlines as the airline that sells the flight, and never fill gaps with
   older government data. Hotels must work whatever state the flight data is in.
+- **Trains are the published timetable** of one ordinary week. Each source keeps its own file and terms, so never
+  combine two in `data/`. A source that fails keeps its last good file. South Korea's is a file nobody updates: every
+  result from it shows its date. Never use a key found in somebody else's code. Austria isn't in yet.
 - **Data refreshes itself.** `.github/workflows/data.yml` rebuilds `data/` every Monday and
   pushes to `main` with a deploy key that only the `data-refresh` environment holds. It
   commits nothing if a chain loses more than 10% of its hotels. Don't put that key anywhere
   a pull request can reach. `.github/workflows/flights.yml` does the same for flights every Tuesday,
-  with its own checks. When it stops on a code in no list, look the airline up and add it to
+  with its own checks, and `trains.yml` for trains every Wednesday (Switzerland on Saturdays too, as its terms ask). When
+  the flight one stops on a code in no list, look the airline up and add it to
   `data/airlines.json`.
 - **Deploys go through CI.** `.github/workflows/deploy.yml` publishes to Pages
   after CI passes on `main`.
@@ -137,6 +146,7 @@ npm run build       # web/dist
 npm run thumbs      # redraw the start screen's still maps (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
 npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
+npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only de,fr for some of it)
 npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```

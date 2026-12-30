@@ -377,7 +377,8 @@ export class Billing {
       }
       return await this.settle(n.key, now);
     } catch (err) {
-      const last = n.tries + 1 >= MAX_TRIES;
+      // A reminder is worth sending until the payment.
+      const last = n.kind === "renews" ? now >= n.aboutAt : n.tries + 1 >= MAX_TRIES;
       await (last ? this.store.settled(n.key, now) : this.store.triedToSend(n.key));
       this.deps.log(JSON.stringify({ event: last ? "email_abandoned" : "email_failed", kind: n.kind, error: reason(err) }));
       return false;

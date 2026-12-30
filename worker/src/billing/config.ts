@@ -16,6 +16,8 @@ export const WITHDRAWAL_DAYS = 14;
 /**
  * UK law wants two reminders before a payment for a whole year, the first one after a trial too. Link
  * sends the later one, by default 15 days before a renewal, and one before a trial ends. Ours comes first.
+ * "Upcoming renewals" has to be on in Stripe, at 15 days, before the yearly plan is sold in the EU or UK:
+ * without it Stripe promises only the 12-month anniversary, and the page promises every renewal.
  */
 export const REMIND_DAYS = 30;
 export const REMIND_TRIAL_DAYS = 10;

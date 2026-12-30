@@ -21,6 +21,7 @@ test("the terms give the date and amount of the first payment, and tax the way e
   expect(eu).toContain("withdraw from the contract here within 14 days");
   expect(eu).toContain("two emails to remind you before each yearly renewal, about 30 and 15 days ahead");
   expect(eu).not.toContain("trial");
+  expect(terms(eur, "yearly", true, NOW).join(" ")).toContain("two emails to remind you before the trial ends, the first about 10 days ahead, and two before each yearly renewal, about 30 and 15 days ahead");
 });
 
 test("a subscription says where it stands", () => {

@@ -65,7 +65,8 @@ export function Stage({ name, hint, action, onFind, pills, at, onStop, map, cred
   const stops: [number, number, number] = [under + 12, Math.round(height * 0.47), height - insets.bottom - TABS - 104];
   return (
     <View style={s.page}>
-      {!covered && map(under + 60, height - stops[Math.max(1, at)]!)}
+      {/* Under the panel, a screen reader would still find the pins. */}
+      <View style={StyleSheet.absoluteFill} accessibilityElementsHidden={at === 0}>{!covered && map(under + 60, height - stops[Math.max(1, at)]!)}</View>
       <View style={[s.top, { top: insets.top + 8 }]} pointerEvents="box-none">
         <View style={s.bar}>
           <Round icon="chevron.left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />

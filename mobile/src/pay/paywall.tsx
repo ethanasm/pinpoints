@@ -1,6 +1,6 @@
 // What someone without a subscription sees, and what they see right after getting one.
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import type { Plan } from "../../../web/src/account/words.ts";
 import { standing } from "../../../web/src/account/words.ts";
 import { Icon } from "../icons.tsx";
@@ -58,7 +58,6 @@ export function Paywall() {
       {ended.map((e) => <Text key={e.store} style={T.text}>{standing(e, Date.now() / 1000, "the website")}</Text>)}
       {!!failed.length && (
         <>
-          <Text style={T.text}>Pinpoints opens again as soon as it's paid.</Text>
           {failed.some((f) => f.store === "app_store") && <Button link onPress={() => void Linking.openURL(APPLE_SUBSCRIPTIONS)}>Fix the payment with Apple</Button>}
           {failed.some((f) => f.store === "stripe") && <Text style={T.text}>{`You subscribed on the web, so fix the payment there.${account ? "" : " Then sign in again below."}`}</Text>}
           <Button quiet onPress={() => void pay.check()}>Check again</Button>
@@ -88,10 +87,13 @@ export function Thanks() {
     <Modal transparent animationType="fade" onRequestClose={pay.later}>
       <View style={s.shade}>
         <View style={[s.dialog, T.shadow]} accessibilityViewIsModal>
-          <Text accessibilityRole="header" style={[T.head, s.thanks]}>{THANKS}</Text>
-          <Started />
-          <Text style={T.text}>One subscription covers the website and the iPhone app. You can see or cancel it any time under About, Subscription and account.</Text>
-          <Button onPress={pay.later}>Done</Button>
+          {/* With large text it can be longer than the screen. */}
+          <ScrollView contentContainerStyle={s.inside} alwaysBounceVertical={false}>
+            <Text accessibilityRole="header" style={[T.head, s.thanks]}>{THANKS}</Text>
+            <Started />
+            <Text style={T.text}>One subscription covers the website and the iPhone app. You can see or cancel it any time under About, Subscription and account.</Text>
+            <Button onPress={pay.later}>Done</Button>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -114,8 +116,9 @@ export function Welcome() {
 }
 
 const s = StyleSheet.create({
-  shade: { flex: 1, justifyContent: "center", padding: 24, backgroundColor: "rgba(42,43,54,0.45)" },
-  dialog: { gap: 14, padding: 24, borderRadius: 24, backgroundColor: C.white },
+  shade: { flex: 1, justifyContent: "center", paddingHorizontal: 24, paddingVertical: 64, backgroundColor: "rgba(42,43,54,0.45)" },
+  inside: { gap: 14, padding: 24 },
+  dialog: { maxHeight: "100%", borderRadius: 24, backgroundColor: C.white },
   thanks: { fontSize: 25, lineHeight: 30 },
   gets: { gap: 10 },
   get: { flexDirection: "row", gap: 12 },

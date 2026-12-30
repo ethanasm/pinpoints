@@ -548,6 +548,10 @@ test("the server is asked with the session, and only a real answer counts", asyn
   expect(await server.account("t")).toBeNull();
   answer = [401, { error: "expired" }];
   expect(await server.trade("apple", "c", "v")).toBeNull();
+  // Not on the list of those who may sign in before the launch.
+  answer = [403, { error: "not on the test list" }];
+  expect(await server.trade("apple", "c", "v")).toBe(false);
+  await expect(server.signOut("t")).rejects.toThrow();
   // Switched off, or broken: neither may sign anyone out.
   for (const bad of [[404, {}], [503, {}], [200, {}]] as [number, object][]) {
     answer = bad;

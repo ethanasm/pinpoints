@@ -10,6 +10,7 @@ import { BLANK, recolor, STYLE_URL } from "../../web/src/basemap.ts";
 import type { Hotel } from "../../web/src/data.ts";
 import { hotels as count } from "../../web/src/text.ts";
 import { levelOf, MAX_ZOOM, Pins, viewOf, type Mix, type Pin } from "./cluster.ts";
+import { glide } from "./motion.ts";
 import { C, FONT } from "./theme.ts";
 
 /** The style from the last time there was a connection, so that places seen before still show without one. */
@@ -151,7 +152,7 @@ export function HotelMap({ hotels, whole, turn = 0, me, picked, top, bottom, onH
 
   useEffect(() => {
     if (!picked) return;
-    camera.current?.easeTo({ center: [picked.lon, picked.lat], zoom: Math.min(MAX_ZOOM, pins.alone(picked, zoom.current)), padding, duration: 500 });
+    camera.current?.easeTo({ center: [picked.lon, picked.lat], zoom: Math.min(MAX_ZOOM, pins.alone(picked, zoom.current)), padding, duration: glide() });
     // Only when another hotel is opened, not when the list is dragged.
   }, [picked]);
 
@@ -160,7 +161,7 @@ export function HotelMap({ hotels, whole, turn = 0, me, picked, top, bottom, onH
     const opened = pins.open(pin);
     if ("list" in opened) return onGroup(opened.list);
     const [west, south, east, north] = opened.box;
-    camera.current?.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: Math.min(MAX_ZOOM, opened.zoom + 0.3), padding, duration: 500 });
+    camera.current?.easeTo({ center: [(west + east) / 2, (south + north) / 2], zoom: Math.min(MAX_ZOOM, opened.zoom + 0.3), padding, duration: glide() });
   }, [pins, onHotel, onGroup, top, bottom]);
 
   return (

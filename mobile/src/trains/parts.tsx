@@ -1,6 +1,6 @@
 // The parts of a list that only the Trains tab has.
-import { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useMemo, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { planesIn, planeWords } from "../../../web/src/trains/beside.ts";
 import type { Change, Spot, Trip } from "../../../web/src/trains/net.ts";
 import { changeWords, stopsOf, TIMES, tripWords } from "../../../web/src/trains/page.ts";
@@ -46,12 +46,18 @@ export const DayPicker = ({ now, runs, onPick }: { now: number; runs?: number[];
   </View>
 );
 
+/** A column of times, which grows with the text so that none breaks in two. */
+function Time({ children }: { children: ReactNode }) {
+  const { fontScale } = useWindowDimensions();
+  return <Text style={[T.sub, s.time, { width: 76 * Math.max(1, fontScale) }]}>{children}</Text>;
+}
+
 /** Every stop of one train, with the time at each. */
 export const Stops = ({ trip, chain, onStop }: { trip: Trip; chain: Shown["chain"]; onStop: (town: string) => void }) => (
   <View style={s.stops}>
     {stopsOf(trip, chain).map((stop, i, all) => (
       <Pressable key={stop.key} testID="stop" accessibilityRole="button" accessibilityLabel={[stop.time, stop.label, stop.sub].filter(Boolean).join(", ")} onPress={() => onStop(stop.town)} style={({ pressed }) => [s.stop, pressed && { opacity: 0.6 }]}>
-        <Text style={[T.sub, s.time]}>{stop.time}</Text>
+        <Time>{stop.time}</Time>
         <View style={s.track}><View style={[s.line, !i && { top: 20 }, i === all.length - 1 && { bottom: undefined, height: 20 }]} /><View style={[s.mark, stop.end && { backgroundColor: C.teal }]} /></View>
         <View style={s.words}><Text style={stop.end ? T.bold : T.text}>{stop.label}</Text>{!!stop.sub && <Text style={T.sub}>{stop.sub}</Text>}</View>
       </Pressable>
@@ -80,7 +86,7 @@ export function Itinerary({ way }: { way: Change }) {
   return (
     <View style={s.change} accessible>
       <View style={s.top}><Text style={[T.bold, s.words]}>{times}{!!later && <Text style={T.sub}>  {later}</Text>}</Text><Text style={T.bold}>{total}</Text></View>
-      {steps.map(([time, text]) => <View key={text} style={s.step}><Text style={[T.sub, s.time]}>{time}</Text><Text style={[T.sub, s.words]}>{text}</Text></View>)}
+      {steps.map(([time, text]) => <View key={text} style={s.step}><Time>{time}</Time><Text style={[T.sub, s.words]}>{text}</Text></View>)}
     </View>
   );
 }
@@ -104,7 +110,7 @@ const s = StyleSheet.create({
   dayText: { fontSize: 14 },
   stops: { paddingHorizontal: 20, paddingBottom: 8 },
   stop: { flexDirection: "row", minHeight: 44 },
-  time: { width: 76, paddingTop: 10 },
+  time: { paddingTop: 10 },
   track: { width: 24, alignItems: "center" },
   line: { position: "absolute", top: 0, bottom: 0, width: 3, backgroundColor: C.teal },
   mark: { marginTop: 13, width: 14, height: 14, borderRadius: 7, borderWidth: 3, borderColor: C.teal, backgroundColor: C.white },

@@ -1,6 +1,7 @@
 // The panel over the map. Drag its top, or tap the handle, to show more of the list or more of the map.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, PanResponder, Pressable, StyleSheet, View, useAnimatedValue } from "react-native";
+import { still } from "./motion.ts";
 import { C, T } from "./theme.ts";
 
 interface Props {
@@ -22,6 +23,7 @@ export function Sheet({ stops, at, onStop, height, head, children }: Props) {
   const now = useRef({ stops, at, onStop });
   now.current = { stops, at, onStop };
   const settle = (stop: number) => {
+    if (still()) { top.setValue(now.current.stops[stop]!); setMoving(false); return; }
     setMoving(true);
     Animated.spring(top, { toValue: now.current.stops[stop]!, useNativeDriver: false, bounciness: 0, speed: 18 }).start(({ finished }) => { if (finished) setMoving(false); });
   };

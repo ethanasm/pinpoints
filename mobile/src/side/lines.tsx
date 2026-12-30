@@ -2,11 +2,12 @@
 import { Camera, GeoJSONSource, Layer, Map as GlMap, type CameraRef, type PressEventWithFeatures, type FilterSpecification, type StyleSpecification } from "@maplibre/maplibre-react-native";
 import type { Feature, FeatureCollection, Point } from "geojson";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, useWindowDimensions, type NativeSyntheticEvent } from "react-native";
+import { StyleSheet, View, useWindowDimensions, type NativeSyntheticEvent } from "react-native";
 import { arc } from "../../../web/src/side/arcs.ts";
 import { distance } from "../../../web/src/side/globe.ts";
 import type { Dot, Place, Scene } from "../../../web/src/side/scene.ts";
 import { useMapStyle } from "../map.tsx";
+import { glide } from "../motion.ts";
 import { C } from "../theme.ts";
 import { frame, runsOff, type Frame } from "./frame.ts";
 
@@ -65,7 +66,7 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     const at = look();
-    if (at) camera.current?.easeTo({ ...at, padding, duration: 500 });
+    if (at) camera.current?.easeTo({ ...at, padding, duration: glide() });
     // Only when it shows something else, not when the list is dragged.
   }, [scene.key]);
 
@@ -88,32 +89,35 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
     paint: { "text-color": C.ink, "text-halo-color": C.white, "text-halo-width": 1.8 },
   });
   return (
-    <GlMap style={StyleSheet.absoluteFill} mapStyle={style} touchRotate={false} touchPitch={false} compass={false} logo={false} attribution={false}>
-      <Camera ref={camera} maxZoom={MAX_ZOOM} initialViewState={initial} />
-      <GeoJSONSource id="routes" data={lines}>
-        <Layer id="routes" type="line" layout={{ "line-cap": "round", "line-join": "round" }} paint={{
-          "line-color": C.teal, "line-opacity": scene.bold ? 1 : scene.lines ? 0.75 : many ? 0.28 : 0.42,
-          "line-width": scene.bold ? 3 : scene.lines ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 5, 2.4] : ["interpolate", ["linear"], ["zoom"], 1, many ? 0.6 : 1, 5, many ? 1.2 : 1.8],
-        }} />
-      </GeoJSONSource>
-      <GeoJSONSource id="dots" data={dots} hitbox={HITBOX} onPress={press}>
-        <Layer id="dots" type="circle" layout={{ "circle-sort-key": ["+", ["get", "weight"], ["case", ["get", "main"], 10, 0]] }} paint={{
-          "circle-color": ["case", ["get", "main"], C.ink, ["!=", ["get", "color"], ""], ["to-color", ["get", "color"], C.teal], scene.color ?? C.teal],
-          "circle-stroke-color": C.white, "circle-stroke-width": scene.lines ? 0.6 : 1.2,
-          "circle-radius": scene.lines
-            ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 3, ["+", 1.4, ["*", 1.6, ["get", "weight"]]], 6, ["+", 3, ["*", 3, ["get", "weight"]]]]
-            : ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 5.5, ["+", many ? 1.6 : 2.4, ["*", many ? 3 : 2.4, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 4, ["*", 4, ["get", "weight"]]]]],
-        }} />
-      </GeoJSONSource>
-      {/* Apart from the dots, which would otherwise wait for the letters to download. Without a style there are none to draw with. */}
-      {!!style.glyphs && (
-        <GeoJSONSource id="names" data={dots}>
-          <Layer {...named(false, true)} />
-          <Layer {...named(false, false)} />
-          <Layer {...named(true, true)} />
-          <Layer {...named(true, false)} />
+    // Its dots can't be read out one by one, and the list has them all.
+    <View style={StyleSheet.absoluteFill} accessible accessibilityRole="image" accessibilityLabel="Map of what the list shows">
+      <GlMap style={StyleSheet.absoluteFill} mapStyle={style} touchRotate={false} touchPitch={false} compass={false} logo={false} attribution={false}>
+        <Camera ref={camera} maxZoom={MAX_ZOOM} initialViewState={initial} />
+        <GeoJSONSource id="routes" data={lines}>
+          <Layer id="routes" type="line" layout={{ "line-cap": "round", "line-join": "round" }} paint={{
+            "line-color": C.teal, "line-opacity": scene.bold ? 1 : scene.lines ? 0.75 : many ? 0.28 : 0.42,
+            "line-width": scene.bold ? 3 : scene.lines ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 5, 2.4] : ["interpolate", ["linear"], ["zoom"], 1, many ? 0.6 : 1, 5, many ? 1.2 : 1.8],
+          }} />
         </GeoJSONSource>
-      )}
-    </GlMap>
+        <GeoJSONSource id="dots" data={dots} hitbox={HITBOX} onPress={press}>
+          <Layer id="dots" type="circle" layout={{ "circle-sort-key": ["+", ["get", "weight"], ["case", ["get", "main"], 10, 0]] }} paint={{
+            "circle-color": ["case", ["get", "main"], C.ink, ["!=", ["get", "color"], ""], ["to-color", ["get", "color"], C.teal], scene.color ?? C.teal],
+            "circle-stroke-color": C.white, "circle-stroke-width": scene.lines ? 0.6 : 1.2,
+            "circle-radius": scene.lines
+              ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 3, ["+", 1.4, ["*", 1.6, ["get", "weight"]]], 6, ["+", 3, ["*", 3, ["get", "weight"]]]]
+              : ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 5.5, ["+", many ? 1.6 : 2.4, ["*", many ? 3 : 2.4, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 4, ["*", 4, ["get", "weight"]]]]],
+          }} />
+        </GeoJSONSource>
+        {/* Apart from the dots, which would otherwise wait for the letters to download. Without a style there are none to draw with. */}
+        {!!style.glyphs && (
+          <GeoJSONSource id="names" data={dots}>
+            <Layer {...named(false, true)} />
+            <Layer {...named(false, false)} />
+            <Layer {...named(true, true)} />
+            <Layer {...named(true, false)} />
+          </GeoJSONSource>
+        )}
+      </GlMap>
+    </View>
   );
 }

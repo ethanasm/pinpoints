@@ -3,8 +3,8 @@ import type { Provider, Subscription } from "../../../web/src/account/words.ts";
 import type { AccountAnswer, Identity } from "./pass.ts";
 
 export interface Server {
-  /** Trades a sign-in's code for a session. Null when it took too long. */
-  trade(provider: Provider, code: string, verifier: string): Promise<string | null>;
+  /** Trades a sign-in's code for a session. Null when it took too long, false when this person isn't invited. */
+  trade(provider: Provider, code: string, verifier: string): Promise<string | null | false>;
   /** Null when the session is over. */
   account(token: string): Promise<AccountAnswer | null>;
   /** Has it look at the purchases again. */
@@ -16,6 +16,8 @@ export interface Server {
 const TIMEOUT = 20_000;
 
 export function makeServer(site: string, fetcher: typeof fetch, clock: () => number): Server {
+  /** Statuses that are an answer. 403 is only one to someone signing in. */
+  const answers = (status: number, path: string) => status === 401 || (status === 403 && path.startsWith("/api/auth/app/"));
   /** Answers with the status and what was sent back, or throws when the server isn't there or fails. */
   const ask = async (path: string, method: string, token: string | null, body?: object): Promise<{ status: number; data: Record<string, unknown> }> => {
     const stop = new AbortController();
@@ -26,7 +28,7 @@ export function makeServer(site: string, fetcher: typeof fetch, clock: () => num
         headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body && { "content-type": "application/json" }) },
         ...(body && { body: JSON.stringify(body) }),
       });
-      if (!res.ok && res.status !== 401) throw new Error(`${path}: HTTP ${res.status}`);
+      if (!res.ok && !answers(res.status, path)) throw new Error(`${path}: HTTP ${res.status}`);
       return { status: res.status, data: (await res.json()) as Record<string, unknown> };
     } finally {
       clearTimeout(timer);
@@ -36,6 +38,7 @@ export function makeServer(site: string, fetcher: typeof fetch, clock: () => num
     async trade(provider, code, verifier) {
       const { status, data } = await ask(`/api/auth/app/${provider}`, "POST", null, { code, verifier });
       if (status === 401) return null;
+      if (status === 403) return false;
       if (typeof data["token"] !== "string") throw new Error("No session in the answer");
       return data["token"];
     },

@@ -27,11 +27,11 @@ it("signs in, reads the account, signs out and deletes, as the app does it", asy
   const { userId } = await new AccountStore(env.ACCOUNTS!).signIn({ provider: "google", subject: "g1", email: "a@example.com", trustedEmail: null, appleToken: null }, null, NOW);
   const code = async () => seal(env.ACCOUNTS_SECRET!, JSON.stringify({ app: await sha256("v"), userId, expiresAt: NOW + 60 }));
   expect(await server().trade("google", await code(), "another")).toBeNull();
-  const token = (await server().trade("google", await code(), "v"))!;
+  const token = (await server().trade("google", await code(), "v")) as string;
   expect(await server().account(token)).toEqual({ at: NOW, id: userId, access: false, free: false, subscriptions: [], identities: [{ provider: "google", email: "a@example.com" }] });
   await server().signOut(token);
   expect(await server().account(token)).toBeNull();
-  const again = (await server().trade("google", await code(), "v"))!;
+  const again = (await server().trade("google", await code(), "v")) as string;
   await server().remove(again);
   expect(await server().account(again)).toBeNull();
 });

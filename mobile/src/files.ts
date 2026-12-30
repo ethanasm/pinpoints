@@ -1,12 +1,16 @@
-// The hotels on the phone: the copy inside the app, or a newer one it has downloaded since.
+// The data on the phone: the copies inside the app, or newer ones it has downloaded since.
 import { Asset } from "expo-asset";
 import { Directory, File, FileMode, Paths } from "expo-file-system";
-import { FORMAT, openPack, type AppIndex, type Pack } from "../../shared/pack.ts";
+import { FORMAT, openPack, type AppIndex, type Kind, type Pack } from "../../shared/pack.ts";
 import { shouldFetch, shouldUse } from "./fresh.ts";
 
 const SITE = "https://pinpoints.ethanasm.me";
+const INSIDE: Record<Kind, number> = {
+  hotels: require("../assets/data/hotels.pack") as number,
+  flights: require("../assets/data/flights.pack") as number,
+};
 // The cache, because it can all be downloaded again. If iOS clears it, the copy inside the app is used.
-const folder = new Directory(Paths.cache, "hotels");
+const folderOf = (kind: Kind) => new Directory(Paths.cache, kind);
 
 function open(file: File): Pack {
   const handle = file.open(FileMode.ReadOnly);
@@ -21,13 +25,17 @@ function open(file: File): Pack {
 }
 
 /** Drops what was downloaded, leaving the copy inside the app. */
-export const forget = () => { if (folder.exists) folder.delete(); };
+export function forget(kind: Kind): void {
+  const folder = folderOf(kind);
+  if (folder.exists) folder.delete();
+}
 
 /** The newest copy on the phone. Anything older or broken is deleted. */
-export async function newest(): Promise<Pack> {
-  const [asset] = await Asset.loadAsync(require("../assets/data/hotels.pack") as number);
+export async function newest(kind: Kind): Promise<Pack> {
+  const [asset] = await Asset.loadAsync(INSIDE[kind]);
   let best = open(new File(asset!.localUri!));
   let kept: File | undefined;
+  const folder = folderOf(kind);
   for (const file of folder.exists ? folder.list() : []) {
     if (!(file instanceof File)) continue;
     let pack: Pack | undefined;
@@ -44,26 +52,28 @@ export async function newest(): Promise<Pack> {
   return best;
 }
 
-/** Downloads newer hotels if the site has any. */
-export async function fetchNewer(now: Pack): Promise<Pack | "none" | "failed"> {
-  try {
-    const response = await fetch(`${SITE}/data/app.json`, { cache: "no-store" });
-    if (!response.ok) return "failed";
-    const { format, hotels } = (await response.json()) as AppIndex;
-    if (format !== FORMAT || !shouldFetch(hotels, now)) return "none";
-    folder.create({ idempotent: true, intermediates: true });
-    // Under another name until it is known to be whole.
-    const part = new File(Paths.cache, "hotels.part");
-    if (part.exists) part.delete();
-    await File.downloadFileAsync(`${SITE}${hotels.path}`, part);
-    const pack = open(part);
-    if (pack.version !== hotels.version || part.md5 !== hotels.md5) throw new Error("The download isn't what the site said");
-    const file = new File(folder, `${pack.version}.pack`);
-    if (file.exists) file.delete();
-    await part.move(file);
-    return open(file);
-  } catch (error) {
-    console.warn(error);
-    return "failed";
-  }
+/** What the site has, or null for a format that this app can't read. */
+export async function askSite(): Promise<AppIndex | null> {
+  const response = await fetch(`${SITE}/data/app.json`, { cache: "no-store" });
+  if (!response.ok) throw new Error(String(response.status));
+  const index = (await response.json()) as AppIndex;
+  return index.format === FORMAT ? index : null;
+}
+
+/** Downloads a newer copy if the site has one. */
+export async function fetchNewer(kind: Kind, index: AppIndex, now: Pack): Promise<Pack | null> {
+  const site = index[kind];
+  if (!site || !shouldFetch(site, now)) return null;
+  const folder = folderOf(kind);
+  folder.create({ idempotent: true, intermediates: true });
+  // Under another name until it is known to be whole.
+  const part = new File(Paths.cache, `${kind}.part`);
+  if (part.exists) part.delete();
+  await File.downloadFileAsync(`${SITE}${site.path}`, part);
+  const pack = open(part);
+  if (pack.version !== site.version || part.md5 !== site.md5) throw new Error("The download isn't what the site said");
+  const file = new File(folder, `${pack.version}.pack`);
+  if (file.exists) file.delete();
+  await part.move(file);
+  return open(file);
 }

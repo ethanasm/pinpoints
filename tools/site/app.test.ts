@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
-import { openPack, writePack, type AppIndex } from "../../shared/pack.ts";
+import { openPack, writePack, type AppIndex, type Kind } from "../../shared/pack.ts";
 import { Data } from "../../web/src/data.ts";
-import { appFiles } from "./app.ts";
-import { packCommitted } from "./pack.ts";
+import { Net } from "../../web/src/flights/net.ts";
+import { appFiles, committed } from "./app.ts";
 
 const reader = (body: Uint8Array) => openPack((from, length) => body.subarray(from, from + length));
 
@@ -23,14 +23,37 @@ test("a file that isn't a pack, or is of a later format, is refused", () => {
   expect(() => reader(new TextEncoder().encode(later))).toThrow("format 2");
 });
 
-test("the app can load places and hotels from what the site serves", async () => {
-  const served = appFiles(packCommitted());
-  const { hotels } = JSON.parse(served.get("data/app.json") as string) as AppIndex;
-  const body = served.get(hotels.path.slice(1)) as Uint8Array;
-  expect(createHash("md5").update(body).digest("hex")).toBe(hotels.md5);
+const { sets, served, index } = (() => {
+  const sets = committed();
+  const served = appFiles(sets);
+  return { sets, served, index: JSON.parse(served.get("data/app.json") as string) as AppIndex };
+})();
+const open = (kind: Kind) => {
+  const { path, md5, version, built } = index[kind]!;
+  const body = served.get(path.slice(1)) as Uint8Array;
+  expect(createHash("md5").update(body).digest("hex")).toBe(md5);
   const pack = reader(body);
-  expect([pack.version, pack.built]).toEqual([hotels.version, hotels.built]);
+  expect([pack.version, pack.built]).toEqual([version, built]);
+  return pack;
+};
+
+test("the app can load places and hotels from what the site serves", async () => {
+  const pack = open("hotels");
   const data = await Data.load(async (name) => JSON.parse(pack.read(name)!));
   const tuscany = data.place("tuscany-it")!;
   expect(await data.hotelsIn(tuscany)).toHaveLength(tuscany.count);
+});
+
+test("and flights", () => {
+  const pack = open("flights");
+  const [routes, airports, near] = ["routes.json", "airports.json", "near.json"].map((name) => JSON.parse(pack.read(name)!));
+  const net = new Net(routes, airports, near);
+  expect(pack.built).toBe(net.to);
+  expect(net.destinations(net.spot("SFO")!).length).toBeGreaterThan(50);
+});
+
+test("a site built without flights says nothing about them, and still has the hotels", () => {
+  const less = JSON.parse(appFiles({ ...sets, flights: null }).get("data/app.json") as string) as AppIndex;
+  expect(less.flights).toBeUndefined();
+  expect(less.hotels).toEqual(index.hotels);
 });

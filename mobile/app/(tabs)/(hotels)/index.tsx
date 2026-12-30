@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FEATURED } from "../../../../shared/featured.ts";
 import { Data } from "../../../../web/src/data.ts";
 import { hotels } from "../../../../web/src/text.ts";
-import { load, takeNewer, useStore } from "../../../src/store.ts";
+import { hotelSource, useStore } from "../../../src/store.ts";
 import { C, T } from "../../../src/theme.ts";
 import { Button, FieldButton, Round, Say } from "../../../src/ui.tsx";
 
@@ -24,14 +24,14 @@ export default function Start() {
   const router = useRouter();
   const { data } = useStore();
   const { top, bottom } = useSafeAreaInsets();
-  useFocusEffect(useCallback(takeNewer, []));
+  useFocusEffect(useCallback(hotelSource.takeNewer, []));
   const places = data instanceof Data ? FEATURED.flatMap(({ id }) => data.place(id) ?? []) : [];
   return (
     <ScrollView style={s.page} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 76, paddingHorizontal: 20, gap: 16 }}>
       <View style={s.bar}><Text style={[T.head, s.brand]}>Pinpoints</Text><Round icon="info" label="About and credits" onPress={() => router.push("/about")} /></View>
       <Text accessibilityRole="header" style={[T.head, s.title]}>Where are you headed?</Text>
       <FieldButton hint="Region, island or city" onPress={() => router.push("/find")} style={s.field} />
-      {data === "failed" && <Say title="We couldn't read the list of hotels."><Button quiet onPress={() => void load()}>Try again</Button></Say>}
+      {data === "failed" && <Say title="We couldn't read the list of hotels."><Button quiet onPress={() => void hotelSource.load()}>Try again</Button></Say>}
       {!!places.length && <Text accessibilityRole="header" style={[T.head, s.section]}>Places to try</Text>}
       <View style={s.grid}>
         {places.map((place) => (

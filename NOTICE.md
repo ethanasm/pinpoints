@@ -127,7 +127,7 @@ The pictures in `web/public/places/` are drawn from the same tiles by
 
 ### Code and fonts in the iPhone app
 
-The app holds a copy of the hotels and places, on the same terms as above.
+The app holds a copy of the hotels, places and flights, on the same terms as above.
 
 | Package | License |
 |:--|:--|

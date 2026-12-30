@@ -1,5 +1,6 @@
-// One file holding many: how the iPhone app keeps and downloads the hotels. tools/site/app.ts writes
-// it and mobile/src/files.ts reads it, one part at a time, because all of it at once is 10 MB.
+// One file holding many: how the iPhone app keeps and downloads its data, a file each for hotels and
+// flights. tools/site/app.ts writes them and mobile/src/files.ts reads them, one part at a time,
+// because all of the hotels at once is 10 MB.
 //
 // The first 10 bytes are the length of the header, padded with spaces. Then the header, as JSON, and
 // then the files one after another.
@@ -17,10 +18,11 @@ export interface PackHeader {
   files: [name: string, bytes: number][];
 }
 
-/** What the app asks the site for, at /data/app.json, to learn whether there is newer data. */
-export interface AppIndex {
+export type Kind = "hotels" | "flights";
+
+/** What the app asks the site for, at /data/app.json, to learn whether there is newer data. One the site was built without is missing. */
+export interface AppIndex extends Partial<Record<Kind, { version: string; built: string; path: string; md5: string }>> {
   format: number;
-  hotels: { version: string; built: string; path: string; md5: string };
 }
 
 export interface Pack extends Omit<PackHeader, "files"> {

@@ -1,92 +1,57 @@
-// What the screens share: the hotels, and the programs and brands ticked. Which place and hotel
+// What the hotel screens share: the hotels, and the programs and brands ticked. Which place and hotel
 // are open is in the screen's own address, so that going back works as it does everywhere on iOS.
+import type { useRouter } from "expo-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { Pack } from "../../shared/pack.ts";
+import type { ChainId } from "../../shared/chains.ts";
 import { Data, type Hotel, type Place } from "../../web/src/data.ts";
 import type { Filters } from "../../web/src/filter.ts";
 import { buildIndex, type Index } from "../../web/src/search.ts";
-import { fetchNewer, forget, newest } from "./files.ts";
+import { source, type Ready } from "./source.ts";
 
 export interface State {
-  data: Data | "loading" | "failed";
+  data: Ready<Data>;
   index: Index;
   filters: Filters;
 }
 
-export const NO_FILTERS: Filters = { chains: new Set(), brands: new Set() };
+export const hotelSource = source("hotels", async (pack) => {
+  // Reading is quick, but not so quick that every row should wait for it in one go.
+  const data = await Data.load(async (name) => {
+    const text = pack.read(name);
+    if (text === null) throw new Error(`No ${name}`);
+    return JSON.parse(text) as unknown;
+  });
+  return { data, index: buildIndex(data.places) };
+});
 
-let state: State = { data: "loading", index: [], filters: NO_FILTERS };
+export const NO_FILTERS: Filters = { chains: new Set(), brands: new Set() };
+let filters = NO_FILTERS;
 const listeners = new Set<() => void>();
-const set = (patch: Partial<State>) => {
-  state = { ...state, ...patch };
+export const setFilters = (to: Filters) => {
+  filters = to;
   for (const listener of listeners) listener();
 };
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
-export const useStore = () => useSyncExternalStore(subscribe, () => state);
-export const setFilters = (filters: Filters) => set({ filters });
 
-let pack: Pack | undefined;
-/** When to look for newer hotels again. */
-let next = 0;
-let checking = false;
-/** Newer hotels, waiting for a moment when no place is open. */
-let waiting: Pack | null = null;
-const MINUTE = 60_000;
-
-async function use(from: Pack): Promise<void> {
-  // Reading is quick, but not so quick that every row should wait for it in one go.
-  const data = await Data.load(async (name) => {
-    const text = from.read(name);
-    if (text === null) throw new Error(`No ${name}`);
-    return JSON.parse(text) as unknown;
-  });
-  pack = from;
-  set({ data, index: buildIndex(data.places) });
+const NONE: Index = [];
+export function useStore(): State {
+  const now = hotelSource.use();
+  const ticked = useSyncExternalStore(subscribe, () => filters);
+  return typeof now === "string" ? { data: now, index: NONE, filters: ticked } : { ...now, filters: ticked };
 }
 
-export async function load(): Promise<void> {
-  set({ data: "loading" });
-  try {
-    try {
-      await use(await newest());
-    } catch (error) {
-      // A damaged download must not stand in the way of the copy inside the app.
-      console.warn(error);
-      forget();
-      await use(await newest());
-    }
-  } catch (error) {
-    console.warn(error);
-    set({ data: "failed" });
-  }
+/** From the other tabs: a place on the hotel tab with one program ticked, or all of them. The start screen is put under it, to go back to. */
+export function openHotels(router: ReturnType<typeof useRouter>, place: string, chain: ChainId | ""): void {
+  setFilters({ chains: new Set(chain ? [chain] : []), brands: new Set() });
+  router.navigate({ pathname: "/place/[id]", params: { id: place } }, { withAnchor: true });
 }
-
-/** Looks for newer hotels, at most every few hours, or sooner when the last try failed. */
-export async function refresh(): Promise<void> {
-  if (!pack || checking || Date.now() < next) return;
-  checking = true;
-  const newer = await fetchNewer(pack);
-  checking = false;
-  next = Date.now() + (newer === "failed" ? 10 : 360) * MINUTE;
-  if (typeof newer === "object") waiting = newer;
-}
-
-/** Called on the start screen, where swapping the hotels changes nothing that someone is looking at. */
-export function takeNewer(): void {
-  if (!waiting) return;
-  const newer = waiting;
-  waiting = null;
-  use(newer).catch(console.warn);
-}
-
-export type Loaded = Hotel[] | "loading" | "failed";
 
 /** The hotels of a place, once they are read. */
-export function useHotels(data: State["data"], place: Place | undefined): Loaded {
-  const [hotels, setHotels] = useState<Loaded>("loading");
+export function useHotels(data: State["data"], place: Place | undefined): Ready<Hotel[]> {
+  const [hotels, setHotels] = useState<Ready<Hotel[]>>("loading");
   useEffect(() => {
     if (!(data instanceof Data) || !place) return;
     let gone = false;

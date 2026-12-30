@@ -15,6 +15,10 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
 - `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
   JavaScript, and has to stay open to everyone
+- `worker/` the server for the paid site (Cloudflare Worker, D1), switched off and not deployed: `src/accounts/` signs people
+  in with Google and Apple, `src/billing/` is Stripe, RevenueCat and who has access, `gate.ts` decides who gets the
+  map at `/`, `hourly.ts` is the one timer, `migrations/` the database. Ported from tiny-transit's `worker/`, so take a fix there too
+- `web/account.html` and `web/src/account/` the page that sells, signs in and shows the account. Only in the paid build
 - `web/src/flights/` and `web/src/trains/` the other two sides, each loaded only when someone opens it, with the
   same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions. `flights/page.ts` decides what each flight search shows, for the site and the app.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
@@ -22,6 +26,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   `web/src/ground.ts` is the map under all three
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build;
   `thumbs.ts` draws the start screen's still maps
+- `tools/site/paid.ts` everything that differs in the paid build (`PINPOINTS_PAID=1`), which is off
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
   on the phone and fetches newer copies, `src/source.ts` hands each kind to its screens, `src/map.tsx` is the hotel map, and `src/side/`
@@ -61,6 +66,10 @@ there, not into this repo.
   The one exception, which the maintainer approved: Google's rating and photos panel (`shared/google.ts`). Its
   key is public and capped in Google Cloud at 300 requests a day, inside the free amount. Never
   raise the cap, turn on another Google API or store what the panel shows.
+- **The paid site stays off until the maintainer says so.** That is two switches: `PINPOINTS_PAID=1` when building and
+  `BILLING_MODE` (`off`, `test`, `live`) on the Worker. Never write a price in the code: the page and the checkout read
+  it from Stripe. The website sells in the US, EU and UK only (`worker/src/billing/places.ts`). Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
+- **The paid site checks the page, not the data.** `/data/`, `/support`, `/privacy` and `/terms` stay open to everyone.
 - **No hotel or airline logos.** Chains and airlines appear as text names, and the "not affiliated"
   note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on
   only with that chain's written permission.
@@ -163,6 +172,7 @@ npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only
 npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
 (cd mobile && npm ci && npm run typecheck && npm run bundle)   # check the iPhone app without a Mac
 (cd mobile && npm run ios)   # run it in a simulator (needs a Mac with Xcode)
+npm run dev:worker  # the paid site with its server at http://localhost:8787 (keys and BILLING_MODE=test in worker/.dev.vars)
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 

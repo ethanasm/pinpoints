@@ -10,6 +10,12 @@ import { addressLine } from "./text.ts";
 declare const __GOOGLE_KEY__: string;
 export const HAS_GOOGLE = !!__GOOGLE_KEY__;
 
+/** Set by our server for visitors from places where the law wants a yes before Google gets their address. */
+const ASKS = document.documentElement.hasAttribute("data-ask-google");
+/** Said yes, for as long as the page stays open. */
+let agreed = false;
+const unasked = () => ASKS && !agreed;
+
 /** How long a hotel has to stay open first, in milliseconds. */
 const SETTLE = 400;
 const PATIENCE = 10_000;
@@ -17,7 +23,7 @@ const PATIENCE = 10_000;
 const SLOW = 4_000;
 /** How much higher an open hotel comes on a tall phone, in pixels, to fit the rating under the photo. */
 export const LIFT = 156;
-export const lifted = () => HAS_GOOGLE && window.matchMedia("(max-width: 759px) and (min-height: 740px)").matches;
+export const lifted = () => HAS_GOOGLE && !unasked() && window.matchMedia("(max-width: 759px) and (min-height: 740px)").matches;
 /** How far Google's place may be from ours, in kilometres. */
 const NEAR = 0.5;
 const NEAR_IF_APPROXIMATE = 5;
@@ -101,8 +107,25 @@ export function photosOpen(): boolean {
   return !!document.elementFromPoint(1, 1)?.closest(".google");
 }
 
+/** The button goes away once it is pressed, so the card's title takes the focus. */
+const focusTitle = (button: HTMLElement) => button.closest(".card")?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+
+/** Google's panel, or first the question whether to load it. */
+export function GooglePanel(props: { hotel: Hotel; others: Hotel[]; onAnswer: (shown: boolean) => void }) {
+  const [asking, setAsking] = useState(unasked);
+  // The card has its own link to Google Maps when Google shows nothing.
+  useEffect(() => { if (asking) props.onAnswer(false); }, []);
+  if (!asking) return <Panel {...props} />;
+  return (
+    <div class="ask-google">
+      <button type="button" class="quiet" onClick={(e) => { agreed = true; setAsking(false); focusTitle(e.currentTarget); }}>Show Google ratings and photos</button>
+      <p>Google then gets your IP address and which hotels you open.</p>
+    </div>
+  );
+}
+
 /** Shows nothing at all when Google has no such hotel, the day's limit is used up, or it is blocked. */
-export function GooglePanel({ hotel, others, onAnswer }: { hotel: Hotel; others: Hotel[]; onAnswer: (shown: boolean) => void }) {
+function Panel({ hotel, others, onAnswer }: { hotel: Hotel; others: Hotel[]; onAnswer: (shown: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"waiting" | "shown" | "none">(refused ? "none" : "waiting");
   useEffect(() => {

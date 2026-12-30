@@ -10,7 +10,7 @@ data:
       - any-glob-to-any-file: ["data/**", "shared/**"]
 tools:
   - changed-files:
-      - any-glob-to-any-file: ["tools/**", "scripts/**"]
+      - any-glob-to-any-file: ["tools/**", "scripts/**", "worker/**"]
 ci:
   - changed-files:
       - any-glob-to-any-file: [".github/**"]

@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { GOOGLE_KEY } from "../shared/google.ts";
 import { appFiles } from "../tools/site/app.ts";
 import { packCommittedFlights } from "../tools/site/flights.ts";
 import { countryName } from "./src/trains/net.ts";
+import { PAID, paidFiles, WITHOUT_LICENSE } from "../tools/site/paid.ts";
 import { packCommittedTrains } from "../tools/site/trains.ts";
 import { featured, packCommitted } from "../tools/site/pack.ts";
 
@@ -17,11 +19,12 @@ function packedData(): Plugin {
   const hotels = packCommitted(folder);
   const flights = packCommittedFlights(folder);
   // The day the fixed set is from, so that its trains never get too old.
-  const trains = packCommittedTrains(folder, process.env.PINPOINTS_TODAY);
+  const trains = packCommittedTrains(folder, process.env.PINPOINTS_TODAY, PAID ? WITHOUT_LICENSE : []);
   const sets = [hotels, ...(flights ? [flights] : []), ...(trains ? [trains] : [])];
   return {
     name: "packed-data",
     config: () => ({ define: { __DATA__: JSON.stringify(`/data/${hotels.version}`), __FEATURED__: JSON.stringify(featured(hotels.files)), __FLIGHTS__: JSON.stringify(flights ? `/data/${flights.version}` : ""), __TRAINS__: JSON.stringify(trains ? `/data/${trains.version}` : ""), __TRAIN_FILES__: JSON.stringify([...(trains?.files.keys() ?? [])].filter((name) => name !== "towns.json")), __TRAIN_CREDITS__: JSON.stringify((trains?.credits ?? []).map(([cc, ...rest]) => [countryName(cc), ...rest])) } }),
+    transformIndexHtml: (html) => (PAID ? html.replace("A free map for", "A map for") : html),
     configureServer(server) {
       for (const { version, files } of sets) {
         server.middlewares.use(`/data/${version}`, (request, response, next) => {
@@ -34,6 +37,11 @@ function packedData(): Plugin {
     },
     generateBundle() {
       for (const { version, files } of sets) for (const [name, source] of files) this.emitFile({ type: "asset", fileName: `data/${version}/${name}`, source });
+      if (PAID) {
+        for (const [fileName, source] of paidFiles()) this.emitFile({ type: "asset", fileName, source });
+        // For the payment page.
+        this.emitFile({ type: "asset", fileName: "icon.png", source: readFileSync(join(import.meta.dirname, "../mobile/assets/icon.png")) });
+      }
       // The iPhone app's own copies.
       for (const [fileName, source] of appFiles({ hotels, flights })) this.emitFile({ type: "asset", fileName, source });
     },
@@ -42,7 +50,7 @@ function packedData(): Plugin {
 
 export default defineConfig({
   // Set PINPOINTS_GOOGLE_KEY to try another key, or to an empty text to do without.
-  define: { __GOOGLE_KEY__: JSON.stringify(process.env.PINPOINTS_GOOGLE_KEY ?? GOOGLE_KEY) },
+  define: { __GOOGLE_KEY__: JSON.stringify(process.env.PINPOINTS_GOOGLE_KEY ?? GOOGLE_KEY), __PAID__: JSON.stringify(PAID) },
   root: import.meta.dirname,
   publicDir: "public",
   plugins: [packedData()],
@@ -50,5 +58,5 @@ export default defineConfig({
   preview: { port: 4173 },
   // MapLibre is most of it, loads on its own after the page, and can't be split further.
   worker: { format: "es" },
-  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1200, rolldownOptions: { input: ["index.html", "support.html"].map((page) => join(import.meta.dirname, page)) } },
+  build: { outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 1200, rolldownOptions: { input: ["index.html", "support.html", ...(PAID ? ["account.html"] : [])].map((page) => join(import.meta.dirname, page)) } },
 });

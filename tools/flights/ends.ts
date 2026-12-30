@@ -9,6 +9,8 @@ export interface Airport {
   lon: number;
   /** Flights a week that usually leave it. */
   busy?: number;
+  /** How high it is above the sea. */
+  feet?: number;
 }
 
 /** How the two ends are known. Only "seen" is proof that a route exists. */
@@ -36,7 +38,13 @@ export function km(lat0: number, lon0: number, lat1: number, lon1: number): numb
 const HOUR = 3600;
 /** Faster than any airliner manages over a whole flight, even with the wind behind it. */
 const TOO_FAST = 1200;
-const isLow = (alt: number, ground: boolean) => ground || alt <= 7000;
+/** No airline flight takes longer than this many hours for its distance. */
+const longest = (far: number) => far / 650 + 1.75;
+/** An aircraft no higher than this above an airport near it is arriving or leaving. */
+const LOW = 7000;
+/** How near that is, in km, and for one seen on the ground. */
+const NEAR = 25;
+const AT = 12;
 
 const LITTLE = 10;
 const MUCH = 4;
@@ -51,27 +59,30 @@ export function finder(airports: Iterable<Airport>) {
     grid.set(key, [...(grid.get(key) ?? []), a]);
   }
   /**
-   * The nearest airport within reach, or one the callsign is known to use if that is near too. An
+   * The nearest airport the aircraft was low over, or one the callsign is known to use if that is near too. An
    * aircraft lost on the way down to a big airport can be nearer a small one, so when it was still in
-   * the air (`landed` is false) a much busier airport a little further off wins.
+   * the air (`ground` is false) a much busier airport a little further off wins.
    */
-  function near(lat: number, lon: number, reach: number, known: string[], landed: boolean): string | undefined {
+  function near(lat: number, lon: number, alt: number, ground: boolean, known: string[]): string | undefined {
+    const reach = ground ? AT : NEAR;
+    // Above the airport, not the sea: Bogotá's is at 8,361 feet.
+    const low = (a: Airport) => ground || alt <= (a.feet ?? 0) + LOW;
     for (const code of known) {
       const a = byCode.get(code);
-      if (a && km(lat, lon, a.lat, a.lon) <= Math.max(reach, 35)) return code;
+      if (a && low(a) && km(lat, lon, a.lat, a.lon) <= 35) return code;
     }
     const found: [d: number, a: Airport][] = [];
     for (let i = -1; i <= 1; i++) {
       for (let j = -1; j <= 1; j++) {
         for (const a of grid.get(cell(Math.floor(lat) + i, Math.floor(lon) + j)) ?? []) {
           const d = km(lat, lon, a.lat, a.lon);
-          if (d < reach) found.push([d, a]);
+          if (d < reach && low(a)) found.push([d, a]);
         }
       }
     }
     found.sort((a, b) => a[0] - b[0]);
     const [least, nearest] = found[0] ?? [];
-    if (!nearest || landed) return nearest?.code;
+    if (!nearest || ground) return nearest?.code;
     return (found.find(([d, a]) => d < least! + LITTLE && (a.busy ?? 0) > (nearest.busy ?? 0) * MUCH) ?? found[0]!)[1].code;
   }
   return { byCode, near };
@@ -87,7 +98,7 @@ export function join(legs: Leg[]): Leg[] {
       const gap = leg.t0 - last.t1;
       const far = km(last.lat1, last.lon1, leg.lat0, leg.lon0);
       const speed = (far / Math.max(gap, 1)) * HOUR;
-      const cruising = !isLow(last.alt1, false) && !isLow(leg.alt0, false);
+      const cruising = last.alt1 > LOW && leg.alt0 > LOW;
       if ((gap < 900 && far < 300) || (cruising && gap < 14 * HOUR && speed > 450 && speed < TOO_FAST)) {
         out[out.length - 1] = { ...last, t1: leg.t1, lat1: leg.lat1, lon1: leg.lon1, alt1: leg.alt1, ground1: leg.ground1, top: Math.max(last.top, leg.top), callsign: last.callsign || leg.callsign };
         continue;
@@ -104,13 +115,20 @@ export function findEnds(legs: Leg[], airports: Iterable<Airport>, list: Map<str
     const known = list.get(leg.callsign) ?? [];
     return {
       leg,
-      from: isLow(leg.alt0, leg.ground0) ? near(leg.lat0, leg.lon0, leg.ground0 ? 12 : 25, known.map((p) => p[0]), leg.ground0) : undefined,
-      to: isLow(leg.alt1, leg.ground1) ? near(leg.lat1, leg.lon1, leg.ground1 ? 12 : 25, known.map((p) => p[1]), leg.ground1) : undefined,
+      from: near(leg.lat0, leg.lon0, leg.alt0, leg.ground0, known.map((p) => p[0])),
+      to: near(leg.lat1, leg.lon1, leg.alt1, leg.ground1, known.map((p) => p[1])),
     };
   });
+  /** Two flights stuck together with a stop between them unseen, or a position from another aircraft. */
+  const impossible = ({ t0, t1 }: Leg, from: string, to: string) => {
+    const [a, b] = [byCode.get(from)!, byCode.get(to)!];
+    const far = km(a.lat, a.lon, b.lat, b.lon);
+    const hours = Math.max(t1 - t0, 1) / HOUR;
+    return far / hours > TOO_FAST || hours > longest(far);
+  };
   const learned = new Map<string, Map<string, Pair>>();
   for (const { leg, from, to } of rows) {
-    if (!from || !to || from === to || !leg.callsign) continue;
+    if (!from || !to || from === to || !leg.callsign || impossible(leg, from, to)) continue;
     const pairs = learned.get(leg.callsign) ?? new Map<string, Pair>();
     learned.set(leg.callsign, pairs.set(`${from}-${to}`, [from, to]));
   }
@@ -130,9 +148,7 @@ export function findEnds(legs: Leg[], airports: Iterable<Airport>, list: Map<str
     if (!callsign) return;
     const add = ([a, b]: Pair, how: How) => { if (a !== b) flights.push({ callsign, from: a, to: b, how, hex, reg, type, at: t0 }); };
     if (from && to) {
-      const [a, b] = [byCode.get(from)!, byCode.get(to)!];
-      // Two flights stuck together, or a position from another aircraft.
-      if ((km(a.lat, a.lon, b.lat, b.lon) / Math.max(t1 - t0, 1)) * HOUR > TOO_FAST) return;
+      if (impossible(leg, from, to)) return;
       return add([from, to], "seen");
     }
     const only = (pairs: Iterable<Pair>): Pair | undefined => {

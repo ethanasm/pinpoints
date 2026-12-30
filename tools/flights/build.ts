@@ -10,13 +10,12 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import type { AirportsFile, FlightsFile, RouteRow, Week } from "../../shared/flights.ts";
 import { weekly } from "../../shared/flights.ts";
-import { addDays } from "./archive.ts";
 import { findEnds, km } from "./ends.ts";
-import { changes, FEWEST_DAYS, problems } from "./gates.ts";
+import { changes, FEWEST_DAYS, problems, wholeDay } from "./gates.ts";
 import { fromLine } from "./legs.ts";
 import { getAirports, getCallsigns, getSales } from "./sources.ts";
 import { tally, type Airlines, type Tally } from "./tally.ts";
-import { daysOf, KEPT, lastWeeks } from "./weeks.ts";
+import { daysHeld, daysOf, KEPT, lastWeeks } from "./weeks.ts";
 
 const DATA = join(import.meta.dirname, "../../data");
 /** More flights a week than this under a callsign code nobody has classed, and the build stops. */
@@ -30,8 +29,8 @@ const read = <T>(name: string): T => JSON.parse(readFileSync(join(DATA, name), "
 
 const old = existsSync(join(DATA, "flights.json")) && !args.includes("--fresh") ? read<FlightsFile>("flights.json") : undefined;
 const weeks = lastWeeks(today);
-/** Weeks not read yet, and any that was read with too few days, in case the archive has the rest now. */
-const missing = weeks.filter((monday) => !old?.weeks.some((w) => w.from === monday && w.days >= FEWEST_DAYS));
+/** Weeks not read yet, and those read with days missing, in case the archive has them now. A week short of one day gets one more try. */
+const missing = weeks.filter((monday, i) => !old?.weeks.some((w) => w.from === monday && w.days >= (i >= KEPT - 2 ? 7 : FEWEST_DAYS)));
 
 if (args.includes("--plan")) {
   console.log(JSON.stringify([...new Set(missing.flatMap(daysOf))].sort()));
@@ -43,10 +42,18 @@ if (!missing.length) {
 }
 
 const folder = args.find((a, i) => !a.startsWith("--") && !["--today", "--out"].includes(args[i - 1]!)) ?? join(DATA, "../.cache/flights/legs");
-const have = new Set(existsSync(folder) ? readdirSync(folder).map((name) => name.slice(0, 10)) : []);
+const saved = new Set(existsSync(folder) ? readdirSync(folder).map((name) => name.slice(0, 10)) : []);
+const legsOn = (day: string) => gunzipSync(readFileSync(join(folder, `${day}.csv.gz`))).toString().split("\n").filter(Boolean).map(fromLine);
+/** Days caught from start to end. One with a hole in it counts as missing. */
+const have = new Set([...new Set(missing.flatMap(daysOf))].filter((day) => {
+  if (!saved.has(day)) return false;
+  const good = wholeDay(day, legsOn(day));
+  if (!good) console.log(`::warning::Hours of ${day} are missing from the archive, so it doesn't count`);
+  return good;
+}));
 const lists = read<Airlines>("airlines.json");
 const airports = await getAirports(existsSync(join(DATA, "airports.json")) ? read<AirportsFile>("airports.json").airports : []);
-const places = airports.map(([code, , , , lat, lon, busy]) => ({ code, lat, lon, busy }));
+const places = airports.map(([code, , , , lat, lon, busy, , feet]) => ({ code, lat, lon, busy, feet }));
 const lon = new Map(places.map((a) => [a.code, a.lon]));
 const list = await getCallsigns(new Map(airports.map((a) => [a[7], a[0]])));
 const sales = await getSales(today);
@@ -56,15 +63,14 @@ const fresh = new Map<string, Tally>();
 const info = new Map<string, Week>((old?.weeks ?? []).map((w) => [w.from, w]));
 for (const monday of missing) {
   const days = daysOf(monday).filter((day) => have.has(day));
-  const whole = days.filter((day) => day >= monday && day <= addDays(monday, 6)).length;
+  const whole = daysHeld(monday, (day) => have.has(day));
   if (whole <= (info.get(monday)?.days ?? -1)) continue;
-  const legs = days.flatMap((day) => gunzipSync(readFileSync(join(folder, `${day}.csv.gz`))).toString().split("\n").filter(Boolean).map(fromLine));
-  const flights = findEnds(legs, places, list);
+  const flights = findEnds(days.flatMap(legsOn), places, list);
   const week = tally(monday, flights, (code) => lon.get(code)!, lists, sales, list);
   const total = [...week.routes.values()].flat().reduce((a, b) => a + b, 0);
   fresh.set(monday, week);
   info.set(monday, { from: monday, days: whole, flights: total });
-  console.log(`Week from ${monday}: ${whole} of 7 days, ${total} passenger flights, ${week.freight} freight, ${week.routes.size} airline routes`);
+  console.log(`Week from ${monday}: ${whole} of 7 days, ${total} passenger flights, ${week.freight} freight, ${week.unsold} regional flights nobody is known to sell, ${week.routes.size} airline routes`);
 }
 
 // --- Four weeks together ---
@@ -76,7 +82,7 @@ const at = (key: string) => {
   return row;
 };
 const wrong = new Set(lists.wrong);
-for (const [from, to, airline, counts, quiet] of old?.routes ?? []) {
+for (const [from, to, airline, counts, quiet] of [...(old?.routes ?? []), ...(old?.maybe ?? [])]) {
   const key = `${from}-${to} ${airline}`;
   // Dropped since: an airline or a route that turned out not to belong.
   if (!lists.airlines[airline] || wrong.has(key)) continue;
@@ -87,7 +93,6 @@ for (const [from, to, airline, counts, quiet] of old?.routes ?? []) {
 for (const [monday, week] of fresh) {
   const i = weeks.indexOf(monday);
   for (const [key, days] of week.routes) {
-    if (!proven.has(key)) continue;
     const row = at(key);
     row.counts[i] = days.reduce((a, b) => a + b, 0);
     const lastDay = days.findLastIndex((n) => n > 0);
@@ -95,11 +100,13 @@ for (const [monday, week] of fresh) {
   }
 }
 const history = weeks.map((from) => info.get(from) ?? { from, days: 0, flights: 0 });
-const routes = [...kept].flatMap(([key, { counts, quiet }]): RouteRow[] => {
+const rows = [...kept].flatMap(([key, { counts, quiet }]): RouteRow[] => {
   const [route, airline] = key.split(" ") as [string, string];
   const [from, to] = route.split("-") as [string, string];
   return counts.some(Boolean) && lon.has(from) && lon.has(to) ? [[from, to, airline, counts, quiet]] : [];
 }).sort((a, b) => (a.slice(0, 3).join() < b.slice(0, 3).join() ? -1 : 1));
+const real = ([from, to, airline]: RouteRow) => proven.has(`${from}-${to} ${airline}`);
+const [routes, maybe] = [rows.filter(real), rows.filter((r) => !real(r))];
 
 // --- What a person should look at ---
 const shown = routes.map((r) => ({ from: r[0], to: r[1], airline: r[2], n: weekly(history, r[3], r[4]) })).filter((r) => r.n);
@@ -120,8 +127,8 @@ if (failed.length) {
   if (!args.includes("--accept")) process.exit(1);
 }
 
-const lines = (head: object, key: string, items: string[]) => `${JSON.stringify(head).slice(0, -1)},"${key}":[\n${items.join(",\n")}\n]}\n`;
-const flightsFile: Omit<FlightsFile, "routes"> = { license: "ODbL-1.0, https://opendatacommons.org/licenses/odbl/1-0/", source: "Contains information from adsb.lol, which is made available under the ODbL. See NOTICE.md.", weeks: history };
+const lines = (head: object, lists: Record<string, object[]>) => `${JSON.stringify(head).slice(0, -1)}${Object.entries(lists).map(([key, items]) => `,"${key}":[\n${items.map((item) => JSON.stringify(item)).join(",\n")}\n]`).join("")}}\n`;
+const flightsFile: Omit<FlightsFile, "routes" | "maybe"> = { license: "ODbL-1.0, https://opendatacommons.org/licenses/odbl/1-0/", source: "Contains information from adsb.lol, which is made available under the ODbL. See NOTICE.md.", weeks: history };
 const airportsFile: Omit<AirportsFile, "airports"> = { license: "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/", source: "WhatFliesWhere, https://whatflieswhere.com/data. Shortened. See NOTICE.md." };
-writeFileSync(join(out, "flights.json"), lines(flightsFile, "routes", routes.map((r) => JSON.stringify(r))));
-writeFileSync(join(out, "airports.json"), lines(airportsFile, "airports", airports.map((a) => JSON.stringify(a))));
+writeFileSync(join(out, "flights.json"), lines(flightsFile, { routes, maybe }));
+writeFileSync(join(out, "airports.json"), lines(airportsFile, { airports }));

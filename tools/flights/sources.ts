@@ -10,6 +10,7 @@ import { fields, learnSales, type Sales } from "./sold.ts";
 
 const AIRPORTS = "https://whatflieswhere.com/data/airports.csv";
 const CALLSIGNS = "https://vrs-standing-data.adsb.lol/routes.csv.gz";
+const HEIGHTS = "https://vrs-standing-data.adsb.lol/airports.csv.gz";
 const ON_TIME = "https://transtats.bts.gov/PREZIP/On_Time_Marketing_Carrier_On_Time_Performance_Beginning_January_2018";
 
 async function getBytes(url: string): Promise<Buffer | undefined> {
@@ -35,12 +36,22 @@ const rows = (csv: string): Record<string, string>[] => {
 /** "Paris (Orly, Val-de-Marne)" and "Birmingham, West Midlands" to the city alone. */
 export const cityOf = (text: string): string => text.split(/[(,/]/)[0]!.trim();
 
+/** How high airports are above the sea, in feet, by four-letter code. */
+async function getHeights(): Promise<Map<string, number>> {
+  const body = await getBytes(HEIGHTS);
+  if (!body) throw new Error(`Nothing at ${HEIGHTS}`);
+  const out = new Map(rows((body[0] === 0x1f ? gunzipSync(body) : body).toString("utf8")).flatMap((r): [string, number][] => (r["ICAO"] && Number.isFinite(parseInt(r["AltitudeFeet"]!)) ? [[r["ICAO"], parseInt(r["AltitudeFeet"]!)]] : [])));
+  if (out.size < 5000 || !(out.get("SKBO")! > 8000)) throw new Error(`The columns of ${HEIGHTS} have changed`);
+  return out;
+}
+
 /** Airports with airline flights. `kept` is the last list, for when theirs can't be had. */
 export async function getAirports(kept: AirportRow[]): Promise<AirportRow[]> {
   try {
     const list = rows(await getText(AIRPORTS));
     if (list.length < 2500) throw new Error(`Only ${list.length} airports in ${AIRPORTS}`);
-    const airports = list.map((r): AirportRow => [r["iata"]!, cityOf(r["city"]!) || r["name"]!, r["name"]!, r["country_code"]!, Math.round(+r["latitude"]! * 1e4) / 1e4, Math.round(+r["longitude"]! * 1e4) / 1e4, Number(r["weekly_departures"]), r["icao"]!]);
+    const heights = await getHeights();
+    const airports = list.map((r): AirportRow => [r["iata"]!, cityOf(r["city"]!) || r["name"]!, r["name"]!, r["country_code"]!, Math.round(+r["latitude"]! * 1e4) / 1e4, Math.round(+r["longitude"]! * 1e4) / 1e4, Number(r["weekly_departures"]), r["icao"]!, heights.get(r["icao"]!) ?? 0]);
     if (airports.some((a) => !/^[A-Z]{3}$/.test(a[0]) || a.slice(4, 7).some((n) => !Number.isFinite(n)))) throw new Error(`The columns of ${AIRPORTS} have changed`);
     return airports.sort((a, b) => (a[0] < b[0] ? -1 : 1));
   } catch (error) {

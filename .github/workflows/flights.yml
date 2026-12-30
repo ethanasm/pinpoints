@@ -39,7 +39,9 @@ jobs:
           node-version-file: .nvmrc
       # These two scripts use nothing but Node, so there is no npm ci here or below.
       - id: plan
-        run: echo "days=$(node tools/flights/build.ts --plan)" >> "$GITHUB_OUTPUT"
+        run: |
+          days=$(node tools/flights/build.ts --plan)
+          echo "days=$days" >> "$GITHUB_OUTPUT"
 
   day:
     name: Read ${{ matrix.day }}

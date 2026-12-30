@@ -4,12 +4,12 @@ import { expect, test } from "vitest";
 import { weekly, type Week } from "../../shared/flights.ts";
 import { findDay, places, untar } from "./archive.ts";
 import { findEnds, type Airport, type Pair, finder } from "./ends.ts";
-import { changes, problems } from "./gates.ts";
+import { changes, problems, wholeDay } from "./gates.ts";
 import { cut, fromLine, legsOf, toLine, type Leg } from "./legs.ts";
 import { fields, Sales } from "./sold.ts";
 import { cityOf } from "./sources.ts";
 import { freighters, tally, type Airlines } from "./tally.ts";
-import { dayIn, daysOf, lastWeeks } from "./weeks.ts";
+import { dayIn, daysHeld, daysOf, lastWeeks } from "./weeks.ts";
 
 const airlines = JSON.parse(readFileSync(new URL("../../data/airlines.json", import.meta.url), "utf8")) as Airlines;
 
@@ -65,6 +65,16 @@ test("a landing ends a flight", () => {
   expect(legs.map((l) => [[...l.calls.keys()][0], l.ground1])).toEqual([["AAL1", true], ["AAL2", false]]);
 });
 
+test("a landing heard long after the flight should have ended isn't its landing", () => {
+  // Melbourne to Delhi, lost on the way, then heard the next evening on the ground in Dubai.
+  const lost = fly(0, 20, 0, 120, "AIC311").map((p, i): Point => (i === 0 ? p : point(i * 5, 40, i, 35000, "AIC311")));
+  expect(cut([...lost, point(1200, 40, 40, "ground")])[0]).toMatchObject({ ground1: false, t1: 7200 });
+  // Lost far from the coast and heard again at the gate in good time.
+  expect(cut([...lost, point(280, 40, 40, "ground")])[0]).toMatchObject({ ground1: true, lon1: 40 });
+  // Heard with its next flight number, an hour and a half later.
+  expect(cut([...lost, point(215, 40, 40, "ground", "AIC920")])[0]).toMatchObject({ ground1: false });
+});
+
 test("a new flight number after a silence is a new flight, even with no landing seen", () => {
   // Out of range over the hub for two hours, during which it landed and left with another number.
   const legs = cut([...fly(0, 20, 0, 120, "CMP701"), ...fly(38, 60, 240, 120, "CMP702").map((p, i): Point => (i === 0 ? point(240, 40, 38, 35000) : p))]);
@@ -102,6 +112,17 @@ test("a flight split by midnight or an ocean is one flight, and impossible speed
   expect(findEnds([leg("UAL1", SFO, JFK, 0, 1)], PORTS, new Map())).toEqual([]);
 });
 
+test("a flight that took far too long for its distance is no proof of a route", () => {
+  expect(findEnds([leg("AIC311", SFO, JFK, 0, 21)], PORTS, new Map())).toEqual([]);
+});
+
+test("low means above the airport, not above the sea", () => {
+  const high: Airport[] = [{ code: "BOG", lat: 4.7016, lon: -74.1469, feet: 8361 }, { code: "MDE", lat: 6.1645, lon: -75.4231, feet: 6955 }];
+  const hop = leg("AVA9314", [4.73, -74.2, 11_500], [6.2, -75.4, 9800], 0, 0.6);
+  expect(findEnds([hop], high, new Map())).toMatchObject([{ from: "BOG", to: "MDE", how: "seen" }]);
+  expect(findEnds([hop], high.map(({ feet: _, ...a }) => a), new Map())).toEqual([]);
+});
+
 test("the same flight seen twice within hours counts once", () => {
   expect(findEnds([leg("UAL1", SFO, JFK, 0, 5, "a"), leg("UAL1", SFO, JFK, 1200, 5, "b")], PORTS, new Map())).toHaveLength(1);
 });
@@ -113,6 +134,23 @@ test("weeks are whole ones, and each needs the days on both sides", () => {
   expect(lastWeeks("2026-12-29")).toEqual(["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"]);
   expect(lastWeeks("2026-12-28").at(-1)).toBe("2026-12-14");
   expect(daysOf("2026-12-21")).toEqual(["2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28"]);
+});
+
+test("a week isn't whole without the day on either side of it", () => {
+  const without = (...gone: string[]) => daysHeld("2026-12-21", (day) => !gone.includes(day));
+  expect(without()).toBe(7);
+  expect(without("2026-12-28")).toBe(6);
+  expect(without("2026-12-20")).toBe(6);
+  expect(without("2026-12-23")).toBe(6);
+  expect(without("2026-12-27", "2026-12-28")).toBe(6);
+});
+
+test("a day with hours missing isn't a whole day, and a quiet one is", () => {
+  const start = Date.parse("2026-12-18") / 1000;
+  const flights = (perHour: (hour: number) => number) => Array.from({ length: 24 }, (_, h) => Array.from({ length: perHour(h) }, () => ({ t0: start + h * 3600, t1: start + (h + 1) * 3600 }))).flat();
+  expect(wholeDay("2026-12-18", flights((h) => (h < 6 ? 75 : 100)))).toBe(true);
+  expect(wholeDay("2026-12-18", flights((h) => (h === 23 ? 28 : 100)))).toBe(false);
+  expect(wholeDay("2026-12-18", [])).toBe(false);
 });
 
 test("a daily evening flight counts seven times, whatever the time in London", () => {
@@ -161,13 +199,22 @@ test("airlines sold under one name are one airline", () => {
   expect([...routes.keys()]).toEqual(["AMS-LCY KLM", "YYZ-YQB ACA", "YYT-YHZ PVL", "AUH-COK ABY"]);
 });
 
+test("an Airbus A300 is freight only for airlines that have it as a freighter", () => {
+  expect([...count([flight("IRB1", "THR", "MHD", { type: "A306" })]).routes.keys()]).toEqual(["THR-MHD IRB"]);
+});
+
+test("a regional flight nobody is known to sell is left out, not shown under the regional airline", () => {
+  const { routes, unsold, unknown } = count([flight("SKW1", "ORD", "MKE")]);
+  expect([routes.size, unsold, unknown.size]).toEqual([0, 1, 0]);
+});
+
 test("a route seen only in the public list needs its way back seen too", () => {
   const list = new Map<string, Pair[]>([["UAL1", [["SFO", "SIN"]]], ["UAL3", [["SFO", "MNL"]]]]);
   const { proven } = count([flight("UAL1", "SFO", "SIN", { how: "list" }), flight("UAL2", "SIN", "SFO"), flight("UAL3", "SFO", "MNL", { how: "list" })], list);
   expect([...proven].sort()).toEqual(["SFO-SIN UAL", "SIN-SFO UAL"]);
-  // Nobody has a receiver at Bogotá, so neither way is ever seen at both ends.
-  const bogota = new Map<string, Pair[]>([["AAL915", [["MIA", "BOG"]]], ["AAL916", [["BOG", "MIA"]]], ["AAL7", [["MIA", "CLO"]]]]);
-  const both = count([flight("AAL915", "MIA", "BOG", { how: "list" }), flight("AAL916", "BOG", "MIA", { how: "list" }), flight("AAL7", "MIA", "CLO", { how: "list" })], bogota);
+  // With no receiver near an airport, neither way is ever seen at both ends.
+  const unheard = new Map<string, Pair[]>([["AAL915", [["MIA", "BOG"]]], ["AAL916", [["BOG", "MIA"]]], ["AAL7", [["MIA", "CLO"]]]]);
+  const both = count([flight("AAL915", "MIA", "BOG", { how: "list" }), flight("AAL916", "BOG", "MIA", { how: "list" }), flight("AAL7", "MIA", "CLO", { how: "list" })], unheard);
   expect([...both.proven].sort()).toEqual(["BOG-MIA AAL", "MIA-BOG AAL"]);
 });
 
@@ -193,6 +240,7 @@ test("a day the archive lacks doesn't take away a weekly route or shrink a daily
   const short = [week(), week(), week(), week(6)];
   expect(weekly(short, [1, 1, 1, 0], 7)).toBe(1);
   expect(weekly(short, [7, 7, 7, 6], 0)).toBe(7);
+  expect(weekly([week(), week(0)], [7, 0], 0)).toBe(0);
 });
 
 test("a week is refused when most of it is missing, or it is far from usual, or an airline is unknown", () => {
@@ -218,8 +266,8 @@ test("every code in airlines.json is in one list, and stands for an airline that
 test("a plane lost on the way down goes to the big airport, one seen on the ground to the one it's at", () => {
   const nairobi = [{ code: "NBO", lat: -1.319, lon: 36.928, busy: 834 }, { code: "WIL", lat: -1.322, lon: 36.815, busy: 150 }];
   const { near } = finder(nairobi);
-  expect(near(-1.33, 36.83, 25, [], false)).toBe("NBO");
-  expect(near(-1.322, 36.814, 12, [], true)).toBe("WIL");
-  expect(near(-1.33, 36.83, 25, ["WIL"], false)).toBe("WIL");
-  expect(near(-3, 36.8, 25, [], false)).toBeUndefined();
+  expect(near(-1.33, 36.83, 6500, false, [])).toBe("NBO");
+  expect(near(-1.322, 36.814, 0, true, [])).toBe("WIL");
+  expect(near(-1.33, 36.83, 6500, false, ["WIL"])).toBe("WIL");
+  expect(near(-3, 36.8, 6500, false, [])).toBeUndefined();
 });

@@ -20,6 +20,15 @@ export function lastWeeks(today: string, count = KEPT): string[] {
 /** The archive days a week needs. It runs over at both ends, because the world's Mondays do. */
 export const daysOf = (monday: string): string[] => Array.from({ length: 9 }, (_, i) => addDays(monday, i - 1));
 
+/**
+ * How many of a week's days are whole. Sunday evening in the Americas is in the archive for the Monday
+ * after, and Monday morning in Asia in the one for the Sunday before, so those two count as well.
+ */
+export function daysHeld(monday: string, has: (day: string) => boolean): number {
+  const held = daysOf(monday).map(has);
+  return held.slice(1, 8).filter(Boolean).length - (held[7] && !held[8] ? 1 : 0) - (held[1] && !held[0] ? 1 : 0);
+}
+
 /** The day of the week a flight belongs to, 0 to 6 from Monday, or nothing if it is in another week. */
 export function dayIn(monday: string, at: number, lon: number): number | undefined {
   const local = at + (lon / 15) * 3600 - TURN;

@@ -15,10 +15,12 @@ export interface FlightsFile {
   source: string;
   weeks: Week[];
   routes: RouteRow[];
+  /** Tracked, but not yet known to be real. Kept so that their counts are there if a later week settles it. Never shown. */
+  maybe: RouteRow[];
 }
 
-/** `departures` is how many flights a week usually leave it, tracked or not. */
-export type AirportRow = [code: string, city: string, name: string, country: string, lat: number, lon: number, departures: number, icao: string];
+/** `departures` is how many flights a week usually leave it, tracked or not. `feet` is its height above the sea. */
+export type AirportRow = [code: string, city: string, name: string, country: string, lat: number, lon: number, departures: number, icao: string, feet: number];
 
 export interface AirportsFile {
   license: string;
@@ -36,6 +38,7 @@ const RECENT = 7;
  */
 export function weekly(weeks: Week[], counts: number[], quiet: number): number {
   const last = weeks.length - 1;
+  if (!weeks[last]?.days) return 0;
   const days = weeks.reduce((sum, w) => sum + w.days, 0);
   const total = counts.reduce((sum, n) => sum + n, 0);
   if (total < Math.max(2, Math.floor((ENOUGH * days) / 28)) || quiet >= RECENT + (7 - weeks[last]!.days)) return 0;

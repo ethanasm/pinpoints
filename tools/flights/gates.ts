@@ -7,11 +7,25 @@ export const FEWEST_DAYS = 6;
 const LOWEST = 0.8;
 const HIGHEST = 1.25;
 
+/** Any hour of a day with less of its usual traffic than this is a hole in the archive. The quietest real hour has 0.72. */
+const HOLE = 0.6;
+
 const median = (list: number[]) => {
   const sorted = [...list].sort((a, b) => a - b);
   const mid = sorted.length >> 1;
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 };
+
+/** Whether a day was caught from start to end, going by how many aircraft were in the air each hour. */
+export function wholeDay(day: string, flights: { t0: number; t1: number }[]): boolean {
+  const start = Date.parse(day) / 1000;
+  const inAir = Array.from({ length: 24 }, () => 0);
+  for (const { t0, t1 } of flights) {
+    const [first, last] = [t0, t1].map((t) => (t - start) / 3600 - 0.5) as [number, number];
+    for (let hour = Math.max(0, Math.ceil(first)); hour <= Math.min(23, Math.floor(last)); hour++) inAir[hour]!++;
+  }
+  return Math.min(...inAir) > HOLE * median(inAir);
+}
 
 /** Why the newest week can't be published, if it can't. */
 export function problems(weeks: Week[], unknown: Map<string, number>, allowed: number): string[] {

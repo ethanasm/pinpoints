@@ -29,11 +29,12 @@ interface Trace {
 }
 
 const RAD = Math.PI / 180;
-/** Too slow over the ground to have been one flight in the air. */
-function slow(lat0: number, lon0: number, lat1: number, lon1: number, seconds: number): boolean {
+function distance(lat0: number, lon0: number, lat1: number, lon1: number): number {
   const x = (((lon1 - lon0 + 540) % 360) - 180) * RAD * Math.cos(((lat0 + lat1) / 2) * RAD);
-  return ((6371 * Math.hypot((lat1 - lat0) * RAD, x)) / seconds) * 3600 < 250;
+  return 6371 * Math.hypot((lat1 - lat0) * RAD, x);
 }
+/** Too slow over the ground to have been one flight in the air. */
+const slow = (lat0: number, lon0: number, lat1: number, lon1: number, seconds: number) => (distance(lat0, lon0, lat1, lon1) / seconds) * 3600 < 250;
 
 /** A gap in seconds long enough to have landed and left in, and how soon after it a new number shows. */
 const SILENCE = 1500;
@@ -79,7 +80,11 @@ export function cut(trace: Point[]): Open[] {
       call = flight;
     }
     if (alt === "ground") {
-      close(point);
+      const o: Open | null = open;
+      const gap = o ? t - o.t1 : 0;
+      // Heard again much later than flying there takes, or as another flight: it landed somewhere first.
+      const elsewhere = o && ((gap > 3600 && gap > 3600 + (distance(o.lat1, o.lon1, lat, lon) / 500) * 3600) || (gap > 3600 && CALLSIGN.test(call) && o.calls.size > 0 && !o.calls.has(call)));
+      close(elsewhere ? undefined : point);
       ground = point;
       continue;
     }

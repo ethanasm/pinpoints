@@ -1,7 +1,7 @@
 // Counts a week's flights by airline and route, leaving out everything that isn't an airline's
 // passenger flight. Pure.
 import type { Flight, Pair } from "./ends.ts";
-import type { Sales } from "./sold.ts";
+import { REGIONAL, type Sales } from "./sold.ts";
 import { dayIn } from "./weeks.ts";
 
 /** data/airlines.json, kept by hand. */
@@ -26,6 +26,7 @@ export interface Tally {
   /** Callsign codes in no list, and how many airliner flights each had. */
   unknown: Map<string, number>;
   freight: number;
+  /** Regional flights left out, because nothing says which airline sold them. */
   unsold: number;
 }
 
@@ -33,7 +34,7 @@ export interface Tally {
 const AIRLINER = /^(?:A[1-3]\d[A-Z0-9]|B7\w\w|B3[789XJ]M|BCS\d|E1[3-9]\w|E[27]\w\w|CRJ[79X]|AT[4-7]\w|DH8D|C9\w\w|SU95|AJ27|MD\d\d)$/;
 
 /** Aircraft that carry only freight, whoever flies them. */
-const FREIGHTERS = new Set(["MD11", "A3ST", "A306", "A30B", "A310", "B74S", "B742", "B743", "B721", "B722", "DC10", "DC87", "A124", "IL76", "AN12", "AN26", "C5M", "C17"]);
+const FREIGHTERS = new Set(["MD11", "A3ST", "B74S", "B742", "B743", "B721", "B722", "DC10", "DC87", "A124", "IL76", "AN12", "AN26", "C5M", "C17"]);
 
 /** Aircraft of passenger airlines that fly freight: those that mostly use freight flight numbers. */
 export function freighters(flights: Flight[], freight: Airlines["freight"]): { isFreight: (f: Flight) => boolean } {
@@ -70,6 +71,10 @@ export function tally(monday: string, flights: Flight[], lon: (airport: string) 
       continue;
     }
     const major = sales.majorOf(f.callsign, f.reg, f.from, f.to);
+    if (!major && code in REGIONAL && !(code in lists.same)) {
+      out.unsold++;
+      continue;
+    }
     const airline = major ?? lists.same[code] ?? patterns.find(([p]) => p.test(f.callsign))?.[1] ?? code;
     if (!lists.airlines[airline]) {
       if (AIRLINER.test(f.type)) out.unknown.set(airline, (out.unknown.get(airline) ?? 0) + 1);
@@ -86,7 +91,7 @@ export function tally(monday: string, flights: Flight[], lon: (airport: string) 
   // Airlines fly back the way they came, so a route in the public list is believed when flights both
   // ways were tracked and fit it. Checked on four days of flights seen at both ends: of 26,234 routes
   // the list gave both ways, 26 weren't flown. Many big airports have no receiver near them
-  // (Bogotá, Cairo, Bali, Los Cabos), so without this they would have no flights at all.
+  // (Cairo, Jeddah, Bali, Los Cabos), so without this they would have no flights at all.
   for (const key of listed) {
     const [route, airline] = key.split(" ") as [string, string];
     const [from, to] = route.split("-");

@@ -8,13 +8,14 @@ import { Data } from "../../../../web/src/data.ts";
 import { aChain, chainName, shortChain } from "../../../../web/src/filter.ts";
 import { nearOf, nearTown, weekly, type Company, type Net, type Ride, type Spot } from "../../../../web/src/trains/net.ts";
 import { companyPage, footOf, hotelsAt, keyOf, lostOf, lostPage, markOf, placePage, placeWords, routePage, servicePage, serviceWords, stationWords, throughWords, townWords, tripLabel, viewOfService, type Lost, type Page } from "../../../../web/src/trains/page.ts";
+import { trainItem } from "../../../../web/src/saved.ts";
 import { sameTown } from "../../../../web/src/trains/search.ts";
 import { isWhole, servicesOf, type Service } from "../../../../web/src/trains/service.ts";
 import { START, type View as Shown } from "../../../../web/src/trains/view.ts";
 import { count, often, weekday } from "../../../../web/src/trains/words.ts";
 import { flightSource, openFlights } from "../../../src/flights/store.ts";
 import { PickMenu, type Picking } from "../../../src/menu.tsx";
-import { Results, type Item, type Section } from "../../../src/side/results.tsx";
+import { Results, type Entry, type Section } from "../../../src/side/results.tsx";
 import { Empty, Nearby, Note, Segments } from "../../../src/side/rows.tsx";
 import { openHotels, useStore } from "../../../src/store.ts";
 import { C, T } from "../../../src/theme.ts";
@@ -103,7 +104,7 @@ function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, open, s
   const page = routePage(net, from, to, view, day, open);
   const { compare, pairs, trips, whole, ways, dayName } = page;
   const { chain } = view;
-  const days: Item = { key: "days", draw: () => <DayPicker now={day} onPick={(day) => { setOpen(""); tweak({ day }); }} /> };
+  const days: Entry = { key: "days", draw: () => <DayPicker now={day} onPick={(day) => { setOpen(""); tweak({ day }); }} /> };
   const toStop = (town: string) => go({ ...START, from: town, chain });
   return {
     page,
@@ -111,12 +112,12 @@ function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, open, s
       ...pairs.map((p): Section => ({ key: p.key, title: p.heading, right: p.right, data: p.rows.map(({ key, service, ...row }) => ({ key: p.key + key, ...row, onPress: () => go(viewOfService(service, chain)) })) })),
       {
         key: "trips", title: `${whole ? "Every train" : "Trains"} on a ${dayName}`, right: whole && trips.length ? String(trips.length) : "",
-        data: [days, ...trips.map((trip): Item => { const key = keyOf(trip); return { key, draw: () => <TripRow trip={trip} open={key === open} many={pairs.length > 1} chain={chain} onOpen={() => setOpen(key === open ? "" : key)} onStop={toStop} /> }; }),
+        data: [days, ...trips.map((trip): Entry => { const key = keyOf(trip); return { key, draw: () => <TripRow trip={trip} open={key === open} many={pairs.length > 1} chain={chain} onOpen={() => setOpen(key === open ? "" : key)} onStop={toStop} /> }; }),
           ...(trips.length ? [] : [{ key: "none", draw: () => <Empty text={`${whole ? "None" : "None that we have"} on a ${dayName}. Pick another day.`} /> }])],
       },
     ] : [{
       key: "changes", title: `One change, on a ${dayName}`,
-      data: [days, ...ways.map((way): Item => ({ key: keyOf(way.first), draw: () => <Itinerary way={way} /> })),
+      data: [days, ...ways.map((way): Entry => ({ key: keyOf(way.first), draw: () => <Itinerary way={way} /> })),
         { key: "tip", draw: () => (ways.length ? <Tip>You may need two tickets, so leave time in case the first train is late.</Tip> : <Empty text={`We didn't find a way there with one change on a ${dayName} either. It may take two, or a night on the way.`} />) }],
     }],
     before: (
@@ -258,7 +259,7 @@ function Showing({ net, view, lost }: { net: Net; view: Shown; lost: Lost | unde
             <Pill on={!!view.chain} onPress={() => setMenu("chain")}>{view.chain ? shortChain(view.chain) : "Hotel program"}</Pill>
           </>
         )}
-        title={page.brief} onClear={page.clear ? () => ways.tweak({ chain: "" }) : undefined}
+        title={page.brief} onClear={page.clear ? () => ways.tweak({ chain: "" }) : undefined} item={lost ? undefined : trainItem(service ? view : { ...view, line: "" }, name, company?.name, from && (from.town.where || from.town.country))}
         scene={page.scene} curved={false} closest={9} credit="Timetables: the railways. " onCredit={() => router.push("/trains/about")} onPick={(id) => { const next = page.follow(id); if (next) ways.go(next); }}
         list={`${view.from} ${view.to} ${view.company} ${view.line} ${view.chain} ${view.by}`} sections={sections} before={<>{before}</>}
         after={<>{after}{!!foot && <Text style={[T.sub, s.foot]}>{foot}</Text>}</>} />

@@ -82,7 +82,7 @@ jobs:
     name: Open the iPhone app (${{ matrix.part }})
     needs: build
     runs-on: xcode-27
-    timeout-minutes: 50
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -98,6 +98,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Start a simulator
+        timeout-minutes: 5
         run: |
           # The newest iOS 27 on the image, and its first numbered iPhone.
           udid=$(xcrun simctl list devices available -j | jq -r '
@@ -139,6 +140,7 @@ jobs:
           xcrun simctl bootstatus "$UDID"
           xcrun simctl install "$UDID" "$RUNNER_TEMP/Pinpoints.app"
       - name: Run the flows
+        timeout-minutes: 45
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
           FLOWS: ${{ matrix.flows }}

@@ -6,13 +6,13 @@
 #
 #   scripts/ios-flows.sh <simulator udid> <folder for results> <flow>...
 #
-# A flow's `name:` has to be the name of its file. The simulator may still be starting.
+# A flow's `name:` has to be the name of its file. The simulator has to be running, with the app on it.
 set -euo pipefail
 
 udid=$1 out=$2
 shift 2
 # Minutes without news, and minutes a try may take in all.
-QUIET=5 MOST=20
+QUIET=5 MOST=15
 
 # macOS has no `timeout`. The alarm outlives exec, and ends the command that takes perl's place.
 limit() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
@@ -51,9 +51,10 @@ try() {
   touch "$log"
   maestro --device "$udid" test --debug-output "$out/maestro/try-$number" --test-output-dir "$out/shots/try-$number" "$@" > "$log" 2>&1 &
   pid=$!
+  # A Mac rounds the age of a file up to the next minute, so one more is asked for.
   while kill -0 "$pid" 2> /dev/null; do
     sleep 5
-    if [ -z "$(find "$out" \( -name maestro.log -o -name '*.png' -o -name 'try-*.txt' \) -mmin "-$QUIET" | head -1)" ]; then
+    if [ -z "$(find "$out" \( -name maestro.log -o -name '*.png' -o -name 'try-*.txt' \) -mmin "-$((QUIET + 1))" | head -1)" ]; then
       echo "::warning::Nothing happened for $QUIET minutes, so this try is ended."
     elif [ $((SECONDS - began)) -gt $((MOST * 60)) ]; then
       echo "::warning::This try took more than $MOST minutes, so it is ended."

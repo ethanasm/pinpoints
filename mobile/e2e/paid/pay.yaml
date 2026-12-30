@@ -1,5 +1,5 @@
-# The app when it asks people to subscribe, with the pretend store in src/pay/demo.ts. Run after the
-# others by .github/workflows/ios.yml.
+# The app when it asks people to subscribe, with the pretend store in src/pay/demo.ts. Run on a simulator
+# of its own by .github/workflows/ios.yml.
 appId: me.ethanasm.pinpoints
 name: pay
 ---

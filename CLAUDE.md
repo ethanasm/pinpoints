@@ -67,7 +67,7 @@ there, not into this repo.
   raise the cap, turn on another Google API or store what the panel shows.
 - **The paid site stays off until the maintainer says so.** That is two switches: `PINPOINTS_PAID=1` when building and
   `BILLING_MODE` (`off`, `test`, `live`) on the Worker. Never write a price in the code: the page and the checkout read
-  it from Stripe. Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
+  it from Stripe. The website sells in the US, EU and UK only (`worker/src/billing/places.ts`). Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
 - **The paid site checks the page, not the data.** `/data/`, `/support`, `/privacy` and `/terms` stay open to everyone.
 - **No hotel or airline logos.** Chains and airlines appear as text names, and the "not affiliated"
   note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on

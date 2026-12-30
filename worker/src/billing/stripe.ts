@@ -65,10 +65,10 @@ export interface Price {
   taxIncluded: boolean;
 }
 
-/** What someone can withdraw from now, and what they get back. */
-export interface Withdrawal {
+/** One running subscription, and the last payment for it. */
+export interface Contract {
   subscription: string;
-  /** Until when, in Unix seconds. */
+  /** Until when it can be withdrawn from, in Unix seconds. */
   until: number;
   currency: string;
   charge: { invoice: string; amount: number; currency: string; paidAt: number } | null;
@@ -263,12 +263,13 @@ export class Stripe {
   }
 
   /**
-   * What this customer can withdraw from: 14 days from subscribing, from the first payment and from
-   * each yearly renewal. The EU and UK differ on the last two, and this gives everyone the wider rule.
-   * The answer says nothing about where they live.
+   * This customer's running subscriptions, newest first, and until when each can be withdrawn from: 14
+   * days from subscribing, from the first payment and from each yearly renewal. The EU and UK differ
+   * on the last two, and this gives everyone the wider rule. It says nothing about where they live.
    */
-  async withdrawal(customer: string, now: number): Promise<Withdrawal | null> {
+  async contracts(customer: string): Promise<Contract[]> {
     const { data } = await this.call<{ data: (RawSubscription & { currency: string })[] }>("GET", "/subscriptions", { customer, limit: "100" });
+    const found: Contract[] = [];
     for (const s of data.filter((s) => !OVER.has(s.status)).sort((a, b) => b.created - a.created)) {
       const invoices = await this.call<{ data: RawInvoice[] }>("GET", "/invoices", { subscription: s.id, status: "paid", limit: "100" });
       const charges = invoices.data.filter((i) => i.amount_paid > 0)
@@ -277,9 +278,9 @@ export class Stripe {
       const last = charges[0] ?? null;
       const yearly = toSubscription(s).product === PRODUCTS.yearly;
       const from = last && (charges.length === 1 || yearly) ? Math.max(s.created, last.paidAt) : s.created;
-      if (from + WITHDRAWAL_SECONDS > now) return { subscription: s.id, until: from + WITHDRAWAL_SECONDS, currency: s.currency, charge: last };
+      found.push({ subscription: s.id, until: from + WITHDRAWAL_SECONDS, currency: s.currency, charge: last });
     }
-    return null;
+    return found;
   }
 
   /** Whether the newest running subscription is set to end. */
@@ -296,15 +297,22 @@ export class Stripe {
       "GET", "/invoice_payments", { invoice, status: "paid", limit: "10", "expand[0]": "data.payment.payment_intent.latest_charge" });
     const found = data.flatMap(({ payment }) => (payment?.payment_intent ? [payment.payment_intent] : []));
     if (!found.length) throw new Error("no payment found for an invoice");
-    return found.map(({ id, latest_charge: charge }) => ({ id, left: Math.max(0, (charge?.amount_captured ?? 0) - (charge?.amount_refunded ?? 0)) }));
+    return found.map(({ id, latest_charge: charge }) => {
+      // Never taken for "nothing left to give back".
+      if (typeof charge?.amount_captured !== "number" || typeof charge.amount_refunded !== "number") throw new Error("a payment without its amounts");
+      return { id, left: Math.max(0, charge.amount_captured - charge.amount_refunded) };
+    });
   }
 
-  /** Gives back what is left of one invoice's payment. Asking again gives nothing more. */
-  async refund(invoice: string): Promise<void> {
+  /**
+   * Gives back what is left of one invoice's payment. Asking again gives nothing more. `tries` is how
+   * often it has failed: Stripe repeats its first answer to a key for a day, a failure too.
+   */
+  async refund(invoice: string, tries: number): Promise<void> {
     for (const { id, left } of await this.payments(invoice)) {
       if (!left) continue;
       try {
-        await this.call("POST", "/refunds", { payment_intent: id, reason: "requested_by_customer", "metadata[app]": APP }, `${APP}-withdrawal-${id}`);
+        await this.call("POST", "/refunds", { payment_intent: id, reason: "requested_by_customer", "metadata[app]": APP }, `${APP}-withdrawal-${id}-${tries}`);
       } catch (err) {
         if (!(err instanceof StripeError && err.code === "charge_already_refunded")) throw err;
       }

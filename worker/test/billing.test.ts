@@ -41,6 +41,7 @@ let givenBack: number;
 /** Stripe cancels, and its answer is lost. */
 let answerLost: boolean;
 let refundsDown: boolean;
+let cancelsDown: boolean;
 let mails: { to: string[]; subject: string; text: string }[];
 let mailDown: boolean;
 let prices: BillingDeps["prices"];
@@ -122,6 +123,7 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
     const sub = stripe.subs.find((s) => s.id === path.slice(15) && s.status !== "canceled");
     if (!sub) return Response.json({ error: { code: "resource_missing" } }, { status: 404 });
     if (method === "GET") return Response.json({ id: sub.id, status: sub.status, created: sub.created, items: { data: [{ price: { lookup_key: sub.product } }] } });
+    if (cancelsDown) return Response.json({ error: { type: "api_error" } }, { status: 500 });
     sub.status = "canceled";
     if (answerLost) throw new Error("connection lost");
     return Response.json({});
@@ -197,6 +199,7 @@ beforeEach(async () => {
   givenBack = 0;
   answerLost = false;
   refundsDown = false;
+  cancelsDown = false;
   mails = [];
   mailDown = false;
   prices = new Map();
@@ -788,7 +791,46 @@ describe("prices", () => {
     expect(await seen("GB")).toEqual({ currency: "gbp", taxIncluded: true, monthly: 199, yearly: 1999 });
     // Not only where the euro is the money.
     for (const place of ["DE", "SE", "PL"]) expect(await seen(place)).toEqual({ currency: "eur", taxIncluded: true, monthly: 249, yearly: 2299 });
-    for (const place of ["CH", "", "XX", "T1"]) expect(await seen(place)).toMatchObject({ currency: "usd" });
+    expect(await seen("RE")).toMatchObject({ currency: "eur" });
+    // A developer's machine, with no Cloudflare in front.
+    expect(await seen("")).toMatchObject({ currency: "usd" });
+  });
+  it("aren't shown or charged where the website doesn't sell", async () => {
+    for (const place of ["AU", "NO", "CH", "CA", "XX", "T1"]) {
+      expect(await seen(place), place).toEqual({ error: "not sold there" });
+      expect((await post("/api/billing/checkout", { plan: "monthly" })).status, place).toBe(403);
+    }
+    env.BILLING_MODE = "live";
+    env.STRIPE_SECRET_KEY = "rk_live_1";
+    expect(await seen("")).toEqual({ error: "not sold there" });
+    expect(stripe.calls).toEqual([]);
+  });
+  it("leave someone who already subscribed everything they had, wherever they are", async () => {
+    d1.sqlite.prepare("UPDATE users SET stripe_customer = 'cus_1' WHERE id = ?").run(userId);
+    stripe.subs = [bought()];
+    setPurchase("pinpoints_monthly", paid());
+    await look();
+    country = "AU";
+    expect(await hasAccess()).toBe(true);
+    expect((await post("/api/billing/portal")).status).toBe(200);
+    expect((await post("/api/billing/withdrawal")).status).toBe(200);
+  });
+  it("wait in the EU and UK until we can send the emails that go with them", async () => {
+    env.RESEND_API_KEY = undefined;
+    for (const place of ["GB", "DE"]) {
+      expect(await seen(place)).toEqual({ error: "not for sale here" });
+      expect((await post("/api/billing/checkout", { plan: "monthly" })).status).toBe(503);
+    }
+    expect(await seen("US")).toMatchObject({ currency: "usd" });
+  });
+  it("are read again before anyone is charged", async () => {
+    await seen("US");
+    const was = AMOUNTS.pinpoints_monthly!.usd!;
+    AMOUNTS.pinpoints_monthly!.usd = 299;
+    const { status } = await post("/api/billing/checkout", { plan: "monthly", currency: "usd", amount: 199 });
+    AMOUNTS.pinpoints_monthly!.usd = was;
+    expect(status).toBe(409);
+    expect(checkout()).toBeUndefined();
   });
   it("are asked for once in ten minutes", async () => {
     await seen("US");
@@ -915,19 +957,62 @@ describe("withdrawing from the contract", () => {
     expect(refunds).toEqual(["pi_in_1"]);
     expect(mails).toHaveLength(1);
     expect(mails[0]!.text).toContain("your last payment of €2.49");
-    expect(d1.sqlite.prepare("SELECT at, email, done_at FROM withdrawals").get()).toEqual({ at, email: null, done_at: now });
+    expect(d1.sqlite.prepare("SELECT at, email, ended_at, refunded_at FROM withdrawals").get()).toEqual({ at, email: null, ended_at: now, refunded_at: at });
   });
-  it("counts even while Stripe is down, and buying again or leaving waits for it", async () => {
+  it("ends the subscription even when the refund never works, and keeps what is owed", async () => {
+    await subscribed({ created: now - 14 * DAY });
+    invoices = [charge(now)];
+    refundsDown = true;
+    expect(await (await post("/api/billing/withdrawal")).json()).toMatchObject({ refund: { amount: 249 }, emailed: true });
+    expect(stripe.subs[0]!.status).toBe("canceled");
+    expect(mails[0]!.text).toContain("Your refund of €2.49 is on its way");
+    // It keeps nobody from leaving.
+    expect((await send("/api/account", { method: "DELETE", headers: { origin: ORIGIN } })).status).toBe(200);
+    for (let i = 0; i < 80; i++) {
+      now += HOUR;
+      await run();
+      if (i === 70) expect(lines).toContainEqual({ event: "refund_abandoned", error: expect.any(String) as string });
+    }
+    expect(lines.map((l) => l.event)).toEqual(["users.stats"]);
+    expect(d1.sqlite.prepare("SELECT invoice, amount, currency, email, refunded_at FROM withdrawals").all()).toEqual([{ invoice: "in_1", amount: 249, currency: "eur", email: null, refunded_at: null }]);
+    expect(mails).toHaveLength(1);
+    const keys = stripe.calls.filter((c) => c.path === "/refunds").map((c) => c.headers.get("idempotency-key"));
+    expect(new Set(keys).size).toBe(72);
+    // Somebody fixes it.
+    refundsDown = false;
+    d1.sqlite.exec("UPDATE withdrawals SET tries = 0");
+    await run();
+    expect(refunds).toEqual(["pi_in_1"]);
+    expect(d1.sqlite.prepare("SELECT * FROM withdrawals").all()).toEqual([]);
+  });
+  it("ends every subscription of somebody who has two, and gives back what is in time", async () => {
+    await subscribed({ created: now - 14 * DAY });
+    stripe.subs.push(bought({ id: "sub_2", product: "pinpoints_yearly", created: now - 60 * DAY }), bought({ id: "sub_3", created: now - 10 * DAY }));
+    invoices = [charge(now), charge(now - 60 * DAY, { id: "in_2", subscription: "sub_2", amount_paid: 2299 }), charge(now - DAY, { id: "in_3", subscription: "sub_3" })];
+    expect(await offer()).toMatchObject({ refund: { amount: 498, currency: "eur" } });
+    expect(await (await post("/api/billing/withdrawal")).json()).toMatchObject({ refund: { amount: 498 }, emailed: true });
+    expect(stripe.subs.map((s) => s.status)).toEqual(["canceled", "canceled", "canceled"]);
+    expect(refunds.sort()).toEqual(["pi_in_1", "pi_in_3"]);
+    expect(mails).toHaveLength(3);
+  });
+  it("never takes a payment it can't read for one already given back", async () => {
+    await subscribed({ created: now - 14 * DAY });
+    invoices = [charge(now)];
+    givenBack = undefined as unknown as number;
+    expect((await send("/api/billing/withdrawal")).status).toBe(503);
+    expect((await post("/api/billing/withdrawal")).status).toBe(503);
+    expect(await hasAccess()).toBe(true);
+  });
+  it("counts even while Stripe can't end it, and buying again or leaving waits for that", async () => {
     await subscribed({ created: now - 14 * DAY });
     invoices = [charge(now)];
     const real = stripe.subs[0]!;
-    // Down from the refund on.
-    refundsDown = true;
+    cancelsDown = true;
     expect((await post("/api/billing/withdrawal")).status).toBe(200);
     expect(real.status).toBe("trialing");
     expect((await post("/api/billing/checkout", { plan: "monthly", trial: false })).status).toBe(503);
     expect((await send("/api/account", { method: "DELETE", headers: { origin: ORIGIN } })).status).toBe(503);
-    refundsDown = false;
+    cancelsDown = false;
     expect((await post("/api/billing/checkout", { plan: "monthly", trial: false })).status).toBe(200);
     expect(refunds).toEqual(["pi_in_1"]);
     expect(real.status).toBe("canceled");
@@ -941,6 +1026,7 @@ describe("withdrawing from the contract", () => {
     await run();
     // Nothing about using it until the end of the month.
     expect(mails.map((m) => m.subject)).toEqual(["You withdrew from your Pinpoints subscription"]);
+    expect(d1.sqlite.prepare("SELECT COUNT(*) AS n FROM notices WHERE sent_at IS NULL").get()).toEqual({ n: 0 });
     setPurchase("pinpoints_monthly", paid({ purchase_date: iso(now), expires_date: iso(now + 30 * DAY) }));
     expect(await look()).toBe(true);
   });

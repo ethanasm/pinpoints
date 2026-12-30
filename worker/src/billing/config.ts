@@ -15,7 +15,9 @@ export const WITHDRAWAL_DAYS = 14;
 
 export interface BillingEnv extends AccountsEnv {
   /**
-   * A restricted key for this app: rk_test_… or rk_live_…, matching BILLING_MODE.
+   * A restricted key for this app: rk_test_… or rk_live_…, matching BILLING_MODE. It can write
+   * Checkout Sessions, Customers, Customer portal, Subscriptions and Refunds, and read Products,
+   * Prices, Invoices, Invoice Payments, Payment Intents and Charges. Without the last four nobody can withdraw.
    */
   STRIPE_SECRET_KEY?: string;
   /**

@@ -3,7 +3,7 @@
 import { accountsConfig } from "./accounts/config.ts";
 import { reason } from "./accounts/http.ts";
 import type { Log } from "./axiom.ts";
-import { Billing } from "./billing/access.ts";
+import { Billing, MAX_TRIES } from "./billing/access.ts";
 import { type BillingEnv, billingConfig } from "./billing/config.ts";
 import { logUsage } from "./usage.ts";
 
@@ -36,7 +36,10 @@ export async function hourly(env: BillingEnv, deps: { fetch: typeof fetch; now: 
     }) as typeof fetch;
     const billing = new Billing(accounts, billingConfig(env, accounts), { ...deps, fetch: counted });
 
-    if (billing.stripe) for (const w of await billing.store.openWithdrawals(null, WITHDRAWALS)) await billing.finish(w, now).catch((err: unknown) => billing.withdrawalFailed(w, err));
+    if (billing.stripe) for (const w of await billing.store.unfinished(WITHDRAWALS, MAX_TRIES)) {
+      await billing.finish(w, now).catch((err: unknown) => deps.log(JSON.stringify({ event: "withdrawal_failed", error: reason(err) })));
+    }
+    await billing.store.forgetWithdrawals();
 
     const due = billing.config.revenueCat ? await billing.store.unchecked(now - DAY, now, CHECKS) : [];
     let failed = 0;

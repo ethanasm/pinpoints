@@ -35,10 +35,11 @@ CREATE TABLE used_trials (
 );
 
 -- Contracts that people withdrew from. Written before anything is done about it, so that a refund or an
--- email that fails halfway is finished later. The row stays, so that access can't come back.
+-- email that fails halfway is finished later. The row stays as long as the account, so that access can't
+-- come back, and longer while money is still owed.
 CREATE TABLE withdrawals (
   subscription TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
   at INTEGER NOT NULL,
   -- What to give back. Null when nothing had been paid.
   invoice TEXT,
@@ -46,7 +47,8 @@ CREATE TABLE withdrawals (
   currency TEXT,
   email TEXT,
   tries INTEGER NOT NULL DEFAULT 0,
-  done_at INTEGER
+  ended_at INTEGER,
+  refunded_at INTEGER
 );
 CREATE INDEX withdrawals_user ON withdrawals (user_id);
 

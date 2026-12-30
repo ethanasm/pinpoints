@@ -87,25 +87,28 @@ const Still = ({ place }: { place: FeaturedPlace }) => (
   </figure>
 );
 
-function Pitch({ prices, children }: { prices: Prices | null; children: ComponentChildren }) {
+const NOT_SOLD = "Pinpoints isn't sold on our website in your country yet.";
+
+function Pitch({ prices, elsewhere, children }: { prices: Prices | null; elsewhere: boolean; children: ComponentChildren }) {
   return (
     <>
       <h1>Hotels, flights and trains on one map</h1>
       <p class="lead">Find the Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood hotels in the place you're going. See which airlines fly there nonstop, and where long-distance trains go.</p>
       {__FEATURED__[0] && <Still place={__FEATURED__[0]} />}
       {prices && <p>Try it free for {TRIAL_DAYS} days. After that it's {priceOf(prices, "monthly")} or {priceOf(prices, "yearly")}{prices.taxIncluded ? ", VAT included" : ", plus tax where it applies"}. One subscription works on the website and on iPhone.</p>}
+      {elsewhere && <p><b>{NOT_SOLD}</b></p>}
       {children}
     </>
   );
 }
 
-function Plans({ account, prices, say, reload }: { account: SignedIn; prices: Prices | null; say: (text: string) => void; reload: () => Promise<void> }) {
+function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn; prices: Prices | null; elsewhere: boolean; say: (text: string) => void; reload: () => Promise<void> }) {
   const [plan, setPlan] = useState<Plan>("monthly");
   const trial = !account.trialUsed;
   const problem = account.subscriptions.find((s) => s.paymentProblem);
   const buy = async () => {
     const res = await send("/api/billing/checkout", "POST", { plan, trial, currency: prices!.currency, amount: prices![plan] });
-    if (res.status === 409) {
+    if (res.status === 409 || res.status === 403) {
       await reload();
       return say("Something changed since this page opened. This is how it stands now.");
     }
@@ -115,10 +118,10 @@ function Plans({ account, prices, say, reload }: { account: SignedIn; prices: Pr
   };
   return (
     <>
-      <h1 tabIndex={-1}>{trial ? `Try Pinpoints free for ${TRIAL_DAYS} days` : "Subscribe to Pinpoints"}</h1>
+      <h1 tabIndex={-1}>{trial && !elsewhere ? `Try Pinpoints free for ${TRIAL_DAYS} days` : "Subscribe to Pinpoints"}</h1>
       {problem && <div class="note"><p>{standing(problem, now())}</p><Manage of={problem} say={say} /></div>}
       {!account.canSubscribe || !prices
-        ? <p>We can't take new subscriptions right now. Please try again later.</p>
+        ? <p>{elsewhere ? NOT_SOLD : "We can't take new subscriptions right now. Please try again later."}</p>
         : (
           <>
             <fieldset class="plans">
@@ -234,6 +237,8 @@ function You({ account, canWithdraw, say }: { account: SignedIn; canWithdraw: bo
 export function AccountPage() {
   const [account, setAccount] = useState<Account | "loading" | "failed" | "off">("loading");
   const [prices, setPrices] = useState<Prices | null>(null);
+  /** They are somewhere that the website doesn't sell. */
+  const [elsewhere, setElsewhere] = useState(false);
   const [said, setSaid] = useState("");
   const [paying, setPaying] = useState(false);
   const [withdrawn, setWithdrawn] = useState<Withdrawn | null>(null);
@@ -247,7 +252,11 @@ export function AccountPage() {
       if (res.status === 404) return setAccount("off");
       if (!res.ok) throw new Error();
       const next = (await res.json()) as Account;
-      if (!next.signedIn || (!next.access && next.canSubscribe)) setPrices(await read<Prices>("/api/billing/prices").catch(() => null));
+      if (!next.signedIn || (!next.access && next.canSubscribe)) {
+        const asked = await send("/api/billing/prices", "GET").catch(() => null);
+        setPrices(asked?.ok ? (await asked.json()) as Prices : null);
+        setElsewhere(asked?.status === 403);
+      }
       // They paid in another tab or on an iPhone since the server chose this page.
       if (next.signedIn && next.access && location.pathname === "/") return location.replace(mapAddress(location.search));
       setAccount(next);
@@ -301,8 +310,8 @@ export function AccountPage() {
     if (account === "loading") return <p class="soft">Loading…</p>;
     if (account === "off") return <><h1>Pinpoints is free right now</h1><p><a class="solid" href="/">Open Pinpoints</a></p></>;
     if (account === "failed") return <><h1>We couldn't load your account</h1><p>Check your connection and try again.</p><button type="button" class="solid" onClick={() => { setAccount("loading"); void load(); }}>Try again</button></>;
-    if (!account.signedIn) return <Pitch prices={prices}><p>Sign in to start, or to use the subscription you already have.</p><SignIn providers={account.providers} /></Pitch>;
-    return <>{account.access ? <Yours account={account} say={setSaid} offer={offer} setOffer={setOffer} done={(what) => { setSaid(""); setWithdrawn(what); }} /> : <Plans account={account} prices={prices} say={setSaid} reload={load} />}<You account={account} canWithdraw={!!offer?.refund} say={setSaid} /></>;
+    if (!account.signedIn) return <Pitch prices={prices} elsewhere={elsewhere}><p>{elsewhere ? "Already subscribed? Sign in." : "Sign in to start, or to use the subscription you already have."}</p><SignIn providers={account.providers} /></Pitch>;
+    return <>{account.access ? <Yours account={account} say={setSaid} offer={offer} setOffer={setOffer} done={(what) => { setSaid(""); setWithdrawn(what); }} /> : <Plans account={account} prices={prices} elsewhere={elsewhere} say={setSaid} reload={load} />}<You account={account} canWithdraw={!!offer?.refund} say={setSaid} /></>;
   };
   return <><p class="said" role="status" ref={status}>{said}</p>{out()}</>;
 }

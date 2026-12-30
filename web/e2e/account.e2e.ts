@@ -58,6 +58,19 @@ test("a price that changed is shown before anyone pays it", async ({ page }) => 
   await expect(page.getByRole("status")).toContainText("Something changed");
 });
 
+test("someone in a country we don't sell to is told so, and can still sign in", async ({ page }) => {
+  let account: object = { signedIn: false, providers: ["google"] };
+  await server(page, { account: () => account, more: { "GET /api/billing/prices": () => ({ status: 403, json: {} }) } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByText("Pinpoints isn't sold on our website in your country yet.")).toBeVisible();
+  await expect(page.getByText("Already subscribed? Sign in.")).toBeVisible();
+  account = PERSON;
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Subscribe to Pinpoints" })).toBeVisible();
+  await expect(page.getByText("Pinpoints isn't sold on our website in your country yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /free trial|Subscribe and pay/ })).toHaveCount(0);
+});
+
 test("after paying it waits for the purchase and says so", async ({ page }) => {
   let access = false;
   await server(page, { account: () => (access ? PAID() : PERSON), more: { "POST /api/billing/refresh": () => { access = true; return { json: { access } }; } } });

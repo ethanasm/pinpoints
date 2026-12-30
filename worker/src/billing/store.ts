@@ -40,7 +40,12 @@ export interface Withdrawn {
   amount: number | null;
   currency: string | null;
   email: string | null;
+  tries: number;
+  endedAt: number | null;
+  /** Set from the start when there is nothing to give back. */
+  refundedAt: number | null;
 }
+const WITHDRAWN = "subscription, user_id AS userId, at, invoice, amount, currency, email, tries, ended_at AS endedAt, refunded_at AS refundedAt";
 
 export interface Waiting extends Notice {
   userId: string;
@@ -164,21 +169,25 @@ export class BillingStore {
   }
 
   /** Notes a withdrawal and ends access, before Stripe is asked for anything. */
-  async startWithdrawal(w: Withdrawn, readAt: number): Promise<void> {
+  async startWithdrawal(userId: string, at: number, all: Withdrawn[], readAt: number): Promise<void> {
     await this.db.batch([
-      this.db.prepare("INSERT OR IGNORE INTO withdrawals (subscription, user_id, at, invoice, amount, currency, email) VALUES (?, ?, ?, ?, ?, ?, ?)")
-        .bind(w.subscription, w.userId, w.at, w.invoice, w.amount, w.currency, w.email),
-      this.db.prepare("UPDATE subscriptions SET expires_at = MIN(expires_at, ?), grace_until = NULL, will_renew = 0, read_at = ? WHERE user_id = ? AND store = 'stripe'").bind(w.at, readAt, w.userId),
+      ...all.map((w) => this.db.prepare("INSERT OR IGNORE INTO withdrawals (subscription, user_id, at, invoice, amount, currency, email, refunded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(w.subscription, userId, at, w.invoice, w.amount, w.currency, w.email, w.refundedAt)),
+      this.db.prepare("UPDATE subscriptions SET expires_at = MIN(expires_at, ?), grace_until = NULL, will_renew = 0, read_at = ? WHERE user_id = ? AND store = 'stripe'").bind(at, readAt, userId),
       // What was still to be said about it isn't true any more.
-      this.db.prepare("DELETE FROM notices WHERE user_id = ? AND sent_at IS NULL AND kind <> 'withdrawn'").bind(w.userId),
+      this.db.prepare("DELETE FROM notices WHERE user_id = ? AND sent_at IS NULL AND kind <> 'withdrawn'").bind(userId),
     ]);
   }
 
-  /** Withdrawals that aren't finished, of one account or of all, the ones tried least first. */
-  async openWithdrawals(userId: string | null, limit: number): Promise<Withdrawn[]> {
+  /** What an account withdrew from and Stripe may still renew. */
+  async unended(userId: string): Promise<Withdrawn[]> {
+    return (await this.db.prepare(`SELECT ${WITHDRAWN} FROM withdrawals WHERE user_id = ? AND ended_at IS NULL ORDER BY at`).bind(userId).all<Withdrawn>()).results;
+  }
+
+  /** Withdrawals of anyone's that aren't finished, the ones tried least first. After `maxTries` a refund is left to a person. */
+  async unfinished(limit: number, maxTries: number): Promise<Withdrawn[]> {
     const { results } = await this.db.prepare(
-      "SELECT subscription, user_id AS userId, at, invoice, amount, currency, email FROM withdrawals WHERE done_at IS NULL AND user_id = COALESCE(?, user_id) ORDER BY tries, at LIMIT ?",
-    ).bind(userId, limit).all<Withdrawn>();
+      `SELECT ${WITHDRAWN} FROM withdrawals WHERE ended_at IS NULL OR (refunded_at IS NULL AND tries < ?) ORDER BY tries, at LIMIT ?`).bind(maxTries, limit).all<Withdrawn>();
     return results;
   }
 
@@ -186,14 +195,21 @@ export class BillingStore {
     await this.db.prepare("UPDATE withdrawals SET tries = tries + 1 WHERE subscription = ?").bind(subscription).run();
   }
 
-  /** The money is back and the subscription over. The email waits with its text. Gives its key. */
-  async finishWithdrawal(w: Withdrawn, body: string, now: number): Promise<string> {
-    const key = `withdrawn:${w.userId}:${w.at}`;
+  async refunded(subscription: string, now: number): Promise<void> {
+    await this.db.prepare("UPDATE withdrawals SET refunded_at = ? WHERE subscription = ?").bind(now, subscription).run();
+  }
+
+  /** The subscription is over. The email waits with its text. */
+  async endWithdrawal(w: Withdrawn, notice: { key: string; body: string }, now: number): Promise<void> {
     await this.db.batch([
-      this.db.prepare("INSERT OR IGNORE INTO notices (key, user_id, kind, about_at, email, body, created_at) VALUES (?, ?, 'withdrawn', ?, ?, ?, ?)").bind(key, w.userId, w.at, w.email, body, now),
-      this.db.prepare("UPDATE withdrawals SET done_at = ?, email = NULL WHERE subscription = ?").bind(now, w.subscription),
+      this.db.prepare("INSERT OR IGNORE INTO notices (key, user_id, kind, about_at, email, body, created_at) VALUES (?, ?, 'withdrawn', ?, ?, ?, ?)").bind(notice.key, w.userId, w.at, w.email, notice.body, now),
+      this.db.prepare("UPDATE withdrawals SET ended_at = ?, email = NULL WHERE subscription = ?").bind(now, w.subscription),
     ]);
-    return key;
+  }
+
+  /** Finished ones of accounts that are gone. */
+  async forgetWithdrawals(): Promise<void> {
+    await this.db.prepare("DELETE FROM withdrawals WHERE ended_at IS NOT NULL AND refunded_at IS NOT NULL AND user_id NOT IN (SELECT id FROM users)").run();
   }
 
   /** When this account last withdrew. What it bought on the website before that is over. */

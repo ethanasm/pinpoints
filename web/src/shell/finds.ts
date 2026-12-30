@@ -73,6 +73,6 @@ export function groups(): Group[] {
     const finds = answers[s];
     const status = finds?.status() ?? (broken.has(s) ? "failed" : "loading");
     const known = finds && (status === "ready" || (!typed && s === "hotels"));
-    return [{ side: s, status: known ? "ready" : status, found: known ? finds.find(query).slice(0, own ? MOST.own : MOST.other).map((f) => ({ ...f, go: () => { shutSearch(); f.go(); } })) : [], retry: () => { wakeSearch(); finds?.retry(); } }];
+    return [{ side: s, status: known ? "ready" : status, found: known ? finds.find(query).slice(0, own ? MOST.own : MOST.other).map((f) => ({ ...f, go: () => { f.go(); shutSearch(); } })) : [], retry: () => { wakeSearch(); finds?.retry(); } }];
   });
 }

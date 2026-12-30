@@ -68,6 +68,12 @@ export class Data {
     return box ? { id, name: "Map area", where: "", kind: "area", alias: [], pop: 0, count: 0, index: -1, shards: [], box } : undefined;
   }
 
+  /** A hotel, if what it is in has been downloaded. */
+  hotel(id: string): Hotel | undefined {
+    for (const list of this.byShard.values()) { const found = list.find((h) => h.id === id); if (found) return found; }
+    return undefined;
+  }
+
   /** Every hotel in the place. Downloads the countries or states it covers, once each. */
   async hotelsIn(place: Place): Promise<Hotel[]> {
     const { box } = place;

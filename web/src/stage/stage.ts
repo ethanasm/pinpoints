@@ -78,6 +78,10 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
   // --- The background ---
   let tileSeen = false;
   let timer = 0;
+  /** Whether the background can be laid on. Not while a new one is on its way in. */
+  let styled = false;
+  /** The colours the background on the map came in. */
+  let painted = ground;
   const tilesFailed = () => { if (!tileSeen) problem("tiles"); };
   async function load(): Promise<void> {
     tileSeen = false;
@@ -86,6 +90,8 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
       const response = await fetch(STYLE_URL, { signal: AbortSignal.timeout(STYLE_WAIT) });
       if (!response.ok) throw new Error(String(response.status));
       base = (await response.json()) as StyleSpecification;
+      styled = false;
+      painted = ground;
       map.setStyle(withGlobe(recolor(base, ground)), { diff: false });
       timer = window.setTimeout(tilesFailed, TILE_WAIT);
     } catch {
@@ -105,6 +111,17 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
     problem("");
   });
 
+  /** Only the colours change, so nothing is loaded again and they fade over. */
+  function repaint(): void {
+    if (!styled || painted === ground) return;
+    const [before, after] = [painted, ground].map((g) => (base && map.getLayer("water") ? recolor(base, g) : blank(g)).layers);
+    painted = ground;
+    after!.forEach((layer, i) => {
+      const [was, now] = [(before![i]!.paint ?? {}) as Record<string, unknown>, (layer.paint ?? {}) as Record<string, unknown>];
+      if (map.getLayer(layer.id)) for (const name of new Set([...Object.keys(was), ...Object.keys(now)])) if (was[name] !== now[name]) map.setPaintProperty(layer.id, name as "background-color", now[name] as string);
+    });
+  }
+
   // --- What is laid on top ---
   const names = () => Math.max(0, ...[...overlays].map((o) => o.namesFrom ?? 0));
   function rename(): void {
@@ -115,10 +132,10 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
     for (const layer of overlay.layers) if (!map.getLayer(layer.id)) map.addLayer(layer);
     overlay.laid?.();
   }
-  let styled = false;
   // A new background clears what was on it.
   map.on("style.load", () => {
     styled = true;
+    repaint();
     for (const overlay of overlays) put(overlay);
     rename();
   });
@@ -175,14 +192,8 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
     map, go, fit, open,
     ground(next) {
       if (next === ground) return;
-      const before = base && recolor(base, ground);
       ground = next;
-      if (!base || !before) { if (map.getLayer("background")) map.setPaintProperty("background", "background-color", (blank(ground).layers[0]!.paint as Record<string, string>)["background-color"]); return; }
-      // Only the colours change, so nothing is loaded again and they fade over.
-      recolor(base, ground).layers.forEach((layer, i) => {
-        const [was, now] = [(before.layers[i]!.paint ?? {}) as Record<string, unknown>, (layer.paint ?? {}) as Record<string, unknown>];
-        if (map.getLayer(layer.id)) for (const name of new Set([...Object.keys(was), ...Object.keys(now)])) if (was[name] !== now[name]) map.setPaintProperty(layer.id, name as "background-color", now[name] as string);
-      });
+      repaint();
     },
     cover(next) {
       if ((["top", "right", "bottom", "left"] as const).every((k) => next[k] === cover[k])) return;

@@ -218,7 +218,7 @@ button.row:hover, .row.hot { background: var(--hover); }
 .acts > * { flex: 1; }
 
 /* On the map */
-.tools { position: absolute; right: calc(var(--cover-r) + 16px); bottom: 48px; z-index: 5; display: flex; flex-direction: column; gap: 8px; transition: right 0.35s var(--slide); }
+.tools { position: absolute; right: calc(var(--cover-r) + 16px); bottom: 60px; z-index: 5; display: flex; flex-direction: column; gap: 8px; transition: right 0.35s var(--slide); }
 .tools > * { border-radius: 16px; background: var(--panel); box-shadow: var(--shadow); overflow: hidden; }
 .tools button { display: grid; place-items: center; width: 46px; height: 46px; }
 .tools button:hover { background: var(--tint); }
@@ -279,7 +279,7 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 .phone .hero .lead { margin: 12px 0 18px; font-size: 16px; line-height: 1.45; }
 .phone .find.big .box { height: 60px; padding: 0 8px 0 18px; }
 .phone .tries { flex-wrap: nowrap; margin: 14px -20px 0; padding: 0 20px 4px; overflow-x: auto; scrollbar-width: none; }
-.phone .foots { left: 0; right: 0; bottom: var(--nav); width: auto; padding: 34px 20px 10px; background: linear-gradient(rgb(8 45 51 / 0), #082d33 62%); font-size: 12px; text-align: center; }
+.phone .foots { left: 0; right: 0; bottom: var(--nav); width: auto; padding: 34px 20px 10px; background: linear-gradient(rgb(8 45 51 / 0), #082d33 34px); font-size: 12px; text-align: center; }
 .phone.starting .map .maplibregl-ctrl-bottom-right { display: none; }
 .phone .mtop { position: absolute; left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); top: calc(12px + var(--safe-top)); z-index: 9; }
 .phone .mtop .box { background: var(--panel); box-shadow: var(--shadow); }
@@ -307,7 +307,10 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 .phone .card h2 { font-size: 23px; }
 .phone .tools { right: calc(12px + var(--safe-right)); top: calc(78px + var(--safe-top)); bottom: auto; z-index: 4; }
 .phone .over { top: calc(78px + var(--safe-top)); z-index: 4; }
-.phone .pill { top: 0; }
+.phone .pill { top: 0; width: max-content; max-width: calc(100% - 140px); white-space: normal; text-align: center; line-height: 1.2; }
+/* The note about the map comes first. */
+.map:has(.trouble) ~ * .pill { top: 92px; }
+.phone .map:has(.trouble) ~ * .tools { top: calc(160px + var(--safe-top)); }
 .phone .map .maplibregl-ctrl-bottom-right { right: auto; left: 10px; bottom: calc(var(--cover-b) + 8px); max-width: calc(100% - 20px); transition: bottom 0.32s var(--slide); }
 .shell.phone .map .maplibregl-ctrl.maplibregl-ctrl-attrib { font-size: 11px; }
 .phone .trouble { top: calc(80px + var(--safe-top)); max-width: calc(100% - 24px); z-index: 5; }
@@ -327,7 +330,8 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .wide .title h1 { font-size: 20px; }
   .wide .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 8px; }
   .wide .chips button { flex: none; }
-  .wide .tools { bottom: 40px; }
+  /* Between the list and a card there is only room for the pin and the credits. */
+  .wide:has(.card) .tools { display: none; }
   .wide .word { top: 14px; }
   .wide .hero { top: 58px; transform: none; }
   .wide .hero h1 { font-size: 30px; }
@@ -337,7 +341,7 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
   .wide .tries { flex-wrap: nowrap; overflow-x: auto; margin-top: 10px; scrollbar-width: none; }
   .wide .foots { bottom: 6px; font-size: 12px; }
 }
-@media (max-width: 1100px) { .wide .hero { left: 32px; } .wide .word { left: 32px; } .wide .foots { left: 32px; } }
+@media (max-width: 1100px) { .wide :is(.hero, .word, .foots) { left: calc(32px + var(--safe-left)); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

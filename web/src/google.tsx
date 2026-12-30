@@ -7,6 +7,8 @@ import { boxAround, km } from "../../shared/geo.ts";
 import type { Hotel } from "./data.ts";
 import { addressLine } from "./text.ts";
 
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 declare const __GOOGLE_KEY__: string;
 export const HAS_GOOGLE = !!__GOOGLE_KEY__;
 
@@ -21,9 +23,8 @@ const SETTLE = 400;
 const PATIENCE = 10_000;
 /** Google usually answers within 3.5 seconds. After this, the card stops counting on it for a link. */
 const SLOW = 4_000;
-/** How much higher an open hotel comes on a tall phone, in pixels, to fit the rating under the photo. */
-export const LIFT = 156;
-export const lifted = () => HAS_GOOGLE && !unasked() && window.matchMedia("(max-width: 759px) and (min-height: 740px)").matches;
+/** How long an empty panel takes to close, in milliseconds. */
+const CLOSE = 180;
 /** How far Google's place may be from ours, in kilometres. */
 const NEAR = 0.5;
 const NEAR_IF_APPROXIMATE = 5;
@@ -44,6 +45,8 @@ const page = window as unknown as GoogleWindow;
 let library: Promise<unknown> | null = null;
 /** Google refused the key, so there is no use in asking again. */
 let refused = false;
+/** Google showed nothing the last time it was asked. The next panel then keeps no room until it does, so that the card doesn't jump for every hotel. */
+let doubt = false;
 /** Takes down the panel that is waiting, if there is one. */
 let giveUpNow: (() => void) | null = null;
 
@@ -128,6 +131,7 @@ export function GooglePanel(props: { hotel: Hotel; others: Hotel[]; onAnswer: (s
 function Panel({ hotel, others, onAnswer }: { hotel: Hotel; others: Hotel[]; onAnswer: (shown: boolean) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<"waiting" | "shown" | "none">(refused ? "none" : "waiting");
+  const [slim] = useState(doubt);
   useEffect(() => {
     let gone = false;
     let giveUp = 0;
@@ -137,8 +141,11 @@ function Panel({ hotel, others, onAnswer }: { hotel: Hotel; others: Hotel[]; onA
       gone = true;
       clearTimeout(settle);
       clearTimeout(giveUp);
-      box.current?.replaceChildren();
-      setState("none");
+      doubt = true;
+      const own = box.current;
+      own?.replaceChildren();
+      if (!own?.offsetHeight || calm()) setState("none");
+      else own.animate([{ height: `${own.offsetHeight}px` }, { height: "0", marginBottom: "0" }], { duration: CLOSE, easing: "ease-out", fill: "forwards" }).onfinish = () => setState("none");
       clearTimeout(slow);
       onAnswer(false);
     };
@@ -154,6 +161,7 @@ function Panel({ hotel, others, onAnswer }: { hotel: Hotel; others: Hotel[]; onA
             if (gone) return;
             clearTimeout(giveUp);
             clearTimeout(slow);
+            doubt = false;
             setState("shown");
             onAnswer(true);
           });
@@ -186,5 +194,5 @@ function Panel({ hotel, others, onAnswer }: { hotel: Hotel; others: Hotel[]; onA
     };
   }, []);
   if (state === "none") return null;
-  return <div class={`google ${state}`} ref={box} role="group" aria-label="Rating and photos from Google Maps" aria-busy={state === "waiting"} />;
+  return <div class={`google ${state}${slim ? " slim" : ""}`} ref={box} role="group" aria-label="Rating and photos from Google Maps" aria-busy={state === "waiting"} />;
 }

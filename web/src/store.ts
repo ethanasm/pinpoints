@@ -47,7 +47,8 @@ export interface State {
   sheet: Sheet;
   theme: Theme;
   mapProblem: MapProblem;
-  /** The place that was on show before the person moved the map, to go back to. The list follows the map from then on. */
+  /** The person has moved the map since the place was shown, and the list goes with it. `was` is that place, to go back to. */
+  followed: boolean;
   was: string;
   /** The map shows too much of the world to list. */
   far: boolean;
@@ -60,7 +61,7 @@ const narrow = window.matchMedia("(max-width: 479px), (max-width: 759px) and (mi
 const night = window.matchMedia("(prefers-color-scheme: dark)");
 const NOTHING_OPEN = { hotel: "", group: null, back: null } as const;
 const SEARCH_SHUT = { finding: false, query: "", row: -1, adding: false } as const;
-const AT_PLACE = { was: "", far: false } as const;
+const AT_PLACE = { followed: false, was: "", far: false } as const;
 
 let state: State = {
   phone: narrow.matches, side: "hotels", data: "loading", places: [], active: "", hotels: {}, filters: { chains: new Set(), brands: new Set() },
@@ -177,7 +178,9 @@ export function takesFocus(what: "list" | "card"): boolean {
 /** Shows a place from the search: beside the others when one is being added, and otherwise in place of the one on show. */
 export function addPlace(id: string): void {
   focusNext = "list";
-  const { places, active, adding } = state;
+  moves++;
+  const { adding } = state;
+  const { places, active } = own();
   const next = places.includes(id) ? places : adding ? [...places, id] : active ? places.map((p) => (p === active ? id : p)) : [id];
   const patch = { places: next, active: id, ...NOTHING_OPEN, ...SEARCH_SHUT, ...AT_PLACE, menu: "", sheet: "half", lost: false } as const;
   if (state.side === "hotels") set(patch);
@@ -191,30 +194,41 @@ export function addPlace(id: string): void {
   draw();
 }
 
+/** The places as they were picked, with the one the map has left in place of the part of the world it is on now. */
+const own = () => {
+  const { places, active, was } = state;
+  return was ? { places: [...new Set(places.map((p) => (p === active ? was : p)))], active: was } : { places, active };
+};
+
+/** The widest view that is listed, in degrees. A wider one would download most of the world. */
+export const WIDEST = 60;
 /** Counts up with each move of the map, so that a slow answer to an old one is dropped. */
 let moves = 0;
 /** Lists the part of the world on the map, in place of the place on show. */
 export function followMap(box: Box): void {
   const { data, active } = state;
   const id = areaId(box);
-  const area = data instanceof Data ? data.place(id) : undefined;
-  if (!area || !active || !(data instanceof Data)) return;
+  if (!active || !(data instanceof Data)) return;
   const move = ++moves;
+  if (box[2] - box[0] > WIDEST) return set({ far: true });
+  const area = data.place(id);
+  if (!area) return;
   const was = state.was || (active.startsWith("@") ? "" : active);
   // The old list stays until the new one is here.
   data.hotelsIn(area).then((list) => {
     if (move !== moves || state.side !== "hotels" || state.active !== active) return;
     const places = state.places.map((p) => (p === active ? id : p));
     const kept = Object.fromEntries(Object.entries(state.hotels).filter(([p]) => !p.startsWith("@") || places.includes(p)));
-    set({ places, active: id, hotels: { ...kept, [id]: list }, was, far: false, group: null, back: null, lost: false }, true);
+    set({ places, active: id, hotels: { ...kept, [id]: list }, followed: true, was, far: false, lost: false }, true);
   }, (error: unknown) => console.warn(error));
 }
+/** The map came close enough by itself, as when a hotel is opened, so the advice to zoom in goes. The list stays. */
+export const cameNear = () => set({ far: false });
 /** Goes back to the place the map left. */
 export function backToPlace(): void {
-  const { was, active, places } = state;
-  if (!was) return;
+  if (!state.was) return;
   moves++;
-  set({ places: [...new Set(places.map((p) => (p === active ? was : p)))], active: was, ...NOTHING_OPEN, ...AT_PLACE }, true);
+  set({ ...own(), ...NOTHING_OPEN, ...AT_PLACE }, true);
   loadHotels();
 }
 
@@ -228,7 +242,11 @@ export function goHome(): void {
   set({ places: [], active: "", ...NOTHING_OPEN, ...SEARCH_SHUT, filters: { chains: new Set(), brands: new Set() }, menu: "", sheet: "half", lost: false, ...AT_PLACE });
 }
 
-export const showPlace = (id: string) => set({ active: id, ...NOTHING_OPEN, ...AT_PLACE });
+export function showPlace(id: string): void {
+  moves++;
+  set({ places: own().places, active: id, ...NOTHING_OPEN, ...AT_PLACE }, true);
+  loadHotels();
+}
 export const setFilters = (filters: Filters) => set({ filters, ...NOTHING_OPEN });
 export const clearFilters = () => setFilters({ chains: new Set(), brands: new Set() });
 export const closeCard = () => set(NOTHING_OPEN);
@@ -290,4 +308,10 @@ export const shownHotels = remember(
   () => [state.active, state.hotels[state.active], state.filters],
 );
 export const countIn = (id: string) => listOf(id).filter((h) => matches(h, state.filters)).length;
-export const selected = () => (state.hotel ? shownHotels().find((h) => h.id === state.hotel) : undefined);
+/** The open hotel. It stays open when the map leaves it behind. */
+export const selected = () => {
+  const { hotel, data, active, filters } = state;
+  if (!hotel || !Array.isArray(state.hotels[active])) return undefined;
+  const away = () => { const h = active.startsWith("@") && data instanceof Data ? data.hotel(hotel) : undefined; return h && matches(h, filters) ? h : undefined; };
+  return shownHotels().find((h) => h.id === hotel) ?? away();
+};

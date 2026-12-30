@@ -1,0 +1,51 @@
+import { expect, test } from "vitest";
+import { coverOf, navHeight, sheetHeight, startGlobe, type Size } from "./layout.ts";
+
+const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
+const size = (width: number, height: number, safe = NONE): Size => ({ width, height, safe });
+
+test("a phone's list has three heights, and the map stays in sight under all but the last", () => {
+  for (const s of [size(390, 844), size(360, 640), size(320, 568)]) {
+    const [peek, half, full] = (["peek", "half", "full"] as const).map((sheet) => sheetHeight(sheet, s));
+    expect(peek).toBeLessThan(half!);
+    expect(half).toBeLessThan(full!);
+    // The search box stays above it.
+    expect(full! + navHeight(s)).toBeLessThanOrEqual(s.height - 78);
+    const { top, bottom } = coverOf(s, true, "half", false);
+    expect(s.height - top - bottom).toBeGreaterThan(100);
+  }
+});
+
+test("the map under a full list stays as it was under half of one", () => {
+  const s = size(390, 844);
+  expect(coverOf(s, true, "full", false)).toEqual(coverOf(s, true, "half", false));
+  expect(coverOf(s, true, "peek", false).bottom).toBeLessThan(coverOf(s, true, "half", false).bottom);
+});
+
+test("on a wide screen the panel covers the left and an open card the right", () => {
+  const s = size(1440, 900);
+  expect(coverOf(s, false, "half", false)).toEqual({ top: 0, bottom: 0, left: 416, right: 0 });
+  expect(coverOf(s, false, "half", true).right).toBe(388);
+  // Even on a tablet there is map between the two.
+  const tablet = coverOf(size(768, 1024), false, "half", true);
+  expect(768 - tablet.left - tablet.right).toBeGreaterThan(60);
+});
+
+test("what a camera hides counts as covered, with a card and without", () => {
+  const s = size(844, 390, { ...NONE, left: 59, right: 59 });
+  expect(coverOf(s, false, "half", false)).toMatchObject({ left: 59 + 16 + 340, right: 59 });
+  expect(coverOf(s, false, "half", true).right).toBe(59 + 16 + 320);
+  expect(coverOf(size(390, 844, { ...NONE, top: 47, bottom: 34 }), true, "half", false).top).toBe(125);
+});
+
+test("the start screen's globe leaves the words alone", () => {
+  for (const [width, height] of [[390, 844], [375, 667], [360, 640]] as const) {
+    const { cover, radius } = startGlobe(size(width, height), true);
+    const middle = (cover.top + height) / 2;
+    expect(middle - radius).toBeGreaterThan(370);
+    // And some of it still shows over the notes and the tabs.
+    expect(middle - radius).toBeLessThan(height - 150);
+  }
+  const { cover, radius } = startGlobe(size(1440, 900), false);
+  expect((cover.left + 1440) / 2 - radius).toBeGreaterThan(56 + 520);
+});

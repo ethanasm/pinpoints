@@ -8,6 +8,7 @@ import { brandChoices, byChain, chainChoices, chainName, isFiltered, shortChain,
 import { GooglePanel, HAS_GOOGLE, photosOpen } from "./google.tsx";
 import { BackIcon, CloseIcon, NextIcon, PlusIcon } from "./icons.tsx";
 import { Logo, Swatch } from "./logo.tsx";
+import { hoverPin, useHotelPins } from "./mapview.tsx";
 import { brandName, Menu } from "./menu.tsx";
 import { Card, Chip, Chips, Results as Screen } from "./shell/shell.tsx";
 import { backToPlace, clearFilters, closeCard, countIn, dropPlace, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, setFilters, shownHotels, showPlace } from "./store.ts";
@@ -17,11 +18,11 @@ import { brandAndChain, confirmed, googleMaps, hotels, inside, missingBrand, web
 const PAGE = 60;
 const NONE: Hotel[] = [];
 /** Brands shown under a program before "All brands". */
-const BRANDS = 6;
-/** Marks a hotel's pin while its row is pointed at. Set by the pins. */
-export const hoverPin = (_: Hotel | undefined) => {};
+const BRANDS = 4;
+/** The least height of a window with room for Google's photo over the hotel's name. */
+const TALL = 700;
 
-const lights = (hotel: Hotel) => ({ onMouseEnter: () => hoverPin(hotel), onMouseLeave: () => hoverPin(undefined), onFocus: (event: { currentTarget: HTMLElement }) => { if (event.currentTarget.matches(":focus-visible")) hoverPin(hotel); }, onBlur: () => hoverPin(undefined) });
+const lights = (hotel: Hotel) => ({ onPointerEnter: ({ pointerType }: PointerEvent) => { if (pointerType === "mouse") hoverPin(hotel); }, onPointerLeave: () => hoverPin(undefined), onFocus: (event: { currentTarget: HTMLElement }) => { if (event.currentTarget.matches(":focus-visible")) hoverPin(hotel); }, onBlur: () => hoverPin(undefined) });
 
 const Row = ({ hotel, on }: { hotel: Hotel; on: boolean }) => (
   <button type="button" class={on ? "row on" : "row"} data-hotel={hotel.id} aria-current={on || undefined} onClick={() => openHotel(hotel)} {...lights(hotel)}>
@@ -98,11 +99,15 @@ function leaveCard(): void {
 }
 
 function HotelCard({ hotel }: { hotel: Hotel }) {
-  const { back } = getState();
+  const { back, phone } = getState();
   /** The hotel that Google showed nothing for, or not yet. Its panel has a link to Google Maps, so the card's own is only for then. */
   const [without, setWithout] = useState("");
   const all = placeHotels();
   const maps = !HAS_GOOGLE || without === hotel.id;
+  // The photo leads where that leaves the name on show too. Decided once, because moving the panel would ask Google again.
+  const [first] = useState(() => !phone && window.innerHeight >= TALL);
+  // The key starts it afresh for each hotel.
+  const photo = HAS_GOOGLE && <GooglePanel key={hotel.id} hotel={hotel} others={Array.isArray(all) ? all : NONE} onAnswer={(shown) => setWithout(shown ? "" : hotel.id)} />;
   const list = shownHotels();
   // In the order of the list, which is by program.
   const order = useMemo(() => byChain(list).flatMap((g) => g.hotels), [list]);
@@ -110,16 +115,16 @@ function HotelCard({ hotel }: { hotel: Hotel }) {
   const step = (by: number) => openHotel(order[(at + by + order.length) % order.length]!);
   const near = useMemo(() => list.filter((h) => h !== hotel && km(h, hotel) < 40).sort((a, b) => km(a, hotel) - km(b, hotel)).slice(0, 3), [hotel, list]);
   return (
-    <Card label={hotel.name} what="hotel" onClose={leaveCard} escape={() => !photosOpen()} {...(order.length > 1 && !back && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}
+    <Card label={hotel.name} what="hotel" onClose={leaveCard} escape={() => !photosOpen()} {...(order.length > 1 && at >= 0 && !back && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}
       back={back && <button type="button" class="text" onClick={() => openGroup(back)}><BackIcon />All {hotels(back.length)} here</button>}
-      // The key starts it afresh for each hotel.
-      photo={HAS_GOOGLE && <GooglePanel key={hotel.id} hotel={hotel} others={Array.isArray(all) ? all : NONE} onAnswer={(shown) => setWithout(shown ? "" : hotel.id)} />}>
+      photo={first && photo}>
       <h2 tabIndex={-1}>{hotel.name}</h2>
       <p class="who"><Swatch chain={hotel.chain} />{brandAndChain(hotel)}</p>
       <div class="acts">
         {website(hotel) && <a class="solid" href={website(hotel)} target="_blank" rel="noopener noreferrer" aria-label="Hotel website">Website</a>}
         {maps && <a class="quiet" href={googleMaps(hotel)} target="_blank" rel="noopener noreferrer">Google Maps</a>}
       </div>
+      {!first && photo}
       {!!near.length && <><h3>Closest to it</h3>{near.map((h) => <button type="button" class="row" key={h.id} onClick={() => openHotel(h)} {...lights(h)}><Swatch chain={h.chain} /><span class="two"><b>{h.name}</b></span><span class="sub">{distance(h, hotel)}</span></button>)}</>}
       <p class="fine">{[hotel.street, hotel.area].filter(Boolean).join(", ")}<br />{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
     </Card>
@@ -139,30 +144,33 @@ const GroupCard = ({ group }: { group: Hotel[] }) => (
 );
 
 function Places() {
-  const { places, active, hotels: lists } = getState();
+  const { places, active, was, hotels: lists } = getState();
   if (places.length < 2) return null;
   return (
     <div class="places" role="group" aria-label="Your places">
       {places.map((id) => {
-        const name = placeOf(id)?.name ?? "…";
-        return <span key={id}><button type="button" aria-pressed={id === active} onClick={() => showPlace(id)}>{name} <span>{Array.isArray(lists[id]) ? countIn(id).toLocaleString("en-US") : ""}</span></button><button type="button" aria-label={`Remove ${name}`} onClick={() => dropPlace(id)}><CloseIcon size={11} /></button></span>;
+        // Its tab stays the place's while the list follows the map away from it, and leads back.
+        const own = id === active && was ? was : id;
+        const name = placeOf(own)?.name ?? "…";
+        return <span key={own}><button type="button" aria-pressed={id === active} onClick={() => showPlace(own)}>{name} <span>{Array.isArray(lists[own]) ? countIn(own).toLocaleString("en-US") : ""}</span></button><button type="button" aria-label={`Remove ${name}`} onClick={() => dropPlace(id)}><CloseIcon size={11} /></button></span>;
       })}
     </div>
   );
 }
 
 export function Results() {
-  const { active, filters, data, places, theme, menu, group, hotel: open, lost, was, far } = getState();
+  const { active, filters, data, places, theme, menu, group, hotel: open, lost, followed, was, far } = getState();
   const list = placeHotels();
   const shown = shownHotels();
   const hotel = selected();
   const place = placeOf(active);
   const name = place?.name ?? "";
-  const moved = !!was || active.startsWith("@");
+  const moved = followed || active.startsWith("@");
   const loaded = Array.isArray(list);
   const filtered = isFiltered(filters);
   const failed = data === "failed" || list === "failed";
   const box = useRef<HTMLDivElement>(null);
+  useHotelPins();
   // Bring the open hotel into view when it was picked on the map.
   useLayoutEffect(() => {
     const row = open && box.current?.querySelector<HTMLElement>(`[data-hotel="${CSS.escape(open)}"]`);
@@ -178,9 +186,9 @@ export function Results() {
       <Screen look={{ ground: theme, credit: "Hotels: All The Places, Overture Maps", label: `Map of hotels in ${inside(name)}` }} said={moved ? "This area" : name} title={title} onHome={goHome}
         sub={!loaded ? "" : filtered && list.length ? `Showing ${shown.length.toLocaleString("en-US")}` : moved ? "The list follows the map" : [place?.where, programs && `${programs} ${programs === 1 ? "program" : "programs"}`].filter(Boolean).join(", ")}
         action={filtered && shown.length ? <button type="button" class="text" onClick={clearFilters}>Show all</button> : loaded && !moved ? <button type="button" class="round" aria-label="Add another place" onClick={() => openSearch(true)}><PlusIcon /></button> : undefined}
-        above={<Places />} chips={loaded && !!list.length && <Programs all={list} />} about={`${was ? "moved" : active} ${[...filters.chains, ...filters.brands].join()}`}
+        above={<Places />} chips={loaded && !!list.length && <Programs all={list} />} about={`${followed ? "moved" : active} ${[...filters.chains, ...filters.brands].join()}`}
         card={hotel ? <HotelCard key="hotel" hotel={hotel} /> : group ? <GroupCard key="group" group={group} /> : undefined}
-        over={far ? <p class="pill">Zoom in to list hotels</p> : was ? <button type="button" class="pill" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button> : undefined}>
+        over={far ? <p class="pill" role="status">Zoom in to list hotels</p> : was ? <button type="button" class="pill" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button> : undefined}>
         <div ref={box}>
           {lost && <p class="say" role="status">One of the places in this link isn't on the map any more.</p>}
           {failed && (

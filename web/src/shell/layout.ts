@@ -13,6 +13,8 @@ const EDGE = 16;
 /** The search box at the top of a phone, with the room around it. */
 const TOP = 78;
 const PEEK = 132;
+/** What the start screen says on a phone reaches down to here. */
+const WORDS = 384;
 
 /** The tabs along the bottom of a phone. */
 export const navHeight = ({ safe }: Size) => 60 + Math.max(14, safe.bottom);
@@ -32,11 +34,15 @@ export function coverOf(size: Size, phone: boolean, sheet: Sheet, card: boolean)
   if (phone) return { top: TOP + safe.top, left: 0, right: 0, bottom: navHeight(size) + sheetHeight(sheet === "full" ? "half" : sheet, size, card) };
   const { panel, card: wide } = widths(size);
   const short = height <= 500;
-  return { top: 0, bottom: 0, left: safe.left + EDGE + panel, right: card && !(short && size.width < 760) ? safe.right + EDGE + wide : 0 };
+  return { top: 0, bottom: 0, left: safe.left + EDGE + panel, right: safe.right + (card && !(short && size.width < 760) ? EDGE + wide : 0) };
 }
 
 /** The globe on the start screen: beside the words on a wide screen, and rising from the bottom of a phone. */
 export function startGlobe({ width, height }: Size, phone: boolean): { cover: Cover; radius: number } {
-  if (phone) return { cover: { top: height * 0.8, right: 0, bottom: 0, left: 0 }, radius: width * 0.72 };
+  if (phone) {
+    const radius = width * 0.72;
+    // Its middle is halfway between the cover and the bottom. On a low phone it sinks, to stay below the words.
+    return { cover: { top: Math.min(height, Math.max(height * 0.8, 2 * (WORDS + radius) - height)), right: 0, bottom: 0, left: 0 }, radius };
+  }
   return { cover: { top: height * 0.04, right: 0, bottom: 0, left: width * 0.47 }, radius: Math.min(height * 0.52, width * 0.34) };
 }

@@ -517,6 +517,24 @@ test("hovering names a pin in a short window too", async ({ page }) => {
   expect(await page.locator(".pin.lit").evaluate((pin) => getComputedStyle(pin, "::after").display)).not.toBe("none");
 });
 
+test("a page pushed off to the side comes back, but a zoomed one stays put", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".tile")).toHaveCount(5);
+  // Only Safari does either, so this stands in for it.
+  const moves = await page.evaluate(() => {
+    let moves = 0;
+    window.scrollTo = () => { moves++; };
+    return [[-62, 1], [100, 1], [-62, 2]].map(([x, scale]) => {
+      moves = 0;
+      Object.defineProperty(window, "scrollX", { value: x, configurable: true });
+      Object.defineProperty(window, "visualViewport", { value: { scale }, configurable: true });
+      window.dispatchEvent(new Event("scroll"));
+      return moves;
+    });
+  });
+  expect(moves).toEqual([1, 0, 0]);
+});
+
 test("nothing behind a dialog has a color that Safari would leave behind the clock", async ({ page }) => {
   await page.goto("/?in=tuscany-it");
   const behind = () => page.locator("dialog").evaluate((el) => getComputedStyle(el, "::backdrop").backgroundColor);

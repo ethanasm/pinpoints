@@ -29,8 +29,8 @@ export const NOTHING: Memory = { apple: null, account: null };
 const DAY = 86_400;
 /** A renewal can be reported late, or the phone has no connection to hear of it. The server allows the same. */
 const LATE = DAY;
-/** How long Apple goes on trying to take a payment that failed. */
-const RETRIES = 60 * DAY;
+/** How long a store goes on trying to take a payment that failed. Stripe tries for two weeks, and its last try can come late. */
+const RETRIES: Record<Subscription["store"], number> = { app_store: 60 * DAY, stripe: 21 * DAY };
 
 /** Until when a subscription opens the app. A payment that failed ends it with the days already paid for: there is no grace period. */
 export const openUntil = (s: Subscription) => s.expiresAt + (s.willRenew && !s.paymentProblem ? LATE : 0);
@@ -54,10 +54,10 @@ export function subscriptionsOf(memory: Memory): Subscription[] {
 }
 
 /** Payments that failed and that the store still tries. Buying again meanwhile could charge twice, so they have to be fixed instead. */
-export const retrying = (memory: Memory, now: number) => subscriptionsOf(memory).filter((s) => s.paymentProblem && s.willRenew && now < s.expiresAt + RETRIES);
+export const retrying = (memory: Memory, now: number) => subscriptionsOf(memory).filter((s) => s.paymentProblem && s.willRenew && now < s.expiresAt + RETRIES[s.store]);
 
 /** What to keep of an account whose session ran out. */
-export const unpaid = (memory: Memory) => (memory.account?.subscriptions ?? memory.unpaid ?? []).filter((s) => s.store === "stripe" && s.paymentProblem && s.willRenew);
+export const unpaid = (memory: Memory, now: number) => retrying(memory, now).filter((s) => s.store === "stripe");
 
 /** One of RevenueCat's subscriptions, with only the parts used here. */
 export interface RevenueCatSubscription {

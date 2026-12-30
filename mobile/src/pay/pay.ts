@@ -101,7 +101,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
   };
 
   /** Signed out, with a website payment that failed and is still being tried. */
-  const owed = () => !state.memory.account && retrying(state.memory, now()).some((s) => s.store === "stripe");
+  const owed = () => !state.memory.account && unpaid(state.memory, now()).length > 0;
 
   /**
    * Makes RevenueCat record purchases under whoever is signed in. What this phone bought before that
@@ -129,7 +129,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     if (account) remember({ account, customer: account.id, unpaid: [] });
     else {
       await keep.setToken(null);
-      remember({ account: null, unpaid: unpaid(state.memory) });
+      remember({ account: null, unpaid: unpaid(state.memory, now()) });
     }
     return !!account;
   }
@@ -151,7 +151,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       token = await keep.token();
       if (token) {
         if (!(await readAccount(token))) set({ said: SIGNED_OUT });
-      } else if (state.memory.account) remember({ account: null, unpaid: unpaid(state.memory) });
+      } else if (state.memory.account || state.memory.unpaid?.length) remember({ account: null, unpaid: unpaid(state.memory, now()) });
     } catch (error) {
       console.warn(error);
       failed = true;

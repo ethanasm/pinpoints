@@ -247,7 +247,9 @@ test("a website payment that failed isn't forgotten with the session", async () 
   await later.buy("monthly");
   expect(world.calls).toEqual([]);
   // The store gave up, so there is nothing left to pay twice.
-  now += 61 * DAY;
+  now += 22 * DAY;
+  await later.refresh();
+  expect(later.get().memory.unpaid).toEqual([]);
   await later.buy("monthly");
   expect(world.calls).toEqual(["buy monthly as null"]);
   later.later();

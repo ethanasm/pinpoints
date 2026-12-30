@@ -3,6 +3,7 @@
 .fly .chip { max-width: 250px; min-width: 0; flex-shrink: 1; }
 .chip .cut { overflow: hidden; text-overflow: ellipsis; }
 .chip button { flex-shrink: 0; }
+.chip .short { display: none; font-weight: 600; }
 .swap { flex-shrink: 0; display: grid; place-items: center; width: 40px; height: 40px; border: 1.5px solid var(--edge); border-radius: 20px; background: #fff; color: var(--teal); }
 .swap:hover { border-color: var(--teal); }
 
@@ -47,6 +48,12 @@
 }
 @media (max-width: 759px) and (max-height: 760px) {
   .results.fly > header .where b { display: none; }
+}
+/* A phone on its side has room for two codes, not two names. */
+@media (max-width: 950px) and (max-height: 500px) {
+  .fly .chip:has(~ .swap), .fly .swap ~ .chip { flex-shrink: 0; }
+  .fly .chip:has(~ .swap) .long, .fly .swap ~ .chip .long { display: none; }
+  .fly .chip:has(~ .swap) .short, .fly .swap ~ .chip .short { display: inline; }
 }
 /* A window this short has no height to spare for a heading and a footer that stay put. */
 @media (max-height: 500px) {

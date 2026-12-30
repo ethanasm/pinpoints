@@ -34,6 +34,15 @@ test("hotels within 40 miles are counted by chain, with the place to open for th
   expect(read<NearFile>("near.json")).toEqual({ BBB: [0, 0, 1, 0, 0, 0, 0, "beta-us"] });
 });
 
+test("a place with few of the hotels near its airport isn't the one to open", () => {
+  const near = (hotels: Hotel[], places: [string, string[]][]) => (JSON.parse(packFlights(flights, airports, { UAL: ["United", "UA"] }, hotels, [region], new Map(places)).get("near.json")!) as NearFile)["BBB"];
+  const three = [hotel("hyatt:1", 45.3, -90), hotel("hyatt:2", 45.3, -90), hotel("hyatt:3", 45.3, -90)];
+  expect(near([...three, hotel("hyatt:4", 45.3, -90)], [["hyatt:1", ["beta-us"]]])).toEqual([0, 0, 4, 0, 0, 0, 0]);
+  expect(near(three, [["hyatt:1", ["beta-us"]], ["hyatt:2", ["beta-us"]]])).toEqual([0, 0, 3, 0, 0, 0, 0, "beta-us"]);
+  // Most are there, but not the only Hilton.
+  expect(near([...three, { ...hotel("hilton:1", 45.3, -90), chain: "hilton" }], three.map((h) => [h.id, ["beta-us"]]))?.at(-1)).toBe(0);
+});
+
 test("the files keep the credit their licences ask for", () => {
   expect(read<RoutesFile>("routes.json").source).toContain("Contains information from adsb.lol, which is made available under the ODbL");
   expect(read<AirportSpots>("airports.json").source).toContain("WhatFliesWhere");

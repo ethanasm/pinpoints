@@ -14,7 +14,7 @@ import { Finder, FindScreen, HINT, KindIcon } from "./finder.tsx";
 import type { Dot, Scene } from "./map.ts";
 import { hoverSpot, MapView } from "./mapview.tsx";
 import { chainText, Drop, Menu } from "./menu.tsx";
-import { bestNear, nearOf, Net, type Airport, type Destination, type Leg, type Spot } from "./net.ts";
+import { bestNear, nearOf, Net, overlap, type Airport, type Destination, type Leg, type Spot } from "./net.ts";
 import { destinationsFrom, examples, getFlights, go, goStart, loadFlights, openAbout, openFind, setFlights, takesFocus, tweak } from "./store.ts";
 import { START } from "./view.ts";
 import { age, aWeek, count, daysBefore, gap, holiday, names, ONE_WAY, span } from "./words.ts";
@@ -169,11 +169,11 @@ function airportPage(net: Net, from: Spot): Page {
   const word = chain && shortChain(chain);
   const nothing = !all.length;
 
-  const title = nothing ? `No nonstop flights tracked from ${from.label}`
+  const title = nothing ? `No regular nonstop flights tracked from ${from.label}`
     : chain && !airlines ? `${list.length} of ${count(all.length, "nonstop destination")} have ${a(word)}`
       : airline ? `${airline.name} flies nonstop to ${count(all.length, "place")} from ${from.label}`
-        : airlines ? `${count(who.length, "airline")} fly nonstop from ${from.label}` : `${count(all.length, "nonstop destination")} from ${from.label}`;
-  const brief = nothing ? "No nonstop flights tracked" : chain && !airlines ? title : airlines ? count(who.length, "airline") : count(all.length, "nonstop destination");
+        : airlines ? `${count(who.length, "airline")} ${who.length === 1 ? "flies" : "fly"} nonstop from ${from.label}` : `${count(all.length, "nonstop destination")} from ${from.label}`;
+  const brief = nothing ? "No regular nonstop flights" : chain && !airlines ? title : airlines ? count(who.length, "airline") : count(all.length, "nonstop destination");
   const max = list.map((d) => ({ airport: d.to, size: chain ? nearOf(d.to, chain) : d.n || 1 }));
   return {
     title, brief,
@@ -193,7 +193,7 @@ function airportPage(net: Net, from: Spot): Page {
         {airline && <button type="button" class="text more" onClick={() => go({ from: "", to: "", by: "place" })}>See all of {airline.name}'s routes</button>}
         {nothing && (
           <div class="empty">
-            <p>{airline ? `${airline.name} wasn't tracked flying from here.` : "Either no airline flies from here now, or nobody nearby was tracking planes."}</p>
+            <p>{airline ? `${airline.name} wasn't tracked flying from here regularly.` : "Either no airline flies from here regularly now, or nobody nearby was tracking planes."}</p>
             <div>{airline && <button type="button" class="solid" onClick={() => go({ airline: "" })}>See every airline</button>}<button type="button" class="quiet" onClick={goStart}>Search again</button></div>
           </div>
         )}
@@ -221,7 +221,7 @@ function Hotels({ to }: { to: Spot }) {
     <section class="hotels">
       <h2>Hotels near {to.label}</h2>
       <div>{CHAINS.filter((c) => nearOf(airport, c.id)).map((c) => <button type="button" key={c.id} class={c.id === chain ? "on" : ""} aria-label={`${c.name}, ${count(nearOf(airport, c.id), "hotel")}`} onClick={() => open(c.id)}><Swatch chain={c.id} />{shortChain(c.id)} {nearOf(airport, c.id)}</button>)}</div>
-      <button type="button" class="solid" onClick={() => open(picked)}>See {picked ? `${chainName(picked)} ` : ""}hotels in {airport.city.split(" (")[0]}</button>
+      <button type="button" class="solid" onClick={() => open(picked)}>See {picked ? `${chainName(picked)} ` : ""}hotels {airport.place ? "in" : "near"} {airport.city.split(" (")[0]}</button>
       <p class="sub">Counts are hotels within {HOTEL} miles of the airport.</p>
     </section>
   );
@@ -244,10 +244,10 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
   const fliers = new Set(stops.map((s) => s.airline)).size;
   const title = legs.length
     ? airline ? `${airline.name} flies nonstop from ${from.label} to ${to.label}` : `${count(airlines, "airline")} ${airlines === 1 ? "flies" : "fly"} nonstop from ${from.label} to ${to.label}`
-    : `No nonstop ${airline ? `${airline.name} ` : ""}flights tracked from ${from.label} to ${to.label}`;
+    : `No regular nonstop ${airline ? `${airline.name} ` : ""}flights tracked from ${from.label} to ${to.label}`;
   return {
     title,
-    brief: legs.length ? `${count(airlines, "airline")} nonstop${total ? `, ${aWeek(total)}` : ""}` : `No nonstop ${airline ? `${airline.name} ` : ""}flights tracked`,
+    brief: legs.length ? `${count(airlines, "airline")} nonstop${total ? `, ${aWeek(total)}` : ""}` : `No regular nonstop ${airline ? `${airline.name} ` : ""}flights`,
     tab: `${from.label} to ${to.label}`,
     onPick: (code) => { const hub = hubs.find((h) => h.code === code); if (hub) go({ to: code, airline: "" }); },
     ...(stops.length && { foot: "We don't check connection times, so look these up with the airline." }),
@@ -263,7 +263,7 @@ function routePage(net: Net, from: Spot, to: Spot): Page {
         {!legs.length && (
           <>
             <div class="empty">
-              <p>We tracked none in four weeks up to {daysBefore(net.to, 0)}.{stops.length ? ` ${count(fliers, "airline")} ${fliers === 1 ? "flies" : "fly"} both legs with one stop.` : " We didn't find one airline that gets there with one stop either."}</p>
+              <p>{airline ? `${airline.name} wasn't` : "No airline was"} tracked flying this regularly in the four weeks to {daysBefore(net.to, 0)}.{stops.length ? ` ${count(fliers, "airline")} ${fliers === 1 ? "flies" : "fly"} both legs with one stop.` : " We didn't find one airline that gets there with one stop either."}</p>
               {!!others && <div><button type="button" class="solid" onClick={() => go({ airline: "" })}>See airlines that fly nonstop</button></div>}
             </div>
             {!!stops.length && <Head text="One stop, same airline" right={String(stops.length)} />}
@@ -288,7 +288,7 @@ function airlinePage(net: Net, code: string): Page {
     brief: chain ? `${list.length} of ${count(airports.length, "airport")} have ${a(word)}` : `${count(airports.length, "airport")}, ${count(routes.length, "route")}`,
     tab: `${airline.name} routes`,
     clear: !!chain,
-    ...(airline.also.length && { foot: `Includes ${airline.also.join(" and ")}.` }),
+    ...(airline.also.length && { foot: `Includes ${new Intl.ListFormat("en-US").format(airline.also)}.` }),
     onPick: (from) => go({ from }),
     scene: { key: code, routes: routes.filter((r) => open.has(r.from) && open.has(r.to)).map((r): [Airport, Airport] => [r.from, r.to]), dots: dotsFor(list.map((l) => ({ airport: l.airport, size: chain ? nearOf(l.airport, chain) : l.places })), [], chain), ...colored(chain) },
     body: (
@@ -361,9 +361,12 @@ export function Flights() {
   const ready = net instanceof Net ? net : null;
   const gone = !!ready && age(ready.to) === "gone";
   const [from, to, airline] = [ready?.spot(view.from), ready?.spot(view.to), ready?.airlines.get(view.airline)];
+  // A city and one of its own airports are no route, so only the first counts.
+  const inside = !!from && !!to && overlap(from, to);
+  useEffect(() => { if (inside) tweak({ to: "" }); }, [inside]);
   const asked = view.from || view.airline;
-  const lost = !ready ? "" : view.from && !from ? `We don't know an airport with the code ${view.from}.` : view.to && !to ? `We don't know an airport with the code ${view.to}.` : view.airline && !airline ? "That airline wasn't tracked in the last four weeks." : "";
-  const page = ready && asked && !lost && !gone ? (from && to ? routePage(ready, from, to) : from ? airportPage(ready, from) : airlinePage(ready, airline!.code)) : null;
+  const lost = !ready ? "" : view.from && !from ? `We don't know an airport with the code ${view.from}.` : view.to && !to ? `We don't know an airport with the code ${view.to}.` : view.airline && !airline ? "That airline wasn't tracked flying any route regularly in the last four weeks." : "";
+  const page = ready && asked && !lost && !gone ? (from && to && !inside ? routePage(ready, from, to) : from ? airportPage(ready, from) : airlinePage(ready, airline!.code)) : null;
   useEffect(() => { if (!page) document.title = "Flights · Pinpoints"; }, [!page]);
   if (gone) return <Start lost=""><div class="say" role="status"><p><b>Flights are out of date.</b> The last ones we have are from {span(ready.from, ready.to)}, too long ago to go by. Hotels are still up to date.</p></div></Start>;
   return (

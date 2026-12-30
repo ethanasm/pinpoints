@@ -178,6 +178,8 @@ export class Net {
   }
 }
 
+export const overlap = (a: Spot, b: Spot) => a.airports.some((x) => b.airports.includes(x));
+
 /** Kilometres over the globe. The hotel side's sum is only good for neighbours. */
 export function distance(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   const rad = Math.PI / 180;

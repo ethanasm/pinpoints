@@ -1,5 +1,5 @@
 // The words on the Flights side that depend on a count or a date.
-import type { Airport, Leg, Net } from "./net.ts";
+import type { Airport, Leg, Net, Spot } from "./net.ts";
 
 export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
@@ -36,6 +36,9 @@ export function names(legs: Leg[]): string {
   if (all.length < 3) return all.join(" and ");
   return all.length === 3 ? `${all[0]}, ${all[1]} and ${all[2]}` : `${all[0]}, ${all[1]} and ${all.length - 2} more`;
 }
+
+/** "SFO to HND, NRT". */
+export const codes = (from: Spot, to: Spot) => [from, to].map((s) => (s.airports.length > 3 ? `all ${s.label}` : s.airports.map((a) => a.code).join(", "))).join(" to ");
 
 /** What to say where tracking misses flights, or "". */
 export function gap(airports: Airport[]): { title: string; text: string } | null {

@@ -1,9 +1,9 @@
 // Finds airlines, airports, cities and routes from what's typed in the one search box. Pure.
 import { ALSO, CITIES } from "../../../shared/airports.ts";
 import { searchKey } from "../../../shared/text.ts";
-import type { Airline, Net, Spot } from "./net.ts";
-import { START, type View } from "./view.ts";
-import { count } from "./words.ts";
+import { overlap, type Airline, type Net, type Spot } from "./net.ts";
+import { START, writeFlights, type View } from "./view.ts";
+import { codes as codesOf, count } from "./words.ts";
 
 export interface Hit {
   kind: "airport" | "airline" | "route";
@@ -18,6 +18,8 @@ interface Entry {
   airline?: Airline;
   codes: string[];
   names: string[];
+  /** "United Airlines", for an airline that is listed as "United". */
+  long: string[];
   /** Every word it can be found by, each after a space. */
   words: string;
   weight: number;
@@ -34,7 +36,8 @@ export function buildFlightIndex(net: Net): FlightIndex {
   const inCity = new Map(CITIES.flatMap(([, name, airports]) => Object.keys(airports).map((a) => [a, name] as const)));
   const add = (what: { spot?: Spot; airline?: Airline }, codes: string[], names: string[], where: string, weight: number) => {
     const keys = [...new Set(names.map(searchKey).filter(Boolean))];
-    out.push({ ...what, codes: codes.map((c) => c.toLowerCase()), names: keys, words: ` ${[...codes.map((c) => c.toLowerCase()), ...keys, searchKey(where)].join(" ")}`, weight });
+    const long = what.airline && !/\b(?:air|airlines|airways|lines)\b/.test(keys[0]!) ? ["airlines", "airways", "air lines"].map((word) => `${keys[0]} ${word}`) : [];
+    out.push({ ...what, codes: codes.map((c) => c.toLowerCase()), names: keys, long, words: ` ${[...codes.map((c) => c.toLowerCase()), ...keys, ...long, searchKey(where)].join(" ")}`, weight });
   };
   const flown = new Map<Airline, number>();
   for (const airport of net.airports.values()) {
@@ -58,7 +61,8 @@ function fit(entry: Entry, q: string): number {
   if (entry.codes[0] === q || entry.names.includes(q)) return 5;
   // Two letters are an airline's code to some and the start of a name to most.
   if (entry.codes.includes(q)) return 4;
-  if (entry.names[0]!.startsWith(q)) return 4;
+  if (entry.names[0]!.startsWith(q) || entry.long.includes(q)) return 4;
+  if (entry.long.some((n) => n.startsWith(q))) return 3;
   return entry.names.some((n) => n.startsWith(q)) ? 3 : entry.names.some((n) => ` ${n}`.includes(` ${q}`)) ? 2 : 1;
 }
 
@@ -81,19 +85,35 @@ export function airlineHit(net: Net, airline: Airline, chain: View["chain"], fro
   return { kind: "airline", title: airline.name, sub: airline.iata ? `Airline, ${airline.iata}` : "Airline", right: count(net.whole(airline.code).airports.length, "airport"), go: { ...START, chain, airline: airline.code } };
 }
 
-export function routeHit(net: Net, from: Spot, to: Spot, chain: View["chain"]): Hit {
+/** With an airline only when it flies there. */
+export function routeHit(net: Net, from: Spot, to: Spot, chain: View["chain"], airline?: Airline): Hit {
+  if (airline && net.between(from, to, airline.code).length) return { kind: "route", title: `${from.label} to ${to.label}`, sub: codesOf(from, to), right: `on ${airline.name}`, go: { ...START, chain, from: from.code, to: to.code, airline: airline.code } };
   const n = new Set(net.between(from, to).flatMap((pair) => pair.legs.map((leg) => leg.airline))).size;
-  return { kind: "route", title: `${from.label} to ${to.label}`, sub: "Route", right: n ? count(n, "airline") : NONSTOP_NONE, go: { ...START, chain, from: from.code, to: to.code } };
+  return { kind: "route", title: `${from.label} to ${to.label}`, sub: codesOf(from, to), right: n ? count(n, "airline") : NONSTOP_NONE, go: { ...START, chain, from: from.code, to: to.code } };
 }
 
-const overlap = (a: Spot, b: Spot) => a.airports.some((x) => b.airports.includes(x));
+/** An airline's name at the front, and what's left: "united sfo" is United and "sfo". Not when it's a place's own name or code. */
+function leading(index: FlightIndex, text: string): [airline: Airline | undefined, rest: string] {
+  if (index.some((e) => e.spot && (e.names.includes(text) || e.codes.includes(text)))) return [undefined, text];
+  const words = text.split(" ");
+  for (let i = words.length; i > 0; i--) {
+    const name = words.slice(0, i).join(" ");
+    const airline = index.find((e) => e.airline && (e.names.includes(name) || e.long.includes(name)))?.airline;
+    const rest = words.slice(i).join(" ");
+    if (airline && (!rest || rank(index, rest, "spot").length)) return [airline, rest];
+  }
+  return [undefined, text];
+}
 
 /** Routes between the best matches for two names, those with nonstop flights first. */
-function routes(net: Net, index: FlightIndex, left: string, right: string, chain: View["chain"], least = 1): Hit[] {
-  const pick = (q: string, n: number) => rank(index, q, "spot").filter((r) => r.tier >= least).slice(0, n).map((r) => r.entry.spot!);
-  const froms = pick(left, 2);
+function routes(net: Net, index: FlightIndex, left: string, right: string, chain: View["chain"]): Hit[] {
+  const pick = (q: string, n: number) => rank(index, q, "spot").slice(0, n).map((r) => r.entry.spot!);
+  const [airline, start] = leading(index, left);
+  const froms = start ? pick(start, 2) : airline ? [] : pick(left, 2);
   const tos = right ? pick(right, 5) : [];
-  const hits = froms.flatMap((from) => tos.flatMap((to) => (overlap(from, to) ? [] : [routeHit(net, from, to, chain)])));
+  const hits = froms.flatMap((from) => tos.flatMap((to) => (overlap(from, to) ? [] : [routeHit(net, from, to, chain, airline)])));
+  // "United to Tokyo" has no start, so it's United at Tokyo.
+  if (airline && !start) hits.push(...tos.flatMap((to) => (placesFrom(net, to, airline.code) ? [airlineHit(net, airline, chain, to)] : [])));
   return hits.sort((a, b) => Number(b.right !== NONSTOP_NONE) - Number(a.right !== NONSTOP_NONE));
 }
 
@@ -102,13 +122,23 @@ export function busiest(net: Net, from: Spot, chain: View["chain"], limit: numbe
   return net.destinations(from).slice(0, limit).map((d) => routeHit(net, from, { code: d.to.code, label: d.to.label, airports: [d.to] }, chain));
 }
 
-/** Each once. A city and its main airport can share a name, and then a route to either reads the same. */
-function unique(hits: Hit[]): Hit[] {
-  const seen = new Set<string>();
-  return hits.filter((h) => {
-    const key = h.kind === "airport" ? h.go.from : h.title;
-    return !seen.has(key) && seen.add(key);
-  });
+/** Each once. A city and its main airport can share a name, and then a route to either reads the same, so the first is enough. */
+function unique(net: Net, hits: Hit[]): Hit[] {
+  const kept: Hit[] = [];
+  const same = (a: string, b: string) => a === b || (!!a && !!b && overlap(net.spot(a)!, net.spot(b)!));
+  for (const h of hits) {
+    if (!kept.some((k) => writeFlights(k.go) === writeFlights(h.go) || (h.kind !== "airport" && k.kind === h.kind && k.title === h.title && same(k.go.from, h.go.from) && same(k.go.to, h.go.to)))) kept.push(h);
+  }
+  return kept;
+}
+
+const NAMED = /^\s*(?:from\s+)?(.+?)\s*(?:\s+to(?:\s+|$)|[–—→>/])\s*(.*)$/i;
+/** The ways the text could be two places. A bare hyphen is part of many names, so every one is tried. */
+function halves(index: FlightIndex, text: string): [left: string, right: string][] {
+  const [, left, right] = NAMED.exec(text) ?? [];
+  if (left !== undefined) return [[left, right!]];
+  if (index.some((e) => fit(e, searchKey(text)) > 2)) return [];
+  return [...text.matchAll(/-/g)].map(({ index: at }) => [text.slice(0, at), text.slice(at + 1)]);
 }
 
 /**
@@ -118,10 +148,9 @@ function unique(hits: Hit[]): Hit[] {
 export function searchFlights(net: Net, index: FlightIndex, text: string, now: View, limit = 8): Hit[] {
   const { chain } = now;
   // "SFO to Tokyo", "SFO-NRT", "from San Francisco to Tokyo". searchKey() would lose the marks between.
-  const [, left, right] = /^\s*(?:from\s+)?(.+?)\s*(?:\s+to(?:\s+|$)|[-–—→>/])\s*(.*)$/i.exec(text) ?? [];
-  if (left !== undefined) {
-    const found = routes(net, index, searchKey(left), searchKey(right!), chain);
-    if (found.length) return unique(found).slice(0, limit);
+  for (const [left, right] of halves(index, text)) {
+    const found = searchKey(left) ? routes(net, index, searchKey(left), searchKey(right), chain) : [];
+    if (found.length) return unique(net, found).slice(0, limit);
   }
   const q = searchKey(text);
   if (!q) return [];
@@ -135,7 +164,7 @@ export function searchFlights(net: Net, index: FlightIndex, text: string, now: V
   const hits: Hit[] = [];
   if (onward) {
     for (const { entry, tier } of best.slice(0, 5)) {
-      const route = entry.spot && !overlap(onward, entry.spot) ? routeHit(net, onward, entry.spot, chain) : undefined;
+      const route = entry.spot && !overlap(onward, entry.spot) ? routeHit(net, onward, entry.spot, chain, net.airlines.get(now.airline)) : undefined;
       // Somewhere it doesn't fly is only worth offering when that is clearly what was typed.
       if (route && (route.right !== NONSTOP_NONE || tier > 4 || entry === best[0]!.entry)) hits.push(route);
       if (entry.airline && placesFrom(net, onward, entry.airline.code)) hits.push(airlineHit(net, entry.airline, chain, onward));
@@ -164,5 +193,5 @@ export function searchFlights(net: Net, index: FlightIndex, text: string, now: V
   // An airport alone: show that routes can be searched too.
   const top = best[0];
   if (!onward && !airline && top?.entry.spot && top.tier >= 3) hits.splice(Math.min(hits.length, 5), 0, ...busiest(net, top.entry.spot, chain, 2));
-  return unique(hits).slice(0, limit);
+  return unique(net, hits).slice(0, limit);
 }

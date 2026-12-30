@@ -72,8 +72,8 @@ test("an airport lists its destinations and its airlines, and each leads on", as
 
 test("with no nonstop it says none was tracked, and who flies there with one stop", async ({ page }) => {
   await page.goto("/?fly=SFO~ATH");
-  await expect(title(page)).toContainText(/No nonstop flights tracked/);
-  await expect(list(page).getByText("We tracked none in four weeks up to Dec 20.")).toBeVisible();
+  await expect(title(page)).toContainText(/No regular nonstop flights/);
+  await expect(list(page).getByText("No airline was tracked flying this regularly in the four weeks to Dec 20.")).toBeVisible();
   await expect(list(page).getByRole("button", { name: /^Lufthansa.*Change in Frankfurt/ })).toBeVisible();
 });
 
@@ -100,7 +100,7 @@ test("an airport or airline it doesn't know gets a plain answer", async ({ page 
   await page.goto("/?fly=QQQ");
   await expect(page.getByText("We don't know an airport with the code QQQ.")).toBeVisible();
   await page.goto("/?airline=QQQ");
-  await expect(page.getByText("That airline wasn't tracked in the last four weeks.")).toBeVisible();
+  await expect(page.getByText("That airline wasn't tracked flying any route regularly in the last four weeks.")).toBeVisible();
 });
 
 test("old flights are labelled, and very old ones aren't shown", async ({ page }) => {
@@ -142,4 +142,15 @@ test("nothing hangs off the side of the screen", async ({ page }) => {
     await expect(page.locator(".tile, .row").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), url).toBeLessThanOrEqual(0);
   }
+});
+
+test("typing a destination keeps the airline that was picked, and a city's own airport is no route", async ({ page }) => {
+  await page.goto("/?fly=SFO&airline=UAL");
+  await expect(title(page)).toContainText(/destination|United flies/);
+  await look(page, "tokyo");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/?fly=SFO~TYO&airline=UAL");
+  await page.goto("/?fly=TYO~NRT");
+  await expect(page).toHaveURL("/?fly=TYO");
+  await expect(title(page)).toContainText("nonstop destinations");
 });

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { packCommittedFlights } from "../../../tools/site/flights.ts";
+import { packCommittedFlights, packFlights } from "../../../tools/site/flights.ts";
+import type { RouteRow } from "../../../shared/flights.ts";
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 import { isFlights } from "../url.ts";
 import { arc } from "./arcs.ts";
@@ -32,6 +33,51 @@ test("the one box takes an airline, an airport and a route", () => {
   expect(find("united sfo")[0]).toBe("United from San Francisco");
   expect(find("zzzz")).toEqual([]);
   expect(find("  ")).toEqual([]);
+});
+
+test("airlines are found by their full names and their regional brands", () => {
+  for (const text of ["united airlines", "united air", "united express"]) expect(find(text)[0], text).toBe("United");
+  expect(find("american airlines")[0]).toBe("American");
+  expect(find("delta air lines")[0]).toBe("Delta");
+  expect(find("southwest airlines")[0]).toBe("Southwest");
+  expect(find("singapore airlines")[0]).toBe("Singapore Airlines");
+});
+
+test("an airline can lead a route, and isn't lost when a destination is added", () => {
+  const go = (text: string, at = "") => writeFlights(searchFlights(net, index, text, readFlights(at))[0]!.go);
+  expect(go("united sfo to tokyo")).toBe("?fly=SFO~TYO&airline=UAL");
+  expect(go("united to tokyo")).toBe("?fly=TYO&airline=UAL");
+  expect(go("tokyo", "?fly=SFO&airline=UAL")).toBe("?fly=SFO~TYO&airline=UAL");
+  // Lufthansa doesn't fly it, so the route is offered for everyone.
+  expect(go("tokyo", "?fly=SFO&airline=DLH")).toBe("?fly=SFO~TYO");
+});
+
+// Names that once went wrong, on a made-up network where every airport flies to every other.
+const TOWNS: [code: string, town: string][] = [["RDU", ""], ["BOS", "Boston"], ["PAP", "Port-au-Prince"], ["PDX", "Portland"], ["OPO", "Porto"], ["ATL", "Atlanta"], ["CMH", "Columbus"], ["CSG", "Columbus"], ["SFO", ""], ["LAX", ""], ["AVP", "Wilkes-Barre"], ["BEJ", "Tanjung Redeb - Borneo Island"]];
+const made = packFlights(
+  { license: "", source: "", maybe: [], weeks: ["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"].map((from) => ({ from, days: 7, flights: 1000 })), routes: TOWNS.flatMap(([a]) => TOWNS.flatMap(([b]): RouteRow[] => (a === b ? [] : [[a, b, "UAL", [7, 7, 7, 7], 0], [a, b, "CUA", [1, 1, 1, 1], 0]]))) },
+  { license: "", source: "", airports: TOWNS.map(([code, town], i) => [code, town, town, "US", 30, -120 + i, 100, `K${code}`, 0]) },
+  { UAL: ["United", "UA"], CUA: ["China United Airlines", "KN"] }, [], [], new Map(),
+);
+const part = <T>(name: string) => JSON.parse(made.get(name)!) as T;
+const small = new Net(part<RoutesFile>("routes.json"), part<AirportSpots>("airports.json"), part<NearFile>("near.json"));
+const smallIndex = buildFlightIndex(small);
+const search = (text: string) => searchFlights(small, smallIndex, text, START);
+
+test("every airport is found by the name the site gives it", () => {
+  for (const { code, label } of small.airports.values()) expect([label, search(label).some((hit) => hit.go.from === code && !hit.go.to)]).toEqual([label, true]);
+  expect(small.airports.get("CSG")!.label).toBe("Columbus, Georgia");
+});
+
+test("hyphens in names don't break a search, and same-named towns are all offered", () => {
+  const top = (text: string) => writeFlights(search(text)[0]!.go);
+  expect(top("raleigh-durham to boston")).toBe("?fly=RDU~BOS");
+  expect(top("raleigh-durham-boston")).toBe("?fly=RDU~BOS");
+  expect(top("port-au-prince")).toBe("?fly=PAP");
+  expect(top("sfo-lax")).toBe("?fly=SFO~LAX");
+  expect(top("sfo - lax")).toBe("?fly=SFO~LAX");
+  expect(top("united airlines")).toBe("?airline=UAL");
+  expect(search("atlanta to columbus").map((hit) => hit.go.to)).toEqual(expect.arrayContaining(["CMH", "CSG"]));
 });
 
 test("what's picked already changes what the text most likely means", () => {

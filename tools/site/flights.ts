@@ -13,6 +13,8 @@ import { fold } from "../../shared/text.ts";
 
 /** 40 miles, in kilometres: how far from its airport a hotel still counts. */
 const NEAR = 64.4;
+/** The part of them the airport's city must have to be the place opened. Paris has 39% of those near its airports, Newark 2%. */
+const SHARE = 0.3;
 /** Below this many usual flights a week, a share of them says nothing. */
 const FEW = 20;
 
@@ -72,16 +74,23 @@ export function packFlights({ weeks, routes }: FlightsFile, { airports }: Airpor
     if (!atCode.has(code)) continue;
     const counts = CHAINS.map(() => 0);
     const places = new Map<string, number>();
+    const inPlace = new Set<string>();
     for (let i = first(lat - 0.6); i < sorted.length && lats[i]! < lat + 0.6; i++) {
       const hotel = sorted[i]!;
       if (km({ lat, lon }, hotel) > NEAR) continue;
       counts[CHAINS.findIndex((c) => c.id === hotel.chain)]!++;
-      for (const id of hotelRegions.get(hotel.id) ?? []) places.set(id, (places.get(id) ?? 0) + 1);
+      for (const id of hotelRegions.get(hotel.id) ?? []) {
+        places.set(id, (places.get(id) ?? 0) + 1);
+        inPlace.add(`${id} ${hotel.chain}`);
+      }
     }
     if (!counts.some(Boolean)) continue;
     const called = fold(city.split(/[(,]/)[0]!);
     const best = [...places].filter(([id]) => { const r = region.get(id); return r && [r.name, ...r.alias].some((n) => fold(n) === called); }).sort((a, b) => b[1] - a[1])[0];
-    near[code] = [...counts, ...(best ? [best[0]] : [])];
+    // The place is opened only when it has a fair part of these hotels and some of every chain.
+    // Otherwise the area around the airport is, so that a count never leads to an empty list.
+    const holds = best && best[1] >= SHARE * counts.reduce((a, b) => a + b, 0) && CHAINS.every((c, i) => !counts[i] || inPlace.has(`${best[0]} ${c.id}`));
+    near[code] = [...counts, ...(holds ? [best[0]] : [])];
   }
   return new Map([["routes.json", JSON.stringify(routesFile)], ["airports.json", JSON.stringify(spots)], ["near.json", JSON.stringify(near)]]);
 }

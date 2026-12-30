@@ -52,8 +52,8 @@ function Input({ open, focus = false }: { open: boolean; focus?: boolean }) {
   );
 }
 
-function Chip({ name, code, onDrop }: { name: string; code?: string; onDrop: () => void }) {
-  return <span class="chip"><span class="cut">{name}{code && <> <i>{code}</i></>}</span><button type="button" aria-label={`Remove ${name}`} onClick={onDrop}><CloseIcon size={11} /></button></span>;
+function Chip({ name, code, short, onDrop }: { name: string; code?: string; short?: string; onDrop: () => void }) {
+  return <span class="chip"><span class="cut"><span class="long">{name}</span>{code && <> <i>{code}</i></>}{short && <b class="short">{short}</b>}</span><button type="button" aria-label={`Remove ${name}`} onClick={onDrop}><CloseIcon size={11} /></button></span>;
 }
 
 function Chips() {
@@ -63,9 +63,9 @@ function Chips() {
   const code = (spot: typeof from) => (spot!.airports.length > 1 ? "all" : spot!.code);
   return (
     <>
-      {from && <Chip name={from.label} code={code(from)} onDrop={() => go(to ? { from: view.to, to: "" } : view.airline ? { from: "" } : START)} />}
+      {from && <Chip name={from.label} code={code(from)} short={from.code} onDrop={() => go(to ? { from: view.to, to: "" } : view.airline ? { from: "" } : START)} />}
       {from && to && <button type="button" class="swap" aria-label="Swap direction" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon /></button>}
-      {to && <Chip name={to.label} code={code(to)} onDrop={() => go({ to: "" })} />}
+      {to && <Chip name={to.label} code={code(to)} short={to.code} onDrop={() => go({ to: "" })} />}
       {!from && airline && <Chip name={airline.name} onDrop={() => go(START)} />}
     </>
   );

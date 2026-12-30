@@ -92,7 +92,9 @@ export function createFlightMap(container: HTMLElement, phone: () => boolean, ev
     labels = [];
     const { clientWidth: width, clientHeight: height } = container;
     const most = phone() ? 7 : 16;
-    const floor = height - (phone() ? 52 : 30);
+    // On a phone the credits take one line or two.
+    const credits = container.querySelector(".maplibregl-ctrl-attrib")?.getBoundingClientRect().top;
+    const floor = Math.min(height - (phone() ? 52 : 30), (credits ?? Infinity) - container.getBoundingClientRect().top - 4);
     const taken: [number, number, number, number][] = [];
     const sorted = [...scene.dots].sort((a, b) => Number(!!b.main) - Number(!!a.main) || b.weight - a.weight);
     const at = (dot: Dot) => {

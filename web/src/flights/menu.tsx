@@ -30,7 +30,7 @@ export function Menu({ net }: { net: Net }) {
       const count = places.filter((a) => nearOf(a, c.id)).length;
       return { key: c.id, name: c.name, count, off: !count, before: <Swatch chain={c.id} /> };
     });
-    return <PickMenu title="Hotel chains near the airport" any="Any hotel chain" find="" right now={view.chain} choices={choices} onClose={onClose} onChoose={(key) => { tweak({ chain: key as ChainId | "" }); onClose(); }}
+    return <PickMenu title="Hotel chains near the airport" any="Any hotel chain" find="" now={view.chain} choices={choices} onClose={onClose} onChoose={(key) => { tweak({ chain: key as ChainId | "" }); onClose(); }}
       unit="Number of places with that chain within 40 miles of the airport" />;
   }
   if (menu === "from") {

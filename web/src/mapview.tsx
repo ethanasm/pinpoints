@@ -2,7 +2,9 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { Hotel } from "./data.ts";
 import type { Pins } from "./map.ts";
+import type { Stage } from "./stage/stage.ts";
 import { useOnStage } from "./stage/view.tsx";
+import { putOut } from "./start.tsx";
 import { cameNear, followMap, getState, openGroup, openHotel, placeHotels, placeOf, selected, shownHotels } from "./store.ts";
 
 let handle: Pins | null = null;
@@ -24,6 +26,7 @@ export function useHotelPins(): void {
   const last = useRef<{ place: string; far: boolean; shown: Hotel[]; hotel: Hotel | undefined; group: Hotel[] | null } | null>(null);
   /** Nothing has been shown yet, so there is nothing to fly from. */
   const jump = useRef(false);
+  const map = useRef<Stage["map"]>(null);
   const tell = (pins: Pins) => {
     const { active, followed, far, group } = getState();
     const [whole, shown, hotel] = [placeHotels(), shownHotels(), selected()];
@@ -34,14 +37,16 @@ export function useHotelPins(): void {
     const how = { jump: jump.current };
     const goes = !followed && (was?.place !== active || (was.far && !far));
     if (goes) pins.show(placeOf(active)?.box ?? whole, how);
+    // The start screen's lights go once the map is there, however far out that is.
+    if (goes) { if (map.current?.isMoving()) void map.current.once("moveend", putOut); else putOut(); }
     if (goes ? hotel || group : was?.hotel !== hotel || was?.group !== group) pins.select(hotel, group, !fromMap, how);
     else if (goes) pins.select(undefined, null, false);
     fromMap = false;
     jump.current = false;
     last.current = { place: active, far, shown, hotel, group };
   };
-  const pins = useOnStage(async (stage) => {
-    const { createPins } = await import("./map.ts");
+  const pins = useOnStage(() => import("./map.ts").then(({ createPins }) => (stage) => {
+    map.current = stage.map;
     jump.current = stage.map.getZoom() === FIRST;
     const own = createPins(stage, {
       pick: (h) => { fromMap = h.id !== getState().hotel; openHotel(h); },
@@ -52,6 +57,6 @@ export function useHotelPins(): void {
       near: () => { if (last.current) last.current.far = false; cameNear(); },
     });
     return { ...own, destroy() { if (handle?.show === own.show) handle = null; own.destroy(); } };
-  }, (made) => { handle = made; last.current = null; tell(made); });
+  }), (made) => { handle = made; last.current = null; tell(made); });
   useLayoutEffect(() => { if (pins.current) tell(pins.current); });
 }

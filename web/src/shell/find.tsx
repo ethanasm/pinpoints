@@ -112,8 +112,8 @@ export function Find({ said = "", big = false, children }: { said?: string; big?
         {(big || (finding && phone)) ? <SearchIcon /> : children}
         <input ref={input} id="find" type="text" role="combobox" autocomplete="off" autocapitalize="off" spellcheck={false} enterkeyhint="search" aria-label="Search hotels, flights and trains" aria-autocomplete="list"
           aria-expanded={open} aria-controls="hits" aria-activedescendant={open && row >= 0 ? `hit-${row}` : undefined} placeholder={adding ? "Add another place" : finding && said ? said : HINT} value={finding ? query : said}
-          onFocus={() => { wakeSearch(); if (!getState().finding) openSearch(); }} onClick={() => { if (!getState().finding) openSearch(); }}
-          onInput={(event) => set({ query: event.currentTarget.value, finding: true, menu: "", row: event.currentTarget.value.trim() ? 0 : -1 })} onKeyDown={onKeyDown} />
+          onFocus={() => { if (!getState().finding) openSearch(); }} onClick={() => { if (!getState().finding) openSearch(); }}
+          onInput={(event) => { wakeSearch(); set({ query: event.currentTarget.value, finding: true, menu: "", row: event.currentTarget.value.trim() ? 0 : -1 }); }} onKeyDown={onKeyDown} />
         {finding && (phone || !!query) && <button type="button" class="round" aria-label="Close search" onMouseDown={(event) => event.preventDefault()} onClick={() => { input.current?.blur(); shutSearch(); }}><CloseIcon /></button>}
       </div>
       {open && <Drop />}

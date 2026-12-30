@@ -33,10 +33,10 @@ export function useRide(trip: Trip | undefined, lines: Lines, tracks: Tracks | "
   const { t, on } = state.of === trip ? state : { t: 0, on: false };
   const spot = useMemo(() => ride && spotAt(ride, t), [ride, t]);
   const paint = useRef(() => {});
-  const way = useOnStage<Way>(async (stage) => {
+  const way = useOnStage<Way>(async () => {
     // After the lines of the page, so that it is on top of them.
     await import("../side/lines.ts");
-    return (await import("./way.ts")).createWay(stage);
+    return (await import("./way.ts")).createWay;
   }, () => paint.current());
   paint.current = () => {
     // Nothing is drawn straight until it is known whether there is a railway to follow.

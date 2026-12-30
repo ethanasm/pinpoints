@@ -25,18 +25,24 @@ export function withStage(work: (stage: Stage) => void | (() => void)): () => vo
   return () => { waiting.delete(run); undo?.(); };
 }
 
-/** Something a side draws on the map, for as long as the component is there. `make` may load its code first. */
-export function useOnStage<T extends { destroy(): void }>(make: (stage: Stage) => Promise<T>, ready: (made: T) => void): { readonly current: T | null } {
+/** Something a side draws on the map, for as long as the component is there. `load` gets its code, and nothing is made for a side that has gone by then. */
+export function useOnStage<T extends { destroy(): void }>(load: () => Promise<(stage: Stage) => T>, ready: (made: T) => void): { readonly current: T | null } {
   const made = useRef<T | null>(null);
   useEffect(() => withStage((s) => {
     let gone = false;
-    const start = () => void make(s).then((own) => {
-      if (gone) return own.destroy();
+    const start = () => void load().then((make) => {
+      if (gone) return;
+      const own = make(s);
       made.current = own;
       ready(own);
     }).catch((error: unknown) => { console.warn(error); if (!gone) { broken.add(start); set({ mapProblem: "map" }); } });
     start();
-    return () => { gone = true; broken.delete(start); made.current?.destroy(); made.current = null; };
+    return () => { gone = true;
+      made.current?.destroy();
+      made.current = null;
+      // The next side may have all it needs.
+      if (broken.delete(start) && !broken.size && getState().mapProblem === "map") set({ mapProblem: "" });
+    };
   }), []);
   return made;
 }

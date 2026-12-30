@@ -11,7 +11,7 @@ import { Logo, Swatch } from "./logo.tsx";
 import { hoverPin, useHotelPins } from "./mapview.tsx";
 import { brandName, Menu } from "./menu.tsx";
 import { Card, Chip, Chips, Results as Screen } from "./shell/shell.tsx";
-import { backToPlace, clearFilters, closeCard, countIn, dropPlace, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, setFilters, shownHotels, showPlace } from "./store.ts";
+import { backToPlace, clearFilters, closeCard, countIn, dropPlace, followMap, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, setFilters, shownHotels, showPlace } from "./store.ts";
 import { brandAndChain, confirmed, googleMaps, hotels, inside, missingBrand, website } from "./text.ts";
 
 /** Rows drawn for each chain before "Show more". France has thousands, which would stall a phone. */
@@ -159,7 +159,7 @@ function Places() {
 }
 
 export function Results() {
-  const { active, filters, data, places, theme, menu, group, hotel: open, lost, followed, was, far } = getState();
+  const { active, filters, data, places, theme, menu, group, hotel: open, lost, followed, was, far, stuck } = getState();
   const list = placeHotels();
   const shown = shownHotels();
   const hotel = selected();
@@ -188,7 +188,7 @@ export function Results() {
         action={filtered && shown.length ? <button type="button" class="text" onClick={clearFilters}>Show all</button> : loaded && !moved ? <button type="button" class="round" aria-label="Add another place" onClick={() => openSearch(true)}><PlusIcon /></button> : undefined}
         above={<Places />} chips={loaded && !!list.length && <Programs all={list} />} about={`${followed ? "moved" : active} ${[...filters.chains, ...filters.brands].join()}`}
         card={hotel ? <HotelCard key="hotel" hotel={hotel} /> : group ? <GroupCard key="group" group={group} /> : undefined}
-        over={far ? <p class="pill" role="status">Zoom in to list hotels</p> : was ? <button type="button" class="pill" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button> : undefined}>
+        over={stuck ? <p class="pill" role="status">We couldn't load the hotels here. <button type="button" onClick={() => followMap(stuck)}>Try again</button></p> : far ? <p class="pill" role="status">Zoom in to list hotels</p> : was ? <button type="button" class="pill" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button> : undefined}>
         <div ref={box}>
           {lost && <p class="say" role="status">One of the places in this link isn't on the map any more.</p>}
           {failed && (

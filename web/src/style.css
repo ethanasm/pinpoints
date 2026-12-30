@@ -326,6 +326,7 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 .phone .card h2 { font-size: 23px; }
 .phone .tools { right: calc(12px + var(--safe-right)); top: calc(78px + var(--safe-top)); bottom: auto; z-index: 4; }
 .phone .over { top: calc(78px + var(--safe-top)); z-index: 4; }
+.pill button { text-decoration: underline; text-underline-offset: 3px; }
 .phone .pill { top: 0; width: max-content; max-width: calc(100% - 140px); white-space: normal; text-align: center; line-height: 1.2; }
 /* The note about the map comes first. */
 .map:has(.trouble) ~ * .pill { top: 92px; }

@@ -52,6 +52,8 @@ export interface State {
   was: string;
   /** The map shows too much of the world to list. */
   far: boolean;
+  /** The part of the world on the map whose hotels didn't arrive. The list is still the one from before. */
+  stuck: Box | null;
   /** A place in the address wasn't found. */
   lost: boolean;
 }
@@ -61,7 +63,7 @@ const narrow = window.matchMedia("(max-width: 479px), (max-width: 759px) and (mi
 const night = window.matchMedia("(prefers-color-scheme: dark)");
 const NOTHING_OPEN = { hotel: "", group: null, back: null } as const;
 const SEARCH_SHUT = { finding: false, query: "", row: -1, adding: false } as const;
-const AT_PLACE = { followed: false, was: "", far: false } as const;
+const AT_PLACE = { followed: false, was: "", far: false, stuck: null } as const;
 
 let state: State = {
   phone: narrow.matches, side: "hotels", data: "loading", places: [], active: "", hotels: {}, filters: { chains: new Set(), brands: new Set() },
@@ -210,7 +212,7 @@ export function followMap(box: Box): void {
   const id = areaId(box);
   if (!active || !(data instanceof Data)) return;
   const move = ++moves;
-  if (box[2] - box[0] > WIDEST) return set({ far: true });
+  if (box[2] - box[0] > WIDEST) return set({ far: true, stuck: null });
   const area = data.place(id);
   if (!area) return;
   const was = state.was || (active.startsWith("@") ? "" : active);
@@ -219,8 +221,8 @@ export function followMap(box: Box): void {
     if (move !== moves || state.side !== "hotels" || state.active !== active) return;
     const places = state.places.map((p) => (p === active ? id : p));
     const kept = Object.fromEntries(Object.entries(state.hotels).filter(([p]) => !p.startsWith("@") || places.includes(p)));
-    set({ places, active: id, hotels: { ...kept, [id]: list }, followed: true, was, far: false, lost: false }, true);
-  }, (error: unknown) => console.warn(error));
+    set({ places, active: id, hotels: { ...kept, [id]: list }, followed: true, was, far: false, stuck: null, lost: false }, true);
+  }, (error: unknown) => { console.warn(error); if (move === moves && state.side === "hotels" && state.active === active) set({ far: false, stuck: box }); });
 }
 /** The map came close enough by itself, as when a hotel is opened, so the advice to zoom in goes. The list stays. */
 export const cameNear = () => set({ far: false });

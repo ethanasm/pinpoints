@@ -29,7 +29,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   in with Google and Apple, `src/billing/` is Stripe, RevenueCat and who has access, `gate.ts` decides who gets the
   map at `/`, `hourly.ts` is the one timer, `migrations/` the database. Ported from tiny-transit's `worker/`, so take a fix there too
 - `web/account.html` and `web/src/account/` the page that sells, signs in and shows the account. Only in the paid build
-- `web/src/flights/` and `web/src/trains/` the other two sides, each loaded only when someone opens it, with the
+- `web/src/flights/` and `web/src/trains/` the other two sides, each loaded when someone opens it or types in the search, with the
   same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions. `page.ts` in each decides what a search shows, for the site and the app.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
   `web/src/side/` is what those two share: the lines and dots on the map (`lines.ts`, `onmap.tsx`), the menus that pick one thing, and rows

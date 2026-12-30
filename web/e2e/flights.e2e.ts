@@ -240,3 +240,17 @@ test("pointing at a place marks it on the map and in the list, and a click on th
   await expect(page).toHaveURL("/?fly=SFO~LAX");
   await expect(card(page)).toBeVisible();
 });
+
+test("lines that come late are still drawn when the side has changed meanwhile", async ({ page }) => {
+  let go = () => {};
+  const held = new Promise<void>((resolve) => { go = resolve; });
+  await page.route(/\/assets\/lines-[^/]*\.js$/, async (route) => { await held; await route.continue(); });
+  await page.goto("/?fly=SFO");
+  await expect(page.locator(".title h1")).toHaveText(/nonstop destinations$/);
+  await page.getByRole("button", { name: "Trains", exact: true }).click();
+  await page.getByRole("combobox").fill("paris");
+  await page.getByRole("option", { name: /^Paris/ }).first().click();
+  go();
+  await expect(page.locator(".tag.main")).toHaveText(/Paris/);
+  await expect(page.locator(".tag.main")).toHaveCount(1);
+});

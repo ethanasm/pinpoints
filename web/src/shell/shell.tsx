@@ -184,8 +184,9 @@ export function Results({ look, said, title, sub, action, above, chips, children
   const list = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { style, grab, live } = useSheet(size, false);
+  // Not only when it is about something else: the same place can be searched for again.
   // Picking something on the start screen or a phone takes away what had the focus.
-  useLayoutEffect(() => { if (takesFocus("list") && (!document.activeElement || document.activeElement === document.body)) heading.current?.focus(); }, [about]);
+  useLayoutEffect(() => { if (takesFocus("list") && (!document.activeElement || document.activeElement === document.body)) heading.current?.focus(); });
   useLayoutEffect(() => { list.current?.scrollTo(0, 0); }, [about]);
   const home = <button type="button" class="home" aria-label="Pinpoints, start again" onClick={onHome}><Mark size={40} /></button>;
   return (

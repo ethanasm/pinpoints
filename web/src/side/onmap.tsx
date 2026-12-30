@@ -19,11 +19,10 @@ export function useLines({ scene, ground, tracks, look, picked = NONE, move = tr
     if (scene) lines?.draw(scene, ground, tracks, move);
     lines?.pick(picked);
   };
-  const lines = useOnStage(async (stage) => {
-    const { createLines } = await import("./lines.ts");
+  const lines = useOnStage(() => import("./lines.ts").then(({ createLines }) => (stage) => {
     const own = createLines(stage, look, { pick: (id) => now.current.onPick(id), hover: (id) => now.current.onHover?.(id) });
     const { destroy } = own;
     return { ...own, destroy() { if (handle?.draw === own.draw) handle = null; destroy(); } };
-  }, (made) => { handle = made; draw(made); });
+  }), (made) => { handle = made; draw(made); });
   useLayoutEffect(() => draw(lines.current), [scene, ground, tracks, picked.join(), move]);
 }

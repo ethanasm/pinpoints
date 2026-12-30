@@ -74,6 +74,13 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
   // The list says all that the map does, so the map stays out of the way of the Tab key.
   map.getCanvas().tabIndex = -1;
   map.setPadding(cover);
+  // MapLibre takes no notice of the first size it is told, though the page can have changed since it began.
+  const sized = new ResizeObserver(() => {
+    sized.disconnect();
+    const { clientWidth, clientHeight } = map.getCanvas();
+    if (clientWidth !== container.clientWidth || clientHeight !== container.clientHeight) map.resize();
+  });
+  sized.observe(container);
 
   // --- The background ---
   let tileSeen = false;
@@ -144,7 +151,9 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
   /** Where the map is on its way to. */
   let going: { again: () => void } | null = null;
   let spinning = 0;
-  const halt = () => { cancelAnimationFrame(spinning); spinning = 0; };
+  /** Waits for the globe to be there before it turns. */
+  let landing: { unsubscribe(): void } | undefined;
+  const halt = () => { cancelAnimationFrame(spinning); spinning = 0; landing?.unsubscribe(); landing = undefined; };
   map.on("moveend", () => { going = null; });
   map.on("movestart", (event) => { if ((event as { originalEvent?: Event }).originalEvent) { going = null; halt(); } });
   for (const kind of ["mousedown", "touchstart", "wheel"] as const) map.on(kind, halt);
@@ -219,7 +228,7 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
     globe(lon, lat, radius, { spin: turns = false, ...how } = {}) {
       go({ center: [lon, lat], zoom: zoomOfGlobe(radius, lat, container.clientHeight) }, how);
       if (!turns || calm()) return;
-      if (going) void map.once("moveend", () => { if (!going) spin(); });
+      if (going) landing = map.on("moveend", () => { if (going) return; halt(); spin(); });
       else spin();
     },
     lay(overlay, laid) {

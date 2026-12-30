@@ -241,7 +241,7 @@ export function createPins(stage: Stage, events: PinEvents): Pins {
   const credits = () => {
     const box = container.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
     const folded = !!box?.matches(".maplibregl-compact:not(.maplibregl-compact-show)");
-    return 12 + Math.max(box?.offsetHeight ?? 0, folded ? 0 : Math.ceil(600 / (stage.open().width - 40)) * 18 + 7);
+    return 12 + Math.max(box?.offsetHeight ?? 0, folded ? 0 : Math.ceil(600 / (stage.open().width - 40) + 0.1) * 18 + 7);
   };
   /** Room around what's shown. On a phone that leaves the lowest pin clear of the credits. */
   const edges = () => {

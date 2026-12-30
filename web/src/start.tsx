@@ -8,7 +8,8 @@ import { hotels } from "./text.ts";
 declare const __DATA__: string;
 
 /** Takes off the lights that were left on for the way to a place. */
-let putOut = () => {};
+let off = () => {};
+export const putOut = () => { off(); off = () => {}; };
 let lights: Promise<number[]> | undefined;
 const load = () => (lights ??= fetch(`${__DATA__}/lights.json`).then((r) => { if (!r.ok) throw new Error(`${r.status} for lights`); return r.json() as Promise<number[]>; }).catch((error: unknown) => { lights = undefined; throw error; }));
 
@@ -16,15 +17,15 @@ export function HotelStart() {
   const { lost } = getState();
   useEffect(() => withStage((stage) => {
     let gone = false;
-    let off = () => {};
+    let mine = () => {};
     putOut();
-    Promise.all([load(), import("./lights.ts")]).then(([list, { overlay }]) => { if (!gone) off = stage.lay(overlay(list)); }).catch((error: unknown) => console.warn(error));
+    Promise.all([load(), import("./lights.ts")]).then(([list, { overlay }]) => { if (!gone) mine = stage.lay(overlay(list)); }).catch((error: unknown) => console.warn(error));
     return () => {
       gone = true;
-      if (getState().side !== "hotels") return off();
+      if (getState().side !== "hotels") return mine();
       // They stay until the map is at the place, so that it is one flight and not a new screen.
-      const landed = stage.map.on("moveend", () => { if (stage.map.getZoom() > 5 || getState().side !== "hotels") putOut(); });
-      putOut = () => { landed.unsubscribe(); off(); putOut = () => {}; };
+      const moved = stage.map.on("moveend", () => { if (getState().side !== "hotels") putOut(); });
+      off = () => { moved.unsubscribe(); mine(); };
     };
   }), []);
   return (

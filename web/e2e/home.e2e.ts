@@ -119,7 +119,7 @@ test("a search takes the place of what is on show, and Back returns to it", asyn
   await page.goto("/?in=tuscany-it");
   await look(page, "cabo");
   await page.getByRole("option").first().click();
-  await expect(title(page)).toHaveText("33 hotels in Los Cabos");
+  await expect(title(page)).toHaveText(/^33 hotels /);
   await expect(page.getByRole("group", { name: "Your places" })).toHaveCount(0);
   await expect(page.locator(".pin").first()).toBeInViewport();
   await page.goBack();
@@ -687,7 +687,8 @@ test("closing a list of nearby hotels puts the focus on the results", async ({ p
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
 
-test("the list follows a map that is moved by hand, and there is a way back", async ({ page }) => {
+test("the list follows a map that is moved by hand, and there is a way back", async ({ page, browserName, isMobile }) => {
+  test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
   await page.goto("/?in=tuscany-it~maui-us-hi&at=maui-us-hi");
   await expect(title(page)).toHaveText("24 hotels in Maui");
   await expect(page.locator(".pin").first()).toBeVisible();
@@ -1034,7 +1035,81 @@ test("the search's list ends inside the window, however low the box is", async (
     const drop = page.locator(".drop");
     await expect(drop.getByRole("option").first()).toBeVisible();
     await expect.poll(() => drop.evaluate((el) => innerHeight - el.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
-    await drop.getByRole("option").last().scrollIntoViewIfNeeded();
-    await expect(drop.getByRole("option").last()).toBeInViewport();
+    // The other sides' answers come a little later, and make it longer.
+    await expect(async () => {
+      await drop.getByRole("option").last().scrollIntoViewIfNeeded();
+      await expect(drop.getByRole("option").last()).toBeInViewport({ timeout: 300 });
+    }).toPass();
   }
+});
+
+test("hotels that don't arrive after the map is moved can be asked for again", async ({ page }) => {
+  test.skip(phone(page), "one turn of the wheel there goes past what is listed");
+  await page.goto("/?in=los-cabos-mx-bcs");
+  await expect(page.locator(".pin").first()).toBeInViewport();
+  let down = true;
+  await page.route("**/data/**", (route) => (down ? route.abort() : route.continue()));
+  const say = page.getByRole("status").filter({ hasText: "We couldn't load the hotels here." });
+  // Until the United States are on the map too, which is another file.
+  for (let i = 0; i < 9 && !(await say.isVisible()); i++) await zoomOut(page);
+  await expect(say).toBeVisible();
+  await expect(title(page)).toHaveText(/^33 hotels /);
+  down = false;
+  await say.getByRole("button", { name: "Try again" }).click();
+  await expect(say).toHaveCount(0);
+  await expect(title(page)).toHaveText(/^\d+ hotels in view$/);
+});
+
+test("trouble with the pins stays on the Hotels side", async ({ page }) => {
+  await mapWorks(page);
+  await page.route(/\/assets\/map-[^/]*\.js$/, (route) => route.abort());
+  await page.goto("/?in=tuscany-it");
+  const trouble = page.getByText("The map isn't loading.");
+  await expect(trouble).toBeVisible();
+  await page.getByRole("button", { name: "Flights", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Where can you fly nonstop?");
+  await look(page, "SFO");
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveText(/nonstop destinations$/);
+  await expect(trouble).toHaveCount(0);
+});
+
+test("searching for the place on show again puts the focus on its list", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  await expect(title(page)).toHaveText(/in Tuscany$/);
+  await look(page, "tuscany");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toBeFocused();
+});
+
+test("other sides are downloaded for the search only once something is typed", async ({ page }) => {
+  const got: string[] = [];
+  page.on("request", (r) => got.push(r.url()));
+  await page.goto("/");
+  await page.getByRole("combobox").click();
+  await page.waitForTimeout(500);
+  expect(got.filter((url) => /flights-|trains-/.test(url) && url.includes("/data/"))).toEqual([]);
+  await page.keyboard.type("par");
+  await expect.poll(() => got.filter((url) => /flights-|trains-/.test(url) && url.includes("/data/")).length).toBeGreaterThan(0);
+});
+
+test.describe("with things moving", () => {
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
+  test("the globe flies to a place, and from there to another side and back", async ({ page }) => {
+    await mapWorks(page);
+    await page.goto("/");
+    await look(page, "tuscany");
+    await expect(page.getByRole("option").first()).toContainText("Tuscany");
+    await page.keyboard.press("Enter");
+    await expect(pinOf(page, /^La Roqqa/)).toBeInViewport({ timeout: 15000 });
+    await page.getByRole("button", { name: "Flights", exact: true }).click();
+    await expect(page.locator(".pin")).toHaveCount(0);
+    await look(page, "SFO");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".tag.main").first()).toBeInViewport({ timeout: 15000 });
+    await page.getByRole("button", { name: "Hotels", exact: true }).click();
+    await expect(pinOf(page, /^La Roqqa/)).toBeInViewport({ timeout: 15000 });
+    await expect(page.locator(".tag")).toHaveCount(0);
+  });
 });

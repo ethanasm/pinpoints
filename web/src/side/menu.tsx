@@ -22,8 +22,6 @@ export function PickMenu({ title, any, unit, find, now, choices, onChoose, onClo
   find: string;
   now: string;
   choices: Choice[];
-  /** Not needed: the list finds its own chip. */
-  right?: boolean;
   onChoose: (key: string) => void;
   onClose: () => void;
 }) {

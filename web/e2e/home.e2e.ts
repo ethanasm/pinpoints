@@ -468,7 +468,7 @@ test("a page that turns or widens after it loads keeps its pins in view", async 
     const map = document.querySelector(".map")!.getBoundingClientRect();
     return [...document.querySelectorAll(".pin .dot")].map((dot) => dot.getBoundingClientRect()).filter((dot) => dot.top < map.top || dot.bottom > map.bottom || dot.right > map.right || dot.left < map.left).length;
   })).toBe(0);
-  expect(await underCredits(page)).toEqual([]);
+  await expect.poll(() => underCredits(page)).toEqual([]);
   // Safari can start a new tab narrower than the screen. The card moves over the map when it widens.
   await page.setViewportSize({ width: 750, height: 330 });
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();

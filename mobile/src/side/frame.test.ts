@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Dot, Scene } from "../../../web/src/side/scene.ts";
-import { frame } from "./frame.ts";
+import { frame, runsOff } from "./frame.ts";
 
 const dot = (id: string, lat: number, lon: number, main = false): Dot => ({ place: { id, label: id, city: id, lat, lon }, weight: 0.5, main });
 const scene = (...dots: Dot[]): Scene => ({ key: "", routes: [], dots });
@@ -40,3 +40,14 @@ test("a network over the whole world shows the part around home", () => {
 });
 
 test("nothing to show is no place to look", () => expect(frame(scene(), 320, 260, LOOK)).toBeNull());
+
+test("a name runs off the map only near its right edge", () => {
+  const width = 390;
+  const at = frame(scene(SFO, dot("HND", 35.5, 139.8, true)), width - 68, 260, LOOK)!;
+  expect(runsOff(at, SFO.place, "San Francisco", 14, width)).toBe(true);
+  expect(runsOff(at, { lon: 139.8 }, "Tokyo Haneda", 14, width)).toBe(false);
+  // A short enough name fits beside the same dot.
+  expect(runsOff(at, SFO.place, "S", 14, width)).toBe(false);
+  // One off the map to the right already isn't pulled back.
+  expect(runsOff(at, { lon: -100 }, "Dallas", 12.5, width)).toBe(false);
+});

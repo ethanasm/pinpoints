@@ -3,10 +3,11 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { PlacesFile, RoutesFile } from "../../shared/packed.ts";
+import type { LinesFile, PlacesFile, RoutesFile } from "../../shared/packed.ts";
 import { FORMAT, writePack, type AppIndex, type Kind } from "../../shared/pack.ts";
 import { packCommittedFlights } from "./flights.ts";
 import { packCommitted } from "./pack.ts";
+import { NOT_IN_APP, packCommittedTrains } from "./trains.ts";
 
 interface Packed {
   version: string;
@@ -16,13 +17,15 @@ interface Packed {
 export type AppSets = Record<Kind, Packed | null>;
 
 /** The day each kind of data is from, YYYY-MM-DD. */
-const BUILT: Record<Kind, (read: <T>(name: string) => T) => string> = {
+const BUILT: Record<Kind, (read: <T>(name: string) => T, names: string[]) => string> = {
   hotels: (read) => read<PlacesFile>("places.json").built,
   flights: (read) => read<RoutesFile>("routes.json").week[1],
+  // The last time any of the timetables was read.
+  trains: (read, names) => names.filter((name) => name !== "towns.json" && name !== "credits.json").map((name) => read<LinesFile>(name).read).sort().at(-1)!,
 };
 
 const packOf = (kind: Kind, { version, files }: Packed) => {
-  const built = BUILT[kind]((name) => JSON.parse(files.get(name)!));
+  const built = BUILT[kind]((name) => JSON.parse(files.get(name)!), [...files.keys()]);
   return { built, body: writePack(version, built, files) };
 };
 
@@ -41,7 +44,13 @@ export function appFiles(sets: AppSets): Map<string, string | Uint8Array<ArrayBu
   return out.set("data/app.json", JSON.stringify(index));
 }
 
-export const committed = (folder = process.env.PINPOINTS_DATA): AppSets => ({ hotels: packCommitted(folder), flights: packCommittedFlights(folder) });
+/** The trains without the sources that can't be in the app, so that a train put together from one of those is left as its other half. */
+export function trainsForApp(folder?: string, today?: string): Packed | null {
+  const packed = packCommittedTrains(folder, today, NOT_IN_APP);
+  return packed && { version: packed.version, files: new Map([...packed.files, ["credits.json", JSON.stringify(packed.credits)]]) };
+}
+
+export const committed = (folder = process.env.PINPOINTS_DATA): AppSets => ({ hotels: packCommitted(folder), flights: packCommittedFlights(folder), trains: trainsForApp(folder, process.env.PINPOINTS_TODAY) });
 
 if (import.meta.main) {
   const folder = join(import.meta.dirname, "../../mobile/assets/data");

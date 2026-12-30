@@ -1,6 +1,6 @@
 // The start screen of the Flights and Trains tabs.
 import type { SFSymbol } from "expo-symbols";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -59,6 +59,19 @@ export interface Drawing {
   path: string;
   dots: [x: number, y: number][];
   home: [x: number, y: number] | undefined;
+}
+
+/** What to draw over each still, worked out one at a time so that the screen never waits for all of them. */
+export function useDrawings<N, V extends { id: string }>(net: N | undefined, views: V[], draw: (net: N, view: V) => Drawing): Record<string, Drawing> {
+  const [made, setMade] = useState<{ net: N | undefined; all: Record<string, Drawing> }>({ net: undefined, all: {} });
+  useEffect(() => {
+    if (!net) return;
+    const next = made.net === net ? views.find((v) => !made.all[v.id]) : views[0];
+    if (!next) return;
+    const timer = setTimeout(() => setMade((was) => ({ net, all: { ...(was.net === net && was.all), [next.id]: draw(net, next) } })), 20);
+    return () => clearTimeout(timer);
+  }, [net, made]);
+  return made.net === net ? made.all : {};
 }
 
 /** A still map with routes drawn on it. `wide` is for a whole network, which has many more of them. */

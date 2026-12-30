@@ -160,12 +160,15 @@ export function packTrains(all: Map<string, TrainsFile>, stations: StationsFile,
 /** Who each timetable is from, for the page about the site: country code, source, licence. */
 export type TrainCredit = [country: string, source: string, license: string];
 
+/** Sources that state no license. The site credits them, but the App Store can ask for one, so the app does without. */
+export const NOT_IN_APP = ["it", "italo", "gr", "brightline"];
+
 /** The packed files from the committed data, and a folder name that changes when they do. Null when there are none to show. */
-export function packCommittedTrains(folder = join(import.meta.dirname, "../../data"), today = new Date().toISOString().slice(0, 10)): { version: string; files: Map<string, string>; credits: TrainCredit[] } | null {
+export function packCommittedTrains(folder = join(import.meta.dirname, "../../data"), today = new Date().toISOString().slice(0, 10), without: string[] = []): { version: string; files: Map<string, string>; credits: TrainCredit[] } | null {
   const read = <T>(name: string) => JSON.parse(readFileSync(join(folder, name), "utf8")) as T;
   if (!existsSync(join(folder, "trains")) || !existsSync(join(folder, "stations.json"))) return null;
   try {
-    const sources = new Map(readdirSync(join(folder, "trains")).filter((f) => f.endsWith(".json")).sort().map((f) => [f.slice(0, -5), read<TrainsFile>(`trains/${f}`)]));
+    const sources = new Map(readdirSync(join(folder, "trains")).filter((f) => f.endsWith(".json")).sort().filter((f) => !without.includes(f.slice(0, -5))).map((f) => [f.slice(0, -5), read<TrainsFile>(`trains/${f}`)]));
     const files = packTrains(sources, read<StationsFile>("stations.json"), read<{ hotels: Hotel[] }>("hotels.json").hotels, today);
     const hash = createHash("sha256");
     for (const [name, body] of files) hash.update(name).update(body);

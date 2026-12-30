@@ -2,9 +2,9 @@
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { getState, placeOf, placesNamed, redraw, set as setPage, visit, whenAddress, type MapProblem } from "../store.ts";
 import { sideOf } from "../url.ts";
-import { countryName, Net, type Destination, type Spot } from "./net.ts";
-import { buildTrainIndex, busiest, companyHit, routeHit, sameTown, searchTrains, serviceHit, spotHit, type Hit, type TrainIndex } from "./search.ts";
-import { servicesOf } from "./service.ts";
+import { Net, type Destination, type Spot } from "./net.ts";
+import { lostOf, type Lost } from "./page.ts";
+import { buildTrainIndex, offersFor, sameTown, type Hit, type TrainIndex } from "./search.ts";
 import { readTrains, START, writeTrains, type View } from "./view.ts";
 import { weekday } from "./words.ts";
 
@@ -93,47 +93,10 @@ export const openAbout = () => setPage({ about: true });
 /** The weekday on show, 0 for Monday. */
 export const dayShown = () => (state.view.day < 0 ? weekday() : state.view.day);
 
-/** A place with no trains here, told apart by whether its country's timetables are all here, so that it has none. */
-export interface Lost { id: string; name: string; country: string; cc: string; whole: boolean }
-export function lostPlace(net: Net, id: string): Lost | undefined {
-  const place = placeOf(id);
-  if (!place || place.box) return undefined;
-  const country = place.kind === "country" ? place.name : place.where.split(", ").at(-1)!;
-  const cc = [...net.covered, ...net.stale].find((cc) => countryName(cc) === country) ?? "";
-  return { id, name: place.name, country, cc, whole: net.everyPlace(cc) };
-}
-
-/** Cities and countries without trains here, so that a search for one gets an answer. */
-function missing(net: Net, query: string, found: Hit[]): Hit[] {
-  if (found.some((h) => h.kind !== "route" && h.title.toLowerCase() === query.trim().toLowerCase())) return [];
-  const named = new Set([...net.towns.values()].map((t) => `${t.name} ${t.country}`));
-  return placesNamed(query.replace(/^.*\bto\s+/i, "")).flatMap((p): Hit[] => {
-    const lost = lostPlace(net, p.id)!;
-    if (named.has(`${lost.name} ${lost.country}`) || (p.kind === "country" && net.covered.has(lost.cc))) return [];
-    return [{ kind: "missing", title: p.name, sub: p.where || "Country", right: lost.whole ? "No long-distance trains" : net.stale.has(lost.cc) ? "Out of date" : "No train data yet", go: { ...START, from: p.id } }];
-  }).slice(0, found.length > 3 ? 1 : 3);
-}
+export const lostPlace = (net: Net, id: string): Lost | undefined => lostOf(net, placeOf(id));
 
 /** What the search box offers: matches for what's typed, or somewhere to go from what's picked. */
-export function offers(): Hit[] {
-  const { net, query, view } = state;
-  if (!(net instanceof Net)) return [];
-  if (query.trim()) {
-    const found = searchTrains(net, index, query, view);
-    return [...found.slice(0, 7), ...missing(net, query, found)];
-  }
-  const from = net.spot(view.from);
-  if (from) return busiest(net, from, view.chain, 6);
-  return examples(net).filter((hit) => hit.go.company !== view.company || !view.company);
-}
-
-/** One of each, to show what can be searched. */
-export function examples(net: Net): Hit[] {
-  const [amtrak, paris, lyon] = [net.companies.get("amtrak"), net.spot("paris-fr"), net.spot("lyon-fr")];
-  const known = servicesOf(net, "amtrak");
-  const train = known.find((s) => s.id === "coast-starlight") ?? known.find((s) => s.id === "california-zephyr");
-  return [...(train ? [serviceHit(train, "")] : []), ...(amtrak ? [companyHit(net, amtrak, "")] : []), ...(paris ? [spotHit(net, paris, "")] : []), ...(paris && lyon ? [routeHit(net, paris, lyon, "")] : [])];
-}
+export const offers = (): Hit[] => (state.net instanceof Net ? offersFor(state.net, index, state.query, state.view, placesNamed) : []);
 
 /** The last answer, kept because the page asks again on every draw. */
 let last: { net: Net; key: string; list: Destination[] } | undefined;

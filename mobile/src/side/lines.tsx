@@ -1,5 +1,5 @@
 // The live map of routes for Flights and Trains: lines, dots and names, all drawn by MapLibre.
-import { Camera, GeoJSONSource, Layer, Map as GlMap, type CameraRef, type PressEventWithFeatures, type StyleSpecification } from "@maplibre/maplibre-react-native";
+import { Camera, GeoJSONSource, Layer, Map as GlMap, type CameraRef, type PressEventWithFeatures, type FilterSpecification, type StyleSpecification } from "@maplibre/maplibre-react-native";
 import type { Feature, FeatureCollection, Point } from "geojson";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, useWindowDimensions, type NativeSyntheticEvent } from "react-native";
@@ -8,7 +8,7 @@ import { distance } from "../../../web/src/side/globe.ts";
 import type { Dot, Place, Scene } from "../../../web/src/side/scene.ts";
 import { useMapStyle } from "../map.tsx";
 import { C } from "../theme.ts";
-import { frame } from "./frame.ts";
+import { frame, runsOff, type Frame } from "./frame.ts";
 
 const MAX_ZOOM = 12;
 /** A tap this near a dot, in points, is on it. */
@@ -23,7 +23,9 @@ const linesOf = ({ routes }: Scene, curved: boolean): FeatureCollection => ({
   features: routes.map(([a, b]) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: curved ? arc(a, b) : [[a.lon, a.lat], [b.lon, b.lat]] } })),
 });
 
-function dotsOf({ dots }: Scene): FeatureCollection {
+const nameSize = (main: boolean) => (main ? 14 : 12.5);
+
+function dotsOf({ dots }: Scene, at: Frame | null, width: number): FeatureCollection {
   /** A city's airports share one name when the search is for all of them. */
   const shared = (place: Place) => dots.filter((d) => d.main && d.place.city === place.city).length > 1;
   const named = new Set<string>();
@@ -33,7 +35,7 @@ function dotsOf({ dots }: Scene): FeatureCollection {
     const again = named.has(place.city);
     named.add(place.city);
     const name = again ? "" : [main && shared(place) ? place.city : place.label, note].filter(Boolean).join(" ");
-    return { type: "Feature", properties: { id: place.id, weight, main: !!main, color: color ?? "", name }, geometry: { type: "Point", coordinates: [place.lon, place.lat] } };
+    return { type: "Feature", properties: { id: place.id, weight, main: !!main, color: color ?? "", name, left: !!at && runsOff(at, place, name, nameSize(!!main), width) }, geometry: { type: "Point", coordinates: [place.lon, place.lat] } };
   };
   return { type: "FeatureCollection", features: sorted.map(feature) };
 }
@@ -54,9 +56,9 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
   const style = useMemo(() => quiet(base), [base]);
   const camera = useRef<CameraRef>(null);
   const { width, height } = useWindowDimensions();
-  const [lines, dots] = useMemo(() => [linesOf(scene, curved), dotsOf(scene)], [scene]);
   const padding = { top: top + 16, bottom: bottom + 36, left: 34, right: 34 };
   const look = () => frame(scene, width - 68, Math.max(120, height - padding.top - padding.bottom), { curved, closest });
+  const [lines, dots] = useMemo(() => [linesOf(scene, curved), dotsOf(scene, look(), width)], [scene, width]);
   const [initial] = useState(() => { const at = look(); return at ? { ...at, padding } : undefined; });
 
   const first = useRef(true);
@@ -75,11 +77,12 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
   };
 
   const many = scene.routes.length > 300;
-  const named = (main: boolean) => ({
-    id: main ? "name-main" : "name", type: "symbol" as const, filter: ["==", ["get", "main"], main] as ["==", ["get", string], boolean],
+  /** Names go to the right of their dot first, or to the left where that would run off the screen. */
+  const named = (main: boolean, left: boolean) => ({
+    id: `name${main ? "-main" : ""}${left ? "-left" : ""}`, type: "symbol" as const, filter: ["all", ["==", ["get", "main"], main], ["==", ["get", "left"], left]] as FilterSpecification,
     layout: {
-      "text-field": ["get", "name"] as ["get", string], "text-font": [main ? "Noto Sans Bold" : "Noto Sans Regular"], "text-size": main ? 14 : 12.5,
-      "text-variable-anchor": ["left" as const, "right" as const, "bottom" as const, "top" as const], "text-radial-offset": 0.8, "text-justify": "auto" as const,
+      "text-field": ["get", "name"] as ["get", string], "text-font": [main ? "Noto Sans Bold" : "Noto Sans Regular"], "text-size": nameSize(main),
+      "text-variable-anchor": left ? ["right" as const, "left" as const, "bottom" as const, "top" as const] : ["left" as const, "right" as const, "bottom" as const, "top" as const], "text-radial-offset": 0.8, "text-justify": "auto" as const,
       "symbol-sort-key": ["-", ["get", "weight"]] as ["-", ["get", string]],
     },
     paint: { "text-color": C.ink, "text-halo-color": C.white, "text-halo-width": 1.8 },
@@ -105,8 +108,10 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
       {/* Apart from the dots, which would otherwise wait for the letters to download. Without a style there are none to draw with. */}
       {!!style.glyphs && (
         <GeoJSONSource id="names" data={dots}>
-          <Layer {...named(false)} />
-          <Layer {...named(true)} />
+          <Layer {...named(false, true)} />
+          <Layer {...named(false, false)} />
+          <Layer {...named(true, true)} />
+          <Layer {...named(true, false)} />
         </GeoJSONSource>
       )}
     </GlMap>

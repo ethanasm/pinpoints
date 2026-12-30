@@ -62,7 +62,7 @@ function PlaceView({ id, open }: { id: string; open: string | undefined }) {
 
   const name = place?.name ?? "";
   const filtered = isFiltered(filters);
-  const title = hotel ? hotel.name : group ? `${count(group.length)} around here` : `${count(Array.isArray(loaded) ? shown.length : (place?.count ?? 0))} in ${inside(name)}`;
+  const title = hotel ? hotel.name : group ? `${count(group.length)} around here` : !Array.isArray(loaded) && !place?.count ? `Hotels in ${inside(name)}` : `${count(Array.isArray(loaded) ? shown.length : place!.count)} in ${inside(name)}`;
   const row = (h: Hotel, whole: boolean) => (
     <Pressable key={h.id} testID="row" accessibilityRole="button" onPress={() => pick(h)} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.ground }]}>
       <Text style={T.bold}>{h.name}</Text>

@@ -18,7 +18,7 @@ export interface PackHeader {
   files: [name: string, bytes: number][];
 }
 
-export type Kind = "hotels" | "flights";
+export type Kind = "hotels" | "flights" | "trains";
 
 /** What the app asks the site for, at /data/app.json, to learn whether there is newer data. One the site was built without is missing. */
 export interface AppIndex extends Partial<Record<Kind, { version: string; built: string; path: string; md5: string }>> {
@@ -28,6 +28,8 @@ export interface AppIndex extends Partial<Record<Kind, { version: string; built:
 export interface Pack extends Omit<PackHeader, "files"> {
   /** Bytes in the whole file. */
   size: number;
+  /** The names of the files in it. */
+  names: string[];
   /** Null when there is no such file. */
   read(name: string): string | null;
 }
@@ -61,7 +63,7 @@ export function openPack(bytes: (from: number, length: number) => Uint8Array): P
     return [name, [from, size]] as const;
   }));
   return {
-    format, version, built, size: at,
+    format, version, built, size: at, names: [...where.keys()],
     read(name) {
       const spot = where.get(name);
       return spot ? text(...spot) : null;

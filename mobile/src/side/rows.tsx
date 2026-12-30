@@ -1,4 +1,5 @@
 // The parts of a list on the Flights and Trains tabs.
+import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CHAINS, chainColor, type ChainId } from "../../../shared/chains.ts";
 import { shortChain } from "../../../web/src/filter.ts";
@@ -30,6 +31,8 @@ export const Head = ({ text, right }: { text: string; right?: string | undefined
   <View style={s.head}><Text accessibilityRole="header" style={[T.head, s.headText]}>{text}</Text>{!!right && <Text style={T.sub}>{right}</Text>}</View>
 );
 
+export const Empty = ({ text, children }: { text?: string; children?: ReactNode }) => <View style={s.empty}>{!!text && <Text style={T.text}>{text}</Text>}{children}</View>;
+
 export const Note = ({ title, text }: { title: string; text: string }) => (
   <View style={s.note}><Icon name="exclamationmark.triangle.fill" size={18} color="#8a5a00" /><Text style={[T.text, s.noteText]}><Text style={T.bold}>{title}</Text> {text}</Text></View>
 );
@@ -44,7 +47,7 @@ export const Segments = <K extends string>({ now, all, onPick }: { now: K; all: 
 );
 
 /** The hotels where a route ends, by chain, each a way to them. */
-export const Nearby = ({ title, near, chain, button, foot, onOpen }: { title: string; near: number[]; chain: ChainId | ""; button: string; foot: string; onOpen: (chain: ChainId | "") => void }) => (
+export const Nearby = ({ title, near, chain, button, foot, onOpen }: { title: string; near: number[]; chain: ChainId | ""; button: string; foot?: string; onOpen: (chain: ChainId | "") => void }) => (
   <View style={s.nearby}>
     <Text accessibilityRole="header" style={[T.head, s.nearbyTitle]}>{title}</Text>
     <View style={s.chips}>
@@ -55,7 +58,7 @@ export const Nearby = ({ title, near, chain, button, foot, onOpen }: { title: st
       ))}
     </View>
     <Button onPress={() => onOpen(chain)}>{button}</Button>
-    <Text style={T.sub}>{foot}</Text>
+    {!!foot && <Text style={T.sub}>{foot}</Text>}
   </View>
 );
 
@@ -65,6 +68,7 @@ const s = StyleSheet.create({
   right: { alignItems: "flex-end", gap: 1, maxWidth: "46%" },
   head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4, backgroundColor: C.white },
   headText: { flexShrink: 1, fontSize: 17, color: C.teal },
+  empty: { paddingHorizontal: 20, paddingVertical: 10, gap: 14 },
   note: { flexDirection: "row", gap: 10, marginHorizontal: 20, marginVertical: 8, padding: 14, borderRadius: 16, backgroundColor: "#fdf3dc" },
   noteText: { flex: 1, fontSize: 15 },
   segments: { flexDirection: "row", marginHorizontal: 20, marginVertical: 6, padding: 3, borderRadius: 22, backgroundColor: C.ground },

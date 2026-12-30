@@ -16,7 +16,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
   JavaScript, and has to stay open to everyone
 - `web/src/flights/` and `web/src/trains/` the other two sides, each loaded only when someone opens it, with the
-  same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions. `flights/page.ts` decides what each flight search shows, for the site and the app.
+  same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions. `page.ts` in each decides what a search shows, for the site and the app.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
   `web/src/side/` is what those two share: the map of lines, the search box, menus and rows.
   `web/src/ground.ts` is the map under all three
@@ -65,9 +65,9 @@ there, not into this repo.
   note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on
   only with that chain's written permission.
 - **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.
-- **The app works with no connection.** The hotels and flights each ship inside it as one file (`shared/pack.ts`), and the site serves newer ones
+- **The app works with no connection.** The hotels, flights and trains each ship inside it as one file (`shared/pack.ts`), and the site serves newer ones
   at the address in `/data/app.json`. Raise `FORMAT` when an older app could no longer read it.
-- **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one.
+- **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one. `NOT_IN_APP` in `tools/site/trains.ts` leaves them out.
 - **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the
   day's limit is used up.
 - **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.

@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { GOOGLE_KEY } from "../shared/google.ts";
-import { appFiles } from "../tools/site/app.ts";
+import { appFiles, trainsForApp } from "../tools/site/app.ts";
 import { packCommittedFlights } from "../tools/site/flights.ts";
 import { countryName } from "./src/trains/net.ts";
 import { packCommittedTrains } from "../tools/site/trains.ts";
@@ -35,7 +35,7 @@ function packedData(): Plugin {
     generateBundle() {
       for (const { version, files } of sets) for (const [name, source] of files) this.emitFile({ type: "asset", fileName: `data/${version}/${name}`, source });
       // The iPhone app's own copies.
-      for (const [fileName, source] of appFiles({ hotels, flights })) this.emitFile({ type: "asset", fileName, source });
+      for (const [fileName, source] of appFiles({ hotels, flights, trains: trainsForApp(folder, process.env.PINPOINTS_TODAY) })) this.emitFile({ type: "asset", fileName, source });
     },
   };
 }

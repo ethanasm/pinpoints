@@ -3,9 +3,10 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AppState } from "react-native";
-// Here so that the flights are kept fresh before their tab is ever opened.
+// Here so that the flights and trains are kept fresh before their tabs are ever opened.
 import "../src/flights/store.ts";
 import { refresh } from "../src/source.ts";
+import "../src/trains/store.ts";
 import { hotelSource, useStore } from "../src/store.ts";
 
 void SplashScreen.preventAutoHideAsync();

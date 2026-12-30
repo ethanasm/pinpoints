@@ -8,6 +8,7 @@ const SITE = "https://pinpoints.ethanasm.me";
 const INSIDE: Record<Kind, number> = {
   hotels: require("../assets/data/hotels.pack") as number,
   flights: require("../assets/data/flights.pack") as number,
+  trains: require("../assets/data/trains.pack") as number,
 };
 // The cache, because it can all be downloaded again. If iOS clears it, the copy inside the app is used.
 const folderOf = (kind: Kind) => new Directory(Paths.cache, kind);

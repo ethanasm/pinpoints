@@ -59,6 +59,7 @@ export function remarks(net: Net, spots: Spot[], feeds: Feed[]): Remark[] {
     const more = net.gaps(cc);
     if (more.length && net.covered.has(cc)) out.push({ title: `Some trains in ${the(country)} are missing.`, text: more.join(" ") });
   }
+  if (spots.some(net.noBrightline)) out.push({ title: "Brightline trains aren't included.", text: "They run between Miami and Orlando." });
   const [from, to] = spots;
   if (from && (to ? net.slower(from, to) : from.town.cc === "GB")) out.push({ title: "Slower local trains aren't included.", text: to ? "There may be more direct trains between these two than the ones here." : "Only long-distance trains are here." });
   // On every page about that country, even one with no train to show.

@@ -185,8 +185,10 @@ export class Net {
     // Both ways, since a company whose slow trains are missing one way has them the other way too.
     return !rides.length || this.near(from, to) || [...rides, ...this.rides(to, from)].some((r) => !BRITISH_WHOLE.has(r.line.company.name));
   };
+  /** Places in Florida, where Brightline runs, when its trains aren't here. */
+  readonly noBrightline = ({ town }: Spot) => town.cc === "US" && town.where === "Florida" && !this.feeds.some((f) => f.id === "brightline");
   /** Whether the direct trains here between two places are all there are. */
-  readonly allDirect = (from: Spot, to: Spot) => this.complete(from.town.cc) && this.complete(to.town.cc) && !this.slower(from, to);
+  readonly allDirect = (from: Spot, to: Spot) => this.complete(from.town.cc) && this.complete(to.town.cc) && !this.slower(from, to) && !(this.noBrightline(from) && this.noBrightline(to));
 
   /** Whether every long-distance train there should be here, so that none here means there is none. */
   readonly complete = (cc: string) => this.covered.has(cc) && !this.gaps(cc).length;

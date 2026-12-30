@@ -2,7 +2,7 @@
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Alert, Linking, StyleSheet, Text, View } from "react-native";
-import { standing } from "../../../web/src/account/words.ts";
+import { runs, standing } from "../../../web/src/account/words.ts";
 import { C, T } from "../theme.ts";
 import { Button, Round } from "../ui.tsx";
 import { Head, Legal, Out, Page, Title } from "./parts.tsx";
@@ -60,9 +60,9 @@ export default function Account() {
             : <Text style={T.text}>You subscribed on the web, so change or cancel it there.</Text>}
         </View>
       ))}
-      {subscriptions.length > 1 && <Text style={T.text}>You have two subscriptions. Either one opens Pinpoints everywhere, so you can cancel the other.</Text>}
+      {subscriptions.filter((one) => runs(one, Date.now() / 1000)).length > 1 && <Text style={T.text}>You have two subscriptions. Either one opens Pinpoints everywhere, so you can cancel the other.</Text>}
       <Button quiet onPress={() => void pay.restore()}>Restore purchases</Button>
-      {memory.account ? <SignedIn /> : <><Head>Use it on the website too</Head><Text style={T.text}>Sign in, and this subscription also works on the website and on your other devices.</Text><Ways /></>}
+      {memory.account ? <SignedIn /> : <><Head>Use it on the website too</Head>{!!memory.customer && <Text style={T.text}>You've been signed out, because it's been a while or because it was done somewhere else.</Text>}<Text style={T.text}>Sign in, and this subscription also works on the website and on your other devices.</Text><Ways /></>}
       <Legal />
     </Page>
   );

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { buttonText, hidesEmail, mapAddress, type Prices, standing, type Subscription, terms } from "./words.ts";
+import { runs, buttonText, hidesEmail, mapAddress, type Prices, standing, type Subscription, terms } from "./words.ts";
 
 const usd: Prices = { currency: "usd", taxIncluded: false, monthly: 199, yearly: 1999 };
 const eur: Prices = { currency: "eur", taxIncluded: true, monthly: 249, yearly: 2299 };
@@ -43,4 +43,11 @@ test("only someone whose address Apple may hide is asked about Google", () => {
 test("the way back to the map keeps the place", () => {
   expect(mapAddress("?in=maui-us-hi&signin=new")).toBe("/?in=maui-us-hi");
   expect(mapAddress("?subscribe=done")).toBe("/");
+});
+
+test("one that ended doesn't count as a second subscription", () => {
+  expect(runs(sub(), NOW)).toBe(true);
+  expect(runs(sub({ expiresAt: NOW - 60 }), NOW)).toBe(true);
+  expect(runs(sub({ expiresAt: NOW - 60, willRenew: false }), NOW)).toBe(false);
+  expect(runs(sub({ expiresAt: NOW - 60, graceUntil: NOW + 60, paymentProblem: true }), NOW)).toBe(true);
 });

@@ -24,7 +24,13 @@ export const makeLogin = (site: string): Login => async (provider) => {
   }
   const back = `${site}/signed-in`;
   const result = await openAuthSessionAsync(`${site}/api/auth/google?app=${challenge}`, back, { preferUniversalLinks: true });
-  if (result.type !== "success") return "cancelled";
+  if (result.type !== "success") {
+    // iOS has one answer for "Cancel" and for not being able to: only its number, 1 for Cancel, tells them apart.
+    const { error } = result as { error?: string };
+    if (!error || /\D1\D*$/.test(error)) return "cancelled";
+    console.warn(error);
+    return "failed";
+  }
   const answer = signedIn(result.url, back);
   return "code" in answer ? { code: answer.code, verifier } : answer.error;
 };

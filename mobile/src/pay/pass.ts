@@ -13,6 +13,11 @@ export interface AccountAnswer extends AppleAnswer { id: string; identities: Ide
 export interface Memory {
   apple: AppleAnswer | null;
   account: AccountAnswer | null;
+  /**
+   * Whose name RevenueCat records purchases under. It outlives a session that ran out, or a paying
+   * subscriber who hadn't opened the app for a month would be shut out. Only signing out ends it.
+   */
+  customer?: string | null;
   /** A purchase made before signing in still has to be moved to the account. */
   moving?: boolean;
 }

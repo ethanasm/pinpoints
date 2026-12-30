@@ -53,6 +53,9 @@ export function terms(prices: Prices, plan: Plan, trial: boolean, now: number): 
   return lines;
 }
 
+/** Whether one still opens Pinpoints. An ended one stays in the list for a while. */
+export const runs = (s: Subscription, now: number) => Math.max(s.expiresAt, s.graceUntil ?? 0) + (s.willRenew && !s.paymentProblem ? DAY : 0) > now;
+
 /** Where a subscription stands. The iPhone app says "the website" where the site says "this". */
 export function standing(s: Subscription, now: number, site = "this website"): string {
   const plan = s.plan === "yearly" ? "Yearly plan" : s.plan === "monthly" ? "Monthly plan" : "Subscription";

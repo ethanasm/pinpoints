@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { chainColor } from "../../../shared/chains.ts";
 import type { FeaturedPlace } from "../../../shared/featured.ts";
-import { buttonText, day, DAY, hidesEmail, mapAddress, money, type Plan, type Prices, priceOf, type Provider, SIGN_IN_RESULT, standing, type Subscription, terms, TRIAL_DAYS } from "./words.ts";
+import { buttonText, day, DAY, hidesEmail, mapAddress, money, type Plan, type Prices, priceOf, type Provider, runs, SIGN_IN_RESULT, standing, type Subscription, terms, TRIAL_DAYS } from "./words.ts";
 
 declare const __FEATURED__: FeaturedPlace[];
 
@@ -192,7 +192,7 @@ function Yours({ account, say, ...withdrawing }: Withdrawing & { account: Signed
       <h2>Subscription</h2>
       {account.free && <p>This account doesn't need one.</p>}
       {account.subscriptions.map((s) => <div class="note" key={s.store}><p>{standing(s, now())}</p><Manage of={s} say={say} /></div>)}
-      {account.subscriptions.length > 1 && <p>You have two subscriptions. Either one opens Pinpoints everywhere, so you can cancel the other.</p>}
+      {account.subscriptions.filter((s) => runs(s, now())).length > 1 && <p>You have two subscriptions. Either one opens Pinpoints everywhere, so you can cancel the other.</p>}
       {account.subscriptions.some((s) => s.store === "stripe") && <Withdraw say={say} {...withdrawing} />}
     </>
   );

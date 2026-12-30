@@ -51,6 +51,7 @@ export interface Pay {
   start(): Promise<void>;
   /** Asks again, at most every few minutes. */
   refresh(): Promise<void>;
+  /** Each time the pay screen appears: a trial that was used since must not be offered again. */
   loadOffers(): Promise<void>;
   buy(plan: Plan): Promise<void>;
   restore(): Promise<void>;
@@ -65,6 +66,7 @@ export interface Pay {
 /** How long opening waits for an answer before showing the pay screen. */
 const PATIENCE = 10_000;
 const AGAIN = 10 * 60;
+const SIGNED_OUT = "You've been signed out. Sign in again to use your account.";
 
 export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; server: Server; login: Login; keep: Keep; now: () => number; wait: (ms: number) => Promise<void> }): Pay {
   let state: PayState = { status: "starting", memory: NOTHING, offers: "loading", welcome: false, doing: null, said: "" };
@@ -93,7 +95,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
    * goes along, unless the account already had such a purchase once: then it has to be moved.
    */
   async function settle(): Promise<void> {
-    const id = state.memory.account?.id ?? null;
+    const id = state.memory.customer ?? null;
     const current = await shop.account();
     let answer: AppleAnswer;
     if (id === current) answer = await shop.purchases();
@@ -110,10 +112,10 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
 
   async function readAccount(token: string): Promise<boolean> {
     const account = await server.account(token);
-    if (account) remember({ account });
+    if (account) remember({ account, customer: account.id });
     else {
       await keep.setToken(null);
-      remember({ account: null, moving: false });
+      remember({ account: null });
     }
     return !!account;
   }
@@ -130,15 +132,16 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
 
   async function ask(): Promise<void> {
     let failed = false;
-    const token = await keep.token();
-    if (token) {
-      try {
-        if (!(await readAccount(token))) set({ said: "You've been signed out. Sign in again to use your account." });
-      } catch (error) {
-        console.warn(error);
-        failed = true;
-      }
-    } else if (state.memory.account) remember({ account: null, moving: false });
+    let token: string | null = null;
+    try {
+      token = await keep.token();
+      if (token) {
+        if (!(await readAccount(token))) set({ said: SIGNED_OUT });
+      } else if (state.memory.account) remember({ account: null });
+    } catch (error) {
+      console.warn(error);
+      failed = true;
+    }
     try {
       const { moving } = state.memory;
       await settle();
@@ -163,10 +166,10 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
   async function act(doing: Doing, failed: string, what: () => Promise<string>): Promise<void> {
     if (state.doing) return;
     set({ doing, said: "" });
-    // One that is under way would write over the outcome.
-    await refreshing;
     let said: string;
     try {
+      // One that is under way would write over the outcome.
+      await refreshing;
       said = await what();
     } catch (error) {
       console.warn(error);
@@ -179,7 +182,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
   /** Signed out on this phone, whatever the server and RevenueCat can be told right now. */
   async function leave(): Promise<void> {
     await keep.setToken(null);
-    remember({ account: null, apple: null, moving: false });
+    remember({ account: null, apple: null, customer: null, moving: false });
     // Tried again at the next look when it fails.
     await settle().catch(console.warn);
   }
@@ -194,7 +197,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       return (started ??= (async () => {
         set({ memory: readMemory(keep.memory()) });
         if (isOpen(state.memory, now())) set({ status: "open" });
-        shop.start(state.memory.account?.id ?? null, (apple) => {
+        shop.start(state.memory.customer ?? null, (apple) => {
           if (state.doing || refreshing) return;
           remember({ apple });
           decide();
@@ -205,7 +208,6 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     },
     refresh,
     async loadOffers() {
-      if (Array.isArray(state.offers)) return;
       set({ offers: "loading" });
       try {
         const offers = await shop.offers();
@@ -216,15 +218,26 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       }
     },
     buy: (plan) => act("buying", "The App Store couldn't finish that. You can check your purchases with “Restore purchases” before you try again.", async () => {
+      // They may have paid on the website since, or the server may not have answered yet.
+      const token = await keep.token();
+      if (token) {
+        let known: boolean;
+        try {
+          known = await readAccount(token);
+        } catch (error) {
+          console.warn(error);
+          return "We couldn't check your account, so nothing was bought. Check your connection and try again.";
+        }
+        if (!known) return "You've been signed out, so nothing was bought. Sign in again first, or press the button once more to subscribe without signing in.";
+      }
       // Under the wrong name the purchase would be recorded for somebody else.
       await settle();
-      if (appleOpen(state.memory, now())) return "You're already subscribed.";
+      if (isOpen(state.memory, now())) return "You're already subscribed.";
       const answer = await shop.buy(plan);
       if (answer === "cancelled") return "You haven't been charged.";
       if (answer === "pending") return "Your purchase is waiting for approval. Pinpoints opens once it's approved.";
       remember({ apple: answer });
       if (!appleOpen(state.memory, now())) return "Apple took your order, but it hasn't come through yet. Don't buy again. Press “Restore purchases” in a few minutes.";
-      const token = await keep.token();
       if (token) await tell(token);
       else set({ welcome: true });
       return "";
@@ -234,7 +247,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       remember({ apple: await shop.restore() });
       const token = await keep.token();
       if (token) await tell(token);
-      return isOpen(state.memory, now()) ? "Your subscription is back." : "We found no active subscription for the Apple Account on this iPhone. If you subscribed on the website, sign in instead.";
+      if (appleOpen(state.memory, now())) return "Your subscription is back.";
+      return isOpen(state.memory, now()) ? "There's no subscription with Apple to restore. The one from our website is what opens Pinpoints here." : "We found no active subscription for the Apple Account on this iPhone. If you subscribed on the website, sign in instead.";
     }),
     signIn: (provider) => act("signing in", "Sign-in didn't work. Check your connection and try again.", async () => {
       const answer = await login(provider);
@@ -266,7 +280,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       if (!token) return "You're signed out.";
       await server.remove(token);
       await leave();
-      return "Your account is deleted. If you subscribed with Apple, that goes on until you cancel it with Apple.";
+      return "Your account is deleted. If you subscribed with Apple, that goes on until you cancel it with Apple. “Restore purchases” opens Pinpoints with it again.";
     }),
     later: () => set({ welcome: false }),
     hush: () => { if (state.said) set({ said: "" }); },

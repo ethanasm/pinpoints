@@ -272,6 +272,70 @@ test("a session that ended elsewhere signs this phone out and says so", async ()
   expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("signed out") });
 });
 
+test("an Apple subscriber whose session ran out stays in, and signs in again when they like", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  await pay.signIn("apple");
+  world.signedIn = false;
+  now += 25 * DAY;
+  const later = world.open();
+  await later.start();
+  expect(world.kept.token).toBeNull();
+  expect(later.get()).toMatchObject({ status: "open", memory: { account: null, customer: "a" } });
+  expect(world.user).toBe("a");
+  await later.signIn("apple");
+  expect(later.get()).toMatchObject({ status: "open", memory: { account: { access: true } } });
+});
+
+test("nothing is sold to someone who paid on the website a moment ago", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.signIn("google");
+  world.web = [sub({ store: "stripe" })];
+  await Promise.all([pay.refresh(), pay.buy("monthly")]);
+  await pay.buy("monthly");
+  expect(world.calls).toEqual([]);
+  expect(pay.get().status).toBe("open");
+});
+
+test("nothing is sold while the account can't be checked, or once its session is over", async () => {
+  world.kept.token = "t";
+  const { account } = world.server;
+  world.server.account = async () => { throw new Error("down"); };
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("nothing was bought") });
+  world.server.account = account;
+  world.signedIn = false;
+  await pay.buy("monthly");
+  expect(pay.get().said).toContain("nothing was bought");
+  expect(world.calls).toEqual([]);
+  // They were told, and chose to.
+  await pay.buy("monthly");
+  expect(world.calls).toEqual(["buy monthly as null"]);
+});
+
+test("a keychain that can't be read never leaves the app stuck", async () => {
+  world.keep.token = async () => { throw new Error("locked"); };
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("shut");
+  await pay.buy("monthly");
+  expect(pay.get()).toMatchObject({ doing: null, status: "shut" });
+  expect(world.calls).toEqual([]);
+});
+
+test("restoring with only a website subscription doesn't claim to have found one", async () => {
+  world.web = [sub({ store: "stripe" })];
+  const pay = world.open();
+  await pay.start();
+  await pay.signIn("google");
+  await pay.restore();
+  expect(pay.get()).toMatchObject({ status: "open", said: expect.stringContaining("website") });
+});
+
 test("deleting the account only counts once the server says so", async () => {
   const pay = world.open();
   await pay.start();

@@ -52,7 +52,7 @@ export const MARKS = {
   /** Several: their number inside a ring, each chain's share of it in its colour. */
   cluster: { size: 36, wide: 48, ring: 4, face: "#ffffff", ink: "#10292d" },
   /** Hotels seen from far away, as lights on the globe. */
-  lights: { few: "#fff6e9", many: "#ffc9a8" },
+  lights: { few: "#ffc9a8", many: "#fff6e9" },
   /** Flights over the globe. The busier the route, the wider and stronger. */
   route: { color: "#ffd9c2", picked: "#ff6b4a", end: "#fff6e9" },
   /** Railways: the network, one route, and the part already travelled. */

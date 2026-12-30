@@ -38,7 +38,7 @@ function Frame({ size, cover, look, start, children }: { size: Size; cover: Cove
   const { panel, card } = widths(size);
   return (
     <div class={`shell ${phone ? "phone" : "wide"}${start ? " starting" : ""}`} data-ground={look.ground}
-      style={px({ "--panel-w": panel, "--card-w": card, "--nav": navHeight(size), "--cover-l": start ? 0 : cover.left, "--cover-r": start ? 0 : cover.right, "--cover-b": start ? (phone ? navHeight(size) : 0) : cover.bottom })}>
+      style={px({ "--panel-w": panel, "--card-w": card, "--nav": navHeight(size), "--cover-l": start ? 0 : cover.left, "--cover-r": start ? size.safe.right : cover.right, "--cover-b": start ? (phone ? navHeight(size) : 0) : cover.bottom })}>
       <StageView {...look} cover={cover} quiet={start} />
       {children}
     </div>

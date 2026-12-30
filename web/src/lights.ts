@@ -14,8 +14,9 @@ export function overlay(list: number[]): Overlay {
       id: "lights", type: "circle", source: "lights",
       paint: {
         "circle-color": ["case", [">", ["get", "n"], 9], MARKS.lights.many, MARKS.lights.few],
-        "circle-opacity": ["case", [">", ["get", "n"], 9], 0.78, 0.95],
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["step", ["get", "n"], 0.7, 3, 0.9, 10, 1.3, 40, 1.9], 4, ["step", ["get", "n"], 1.4, 3, 1.9, 10, 2.8, 40, 4]],
+        // They go out on the way down to a place, where its pins take over.
+        "circle-opacity": ["interpolate", ["linear"], ["zoom"], 3.5, ["case", [">", ["get", "n"], 9], 0.95, 0.72], 5.5, 0],
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, ["step", ["get", "n"], 0.6, 3, 0.8, 10, 1.15, 40, 1.8], 4, ["step", ["get", "n"], 1.5, 3, 2, 10, 2.8, 40, 4.2]],
       },
     }],
   };

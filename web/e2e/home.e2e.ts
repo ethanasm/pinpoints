@@ -23,29 +23,71 @@ async function mapWorks(page: Page): Promise<void> {
   });
 }
 
-/** Opens the search the way each screen size does, and types. */
+/** Goes to the one search and types. */
 async function look(page: Page, text: string): Promise<void> {
-  if (phone(page)) await page.getByRole("button", { name: /Search for a place|^Places:/ }).click();
-  else await page.getByRole("combobox").click();
+  await page.getByRole("combobox").click();
   await page.keyboard.type(text);
 }
 
-const list = (page: Page) => page.locator(".side .scroll").first();
+const list = (page: Page) => page.locator(".panel .list");
+const title = (page: Page) => page.locator(".title h1");
+const programs = (page: Page) => page.getByRole("group", { name: "Programs" });
+/** The one pin, not the list's row of the same name. */
+const pinOf = (page: Page, name: RegExp) => page.getByRole("button", { name }).and(page.locator(".pin"));
+const biggest = async (page: Page) => Math.max(...(await page.locator(".pin.many .dot").allTextContents()).map(Number));
+
+/** Drags the map by hand, from the middle of what's open of it. */
+async function drag(page: Page, across: number, down: number): Promise<void> {
+  const at = await page.locator(".over").evaluate((over) => { const { left, top, width, height } = over.getBoundingClientRect(); return [left + width / 2, top + height / 2]; });
+  // Not from a pin, which would be pressed.
+  const [x, y] = await page.evaluate(([x, y]) => {
+    for (let r = 0; r < 160; r += 8) for (const [a, b] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, -r]]) if (document.elementFromPoint(x! + a!, y! + b!)?.matches("canvas")) return [x! + a!, y! + b!];
+    return [x!, y!];
+  }, at);
+  await page.mouse.move(x!, y!);
+  await page.mouse.down();
+  await page.mouse.move(x! + across / 2, y! + down / 2, { steps: 4 });
+  await page.mouse.move(x! + across, y! + down, { steps: 4 });
+  // Held still, so that it doesn't glide on.
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+}
+/** Zooms out like a person does: with the buttons, or on a phone, which has none, with the wheel. */
+async function zoomOut(page: Page): Promise<void> {
+  if (!phone(page)) await page.getByRole("button", { name: "Zoom out" }).click();
+  else { await page.mouse.move(60, 330); for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 400); await page.waitForTimeout(80); } }
+  await page.waitForTimeout(400);
+}
 
 test("the start screen asks where, and stays out of search engines", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
   await expect(page.getByText("Not affiliated")).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
-  await expect(page.locator(".tile")).toHaveCount(5);
+  await expect(page.locator(".tries button")).toHaveCount(5);
   await page.getByRole("button", { name: /^Tuscany/ }).click();
   await expect(page.getByRole("heading", { name: /^36 hotels in Tuscany/ })).toBeVisible();
   await expect(page).toHaveTitle("Tuscany hotels · Pinpoints");
 });
 
-test("a place can be found with the keyboard alone", async ({ page }) => {
+test("the map goes from the globe to a place in one flight", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await mapWorks(page);
   await page.goto("/");
-  await look(page, "ma");
+  await expect(page.locator(".ground.here")).toBeAttached();
+  await page.getByRole("button", { name: /^Tuscany/ }).click();
+  // The map is the same one, not a new one.
+  await page.locator(".ground").evaluate((el) => { el.dataset["same"] = "yes"; });
+  await expect(pinOf(page, /^La Roqqa/)).toBeInViewport({ timeout: 15_000 });
+  await expect(page.locator(".ground")).toHaveAttribute("data-same", "yes");
+  await expect(title(page)).toHaveText("36 hotels in Tuscany");
+});
+
+test("a place can be found with the keyboard alone", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  // Only places are offered here, so airports and trains don't join the list halfway.
+  await page.getByRole("button", { name: "Add another place" }).press("Enter");
+  await page.keyboard.type("ma");
   const options = page.getByRole("option");
   await expect(options.first()).toContainText("Maui");
   await expect(options.first()).toContainText("24 hotels");
@@ -55,59 +97,100 @@ test("a place can be found with the keyboard alone", async ({ page }) => {
   await expect(options).toHaveCount(3);
   await page.keyboard.press("ArrowDown");
   await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("combobox")).toHaveAttribute("aria-activedescendant", "place-1");
+  await expect(page.getByRole("combobox")).toHaveAttribute("aria-activedescendant", "hit-1");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(options.nth(2)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".total h1")).toContainText("hotels in");
+  await expect(title(page)).toContainText("hotels in");
   await expect(page.getByRole("option")).toHaveCount(0);
 });
 
 test("a search that finds nothing says so, and Escape leaves", async ({ page }) => {
-  await page.goto("/");
-  await look(page, "zzzz");
+  await page.goto("/?in=tuscany-it");
+  await page.getByRole("button", { name: "Add another place" }).click();
+  await page.keyboard.type("zzzz");
   await expect(page.getByText("We couldn't find “zzzz”.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText("We couldn't find")).toHaveCount(0);
 });
 
-test("places become tabs, and Back takes the last one away", async ({ page }) => {
+test("a search takes the place of what is on show, and Back returns to it", async ({ page }) => {
   await page.goto("/?in=tuscany-it");
   await look(page, "cabo");
   await page.getByRole("option").first().click();
+  await expect(title(page)).toHaveText("33 hotels in Los Cabos");
+  await expect(page.getByRole("group", { name: "Your places" })).toHaveCount(0);
+  await expect(page.locator(".pin").first()).toBeInViewport();
+  await page.goBack();
+  await expect(title(page)).toHaveText("36 hotels in Tuscany");
+  await expect(pinOf(page, /^La Roqqa/)).toBeInViewport();
+});
+
+test("another place gets a tab, and Back takes the last one away", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  await page.getByRole("button", { name: "Add another place" }).click();
+  await expect(page.getByRole("combobox")).toBeFocused();
+  await page.keyboard.type("cabo");
+  await page.getByRole("option").first().click();
   const tabs = page.getByRole("group", { name: "Your places" });
-  await expect(tabs.getByRole("button")).toHaveText(["Tuscany 36", "Los Cabos 33"]);
-  await expect(tabs.getByRole("button", { name: "Los Cabos" })).toHaveAttribute("aria-pressed", "true");
-  await tabs.getByRole("button", { name: "Tuscany" }).click();
+  await expect(tabs.locator("[aria-pressed]")).toHaveText(["Tuscany 36", "Los Cabos 33"]);
+  await expect(tabs.getByRole("button", { name: /^Los Cabos/ })).toHaveAttribute("aria-pressed", "true");
+  await tabs.getByRole("button", { name: /^Tuscany/ }).click();
   await expect(list(page).getByText("AC Hotel Firenze")).toBeVisible();
+  await expect(pinOf(page, /^La Roqqa/)).toBeInViewport();
   await page.goBack();
   await expect(tabs).toHaveCount(0);
   await expect(list(page).getByText("AC Hotel Firenze")).toBeVisible();
 });
 
-test("the chain and brand menus filter, search and count", async ({ page }) => {
-  await page.goto("/?in=tuscany-it");
-  await page.getByRole("button", { name: "All chains" }).click();
-  const menu = page.getByRole("dialog");
-  await expect(menu.getByRole("checkbox", { name: /^Rosewood/ })).toContainText("1");
-  await menu.getByRole("checkbox", { name: /^Hilton/ }).click();
-  await menu.getByRole("button", { name: "Show 14 hotels" }).click();
-  await expect(page.locator(".total h1")).toContainText("14 of 36 hotels");
+test("a place can be taken away again", async ({ page }) => {
+  await page.goto("/?in=tuscany-it~maui-us-hi");
+  await page.getByRole("button", { name: "Remove Tuscany" }).click();
+  await expect(title(page)).toHaveText("24 hotels in Maui");
+  await expect(page).toHaveURL(/\?in=maui-us-hi$/);
+});
 
-  await page.getByRole("button", { name: "All brands" }).click();
-  // Only brands of the ticked chain are offered.
-  await expect(menu.getByRole("heading", { name: "Marriott Bonvoy" })).toHaveCount(0);
-  await menu.getByRole("textbox").fill("curio");
+test("the programs and brands filter, search and count", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  await expect(programs(page).getByRole("button", { name: /^Rosewood/ })).toContainText("1");
+  // Only programs that have a hotel here are offered.
+  await expect(programs(page).getByRole("button", { name: /^IHG/ })).toHaveCount(0);
+  const marriott = programs(page).getByRole("button", { name: /^Marriott/ });
+  await marriott.click();
+  await expect(marriott).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".title")).toContainText("Showing 11");
+  await expect(list(page).getByRole("heading", { name: /^Hilton/ })).toHaveCount(0);
+
+  const brands = page.getByRole("group", { name: "Brands" });
+  await brands.getByRole("button", { name: /^All \d+ brands$/ }).click();
+  const menu = page.getByRole("dialog");
+  // Only brands of the picked program are offered.
+  await expect(menu.getByRole("heading", { name: "Hilton" })).toHaveCount(0);
+  await menu.getByRole("textbox").fill("autog");
   await expect(menu.getByRole("checkbox")).toHaveCount(1);
   await menu.getByRole("checkbox").click();
+  await expect(menu.getByRole("button", { name: /^Show \d+ hotels?$/ })).toBeVisible();
   await menu.getByRole("textbox").fill("nothing like it");
   await expect(menu.getByText("Nothing here called")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
-  await expect(page).toHaveURL(/chain=hilton&brand=hilton\/Curio/);
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(page.locator(".total h1")).toContainText(/^36 hotels/);
+  await expect(page).toHaveURL(/chain=marriott&brand=marriott\/Autograph/);
+  // The picked brand is a chip now, whatever its place in the menu.
+  await expect(brands.getByRole("button", { name: /^Autograph/ })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Show all", exact: true }).click();
+  await expect(page.locator(".title")).not.toContainText("Showing");
+  await expect(title(page)).toHaveText(/^36 hotels/);
+});
+
+test("filtering leaves the map where it is, with the pins that are left", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  const pin = pinOf(page, /^La Roqqa/);
+  await expect(pin).toBeInViewport();
+  const before = await pin.boundingBox();
+  await programs(page).getByRole("button", { name: /^Hilton/ }).click();
+  await expect(pinOf(page, /^AC Hotel Pisa/)).toHaveCount(0);
+  expect(await pin.boundingBox()).toEqual(before);
 });
 
 test("filters that leave nothing offer a way out", async ({ page }) => {
@@ -117,7 +200,7 @@ test("filters that leave nothing offer a way out", async ({ page }) => {
   await expect(list(page).locator(".row")).toHaveCount(1);
   await page.getByRole("button", { name: /^Napa Valley/ }).click();
   await page.getByRole("button", { name: "Show all 15 hotels" }).click();
-  await expect(page.locator(".total h1")).toContainText(/^15 hotels/);
+  await expect(title(page)).toHaveText(/^15 hotels/);
 });
 
 test("a hotel opens with its address, links and last confirmed date, and its address reopens it", async ({ page }) => {
@@ -130,9 +213,25 @@ test("a hotel opens with its address, links and last confirmed date, and its add
   await expect(card.getByRole("link", { name: "Google Maps" })).toHaveAttribute("href", /google\.com\/maps\/search\/\?api=1&query=AC%20Hotel%20Firenze/);
   await page.reload();
   await expect(card).toBeVisible();
+  await expect(page.locator(".pin.lit")).toBeInViewport();
   await card.getByRole("button", { name: "Close" }).click();
   await expect(card).toHaveCount(0);
   await expect(page).toHaveURL(/\?in=tuscany-it$/);
+});
+
+test("the card steps through the list, and leads to the hotels nearest to it", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await expect(page.locator(".card")).toContainText("1 of 36");
+  await page.getByRole("button", { name: "Next hotel" }).click();
+  await expect(page.getByRole("region", { name: "AC Hotel Pisa" })).toContainText("2 of 36");
+  await page.getByRole("button", { name: "Previous hotel" }).click();
+  await page.getByRole("button", { name: "Previous hotel" }).click();
+  await expect(page.locator(".card")).toContainText("36 of 36");
+  const near = page.locator(".card .row").first();
+  const name = await near.locator("b").innerText();
+  await near.click();
+  await expect(page.locator(".card h2")).toHaveText(name);
 });
 
 test("with the map's server down, the list and pins still work and the page says so", async ({ page }) => {
@@ -148,6 +247,7 @@ test("with the map's server down, the list and pins still work and the page says
   await page.getByRole("button", { name: "Try again" }).click();
   await tile;
   await expect(page.getByText("The map background isn't loading.")).toHaveCount(0);
+  await expect(page.locator(".pin").first()).toBeVisible();
 });
 
 test("without WebGL the list still works", async ({ page }) => {
@@ -160,29 +260,58 @@ test("without WebGL the list still works", async ({ page }) => {
   await expect(page.getByRole("region", { name: "AC Hotel Pisa" })).toBeVisible();
 });
 
-test("hovering a row marks its pin", async ({ page }) => {
+test("the start screen keeps quiet about a map that doesn't come", async ({ page }) => {
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await page.goto("/");
+  await page.waitForTimeout(500);
+  await expect(page.getByText(/isn't loading/)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Tuscany/ }).click();
+  await expect(list(page).getByText("AC Hotel Firenze")).toBeVisible();
+});
+
+test("pins whose code didn't arrive can be tried again", async ({ page }) => {
+  await mapWorks(page);
+  let broken = true;
+  await page.route(/\/assets\/map-[^/]*\.js/, (route) => (broken ? route.abort() : route.continue()));
+  await page.goto("/?in=tuscany-it");
+  await expect(page.getByText("The map isn't loading.")).toBeVisible();
+  await expect(list(page).getByText("AC Hotel Firenze")).toBeVisible();
+  broken = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".pin").first()).toBeVisible();
+  await expect(page.getByText("The map isn't loading.")).toHaveCount(0);
+});
+
+test("hovering a row marks its pin, and hovering a pin marks its row", async ({ page }) => {
   test.skip(phone(page), "phones have no hover");
   await page.goto("/?in=tuscany-it");
   await expect(page.locator(".pin").first()).toBeVisible();
-  await list(page).getByRole("button", { name: "Chapter Chianti" }).hover();
+  const row = list(page).getByRole("button", { name: "Chapter Chianti" });
+  await row.hover();
   const lit = page.locator(".pin.lit");
   await expect(lit).toHaveCount(1);
   await expect(lit).toHaveAttribute("data-tip", "Chapter Chianti");
-  await page.locator(".total").hover();
+  await title(page).hover();
   await expect(lit).toHaveCount(0);
+  await pinOf(page, /^Chapter Chianti/).hover();
+  await expect(row).toHaveClass(/hot/);
+  await expect(lit).toHaveAttribute("data-tip", "Chapter Chianti");
+  // A numbered pin says how many it holds.
+  await page.locator(".pin.many").first().hover();
+  await expect(row).not.toHaveClass(/hot/);
+  await expect(page.locator(".pin[data-tip]")).toHaveAttribute("data-tip", /^\d+ hotels$/);
 });
 
-test("pins open hotels, small groups open as lists, and big ones zoom in", async ({ page }) => {
+test("pins open hotels, small groups open as lists, and big ones zoom in with the list", async ({ page }) => {
   await page.goto("/?in=tuscany-it");
-  const pins = page.locator(".pin");
-  await expect(pins.first()).toBeVisible();
-  const count = async () => Math.max(...(await page.locator(".pin.many .dot").allTextContents()).map(Number));
-  const biggest = await count();
-  expect(biggest).toBeGreaterThan(8);
-  await page.locator(".pin.many", { hasText: String(biggest) }).click();
-  await expect.poll(count).toBeLessThan(biggest);
+  await expect(page.locator(".pin").first()).toBeVisible();
+  const most = await biggest(page);
+  expect(most).toBeGreaterThan(8);
+  await page.locator(".pin.many", { hasText: String(most) }).click();
+  await expect.poll(() => biggest(page)).toBeLessThan(most);
+  await expect(title(page)).toHaveText(/^\d+ hotels in view$/);
   const small = page.locator(".pin.many").filter({ hasText: /^[2-8]$/ }).first();
-  await small.click();
+  await small.dispatchEvent("click");
   const card = page.getByRole("region", { name: "Hotels here" });
   await expect(card.getByRole("heading")).toHaveText(/^[2-8] hotels around here$/);
   await card.locator(".row").first().click();
@@ -207,8 +336,9 @@ test("a download that fails can be tried again", async ({ page }) => {
   await expect(page.getByText("We couldn't load these hotels.")).toBeVisible();
   broken = false;
   // The map has a button like it, for its own trouble.
-  await page.locator(".side").getByRole("button", { name: "Try again" }).click();
+  await page.locator(".panel").getByRole("button", { name: "Try again" }).click();
   await expect(list(page).getByText("AC Hotel Firenze")).toBeVisible();
+  await expect(page.locator(".pin").first()).toBeInViewport();
 });
 
 test("a link to a place that is gone lands on the start screen and says why", async ({ page }) => {
@@ -264,19 +394,39 @@ test.describe("without JavaScript", () => {
   });
 });
 
-test("on a phone the list can cover the map, and nothing scrolls sideways", async ({ page }) => {
+test("on a phone the list slides over the map and back, and nothing scrolls sideways", async ({ page }) => {
   test.skip(!phone(page), "wide screens show both");
   await page.goto("/?in=tuscany-it~los-cabos-mx-bcs");
-  const side = page.locator(".side");
-  const before = (await side.boundingBox())!.height;
-  await page.getByRole("button", { name: "Full list" }).click();
-  expect((await side.boundingBox())!.height).toBeGreaterThan(before + 200);
+  const panel = page.locator(".panel");
+  const height = async () => (await panel.boundingBox())!.height;
+  await expect(page.locator(".pin").first()).toBeInViewport();
+  const before = await height();
+  await page.getByRole("button", { name: "Show more of the list" }).click();
+  await expect.poll(height).toBeGreaterThan(before + 200);
   // The map keeps up with a place picked while it was covered.
   await page.getByRole("button", { name: /^Los Cabos/ }).click();
-  await page.getByRole("button", { name: "Show map" }).click();
-  await expect(page.locator(".map")).toBeVisible();
+  await page.getByRole("button", { name: "Show the map" }).click();
+  await expect.poll(height).toBe(before);
   await expect(page.locator(".pin").first()).toBeInViewport();
+  // Pulled down, it leaves the title.
+  const grip = (await page.locator(".panel .grab").boundingBox())!;
+  await page.mouse.move(195, grip.y + 13);
+  await page.mouse.down();
+  await page.mouse.move(195, grip.y + 200, { steps: 5 });
+  await page.mouse.up();
+  await expect.poll(height).toBeLessThan(before - 100);
+  await expect(title(page)).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("on a phone a hotel's card takes the list's place", async ({ page }) => {
+  test.skip(!phone(page), "wide screens show both");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
+  await expect(page.locator(".panel")).toBeHidden();
+  await expect(page.locator(".pin.lit")).toBeInViewport();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".panel")).toBeVisible();
 });
 
 test("typing before the list of places arrives is kept", async ({ page }) => {
@@ -322,7 +472,8 @@ test("focus goes to an opened hotel and back to its row", async ({ page }) => {
 
 test("after tapping the open hotel's pin, the list still moves the map", async ({ page }) => {
   await page.goto("/?in=tuscany-it");
-  const pin = page.getByRole("button", { name: /^Chapter Chianti/ }).and(page.locator(".pin"));
+  // A phone's pins stand closer together, and this one is alone on both.
+  const pin = pinOf(page, /^La Roqqa/);
   await pin.click();
   await pin.click();
   await page.keyboard.press("Escape");
@@ -332,37 +483,26 @@ test("after tapping the open hotel's pin, the list still moves the map", async (
   await expect(page.locator(".pin.lit:not(.many)")).toHaveCount(1);
 });
 
-test("a small phone on its side has a map, and turning it keeps the place in view", async ({ page }) => {
-  test.skip(!phone(page), "phones only");
-  await page.setViewportSize({ width: 568, height: 320 });
-  await page.goto("/?in=tuscany-it");
-  await expect(page.locator(".pin").nth(1)).toBeInViewport();
-  const map = (await page.locator(".map").boundingBox())!;
-  expect(map.height).toBeGreaterThan(200);
-  expect(map.width).toBeGreaterThan(250);
-  await page.setViewportSize({ width: 320, height: 568 });
-  await expect(page.locator(".pin").first()).toBeInViewport();
-});
-
-/** The pins that the map's credits cover, by name. */
-const underCredits = (page: Page) => page.evaluate(() => {
-  const credits = document.querySelector(".maplibregl-ctrl-attrib")!.getBoundingClientRect();
-  return [...document.querySelectorAll(".pin")].filter((pin) => {
+/** How many pins, counting the picked one alone when asked, are under the panel, the search box, the tabs or the credits, or off the page. */
+const covered = (page: Page, pins = ".pin") => page.evaluate((pins) => {
+  const over = [...document.querySelectorAll(".panel, .card, .mtop .box, .nav, .maplibregl-ctrl-attrib")].map((e) => e.getBoundingClientRect()).filter((r) => r.width);
+  return [...document.querySelectorAll(pins)].filter((pin) => {
     const dot = pin.querySelector(".dot")!.getBoundingClientRect();
-    return dot.left < credits.right && dot.right > credits.left && dot.top < credits.bottom && dot.bottom > credits.top;
+    return dot.left < 0 || dot.top < 0 || dot.right > innerWidth || dot.bottom > innerHeight || over.some((r) => dot.left < r.right && dot.right > r.left && dot.top < r.bottom && dot.bottom > r.top);
   }).map((pin) => pin.getAttribute("aria-label"));
-});
+}, pins);
+const credit = (page: Page) => page.locator(".maplibregl-ctrl-attrib").getByRole("link", { name: "OpenStreetMap" });
 
-for (const [width, height] of [[320, 480], [320, 568], [360, 640], [375, 553], [390, 664], [568, 320], [667, 375]] as const) {
-  test(`the credits show and cover no pin on a ${width}x${height} phone`, async ({ page }) => {
-    test.skip(!phone(page), "phones only");
+for (const [width, height] of [[320, 568], [360, 640], [375, 553], [390, 664], [390, 844], [667, 375], [844, 390], [1024, 768], [1280, 800]] as const) {
+  test(`every pin of a place is in the open at ${width}x${height}, and so are the credits`, async ({ page }) => {
+    test.skip(phone(page) !== width < 1000, "the other kind of screen");
     await mapWorks(page);
     await page.setViewportSize({ width, height });
     for (const place of ["tuscany-it", "los-cabos-mx-bcs", "napa-valley"]) {
       await page.goto(`/?in=${place}`);
       await expect(page.locator(".pin").first()).toBeInViewport();
-      await expect(page.locator(".maplibregl-ctrl-attrib").getByRole("link", { name: "OpenStreetMap" })).toBeInViewport({ ratio: 1 });
-      expect(await underCredits(page)).toEqual([]);
+      await expect(credit(page)).toBeInViewport({ ratio: 1 });
+      expect(await covered(page)).toEqual([]);
     }
   });
 }
@@ -378,75 +518,47 @@ test("credits that need a second line cover no pin either", async ({ page }) => 
   }));
   await page.setViewportSize({ width: 375, height: 553 });
   await page.goto("/?in=tuscany-it");
-  await expect(page.locator(".maplibregl-ctrl-attrib").getByRole("link", { name: "OpenStreetMap" })).toBeInViewport({ ratio: 1 });
-  expect((await page.locator(".maplibregl-ctrl-attrib").boundingBox())!.height).toBeGreaterThan(36);
-  expect(await underCredits(page)).toEqual([]);
+  await expect(credit(page)).toBeInViewport({ ratio: 1 });
+  expect((await page.locator(".maplibregl-ctrl-attrib").boundingBox())!.height).toBeGreaterThan(34);
+  expect(await covered(page)).toEqual([]);
 });
 
-test("the place stays whole when a phone's browser takes some of the height", async ({ page }) => {
+test("the place stays whole when a phone turns, or its browser takes some of the height", async ({ page }) => {
   test.skip(!phone(page), "phones only");
   await mapWorks(page);
-  await page.setViewportSize({ width: 750, height: 402 });
+  await page.setViewportSize({ width: 844, height: 390 });
   await page.goto("/?in=tuscany-it");
-  await expect(page.locator(".maplibregl-ctrl-attrib").getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
-  const cut = () => page.evaluate(() => {
-    const map = document.querySelector(".map")!.getBoundingClientRect();
-    return [...document.querySelectorAll(".pin .dot")].filter((dot) => dot.getBoundingClientRect().top < map.top || dot.getBoundingClientRect().bottom > map.bottom).length;
-  });
-  for (const size of [{ width: 750, height: 320 }, { width: 390, height: 664 }]) {
+  await expect(credit(page)).toBeVisible();
+  for (const size of [{ width: 844, height: 340 }, { width: 390, height: 664 }, { width: 390, height: 740 }]) {
     await page.setViewportSize(size);
-    await expect.poll(cut).toBe(0);
-    await expect.poll(() => underCredits(page)).toEqual([]);
+    await expect.poll(() => covered(page)).toEqual([]);
   }
   // Once the person has moved the map, it stays where they put it.
-  await page.getByRole("button", { name: "Zoom in" }).click();
-  const biggest = async () => Math.max(...(await page.locator(".pin.many .dot").allTextContents()).map(Number));
-  let before = 0;
-  await expect.poll(async () => { const was = before; before = await biggest(); return was === before; }, { intervals: [500] }).toBe(true);
-  await page.setViewportSize({ width: 390, height: 640 });
-  // Showing the place again would zoom out, and join more hotels into one pin.
-  await page.waitForTimeout(400);
-  expect(await biggest()).toBe(before);
+  await drag(page, 0, -60);
+  await expect(title(page)).toHaveText(/in view$/);
+  const at = async () => (await page.locator(".pin.many").first().boundingBox())!.x;
+  const before = await at();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.waitForTimeout(500);
+  expect(Math.abs((await at()) - before)).toBeLessThan(3);
 });
 
-for (const [width, height] of [[320, 480], [375, 667], [360, 740]] as const) {
-  test(`hotels opened from the list on a ${width}x${height} phone show clear of the credits`, async ({ page }) => {
-    test.skip(!phone(page), "phones only");
-    await page.emulateMedia({ reducedMotion: "reduce" });
+for (const [width, height] of [[360, 640], [375, 667], [360, 740], [844, 390], [768, 1024], [1280, 720]] as const) {
+  test(`hotels opened from the list at ${width}x${height} show clear of everything`, async ({ page }) => {
+    test.skip(phone(page) !== (width < 700 || height < 500), "the other kind of screen");
     await mapWorks(page);
     await page.setViewportSize({ width, height });
     await page.goto("/?in=tuscany-it");
-    await expect(page.locator(".maplibregl-ctrl-attrib").getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
+    await expect(credit(page)).toBeVisible();
     // The last one is among others under a numbered pin.
     for (const id of ["hilton", "marriott", "marriott:flrwh"]) {
-      const row = page.locator(`[data-hotel^="${id}"]`).last();
-      await row.click();
-      const pin = page.locator(".pin.lit .dot");
-      await expect(pin).toHaveCount(1);
-      await expect.poll(() => pin.evaluate((dot) => {
-        const [at, map, credits] = [dot, document.querySelector(".map")!, document.querySelector(".maplibregl-ctrl-attrib")!].map((e) => e.getBoundingClientRect());
-        return [Math.max(0, map!.top - at!.top), Math.max(0, at!.bottom - credits!.top)];
-      }), { message: id }).toEqual([0, 0]);
+      await page.locator(`[data-hotel^="${id}"]`).last().click();
+      await expect(page.locator(".pin.lit")).toHaveCount(1);
+      await expect.poll(() => covered(page, ".pin.lit"), { message: id }).toEqual([]);
       await page.getByRole("button", { name: "Close" }).click();
     }
   });
 }
-
-test("a small phone on its side has room for the filters' names", async ({ page }) => {
-  test.skip(!phone(page), "phones only");
-  await page.setViewportSize({ width: 568, height: 320 });
-  await page.goto("/?in=tuscany-it&chain=marriott");
-  const cut = (text: string) => page.locator(".drop span", { hasText: text }).evaluate((name) => name.scrollWidth > name.clientWidth);
-  await expect(page.getByRole("button", { name: "Marriott Bonvoy", exact: true })).toBeVisible();
-  expect(await cut("Marriott Bonvoy")).toBe(false);
-  expect(await cut("All brands")).toBe(false);
-  // The count keeps to one line, with its buttons under it.
-  const title = page.locator(".total h1");
-  await expect(title).toHaveText("11 of 36 hotels in Tuscany");
-  expect((await title.boundingBox())!.height).toBeLessThan(30);
-  await expect(page.getByRole("button", { name: "Clear filters" })).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole("button", { name: "Full list" })).toBeInViewport({ ratio: 1 });
-});
 
 test("a phone on its side keeps everything clear of its camera and corners", async ({ page, browserName }) => {
   test.skip(!phone(page) || browserName !== "chromium", "only Chromium can pretend to have a camera there");
@@ -457,74 +569,42 @@ test("a phone on its side keeps everything clear of its camera and corners", asy
   /** What there is to read or tap, that isn't all between the two edges. */
   const hidden = (within: string) => page.locator(within).evaluateAll((all, [from, to]) => all.filter((el) => {
     const { left, right, width } = el.getBoundingClientRect();
-    return width && (left < from! || right > to!);
+    // A row of chips that slides is cut off by its own edge.
+    return width && !el.closest(".chips, .tries") && (left < from! || right > to!);
   }).map((el) => el.className || el.textContent), [inset, width - inset]);
   await page.goto("/");
-  await expect(page.locator(".tile")).toHaveCount(5);
-  expect(await hidden(".start :is(h1, h2, p, button, .field)")).toEqual([]);
-  await page.goto("/?in=tuscany-it");
-  await expect(page.locator(".pin").first()).toBeVisible();
-  expect(await hidden(".pin .dot, header :is(button, .field), .side :is(h1, h2, .row, .swatch), .maplibregl-ctrl button")).toEqual([]);
-  await page.goto("/?in=maui-us-hi");
-  await expect(page.locator(".pin").first()).toBeVisible();
-  expect(await hidden(".pin .dot")).toEqual([]);
-  await page.goto("/?in=tuscany-it");
-  await expect(page.locator(".pin").first()).toBeVisible();
+  await expect(page.locator(".tries button")).toHaveCount(5);
+  expect(await hidden(".start :is(h1, p, button, .box, .tries), .maplibregl-ctrl-attrib")).toEqual([]);
+  for (const place of ["tuscany-it", "maui-us-hi"]) {
+    await page.goto(`/?in=${place}`);
+    await expect(page.locator(".pin").first()).toBeVisible();
+    expect(await hidden(".pin .dot, .panel, .tools button, .maplibregl-ctrl-attrib")).toEqual([]);
+  }
   // The map itself still reaches the edge.
   const map = (await page.locator(".map").boundingBox())!;
   expect(map.x + map.width).toBe(width);
-  for (const menu of ["All chains", "All brands"]) {
-    await page.getByRole("button", { name: menu }).click();
-    expect(await hidden("dialog")).toEqual([]);
-    // Which would bring up the keyboard, over the choices.
-    await expect(page.locator("dialog input")).not.toBeFocused();
-    await page.keyboard.press("Escape");
-  }
-  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
-  await expect(page.getByRole("region", { name: "AC Hotel Firenze" })).toBeVisible();
-  expect(await hidden(".card")).toEqual([]);
-  // Its pin is beside the card, clear of the zoom buttons and the camera, also when a link opens it.
+  await page.goto("/?in=tuscany-it&chain=marriott");
+  await page.getByRole("button", { name: /^All \d+ brands$/ }).click();
+  expect(await hidden("dialog")).toEqual([]);
+  // Which would bring up the keyboard, over the choices.
+  await expect(page.locator("dialog input")).not.toBeFocused();
+  await page.keyboard.press("Escape");
+  // The pin is beside the card, also when a link opens it.
+  await list(page).locator(".row").first().click();
   for (const again of [false, true]) {
     if (again) await page.reload();
     await expect(page.locator(".pin.lit.on")).toHaveCount(1);
-    await expect.poll(() => page.evaluate((edge) => {
-      const [pin, card, zoom] = [".pin.lit .dot", ".card", ".maplibregl-ctrl-group"].map((it) => document.querySelector(it)!.getBoundingClientRect());
-      return pin!.left > card!.right && pin!.right < edge && pin!.top > zoom!.bottom;
-    }, width - inset)).toBe(true);
-    expect(await page.locator(".pin.lit").evaluate((pin) => getComputedStyle(pin, "::after").display)).toBe("none");
+    expect(await hidden(".card")).toEqual([]);
+    await expect.poll(() => covered(page, ".pin.lit")).toEqual([]);
   }
-});
-
-test("a page that turns or widens after it loads keeps its pins in view", async ({ page }) => {
-  test.skip(!phone(page), "phones only");
-  await mapWorks(page);
-  // Upright, then on its side.
-  await page.setViewportSize({ width: 402, height: 700 });
-  await page.goto("/?in=tuscany-it");
-  await expect(page.locator(".pin").nth(1)).toBeInViewport();
-  await page.setViewportSize({ width: 874, height: 330 });
-  await expect.poll(() => page.evaluate(() => {
-    const map = document.querySelector(".map")!.getBoundingClientRect();
-    return [...document.querySelectorAll(".pin .dot")].map((dot) => dot.getBoundingClientRect()).filter((dot) => dot.top < map.top || dot.bottom > map.bottom || dot.right > map.right || dot.left < map.left).length;
-  })).toBe(0);
-  await expect.poll(() => underCredits(page)).toEqual([]);
-  // Safari can start a new tab narrower than the screen. The card moves over the map when it widens.
-  await page.setViewportSize({ width: 750, height: 330 });
-  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
-  await page.reload();
-  await expect(page.locator(".pin.lit")).toBeInViewport();
-  await page.setViewportSize({ width: 874, height: 330 });
-  await expect.poll(() => page.evaluate(() => document.querySelector(".pin.lit .dot")!.getBoundingClientRect().left > document.querySelector(".card")!.getBoundingClientRect().right)).toBe(true);
 });
 
 test("a resize leaves the map on a group opened after a hotel", async ({ page }) => {
   await mapWorks(page);
-  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/?in=tuscany-it");
-  await page.getByRole("button", { name: /^La Roqqa/ }).and(page.locator(".pin")).click();
+  await pinOf(page, /^La Roqqa/).click();
   await expect(page.locator(".pin.lit")).toHaveCount(1);
-  const biggest = Math.max(...(await page.locator(".pin.many .dot").allTextContents()).map(Number));
-  await page.locator(".pin.many", { hasText: String(biggest) }).dispatchEvent("click"); // a phone's card can be over it
+  await page.locator(".pin.many", { hasText: String(await biggest(page)) }).dispatchEvent("click"); // a phone's card can be over it
   // The hotel is far from the group, and stays off the map.
   await expect(page.locator(".pin.lit")).toHaveCount(0);
   const { width, height } = page.viewportSize()!;
@@ -533,32 +613,25 @@ test("a resize leaves the map on a group opened after a hotel", async ({ page })
   await expect(page.locator(".pin.lit")).toHaveCount(0);
 });
 
-test("an upright tablet has room for the open hotel's name", async ({ page }) => {
-  test.skip(phone(page), "not for phones");
+test("an open hotel's name on the map keeps out from under the list and the card", async ({ page }) => {
+  test.skip(phone(page), "phones have the whole width");
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto("/?in=tuscany-it");
-  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
-  const pin = page.locator(".pin.lit:not(.many)");
+  await list(page).getByRole("button", { name: "Four Points by Sheraton Siena" }).click();
+  const pin = page.locator(".pin.lit");
   await expect(pin).toHaveCount(1);
-  await expect.poll(() => pin.evaluate((el) => {
-    const { left, width } = el.getBoundingClientRect();
-    return left + width / 2 + parseFloat(getComputedStyle(el, "::after").width) / 2 < innerWidth;
+  await expect.poll(() => pin.evaluate((pin) => {
+    const name = getComputedStyle(pin, "::after");
+    const box = pin.getBoundingClientRect();
+    const middle = box.left + parseFloat(name.left);
+    const half = parseFloat(name.width) / 2;
+    return middle - half >= document.querySelector(".panel")!.getBoundingClientRect().right && middle + half <= document.querySelector(".card")!.getBoundingClientRect().left;
   })).toBe(true);
-});
-
-test("hovering names a pin in a short window too", async ({ page }) => {
-  test.skip(phone(page), "phones have no hover");
-  await page.setViewportSize({ width: 1280, height: 480 });
-  await page.goto("/?in=tuscany-it");
-  await expect(page.locator(".pin").first()).toBeVisible();
-  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).hover();
-  await expect(page.locator(".pin.lit")).toHaveCount(1);
-  expect(await page.locator(".pin.lit").evaluate((pin) => getComputedStyle(pin, "::after").display)).not.toBe("none");
 });
 
 test("a page pushed off to the side comes back, but a zoomed one stays put", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".tile")).toHaveCount(5);
+  await expect(page.locator(".tries button")).toHaveCount(5);
   // Only Safari does either, so this stands in for it.
   const moves = await page.evaluate(() => {
     let moves = 0;
@@ -575,29 +648,22 @@ test("a page pushed off to the side comes back, but a zoomed one stays put", asy
 });
 
 test("nothing behind a dialog has a color that Safari would leave behind the clock", async ({ page }) => {
-  await page.goto("/?in=tuscany-it");
-  const behind = () => page.locator("dialog").evaluate((el) => getComputedStyle(el, "::backdrop").backgroundColor);
-  const dimmed = () => page.locator("dialog").evaluate((el) => getComputedStyle(el, "::backdrop").backgroundImage);
-  await page.getByRole("button", { name: "All chains" }).click();
-  expect(await behind()).toBe("rgba(0, 0, 0, 0)");
-  if (phone(page)) expect(await dimmed()).toContain("0.45");
-  await page.keyboard.press("Escape");
-  if (!phone(page)) return;
-  await page.getByRole("button", { name: /^Places:/ }).click();
-  expect(await behind()).toBe("rgba(0, 0, 0, 0)");
+  await page.goto("/?in=tuscany-it&chain=marriott");
+  await page.getByRole("button", { name: /^All \d+ brands$/ }).click();
+  const behind = (what: "backgroundColor" | "backgroundImage") => page.locator("dialog").evaluate((el, what) => getComputedStyle(el, "::backdrop")[what as "backgroundColor"], what);
+  expect(await behind("backgroundColor")).toBe("rgba(0, 0, 0, 0)");
+  expect(await behind("backgroundImage")).toContain("0.5");
 });
 
 test("a map with no room shows its place once it has some", async ({ page }) => {
-  test.skip(!phone(page), "phones only");
   await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
     const style = document.createElement("style");
     style.id = "squeeze";
-    style.textContent = ".map { width: 60px }";
+    style.textContent = ".map { right: auto !important; width: 60px }";
     document.head.append(style);
   }));
   await page.goto("/?in=tuscany-it");
-  // The whole world: every hotel in one pin.
-  await expect(page.locator(".pin")).toHaveCount(1);
+  await expect(page.locator(".pin").first()).toBeAttached();
   await page.evaluate(() => document.getElementById("squeeze")!.remove());
   await expect(page.locator(".pin").nth(2)).toBeInViewport();
 });
@@ -616,98 +682,127 @@ test("closing a list of nearby hotels puts the focus on the results", async ({ p
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
 
-test("moving the map off the place offers to search there", async ({ page }) => {
+test("the list follows a map that is moved by hand, and there is a way back", async ({ page }) => {
   await page.goto("/?in=tuscany-it~maui-us-hi&at=maui-us-hi");
+  await expect(title(page)).toHaveText("24 hotels in Maui");
   await expect(page.locator(".pin").first()).toBeVisible();
-  const here = page.getByRole("button", { name: "Search here" });
-  await expect(here).toHaveCount(0);
-  await page.getByRole("button", { name: "Zoom out" }).click();
-  await expect(here).toBeVisible();
-  // Back over the place, the offer goes.
-  await page.getByRole("button", { name: "Zoom in" }).click();
-  await expect(here).toHaveCount(0);
-
-  for (let i = 0; i < 3; i++) {
-    await page.getByRole("button", { name: "Zoom out" }).click();
-    await page.waitForTimeout(400);
-  }
-  await here.click();
-  const title = page.locator(".total h1");
-  await expect(here).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "Your places" }).getByRole("button")).toHaveText([/^Tuscany 36$/, /^Map area \d+$/]);
+  const back = page.getByRole("button", { name: "Back to Maui" });
+  await expect(back).toHaveCount(0);
+  for (let i = 0; i < 3; i++) await zoomOut(page);
   // Hawaii Island is in view now too.
+  await expect(title(page)).toHaveText(/^\d+ hotels in view$/);
   await expect(list(page).getByText("Fairmont Orchid")).toBeVisible();
   await expect(page).toHaveURL(/in=tuscany-it~@-[\d.]+,[\d.]+,-[\d.]+,[\d.]+&at=@/);
-  const count = await title.innerText();
-  await page.reload();
-  await expect(title).toHaveText(count);
-  await expect(here).toHaveCount(0);
-  await page.goBack();
-  await expect(title).toContainText("24 hotels");
+  // The place keeps its tab.
+  const tabs = page.getByRole("group", { name: "Your places" }).locator("[aria-pressed]");
+  await expect(tabs).toHaveText(["Tuscany 36", "Maui 24"]);
+  await back.click();
+  await expect(title(page)).toHaveText("24 hotels in Maui");
+  await expect(back).toHaveCount(0);
+  await expect(page.locator(".pin").first()).toBeInViewport();
+  await expect(page).toHaveURL(/\?in=tuscany-it~maui-us-hi&at=maui-us-hi$/);
 });
 
-test("too much of the world asks for a closer look, and an empty area says so", async ({ page }) => {
+test("a link to a part of the map brings back the same list", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  await expect(pinOf(page, /^La Roqqa/)).toBeInViewport();
+  await drag(page, 40, 60);
+  await expect(title(page)).toHaveText(/^\d+ hotels in view$/);
+  const count = await title(page).innerText();
+  await page.reload();
+  await expect(title(page)).toHaveText(count);
+  await page.waitForTimeout(600);
+  await expect(title(page)).toHaveText(count);
+});
+
+test("a place picked while the list follows the map is shown whole", async ({ page }) => {
+  await page.goto("/?in=tuscany-it~maui-us-hi");
+  await expect(pinOf(page, /^La Roqqa/)).toBeInViewport();
+  await drag(page, 40, 60);
+  await expect(title(page)).toHaveText(/in view$/);
+  await page.getByRole("button", { name: /^Maui/ }).click();
+  await expect(title(page)).toHaveText("24 hotels in Maui");
+  // The one that was left is still there, and not a part of the map.
+  await page.getByRole("button", { name: /^Tuscany/ }).click();
+  await expect(title(page)).toHaveText("36 hotels in Tuscany");
+  await expect(pinOf(page, /^La Roqqa/)).toBeInViewport();
+});
+
+test("an open hotel stays open when the map is moved off it", async ({ page }) => {
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
+  const card = page.getByRole("region", { name: "AC Hotel Pisa" });
+  await expect(page.locator(".pin.lit")).toBeInViewport();
+  await expect(page).toHaveURL(/\?in=tuscany-it&hotel=/);
+  const before = (await page.locator(".pin.lit").boundingBox())!;
+  await drag(page, 0, 60);
+  await expect(page).toHaveURL(/\?in=@.*&hotel=/);
+  await expect(card).toBeVisible();
+  // And the map stays where it was put.
+  expect((await page.locator(".pin.lit").boundingBox())!.y - before.y).toBeGreaterThan(30);
+  for (let i = 0; i < 3; i++) await drag(page, 0, 110);
+  await page.waitForTimeout(500);
+  await expect(card).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  await expect(page).not.toHaveURL(/hotel=/);
+});
+
+test("too much of the world asks for a closer look, and an empty area says so", async ({ page, browserName, isMobile }) => {
+  test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
   await page.goto("/?in=@-40,20,-39,21&chain=hilton");
-  await expect(page.locator(".total h1")).toHaveText(/^0 hotels/);
+  await expect(title(page)).toHaveText(/^0 hotels/);
   await expect(page.getByText("None of the seven chains has a hotel in the map area.")).toBeVisible();
-  const far = page.getByRole("button", { name: "Zoom in to search here" });
-  for (let i = 0; i < 9 && !(await far.isVisible()); i++) {
-    await page.getByRole("button", { name: "Zoom out" }).click();
-    await page.waitForTimeout(400);
-  }
-  await expect(far).toBeDisabled();
+  const far = page.getByText("Zoom in to list hotels");
+  for (let i = 0; i < 14 && !(await far.isVisible()); i++) await zoomOut(page);
+  await expect(far).toBeVisible();
+});
+
+test("opening a hotel from far out leaves no advice to zoom in", async ({ page, browserName, isMobile }) => {
+  test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
+  await page.goto("/?in=tuscany-it");
+  await expect(page.locator(".pin").nth(1)).toBeVisible();
+  const far = page.getByText("Zoom in to list hotels");
+  for (let i = 0; i < 9 && !(await far.isVisible()); i++) await zoomOut(page);
+  await expect(far).toBeVisible();
+  await list(page).locator(".row").first().click();
+  await expect(far).toHaveCount(0);
 });
 
 test("pins carry their chain's color, and the list is the key", async ({ page }) => {
   await page.goto("/?in=tuscany-it");
-  const swatch = list(page).locator(".chain", { hasText: "Marriott" }).locator(".swatch");
-  const pin = page.getByRole("button", { name: /^Chapter Chianti/ }).and(page.locator(".pin"));
+  const swatch = list(page).getByRole("button", { name: "La Roqqa" }).locator(".swatch");
   const paint = (el: Element) => getComputedStyle(el).backgroundColor;
-  expect(await pin.locator(".dot").evaluate(paint)).toBe(await swatch.evaluate(paint));
+  expect(await pinOf(page, /^La Roqqa/).locator(".dot").evaluate(paint)).toBe(await swatch.evaluate(paint));
 });
 
-test("zooming in beside a place offers to search there", async ({ page, browserName, isMobile }) => {
-  test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
-  await page.goto("/?in=tuscany-it");
-  await expect(page.locator(".pin").nth(1)).toBeVisible();
-  const map = (await page.locator(".map").boundingBox())!;
-  // The sea, on the left edge of the first view.
-  await page.mouse.move(map.x + 20, map.y + map.height * 0.55);
-  for (let i = 0; i < 12 && (await page.locator(".pin").count()); i++) {
-    await page.mouse.wheel(0, -300);
-    await page.waitForTimeout(300);
-  }
-  await expect(page.getByRole("button", { name: "Search here" })).toBeVisible();
-});
-
-test("an area opened on another shape of screen offers the rest", async ({ page }) => {
-  // A tall sliver, which leaves most of any screen unsearched, and then one that fits.
+test("an area opened on another shape of screen lists the rest too", async ({ page }) => {
+  // A tall sliver, which leaves most of any screen unlisted.
   await page.goto("/?in=@11.2,43.0,11.3,44.0");
-  await expect(page.getByRole("button", { name: "Search here" })).toBeVisible();
-  await page.getByRole("button", { name: "Search here" }).click();
-  await expect(page.getByRole("button", { name: "Search here" })).toHaveCount(0);
+  await expect(title(page)).toHaveText(/^\d+ hotels in view$/);
+  await expect(list(page).getByText("Chapter Chianti")).toBeVisible();
 });
 
-test("opening a hotel never offers to search", async ({ page }) => {
+test("opening a hotel keeps the place's list", async ({ page }) => {
   await page.goto("/?in=tuscany-it");
   await expect(page.locator(".pin").nth(1)).toBeVisible();
   await list(page).getByRole("button", { name: "Renaissance Tuscany" }).click();
   await expect(page.locator(".pin.lit")).toBeVisible();
   await page.waitForTimeout(900);
-  await expect(page.getByRole("button", { name: "Search here" })).toHaveCount(0);
+  await expect(page).toHaveURL(/\?in=tuscany-it&hotel=/);
+  await page.keyboard.press("Escape");
+  await expect(title(page)).toHaveText("36 hotels in Tuscany");
 });
 
-test("opening a hotel from far out leaves no advice to zoom in", async ({ page }) => {
+test("light and dark follow the computer, and can be switched", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/?in=tuscany-it");
-  await expect(page.locator(".pin").nth(1)).toBeVisible();
-  const far = page.getByRole("button", { name: "Zoom in to search here" });
-  for (let i = 0; i < 9 && !(await far.isVisible()); i++) {
-    await page.getByRole("button", { name: "Zoom out" }).click();
-    await page.waitForTimeout(400);
-  }
-  await expect(far).toBeVisible();
-  await list(page).getByRole("button", { name: /^Chapter Chianti/ }).click();
-  await expect(far).toHaveCount(0);
+  const theme = page.locator("html");
+  await expect(theme).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator(".pin").first()).toBeVisible();
+  await page.getByRole("button", { name: "Light colors" }).click();
+  await expect(theme).toHaveAttribute("data-theme", "light");
+  await expect(page.locator(".pin").first()).toBeVisible();
 });
 
 /** Stands in for Google's code: notes what is asked for, and answers as told. */
@@ -862,6 +957,19 @@ test("hotels passed over quickly don't use up the daily limit", async ({ page })
   await list(page).getByRole("button", { name: "AC Hotel Pisa" }).click();
   await expect(page.getByRole("group", { name: "Rating and photos" })).toContainText("4.6 stars");
   expect((await asked(page)).flatMap((q) => q["text-query"]?.slice(0, 13) ?? [])).toEqual(["AC Hotel Pisa"]);
+});
+
+test("Google's photo leads on a wide screen, and never pushes the hotel's name off a phone", async ({ page }) => {
+  await googleWorks(page, "found");
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  const card = page.getByRole("region", { name: "AC Hotel Firenze" });
+  await expect(card).toContainText("4.6 stars");
+  await expect(card.getByRole("heading", { level: 2 })).toBeInViewport();
+  const [panel, name] = [(await card.locator(".google").boundingBox())!, (await card.getByRole("heading", { level: 2 }).boundingBox())!];
+  expect(panel.y < name.y).toBe(!phone(page));
+  // Nothing of ours is over it.
+  expect(await card.locator(".google").evaluate((el) => { const { left, top, width, height } = el.getBoundingClientRect(); return !!document.elementFromPoint(left + width / 2, top + height / 2)?.closest(".google"); })).toBe(true);
 });
 
 for (const answer of ["nothing", "limit", "limit halfway", "refused", "blocked"] as const) {

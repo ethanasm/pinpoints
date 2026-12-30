@@ -11,8 +11,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 `projects/`.
 
 - `web/` the site (Vite, Preact): static files in `public/`, Playwright tests in `e2e/`, and in
-  `src/`: `store.ts` holds all state and every change to it, `map.ts` is the MapLibre half (loaded
-  after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
+  `src/`: `store.ts` holds all state and every change to it, `map.ts` is the pins (loaded
+  after the page) and `mapview.tsx` keeps them in step, `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
 - `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
   JavaScript, and has to stay open to everyone
 - `web/privacy.html` the privacy policy, made the same way. It is a promise in the maintainer's name: they approve every change to its

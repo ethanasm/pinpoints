@@ -11,6 +11,8 @@ const ground = document.createElement("div");
 ground.className = "ground";
 let opening = false;
 const waiting = new Set<(stage: Stage) => void>();
+/** What didn't arrive, such as a side's code for the map. "Try again" is for these too. */
+const broken = new Set<() => void>();
 
 /** Runs once the map is there, which may be never. What `work` returns undoes it, when the returned function is called. */
 export function withStage(work: (stage: Stage) => void | (() => void)): () => void {
@@ -26,12 +28,13 @@ export function useOnStage<T extends { destroy(): void }>(make: (stage: Stage) =
   const made = useRef<T | null>(null);
   useEffect(() => withStage((s) => {
     let gone = false;
-    make(s).then((own) => {
+    const start = () => void make(s).then((own) => {
       if (gone) return own.destroy();
       made.current = own;
       ready(own);
-    }).catch((error: unknown) => { console.warn(error); if (!gone) set({ mapProblem: "map" }); });
-    return () => { gone = true; made.current?.destroy(); made.current = null; };
+    }).catch((error: unknown) => { console.warn(error); if (!gone) { broken.add(start); set({ mapProblem: "map" }); } });
+    start();
+    return () => { gone = true; broken.delete(start); made.current?.destroy(); made.current = null; };
   }), []);
   return made;
 }
@@ -46,7 +49,7 @@ export function StageView({ ground: look, cover, credit, label, quiet }: { groun
     if (stage || opening) return;
     opening = true;
     import("./stage.ts").then(({ openStage }) => {
-      const own = openStage(ground, now.current, (mapProblem) => set({ mapProblem }));
+      const own = openStage(ground, now.current, (mapProblem) => { if (mapProblem || !broken.size) set({ mapProblem }); });
       own.credit(now.current.credit);
       stage = own;
       ground.classList.add("here");
@@ -67,7 +70,7 @@ export function StageView({ ground: look, cover, credit, label, quiet }: { groun
       {mapProblem && !quiet && (
         <div class="trouble" role="status">
           <p><b>{mapProblem === "tiles" ? "The map background isn't loading." : "The map isn't loading."}</b> The list still works.</p>
-          <button type="button" class="quiet" onClick={() => { set({ mapProblem: "" }); if (stage) stage.retry(); else open(); }}>Try again</button>
+          <button type="button" class="quiet" onClick={() => { set({ mapProblem: "" }); const again = [...broken]; broken.clear(); for (const start of again) start(); if (!stage) open(); else if (mapProblem === "tiles") stage.retry(); }}>Try again</button>
         </div>
       )}
     </section>

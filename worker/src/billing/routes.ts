@@ -263,7 +263,9 @@ async function stripeWebhook(request: Request, billing: Billing, mode: AccountsC
     await billing.complete(session, now);
     // A VPN gets past the check before the sale. What they bought stays, and somebody has to look at it
     // before the first charge. Only here, as the return page would say it twice.
-    if (session.country && !sellsIn(session.country, mode)) log(JSON.stringify({ event: "sold_elsewhere", account: session.userId, country: session.country }));
+    const elsewhere = session.country && !sellsIn(session.country, mode);
+    // Gone when the account was deleted meanwhile, which undoes the sale.
+    if (elsewhere && session.userId && await billing.store.exists(session.userId)) log(JSON.stringify({ event: "sold_elsewhere", account: session.userId, country: session.country }));
   }
   return json({ received: true });
 }

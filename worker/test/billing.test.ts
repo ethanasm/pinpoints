@@ -671,6 +671,11 @@ describe("webhooks", () => {
     expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: from("CA") } })).status).toBe(200);
     expect(lines.flat()).toEqual([JSON.stringify({ event: "sold_elsewhere", account: userId, country: "CA" })]);
     expect(await hasAccess()).toBe(true);
+    // Undone, so there is nothing to look at.
+    const undone = { ...from("CA"), metadata: { app: "pinpoints", app_user_id: "gone", server: SERVER } };
+    expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: undone } })).status).toBe(200);
+    expect(stripe.subs[0]!.status).toBe("canceled");
+    expect(lines).toHaveLength(1);
   });
   it("finishes a Stripe checkout even if the browser never came back, and any number of times", async () => {
     stripe.subs = [bought()];

@@ -18,6 +18,7 @@ test("the terms give the date and amount of the first payment, and tax the way e
   expect(us).not.toMatch(/VAT|withdraw/);
   const eu = terms(eur, "yearly", false, NOW).join(" ");
   expect(eu).toContain("You pay €22.99 today, VAT included. It renews every year until you cancel.");
+  expect(eu).toContain("That is about €1.92 a month, paid once a year.");
   expect(eu).toContain("withdraw from the contract here within 14 days");
   expect(eu).toContain("two emails to remind you before each yearly renewal, the first about 35 days ahead");
   expect(eu).not.toContain("trial");

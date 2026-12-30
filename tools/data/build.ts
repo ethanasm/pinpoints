@@ -15,6 +15,8 @@ const DATA = join(import.meta.dirname, "../../data");
 /** Hilton's scrape is so patchy that a first build has to look back a year. */
 const FIRST_RUN = "2025-12-01";
 const WINDOW_DAYS = 75;
+/** Hilton's runs are partial and months apart, so telling that one has closed takes a year of them. */
+const HILTON_DAYS = 365;
 /** An Overture hotel is kept this long after the last release that listed it. */
 const OVERTURE_DAYS = 100;
 
@@ -38,11 +40,16 @@ const started = Date.now();
 
 const previous: Hotel[] = existsSync(join(DATA, "hotels.json")) ? read<{ hotels: Hotel[] }>("hotels.json").hotels.filter((h) => !NOT_A_HOTEL.test(h.name)) : [];
 const regionIds = existsSync(join(DATA, "region-ids.json")) ? read<Record<string, string[]>>("region-ids.json") : {};
-const since = previous.length ? new Date(Date.parse(today) - WINDOW_DAYS * 86_400_000).toISOString().slice(0, 10) : FIRST_RUN;
+const daysAgo = (days: number) => new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
+const recent = previous.length ? daysAgo(WINDOW_DAYS) : FIRST_RUN;
+const since = { marriott: recent, hilton: [FIRST_RUN, daysAgo(HILTON_DAYS)].sort().at(-1)!, hyatt: recent, ihg: recent, accor: recent };
 
-step(`All The Places runs since ${since}`);
+step(`All The Places runs since ${recent}, and Hilton's since ${since.hilton}`);
 const runs = await readRuns(since);
-const scraped: Sighting[] = Object.entries(runs).flatMap(([chain, list]) => mergeRuns(previous.filter((h) => h.chain === chain && h.src === "atp"), list, today));
+const scraped: Sighting[] = Object.entries(runs).flatMap(([chain, list]) => mergeRuns(previous.filter((h) => h.chain === chain && h.src === "atp"), list, today, chain === "hilton"));
+const still = new Set(scraped.map((h) => h.id));
+const gone = previous.filter((h) => h.src === "atp" && !still.has(h.id));
+if (gone.length) console.log(`Missing from the last runs that should have had them, dropped:\n  ${gone.map((h) => `${h.id} ${h.name}, last seen ${h.seen}`).join("\n  ")}`);
 
 const release = await latestRelease();
 step(`Overture ${release}`);

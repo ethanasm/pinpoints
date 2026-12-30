@@ -23,7 +23,7 @@ export interface BillingDeps {
   now: () => number;
   /** Milliseconds, to tell which of two answers is newer. */
   clock: () => number;
-  /** Takes no email, name, account or customer id, or anything else about a person. */
+  /** Takes no email, name or customer id, or anything else about a person, but the account id of a sale that somebody has to look at. */
   log: Log;
   /** What Stripe last said its prices are. */
   prices: Map<Currency, { at: number; value: Record<Plan, Price> }>;
@@ -108,7 +108,7 @@ async function pricesFor(country: string, billing: Billing, deps: BillingDeps, n
 async function route(request: Request, url: URL, accounts: AccountsConfig, billing: Billing, deps: BillingDeps): Promise<Response> {
   const path = url.pathname;
   const now = deps.now();
-  if (path === "/api/billing/webhooks/stripe" && request.method === "POST") return stripeWebhook(request, billing, now);
+  if (path === "/api/billing/webhooks/stripe" && request.method === "POST") return stripeWebhook(request, billing, accounts.mode, deps.log, now);
   if (path === "/api/billing/webhooks/revenuecat" && request.method === "POST") return revenueCatWebhook(request, billing, now);
 
   const country = countryOf(request);
@@ -253,13 +253,18 @@ async function checkoutReturn(url: URL, userId: string | null, billing: Billing,
   return redirect(`/account?subscribe=${result}`);
 }
 
-async function stripeWebhook(request: Request, billing: Billing, now: number): Promise<Response> {
+async function stripeWebhook(request: Request, billing: Billing, mode: AccountsConfig["mode"], log: Log, now: number): Promise<Response> {
   if (!billing.stripe) return json({ error: "not set up" }, 503);
   const body = await readText(request, MAX_WEBHOOK);
   const session = body === null ? null : await billing.stripe.webhookSession(request, body, now);
   if (!session) return json({ error: "not from Stripe" }, 400);
   // Anything that fails is a 503, and Stripe sends it again.
-  if (session !== "other") await billing.complete(session, now);
+  if (session !== "other") {
+    await billing.complete(session, now);
+    // A VPN gets past the check before the sale. What they bought stays, and somebody has to look at it
+    // before the first charge. Only here, as the return page would say it twice.
+    if (session.country && !sellsIn(session.country, mode)) log(JSON.stringify({ event: "sold_elsewhere", account: session.userId, country: session.country }));
+  }
   return json({ received: true });
 }
 

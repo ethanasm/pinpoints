@@ -659,6 +659,19 @@ describe("webhooks", () => {
     expect(lines.flat().map((l) => JSON.parse(l as string) as object)).toMatchObject([{}, { event: "billing_failed", path: "unmatched" }, { event: "accounts_misconfigured" }]);
     expect(JSON.stringify(lines)).not.toMatch(/example\.com|cus_|sub_/);
   });
+  it("keeps a sale to someone who lives where we don't sell, and says so once", async () => {
+    const lines = vi.mocked(console.error).mock.calls;
+    stripe.subs = [bought()];
+    setPurchase("pinpoints_monthly", paid());
+    const from = (country: string | null) => session({ customer_details: { email: "buyer@example.com", address: { country, line1: "1 Main Street" } } });
+    for (const lives of ["US", "FR", "GB", null]) await stripeWebhook({ type: "checkout.session.completed", data: { object: from(lives) } });
+    expect(lines).toEqual([]);
+    stripe.sessions = [from("CA")];
+    await send("/api/billing/return?session_id=cs_test_1");
+    expect((await stripeWebhook({ type: "checkout.session.completed", data: { object: from("CA") } })).status).toBe(200);
+    expect(lines.flat()).toEqual([JSON.stringify({ event: "sold_elsewhere", account: userId, country: "CA" })]);
+    expect(await hasAccess()).toBe(true);
+  });
   it("finishes a Stripe checkout even if the browser never came back, and any number of times", async () => {
     stripe.subs = [bought()];
     rc.onPost = () => setPurchase("pinpoints_monthly", paid());

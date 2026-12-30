@@ -29,12 +29,12 @@ apply() {
     -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
     -F allow_auto_merge=true -F allow_update_branch=true -F delete_branch_on_merge=true \
     -F has_wiki=false -f homepage="https://$DOMAIN" \
-    -f description="A free map for finding hotels by region and loyalty program: Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood." \
+    -f description="A free map for finding hotels by region and loyalty program, and seeing which airlines fly where nonstop. Covers Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood." \
     >/dev/null
 
   step "Topics"
   gh api -X PUT "$R/topics" --input - >/dev/null <<'JSON'
-{"names":["hotels","travel","map","maplibre","openfreemap","overture-maps","alltheplaces","openstreetmap","github-pages","static-site","typescript","vite"]}
+{"names":["hotels","loyalty-programs","flights","airlines","airline-routes","travel","map","maplibre","openfreemap","overture-maps","alltheplaces","openstreetmap","adsb","github-pages","static-site","typescript","preact","vite"]}
 JSON
 
   step "Private vulnerability reporting (SECURITY.md points at it)"

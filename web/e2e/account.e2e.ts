@@ -31,7 +31,7 @@ async function server(page: Page, o: { account: object | (() => object); prices?
 test.beforeEach(({ page }) => page.route(/openfreemap/, (route) => route.abort()));
 
 test("someone new sees what it costs and signs in, keeping the place they came for", async ({ page }) => {
-  await server(page, { account: { signedIn: false, providers: ["google", "apple"] } });
+  await server(page, { account: { signedIn: false, providers: ["google", "apple"], open: true } });
   await page.goto(`${SITE}/account?in=maui-us-hi`);
   await expect(page.getByText("Try it free for 14 days. After that it's $1.99 a month or $19.99 a year, plus tax where it applies.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/auth/google?return=%2Faccount%3Fin%3Dmaui-us-hi");
@@ -62,7 +62,7 @@ test("a price that changed is shown before anyone pays it", async ({ page }) => 
 });
 
 test("someone in a country we don't sell to is told so, and can still sign in", async ({ page }) => {
-  let account: object = { signedIn: false, providers: ["google"] };
+  let account: object = { signedIn: false, providers: ["google"], open: true };
   await server(page, { account: () => account, more: { "GET /api/billing/prices": () => ({ status: 403, json: {} }) } });
   await page.goto(`${SITE}/account`);
   await expect(page.getByText("Pinpoints isn't sold on our website in your country yet.")).toBeVisible();
@@ -85,7 +85,7 @@ test("after paying it waits for the purchase and says so", async ({ page }) => {
 });
 
 test("the address alone never says that someone paid", async ({ page }) => {
-  await server(page, { account: { signedIn: false, providers: ["google"] }, more: { "POST /api/billing/refresh": () => ({ status: 401, json: {} }) } });
+  await server(page, { account: { signedIn: false, providers: ["google"], open: true }, more: { "POST /api/billing/refresh": () => ({ status: 401, json: {} }) } });
   await page.goto(`${SITE}/account?subscribe=done`);
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
   await expect(page.getByText("You're subscribed")).toHaveCount(0);
@@ -167,4 +167,14 @@ test("where the law asks for it, Google waits for a yes", async ({ page }) => {
   await expect(page.locator(".ask-google")).toHaveCount(0);
   await expect(page.locator(".card h2")).toBeFocused();
   await expect.poll(() => google).toBe(1);
+});
+
+test("until it opens, the front page has no prices and says who can sign in", async ({ page }) => {
+  const asked = await server(page, { account: { signedIn: false, providers: ["google", "apple"], open: false } });
+  await page.goto(`${SITE}/account?signin=not-open`);
+  await expect(page.getByRole("status")).toContainText("only the people we invited can sign in");
+  await expect(page.getByText("Pinpoints isn't open yet. If you were invited, sign in with the email address we invited.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  expect(await page.locator("main").innerText()).not.toMatch(/\$|trial|subscri/i);
+  expect(asked.map((a) => a.path)).not.toContain("/api/billing/prices");
 });

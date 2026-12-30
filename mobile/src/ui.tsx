@@ -20,8 +20,8 @@ export const Pill = ({ children, on, onPress }: { children: string; on: boolean;
   </Pressable>
 );
 
-export const Button = ({ children, quiet, link, onPress, style }: { children: string; quiet?: boolean; link?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
-  <Pressable accessibilityRole={link ? "link" : "button"} onPress={onPress} style={(state) => [s.button, quiet && s.quiet, pressed(state), style]}><Text style={[T.bold, { color: quiet ? C.ink : C.white, textAlign: "center" }]}>{children}</Text></Pressable>
+export const Button = ({ children, icon, quiet, link, onPress, style }: { children: string; icon?: SFSymbol; quiet?: boolean; link?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
+  <Pressable accessibilityRole={link ? "link" : "button"} accessibilityLabel={children} onPress={onPress} style={(state) => [s.button, quiet && s.quiet, pressed(state), style]}>{icon && <Icon name={icon} size={18} color={quiet ? C.teal : C.white} />}<Text style={[T.bold, { flexShrink: 1, color: quiet ? C.ink : C.white, textAlign: "center" }]}>{children}</Text></Pressable>
 );
 
 /** A field that opens the search rather than being typed in. */
@@ -42,7 +42,7 @@ const s = StyleSheet.create({
   pill: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, maxWidth: 210, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: C.edge, backgroundColor: C.white },
   pillOn: { borderColor: C.teal, backgroundColor: C.tint },
   pillText: { fontSize: 15, flexShrink: 1 },
-  button: { minHeight: 48, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 24, borderWidth: 1.5, borderColor: C.teal, backgroundColor: C.teal, alignItems: "center", justifyContent: "center" },
+  button: { flexDirection: "row", gap: 10, minHeight: 48, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 24, borderWidth: 1.5, borderColor: C.teal, backgroundColor: C.teal, alignItems: "center", justifyContent: "center" },
   quiet: { borderColor: C.edge, backgroundColor: C.white },
   field: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 18, borderRadius: 26, backgroundColor: C.glass },
   fieldText: { flex: 1, fontSize: 17 },

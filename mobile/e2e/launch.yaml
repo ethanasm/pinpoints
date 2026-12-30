@@ -3,11 +3,7 @@
 appId: me.ethanasm.pinpoints
 name: launch
 ---
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible: "Where are you headed.*"
-    timeout: 90000
+- runFlow: parts/start.yaml
 - waitForAnimationToEnd
 - takeScreenshot: 1-start
 - tapOn: "About and credits"

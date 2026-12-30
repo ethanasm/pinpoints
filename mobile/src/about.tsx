@@ -31,6 +31,7 @@ export default function About() {
       {PAY && <Button quiet onPress={() => router.push("/account")}>Subscription and account</Button>}
       <Text style={T.text}>A map of the hotels that belong to seven chains, of where airlines fly and of where trains go. All of it is on your phone and refreshes about once a week. {data instanceof Data ? `The hotels are from ${day(data.built)}. ` : ""}The list can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</Text>
       <Text style={T.text}>Pinpoints is not affiliated with, sponsored by or endorsed by any hotel company, airline or railway. Their names belong to their owners and are used only to say which hotels, flights and trains are shown.</Text>
+      <Text style={T.text}>“Hotels near me” works out the distances on your phone, and Pinpoints never receives where you are. The map around you comes from OpenFreeMap, like the map of any place you open.</Text>
       <Head>Where the hotels come from</Head>
       <Text style={T.text}><Out to="https://www.alltheplaces.xyz/">All The Places</Out> (CC0)</Text>
       <Text style={T.text}><Out to="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</Out>, places (CDLA Permissive 2.0). Includes Foursquare data: Copyright 2024 Foursquare Labs, Inc. All rights reserved. (Apache 2.0)</Text>

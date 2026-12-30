@@ -5,6 +5,17 @@ name: pay
 ---
 - launchApp:
     clearState: true
+# Right after the app was put on again, Maestro has seen nothing of it, though it was on the screen. So it is opened once more then.
+- extendedWaitUntil:
+    visible: "Try Pinpoints free for 14 days"
+    timeout: 45000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Try Pinpoints free for 14 days"
+    commands:
+      - launchApp:
+          clearState: true
 - extendedWaitUntil:
     visible: "Try Pinpoints free for 14 days"
     timeout: 90000
@@ -44,6 +55,10 @@ name: pay
 - waitForAnimationToEnd
 - takeScreenshot: 62-welcome
 - tapOn: "Not now"
+- extendedWaitUntil:
+    visible: "Which programs do you use.*"
+    timeout: 60000
+- tapOn: "Show every program"
 - extendedWaitUntil:
     visible: "Where are you headed.*"
     timeout: 60000

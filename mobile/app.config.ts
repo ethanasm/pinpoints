@@ -55,6 +55,14 @@ const config: ExpoConfig = {
   plugins: [
     "expo-router",
     "@maplibre/maplibre-react-native",
+    // Only while the app is open, and only after a tap on "Hotels near me".
+    ["expo-location", {
+      locationWhenInUsePermission: "To find the hotels closest to you. Pinpoints works this out on your phone and never receives where you are.",
+      locationAlwaysAndWhenInUsePermission: false,
+      locationAlwaysPermission: false,
+      locationFullAccuracyPermission: false,
+      motionUsagePermission: false,
+    }],
     ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 96, backgroundColor: "#ffffff" }],
     ["expo-font", {
       fonts: [

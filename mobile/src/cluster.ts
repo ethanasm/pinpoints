@@ -1,7 +1,7 @@
 // Which pins share a numbered one, the same way the site does it. Pure, so it can be tested without a map.
 import Supercluster from "supercluster";
 import { CHAINS, type ChainId } from "../../shared/chains.ts";
-import { boundsOf, type Box } from "../../shared/geo.ts";
+import { boundsOf, type Box, type Point } from "../../shared/geo.ts";
 import type { Hotel } from "../../web/src/data.ts";
 
 export const MAX_ZOOM = 18;
@@ -28,8 +28,8 @@ const CLOSEST = 13;
 /** Degrees across one point of the screen. */
 const degrees = (zoom: number) => 360 / (512 * 2 ** zoom);
 
-/** The box that shows all the hotels on a map this many points wide. */
-export function viewOf(hotels: Hotel[], width: number): Box | null {
+/** The box that shows all of these on a map this many points wide. */
+export function viewOf(hotels: Point[], width: number): Box | null {
   const box = boundsOf(hotels);
   if (!box) return null;
   const [west, south, east, north] = box;

@@ -15,6 +15,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests
 - `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
   JavaScript, and has to stay open to everyone
+- `web/privacy.html` the privacy policy, made the same way. It is a promise in the maintainer's name: they approve every change to its
+  wording, and a change to what is collected changes it first
 - `worker/` the server for the paid site (Cloudflare Worker, D1), switched off and deployed only as a private test site,
   https://pinpoints-next.ethanasm.me (`wrangler.test.jsonc`, `.github/workflows/deploy-test.yml`): `src/accounts/` signs people
   in with Google and Apple, `src/billing/` is Stripe, RevenueCat and who has access, `gate.ts` decides who gets the
@@ -31,7 +33,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
   on the phone and fetches newer copies, `src/source.ts` hands each kind to its screens, `src/map.tsx` is the hotel map, and `src/side/`
-  is what Flights and Trains share. `src/cluster.ts`, `src/fresh.ts` and `src/side/frame.ts` are pure functions with tests
+  is what Flights and Trains share. `src/cluster.ts`, `src/fresh.ts`, `src/near.ts`, `src/position.ts` (when to ask where the phone is), `src/mine.ts` (the programs someone uses) and `src/side/frame.ts` are pure functions with tests
 - `mobile/src/pay/` subscribing through Apple, off unless the app is built with `PINPOINTS_PAID` (`mobile/app.config.ts`).
   `pay.ts` decides everything and `pass.ts` who gets in, both with tests; `shop.ts` is RevenueCat, `login.ts` Google and Apple,
   `demo.ts` a pretend store for the simulator. It talks to `worker/` as `worker/test/iphone.test.ts` checks
@@ -81,13 +83,14 @@ there, not into this repo.
   note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on
   only with that chain's written permission.
 - **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.
+- **Where the phone is stays on the phone.** The app asks only after a tap on "Hotels near me" and only while it is open. Never send, log or keep the position.
 - **The app works with no connection.** The hotels, flights and trains each ship inside it as one file (`shared/pack.ts`), and the site serves newer ones
   at the address in `/data/app.json`. Raise `FORMAT` when an older app could no longer read it.
 - **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one. `WITHOUT_LICENSE` in `tools/site/paid.ts` lists them, for the app and the paid site.
 - **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the
   day's limit is used up.
 - **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.
-- **Keep the `noindex` tag** in `web/index.html` and `web/support.html` until the maintainer says the
+- **Keep the `noindex` tag** in `web/index.html`, `web/support.html` and `web/privacy.html` until the maintainer says the
   site is ready to share.
 - **Every data source is listed in `NOTICE.md`** with its license and credit,
   and credited on the site where its terms ask for it. Ask before adding one.

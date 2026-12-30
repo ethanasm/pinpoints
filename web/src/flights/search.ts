@@ -165,8 +165,8 @@ export function searchFlights(net: Net, index: FlightIndex, typed: string, now: 
   // With an airport picked, "from Tokyo" is the way back to it.
   const [, back] = (onward && !NAMED.test(said) && /^\s*from\s+(.+)/i.exec(said)) || [];
   if (onward && back) {
-    const found = rank(index, searchKey(back), "spot").slice(0, 5).filter(({ entry }) => !overlap(entry.spot!, onward));
-    const ways = found.map(({ entry, tier }) => ({ tier, hit: routeHit(net, entry.spot!, onward, chain, flying) })).filter(({ hit, tier }, i) => !i || tier > 4 || hit.right !== NONSTOP_NONE);
+    const found = rank(index, searchKey(back), "spot").slice(0, 5);
+    const ways = found[0] && overlap(found[0].entry.spot!, onward) ? [] : found.filter(({ entry }) => !overlap(entry.spot!, onward)).map(({ entry, tier }) => ({ tier, hit: routeHit(net, entry.spot!, onward, chain, flying) })).filter(({ hit, tier }, i) => !i || tier > 4 || hit.right !== NONSTOP_NONE);
     if (ways.length) return unique(net, ways.map(({ hit }) => hit)).slice(0, limit);
   }
   const text = plain(index, said);

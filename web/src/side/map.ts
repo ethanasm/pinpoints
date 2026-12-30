@@ -2,15 +2,17 @@
 import { Marker, type GeoJSONSource } from "maplibre-gl";
 import { openGround } from "../ground.ts";
 import type { MapProblem } from "../store.ts";
-import { arc } from "./arcs.ts";
 import { distance } from "./globe.ts";
 import type { Dot, Look, Place, Scene } from "./scene.ts";
+import { drawn, type Drawn, type Tracks } from "./tracks.ts";
 
 const TEAL = "#0e6470";
+/** Teal as it looks see-through on the map. Pieces of track meet end to end, and there a see-through one would show a darker spot. */
+const TRACK = "#4d8b94";
 const INK = "#2a2b36";
 
 export interface LineMap {
-  draw(scene: Scene): void;
+  draw(scene: Scene, tracks?: Tracks | "loading"): void;
   hover(id: string): void;
   retry(): void;
   destroy(): void;
@@ -19,14 +21,15 @@ export interface LineMap {
 export function createLineMap(container: HTMLElement, phone: () => boolean, look: Look, events: { pick(id: string): void; problem(problem: MapProblem): void }): LineMap {
   const { map, retry, destroy } = openGround(container, phone(), look.credit, events.problem);
   let scene: Scene = { key: "", routes: [], dots: [] };
+  let tracks: Tracks | "loading" | undefined;
+  let drawing: Drawn[] = [];
   let hovered = "";
   let labels: Marker[] = [];
   let tip: Marker | undefined;
 
-  const way = (a: Place, b: Place): [number, number][] => (look.curved ? arc(a, b) : [[a.lon, a.lat], [b.lon, b.lat]]);
   const lines = () => ({
     type: "FeatureCollection" as const,
-    features: scene.routes.map(([a, b, on]) => ({ type: "Feature" as const, properties: { a: a.id, b: b.id, on: on ? `|${on.map((o) => o.id).join("|")}|` : "" }, geometry: { type: "LineString" as const, coordinates: way(a, b) } })),
+    features: drawing.map(({ points, on }) => ({ type: "Feature" as const, properties: { on: `|${on.join("|")}|` }, geometry: { type: "LineString" as const, coordinates: points } })),
   });
   const dots = () => ({
     type: "FeatureCollection" as const,
@@ -36,12 +39,16 @@ export function createLineMap(container: HTMLElement, phone: () => boolean, look
   function paint(): void {
     if (!map.getSource("routes")) return;
     const many = scene.routes.length > 300;
-    map.setPaintProperty("routes", "line-width", scene.bold ? 3 : scene.lines ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 5, 2.4] : ["interpolate", ["linear"], ["zoom"], 1, many ? 0.6 : 1, 5, many ? 1.2 : 1.8]);
-    map.setPaintProperty("routes", "line-opacity", scene.bold ? 1 : scene.lines ? 0.75 : many ? 0.28 : 0.42);
+    map.setPaintProperty("routes", "line-width", scene.bold ? 3 : scene.lines || tracks ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 5, 2.4] : ["interpolate", ["linear"], ["zoom"], 1, many ? 0.6 : 1, 5, many ? 1.2 : 1.8]);
+    map.setPaintProperty("routes", "line-color", tracks && !scene.bold ? TRACK : TEAL);
+    map.setPaintProperty("routes", "line-opacity", scene.bold || tracks ? 1 : scene.lines ? 0.75 : many ? 0.28 : 0.42);
     map.setPaintProperty("dots", "circle-color", ["case", ["get", "main"], INK, ["!=", ["get", "color"], ""], ["get", "color"], scene.color ?? TEAL]);
-    map.setPaintProperty("dots", "circle-stroke-width", scene.lines ? 0.6 : 1.2);
+    // A white rim would cut the track in pieces where stations are close together.
+    const rim = !!tracks && !scene.lines && !scene.bold;
+    map.setPaintProperty("dots", "circle-stroke-color", rim ? ["case", ["get", "main"], "#fff", TRACK] : "#fff");
+    map.setPaintProperty("dots", "circle-stroke-width", scene.lines ? 0.6 : rim ? ["case", ["get", "main"], 1.2, 1] : 1.2);
     map.setPaintProperty("dots", "circle-radius", scene.lines ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 3, ["+", 1.4, ["*", 1.6, ["get", "weight"]]], 6, ["+", 3, ["*", 3, ["get", "weight"]]]] : ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 5.5, ["+", many ? 1.6 : 2.4, ["*", many ? 3 : 2.4, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 4, ["*", 4, ["get", "weight"]]]]]);
-    map.setFilter("lit", ["any", ["==", ["get", "a"], hovered], ["==", ["get", "b"], hovered], ["in", `|${hovered}|`, ["get", "on"]]]);
+    map.setFilter("lit", ["in", `|${hovered}|`, ["get", "on"]]);
   }
 
   /** A new background clears what was on it, so this runs again after each. */
@@ -129,7 +136,8 @@ export function createLineMap(container: HTMLElement, phone: () => boolean, look
       const points = part.map(({ place }) => ({ lat: place.lat, lon: across(place.lon) }));
       const inside = new Set(part.map((d) => d.place.id));
       // The curves too, except far north, where a flat map stretches without end.
-      if (scene.routes.length < 60) for (const [a, b] of scene.routes) if (inside.has(a.id) && inside.has(b.id)) points.push(...way(a, b).map(([lon, lat]) => ({ lat: Math.min(lat, 72), lon: across(lon) })));
+      const shown = scene.routes.filter(([a, b]) => inside.has(a.id) && inside.has(b.id));
+      if (scene.routes.length < 60) for (const line of drawn(shown, look.curved, tracks)) points.push(...line.points.map(([lon, lat]) => ({ lat: Math.min(lat, 72), lon: across(lon) })));
       const [lats, lons] = [points.map((p) => p.lat), points.map((p) => p.lon)];
       const view = map.cameraForBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: look.closest });
       if (!view || view.zoom === undefined) continue;
@@ -187,9 +195,12 @@ export function createLineMap(container: HTMLElement, phone: () => boolean, look
   });
 
   return {
-    draw(next) {
-      const moved = next.key !== scene.key;
+    draw(next, along) {
+      // The lines can reach further than the dots, so once they are here the map looks again.
+      const moved = next.key !== scene.key || (still && along !== tracks);
       scene = next;
+      tracks = along;
+      drawing = drawn(scene.routes, look.curved, tracks);
       hover("");
       map.getSource<GeoJSONSource>("routes")?.setData(lines());
       map.getSource<GeoJSONSource>("dots")?.setData(dots());

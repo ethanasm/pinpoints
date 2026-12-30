@@ -343,7 +343,7 @@ const Legend = () => <div class="legend" aria-hidden="true">{TIMES.map((t) => <s
 
 function Results({ net, page, said }: { net: Net; page: Shown; said: string }) {
   const { phone } = getState();
-  const { view, menu, tall, mapProblem, open } = getTrains();
+  const { view, menu, tall, mapProblem, open, tracks } = getTrains();
   const { from, to, company, line, back, day: on, chain, by } = view;
   const [a, b, runs] = [net.spot(from), net.spot(to), net.companies.get(company)];
   const title = useRef<HTMLHeadingElement>(null);
@@ -374,7 +374,7 @@ function Results({ net, page, said }: { net: Net; page: Shown; said: string }) {
         </div>
         <div class="scroll" ref={list}>{page.body}<Foot page={page} /></div>
       </div></div>
-      <MapView scene={scene} look={LOOK} name={page.tab} problem={mapProblem} onProblem={(mapProblem) => setTrains({ mapProblem })} onPick={(id) => { const to = page.follow(id); if (to) go(to); }}>{page.legend && <Legend />}</MapView>
+      <MapView scene={scene} tracks={tracks} look={LOOK} name={page.tab} problem={mapProblem} onProblem={(mapProblem) => setTrains({ mapProblem })} onPick={(id) => { const to = page.follow(id); if (to) go(to); }}>{page.legend && <Legend />}</MapView>
       {menu && <Menu key={menu} net={net} />}
     </main>
   );

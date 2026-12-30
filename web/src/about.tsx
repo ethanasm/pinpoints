@@ -56,7 +56,7 @@ export function About() {
           <ul>
             {__TRAIN_CREDITS__.map(([country, source, license]) => <li key={country + source}><Linked text={`${country}: ${source} (${license})`} /></li>)}
             <li>Trains that cross from one of these into another are put together, and that file is under the ODbL.</li>
-            <li>Which town each station is in: <Out to="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</Out>, <Out to="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</Out> (ODbL)</li>
+            <li>Which town each station is in, and where the tracks go: <Out to="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</Out>, <Out to="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</Out> (ODbL)</li>
           </ul>
         </>
       )}

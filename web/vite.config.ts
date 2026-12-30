@@ -20,10 +20,10 @@ function packedData(): Plugin {
   const flights = packCommittedFlights(folder);
   // The day the fixed set is from, so that its trains never get too old.
   const trains = packCommittedTrains(folder, process.env.PINPOINTS_TODAY, PAID ? WITHOUT_LICENSE : []);
-  const sets = [hotels, ...(flights ? [flights] : []), ...(trains ? [trains] : [])];
+  const sets = [hotels, ...(flights ? [flights] : []), ...(trains ? [{ version: trains.version, files: new Map([...trains.files, ...(trains.tracks ? [["tracks.json", trains.tracks] as const] : [])]) }] : [])];
   return {
     name: "packed-data",
-    config: () => ({ define: { __DATA__: JSON.stringify(`/data/${hotels.version}`), __FEATURED__: JSON.stringify(featured(hotels.files)), __FLIGHTS__: JSON.stringify(flights ? `/data/${flights.version}` : ""), __TRAINS__: JSON.stringify(trains ? `/data/${trains.version}` : ""), __TRAIN_FILES__: JSON.stringify([...(trains?.files.keys() ?? [])].filter((name) => name !== "towns.json")), __TRAIN_CREDITS__: JSON.stringify((trains?.credits ?? []).map(([cc, ...rest]) => [countryName(cc), ...rest])) } }),
+    config: () => ({ define: { __DATA__: JSON.stringify(`/data/${hotels.version}`), __FEATURED__: JSON.stringify(featured(hotels.files)), __FLIGHTS__: JSON.stringify(flights ? `/data/${flights.version}` : ""), __TRAINS__: JSON.stringify(trains ? `/data/${trains.version}` : ""), __TRAIN_FILES__: JSON.stringify([...(trains?.files.keys() ?? [])].filter((name) => name !== "towns.json")), __TRACKS__: JSON.stringify(!!trains?.tracks), __TRAIN_CREDITS__: JSON.stringify((trains?.credits ?? []).map(([cc, ...rest]) => [countryName(cc), ...rest])) } }),
     transformIndexHtml: (html) => (PAID ? html.replace("A free map for", "A map for") : html),
     configureServer(server) {
       for (const { version, files } of sets) {

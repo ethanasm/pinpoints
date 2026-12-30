@@ -415,7 +415,8 @@ export function servicePage(net: Net, service: Service, view: View, today: numbe
   const capital = (text: string) => text.replace(/^a/, "A");
   return {
     title: name, brief: name, tab: service.named ? `${service.name}, ${company.name}` : `${name} by train`, feeds: feedsOf(rides),
-    remarks: [...new Set([...remarks(net, own ? spots.filter((s) => s.town.cc !== "GB") : spots, feedsOf(rides)), ...(ends.some(net.atItaly) ? [NO_ITALY] : [])])],
+    // About Italy only when this route could go on into it.
+    remarks: [...remarks(net, own ? spots.filter((s) => s.town.cc !== "GB") : spots, feedsOf(rides)).filter((r) => r !== NO_ITALY), ...(ends.some(net.atItaly) ? [NO_ITALY] : [])],
     follow: (from) => ({ ...START, from, chain }),
     scene: {
       key: markOf(service), bold: true, routes: service.track.map(([p, q]) => [placeAt(p.town, p), placeAt(q.town, q)]), ...colored(chain),

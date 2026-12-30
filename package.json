@@ -15,6 +15,8 @@
     "data": "NODE_USE_ENV_PROXY=1 node tools/data/build.ts",
     "flights": "NODE_USE_ENV_PROXY=1 node tools/flights/build.ts",
     "flights:day": "NODE_USE_ENV_PROXY=1 node tools/flights/day.ts",
+    "trains": "NODE_USE_ENV_PROXY=1 node tools/trains/build.ts",
+    "trains:private": "node tools/trains/private.ts",
     "thumbs": "NODE_USE_ENV_PROXY=1 node tools/site/thumbs.ts"
   },
   "license": "MIT",

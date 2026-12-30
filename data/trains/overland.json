@@ -1,0 +1,17 @@
+{"source":"Transport Victoria, https://opendata.transport.vic.gov.au","license":"CC BY 4.0, https://creativecommons.org/licenses/by/4.0/","country":"AU","week":"2027-01-11","read":"2026-12-30","zone":"Australia/Melbourne","stations":[
+["Adelaide Railway Station",-34.9382,138.5813,-30],
+["Ararat Railway Station",-37.2822,142.9369,0],
+["Bordertown Railway Station",-36.3086,140.7739,-30],
+["Dimboola Railway Station",-36.4542,142.0325,0],
+["Horsham Railway Station",-36.7075,142.2006,0],
+["Murray Bridge Railway Station",-35.1169,139.2753,-30],
+["Nhill Railway Station",-36.3322,141.6539,0],
+["North Shore Railway Station",-38.0984,144.3653,0],
+["Southern Cross Railway Station",-37.8187,144.9528,0],
+["Stawell Railway Station",-37.06,142.7739,0]
+],"trains":[
+["Journey Beyond","The Overland",[0,5,2,6,3,4,9,1,7,8],[0,0,108,110,227,229,284,286,311,319,344,346,398,400,422,424,546,546,635,635],[[495,64,""]],"0000000020"],
+["Journey Beyond","The Overland",[0,5,2,6,3,4,9,1,7,8],[0,0,133,135,252,254,309,311,336,345,370,372,424,426,448,450,613,613,685,685],[[445,8,""]],"0000000020"],
+["Journey Beyond","The Overland",[8,7,1,9,4,3,6,2,5,0],[0,0,70,70,188,190,213,215,293,295,318,323,348,350,404,406,521,523,630,630],[[485,16,""]],"0100000000"],
+["Journey Beyond","The Overland",[8,7,1,9,4,3,6,2,5,0],[0,0,90,90,208,210,233,235,284,286,310,315,340,342,394,396,513,515,625,625],[[485,1,""]],"0100000000"]
+]}

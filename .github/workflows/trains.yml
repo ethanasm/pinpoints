@@ -1,0 +1,149 @@
+name: Weekly train refresh
+
+# Rebuilds data/trains/ and data/stations.json from the railways' published timetables and commits
+# them to main. A source that can't be read or looks wrong (tools/trains/gates.ts) keeps its last good
+# file while the others go ahead, and the last job fails so that somebody looks. Separate from the
+# hotel and flight refreshes, so that one failing never holds up the others.
+on:
+  schedule:
+    # Wednesdays 05:23 UTC, everything.
+    - cron: "23 5 * * 3"
+    # Saturdays 05:23 UTC, Switzerland alone. Its terms ask for updates as often as its own file, which is twice a week.
+    - cron: "23 5 * * 6"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Sources to read, such as de,fr. Empty for all of them
+        type: string
+        default: ""
+      accept:
+        description: Commit even if a check fails
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: train-refresh
+  cancel-in-progress: false
+
+jobs:
+  private:
+    name: Download the timetables that need a login
+    if: github.ref == 'refs/heads/main' && github.event.schedule != '23 5 * * 6'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Holds the logins and lets only main use them.
+    environment: data-refresh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Uses nothing but Node. There is no npm ci in this job, so no package ever runs beside the logins.
+      - run: node tools/trains/private.ts private
+        env:
+          NETWORK_RAIL_USERNAME: ${{ secrets.NETWORK_RAIL_USERNAME }}
+          NETWORK_RAIL_PASSWORD: ${{ secrets.NETWORK_RAIL_PASSWORD }}
+          TFNSW_API_KEY: ${{ secrets.TFNSW_API_KEY }}
+      # Open data under open licenses, so it doesn't matter that anyone can download this for a day.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: private-timetables
+          path: private
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  build:
+    name: Build the data
+    needs: private
+    if: "!cancelled() && github.ref == 'refs/heads/main'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      held: ${{ steps.held.outputs.held }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        if: needs.private.result == 'success'
+        with:
+          name: private-timetables
+          path: private
+      - name: Build
+        env:
+          ACCEPT: ${{ inputs.accept }}
+          ONLY: ${{ github.event.schedule == '23 5 * * 6' && 'ch' || inputs.only }}
+        run: |
+          args=()
+          if [ "$ACCEPT" = true ]; then args+=(--accept); fi
+          if [ -n "$ONLY" ]; then args+=(--only "$ONLY"); fi
+          npm run trains -- private "${args[@]}"
+      - name: Test the new data
+        run: npx vitest run tools/trains
+      - id: held
+        run: if [ -s .cache/trains/held.txt ]; then echo "held=true" >> "$GITHUB_OUTPUT"; cat .cache/trains/held.txt >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: trains
+          path: |
+            data/trains
+            data/stations.json
+          retention-days: 14
+          if-no-files-found: error
+
+  commit:
+    name: Commit to main
+    needs: build
+    if: "!cancelled() && needs.build.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Holds DATA_DEPLOY_KEY and lets only main use it.
+    environment: data-refresh
+    steps:
+      # A push with the deploy key starts CI, and CI passing on main deploys the site.
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: trains
+          path: data
+      - name: Commit and push
+        run: |
+          if [ -z "$(git status --porcelain data)" ]; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/trains data/stations.json
+          git commit -m "chore(data): refresh trains"
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            sleep $((attempt * 5))
+            git pull --rebase origin main
+          done
+          exit 1
+
+  held:
+    name: Say which sources were held back
+    needs: [build, commit]
+    if: "!cancelled() && needs.build.outputs.held == 'true'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "::error::Some sources kept their last good file. The build's summary says which and why."
+          exit 1

@@ -1106,19 +1106,21 @@ test("other sides are downloaded for the search only once something is typed", a
 test.describe("with things moving", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } });
   test("the globe flies to a place, and from there to another side and back", async ({ page }) => {
+    // GitHub's computers draw a moving map slowly.
+    test.setTimeout(120_000);
     await mapWorks(page);
     await page.goto("/");
     await look(page, "tuscany");
     await expect(page.getByRole("option").first()).toContainText("Tuscany");
     await page.keyboard.press("Enter");
-    await expect(pinOf(page, /^La Roqqa/)).toBeInViewport({ timeout: 15000 });
+    await expect(pinOf(page, /^La Roqqa/)).toBeInViewport({ timeout: 40_000 });
     await page.getByRole("button", { name: "Flights", exact: true }).click();
     await expect(page.locator(".pin")).toHaveCount(0);
     await look(page, "SFO");
     await page.keyboard.press("Enter");
-    await expect(page.locator(".tag.main").first()).toBeInViewport({ timeout: 15000 });
+    await expect(page.locator(".tag.main").first()).toBeInViewport({ timeout: 40_000 });
     await page.getByRole("button", { name: "Hotels", exact: true }).click();
-    await expect(pinOf(page, /^La Roqqa/)).toBeInViewport({ timeout: 15000 });
+    await expect(pinOf(page, /^La Roqqa/)).toBeInViewport({ timeout: 40_000 });
     await expect(page.locator(".tag")).toHaveCount(0);
   });
 });

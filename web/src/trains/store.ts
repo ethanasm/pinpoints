@@ -13,7 +13,7 @@ import { weekday } from "./words.ts";
 declare const __TRAINS__: string;
 declare const __TRAIN_FILES__: string[];
 /** Whether this build has the railways' own lines. */
-declare const __TRACKS__: boolean;
+declare const __TRACKS__: string;
 
 export interface TrainState {
   net: Net | "loading" | "failed";
@@ -65,7 +65,7 @@ export function loadTrains(): void {
     setTrains({ net, view: sideOf(location.search) === "trains" ? settle(net, state.view) : state.view });
     // After the list, which never waits for it.
     if (!__TRACKS__ || state.tracks instanceof Tracks) return;
-    get<SiteTracks>("tracks.json").then((file) => setTrains({ tracks: new Tracks(file, net.all) })).catch((error: unknown) => {
+    get<SiteTracks>(__TRACKS__).then((file) => setTrains({ tracks: new Tracks(file, net.all) })).catch((error: unknown) => {
       console.warn(error);
       setTrains({ tracks: undefined });
     });

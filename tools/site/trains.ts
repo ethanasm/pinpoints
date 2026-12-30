@@ -188,19 +188,28 @@ export type TrainCredit = [country: string, source: string, license: string];
 /** The same goes for the App Store, which can ask for one. The free site credits them, but the app does without. */
 export const NOT_IN_APP = WITHOUT_LICENSE;
 
-/** The packed files from the committed data, the railways under those trains, and a folder name that changes when they do. Null when there are none to show. */
-export function packCommittedTrains(folder = join(import.meta.dirname, "../../data"), today = new Date().toISOString().slice(0, 10), without: string[] = []): { version: string; files: Map<string, string>; tracks: string | null; credits: TrainCredit[] } | null {
+/** The packed files from the committed data, the railways under those trains, and a folder name that changes when the trains do. The railways have a name of their own, or the app would fetch its trains again for them. Null when there are none to show. */
+export function packCommittedTrains(folder = join(import.meta.dirname, "../../data"), today = new Date().toISOString().slice(0, 10), without: string[] = []): { version: string; files: Map<string, string>; tracks: { name: string; body: string } | null; credits: TrainCredit[] } | null {
   const read = <T>(name: string) => JSON.parse(readFileSync(join(folder, name), "utf8")) as T;
   if (!existsSync(join(folder, "trains")) || !existsSync(join(folder, "stations.json"))) return null;
   try {
     const sources = new Map(readdirSync(join(folder, "trains")).filter((f) => f.endsWith(".json") && !without.includes(f.slice(0, -5))).sort().map((f) => [f.slice(0, -5), read<TrainsFile>(`trains/${f}`)]));
     const files = packTrains(sources, read<StationsFile>("stations.json"), read<{ hotels: Hotel[] }>("hotels.json").hotels, today);
     // Without it the lines are straight, and all the rest is as it was.
-    const tracks = existsSync(join(folder, "tracks.json")) ? packTracks(files, read<TracksFile>("tracks.json")) : null;
-    const hash = createHash("sha256").update(tracks ?? "");
+    let tracks: { name: string; body: string } | null = null;
+    try {
+      if (existsSync(join(folder, "tracks.json"))) {
+        const body = packTracks(files, read<TracksFile>("tracks.json"));
+        tracks = { name: `tracks-${createHash("sha256").update(body).digest("hex").slice(0, 10)}.json`, body };
+      }
+    } catch (error) {
+      console.warn(`::warning::Built with straight train lines: ${error instanceof Error ? error.message : error}`);
+    }
+    const hash = createHash("sha256");
     for (const [name, body] of files) hash.update(name).update(body);
+    const version = `trains-${hash.digest("hex").slice(0, 10)}`;
     const credits = new Map([...sources].filter(([id]) => files.has(`${id}.json`)).map(([, f]) => [`${f.country} ${f.source}`, [f.country, f.asOf ? `${f.source}, from ${new Date(f.asOf).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" })} and not updated since` : f.source, f.license] as TrainCredit]));
-    return { version: `trains-${hash.digest("hex").slice(0, 10)}`, files, tracks, credits: [...credits.values()] };
+    return { version, files, tracks, credits: [...credits.values()] };
   } catch (error) {
     console.warn(`::warning::Built without trains: ${error instanceof Error ? error.message : error}`);
     return null;

@@ -5,6 +5,7 @@ import { arc } from "./arcs.ts";
 import type { Place, Scene } from "./scene.ts";
 
 type Point = [lon: number, lat: number];
+type Lines = Pick<Scene, "routes" | "fast">;
 type Spot = Pick<Place, "lat" | "lon">;
 export interface Drawn {
   points: Point[];
@@ -42,13 +43,13 @@ export class Tracks {
     return way.length ? way : [[a.lon, a.lat], [b.lon, b.lat]];
   }
 
-  draw(routes: Scene["routes"]): Drawn[] {
+  draw({ routes, fast = [] }: Lines): Drawn[] {
     const pieces = new Map<number, Set<string>>();
     const straight: Drawn[] = [];
-    for (const [a, b, on = []] of routes) {
+    for (const [i, [a, b, on = []]] of [...routes, ...fast].entries()) {
       const ids = [a.id, b.id, ...on.map((o) => o.id)];
       const way = this.way(a, b);
-      if (!way.length) straight.push({ points: [[a.lon, a.lat], [b.lon, b.lat]], on: ids });
+      if (!way.length && i < routes.length) straight.push({ points: [[a.lon, a.lat], [b.lon, b.lat]], on: ids });
       for (const d of way) {
         const own = pieces.get(d >> 1) ?? new Set();
         pieces.set(d >> 1, own);
@@ -61,8 +62,8 @@ export class Tracks {
 const key = (a: Spot, b: Spot) => `${a.lat},${a.lon} ${b.lat},${b.lon}`;
 
 /** What to draw for a scene. `tracks` is "loading" until it is known whether there are any, and nothing is drawn until then, so that no line jumps. */
-export function drawn(routes: Scene["routes"], curved: boolean, tracks?: Tracks | "loading"): Drawn[] {
+export function drawn(lines: Lines, curved: boolean, tracks?: Tracks | "loading"): Drawn[] {
   if (tracks === "loading") return [];
-  if (tracks) return tracks.draw(routes);
-  return routes.map(([a, b, on = []]) => ({ points: curved ? arc(a, b) : [[a.lon, a.lat], [b.lon, b.lat]], on: [a.id, b.id, ...on.map((o) => o.id)] }));
+  if (tracks) return tracks.draw(lines);
+  return lines.routes.map(([a, b, on = []]) => ({ points: curved ? arc(a, b) : [[a.lon, a.lat], [b.lon, b.lat]], on: [a.id, b.id, ...on.map((o) => o.id)] }));
 }

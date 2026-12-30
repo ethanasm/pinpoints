@@ -44,7 +44,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   long-distance, `gtfs.ts` and `british.ts` read them, `merge.ts` counts each train once and joins those cut at a
   border, `gates.ts` holds back a bad file, `known.ts` has routes to check against, `private.ts` fetches the two
   that need a login, `build.ts` runs it all. `tracks.ts` finds the railway between every two stops for the lines on the
-  map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, both pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
+  map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, `faults.ts` checks the file before it is written, all pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
   `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
   generated: never edit them. `four-seasons.json`, `rosewood.json`,

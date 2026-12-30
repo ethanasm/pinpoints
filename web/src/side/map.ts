@@ -136,7 +136,8 @@ export function createLineMap(container: HTMLElement, phone: () => boolean, look
       const points = part.map(({ place }) => ({ lat: place.lat, lon: across(place.lon) }));
       const inside = new Set(part.map((d) => d.place.id));
       // The curves too, except far north, where a flat map stretches without end.
-      const shown = scene.routes.filter(([a, b]) => inside.has(a.id) && inside.has(b.id));
+      const kept = (routes: Scene["routes"]) => routes.filter(([a, b]) => inside.has(a.id) && inside.has(b.id));
+      const shown = { routes: kept(scene.routes), fast: kept(scene.fast ?? []) };
       if (scene.routes.length < 60) for (const line of drawn(shown, look.curved, tracks)) points.push(...line.points.map(([lon, lat]) => ({ lat: Math.min(lat, 72), lon: across(lon) })));
       const [lats, lons] = [points.map((p) => p.lat), points.map((p) => p.lon)];
       const view = map.cameraForBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom: look.closest });
@@ -200,7 +201,7 @@ export function createLineMap(container: HTMLElement, phone: () => boolean, look
       const moved = next.key !== scene.key || (still && along !== tracks);
       scene = next;
       tracks = along;
-      drawing = drawn(scene.routes, look.curved, tracks);
+      drawing = drawn(scene, look.curved, tracks);
       hover("");
       map.getSource<GeoJSONSource>("routes")?.setData(lines());
       map.getSource<GeoJSONSource>("dots")?.setData(dots());

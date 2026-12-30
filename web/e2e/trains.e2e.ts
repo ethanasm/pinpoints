@@ -183,7 +183,7 @@ test("trains that won't download can be tried again, and hotels still work", asy
 
 test("the list doesn't wait for the railways' lines, or need them", async ({ page }) => {
   let asked = 0;
-  await page.route("**/tracks.json", (route) => { asked++; return route.abort(); });
+  await page.route("**/tracks-*.json", (route) => { asked++; return route.abort(); });
   await page.goto("/?rail=amtrak");
   await expect(title(page)).toContainText(/\d+ routes/);
   await expect.poll(() => asked).toBe(1);

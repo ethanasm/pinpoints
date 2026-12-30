@@ -38,16 +38,18 @@ export interface Page {
 /** A town on the map, at the station its trains use. */
 const placeAt = (town: Town, at: Station): Place => ({ id: town.id, label: town.name, city: town.id, lat: at.lat, lon: at.lon });
 const stationAt = (s: Station): Place => ({ id: s.town.id, label: s.label, city: s.id, lat: s.lat, lon: s.lon });
-const linesOf = (rides: Ride[]): [Place, Place][] => stretches(rides).map(([p, q]) => [placeAt(p.town, p), placeAt(q.town, q)]);
+const linked = (track: Station[][]): [Place, Place][] => track.map(([p, q]) => [placeAt(p!.town, p!), placeAt(q!.town, q!)]);
+const linesOf = (rides: Ride[]) => linked(stretches(rides));
 const feedsOf = (rides: Ride[]) => [...new Set(rides.flatMap((r) => r.line.feeds))];
 const byLabel = (x: Destination, y: Destination) => (x.town.name < y.town.name ? -1 : 1);
 
 export const markOf = (s: Service) => `line:${s.company.id}:${s.id}`;
 export const viewOfService = (s: Service, chain: View["chain"]): View => ({ ...START, company: s.company.id, line: s.id, chain });
 /** The track of several routes, each stretch once, with the routes that use it. */
-function trackOf(services: Service[]): Scene["routes"] {
+const trackOf = (services: Service[]) => ({ routes: together(services, "track"), fast: together(services, "fast") });
+function together(services: Service[], which: "track" | "fast"): Scene["routes"] {
   const out = new Map<string, [Place, Place, { id: string; name: string }[]]>();
-  for (const s of services) for (const [p, q] of s.track) {
+  for (const s of services) for (const [p, q] of s[which]) {
     const key = [p.id, q.id].sort().join(" ");
     const known = out.get(key) ?? [placeAt(p.town, p), placeAt(q.town, q), []];
     known[2].push({ id: markOf(s), name: s.name });
@@ -196,7 +198,7 @@ export function placePage(net: Net, from: Spot, view: View, all = net.destinatio
   // On Routes the map is of the routes, all the way to their ends, even the part that comes before this place.
   const stops = new Map<Town, Station>();
   for (const { service } of through) for (const s of service.stops) if (s.town !== from.town) stops.set(s.town, s);
-  const lines: Scene = { key: `${from.id} ${id} route`, lines: true, routes: trackOf(through.map((t) => t.service)), dots: [...[...stops].map(([town, s]) => ({ place: placeAt(town, s), weight: 0.3 })), ...dots.filter((d) => d.main)] };
+  const lines: Scene = { key: `${from.id} ${id} route`, lines: true, ...trackOf(through.map((t) => t.service)), dots: [...[...stops].map(([town, s]) => ({ place: placeAt(town, s), weight: 0.3 })), ...dots.filter((d) => d.main)] };
   const title = by === "route" ? `${count(through.length, "route")} through ${from.label}` : by === "station" ? `${from.label} has ${count(own.length, "long-distance station")}`
     : chain ? `${picked.length} of ${n} have ${aChain(chain)} you can walk to`
       : !whole ? `Some of the places you can go from ${from.label}`
@@ -363,7 +365,7 @@ export function companyPage(net: Net, id: string, { chain, by }: View): CompanyP
       ...remarks(net, spots.filter((s) => s.town.cc === home && (!net.covered.has(s.town.cc) || !tellable(company, home))), feeds),
     ],
     follow: (to) => { const s = services.find((x) => markOf(x) === to); return s ? viewOfService(s, chain) : { ...START, company: id, from: to, chain }; },
-    scene: { key: id, lines: listed === "route", routes: trackOf(services), dots: picked.map(({ town, places }) => ({ place: placeAt(town, at.get(town)!), weight: Math.sqrt((chain ? nearest(town, chain) : places) / most), ...(chain && { note: String(nearest(town, chain)) }) })), ...colored(chain) },
+    scene: { key: id, lines: listed === "route", ...trackOf(services), dots: picked.map(({ town, places }) => ({ place: placeAt(town, at.get(town)!), weight: Math.sqrt((chain ? nearest(town, chain) : places) / most), ...(chain && { note: String(nearest(town, chain)) }) })), ...colored(chain) },
     company, services, listed, places, picked,
   };
 }
@@ -419,7 +421,7 @@ export function servicePage(net: Net, service: Service, view: View, today: numbe
     remarks: [...remarks(net, own ? spots.filter((s) => s.town.cc !== "GB") : spots, feedsOf(rides)).filter((r) => r !== NO_ITALY), ...(ends.some(net.atItaly) ? [NO_ITALY] : [])],
     follow: (from) => ({ ...START, from, chain }),
     scene: {
-      key: markOf(service), bold: true, routes: service.track.map(([p, q]) => [placeAt(p.town, p), placeAt(q.town, q)]), ...colored(chain),
+      key: markOf(service), bold: true, routes: linked(service.track), fast: linked(service.fast), ...colored(chain),
       dots: [...towns].map(([town, s]) => ({ place: placeAt(town, s), weight: calls.has(town) ? 0.4 : 0.1, main: ends.includes(town), ...(chain && nearOf(s, chain) ? { note: String(nearOf(s, chain)) } : {}) })),
     },
     service, back, both: !!out.length && !!home.length, day, runs: days.map((d) => d.length), trips, trip,

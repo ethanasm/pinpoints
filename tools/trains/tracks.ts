@@ -10,6 +10,7 @@ import { stretchesOf, trackFinder, type TracksFile } from "../../shared/tracks.t
 import type { TrainsFile } from "../../shared/trains.ts";
 import { files, hasTable, latestRelease, open } from "../data/overture.ts";
 import { download } from "./download.ts";
+import { faults } from "./faults.ts";
 import { FEEDS } from "./feeds.ts";
 import { openFeed } from "./gtfs.ts";
 import { merge } from "./merge.ts";
@@ -77,7 +78,9 @@ async function railsOf(c: DuckDBConnection, release: string, area: string): Prom
       where subtype = 'rail' and class not in ('tram', 'monorail', 'funicular', 'subway', 'light_rail')
         and bbox.xmin between ${west} and ${east} and bbox.ymin between ${south} and ${north}`);
   }
-  const result = await c.stream(`select class, flags, name, wkb from ${table} where flags not like '%abandoned%' order by wkb`);
+  // Or the rows come in another order each time, and the file with them.
+  await c.run("set preserve_insertion_order = true");
+  const result = await c.stream(`select class, flags, name, wkb from ${table} where flags not like '%abandoned%' order by wkb, class, flags, name`);
   const [lens, costs]: [number[], number[]] = [[], []];
   let xy = new Int32Array(1 << 20);
   let n = 0;
@@ -152,7 +155,8 @@ if (import.meta.main) {
   }
   if (done < pairs.length) console.log(`::warning::${pairs.length - done} stretches are outside every area in AREAS`);
   if (lost.length) console.log(`No track for ${lost.length}, drawn straight: ${lost.slice(0, 20).join("; ")}`);
-  if (lost.length > pairs.length / 50) throw new Error("Too many stretches have no track. Nothing was written.");
+  const wrong = faults(out);
+  if (wrong.length) throw new Error(`Nothing was written: ${wrong.slice(0, 10).join("; ")}`);
   // A line for each, so that a change is easy to see.
   const list = (rows: number[][]) => `[\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]`;
   const { stations, lines, ways, ...head } = out;

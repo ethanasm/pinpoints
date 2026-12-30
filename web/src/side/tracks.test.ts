@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { Place } from "./scene.ts";
+import type { Place, Scene } from "./scene.ts";
 import { drawn, Tracks } from "./tracks.ts";
 
 const place = (id: string, lon: number, lat: number): Place => ({ id, label: id, city: id, lat, lon });
@@ -9,11 +9,17 @@ const tracks = new Tracks({ license: "", source: "", grid: 100_000, lines: [[0, 
 
 test("track that several trains share is drawn once, and lights up for each of them", () => {
   const fast = { id: "line:fast", name: "Fast" };
-  const lines = drawn([[a, b], [b, c], [a, c, [fast]]], false, tracks);
+  const lines = drawn({ routes: [[a, b], [b, c], [a, c, [fast]]] }, false, tracks);
   expect(lines).toEqual([
     { points: [[0, 0], [0.5, 0.1], [1, 0]], on: ["a", "b", "c", "line:fast"] },
     { points: [[2, 0], [1, 0]], on: ["b", "c", "a", "line:fast"] },
   ]);
+});
+
+test("a train that doesn't stop adds its own track, but never a straight line", () => {
+  const routes: Scene["routes"] = [[a, b], [b, c]];
+  expect(drawn({ routes, fast: [[a, c], [a, d]] }, false, new Tracks({ license: "", source: "", grid: 100_000, lines: [[0, 0, 10, 0], [10, 0, 10, 0], [0, 0, 10, -5, 10, 5]], ways: [[0, 1, 0], [0, 2, 4], [1, 2, 2]] }, [a, b, c, d])).map((l) => l.points)).toEqual([[[0, 0], [1, 0]], [[1, 0], [2, 0]], [[0, 0], [1, -0.5], [2, 0]]]);
+  expect(drawn({ routes, fast: [[a, c]] }, false)).toHaveLength(2);
 });
 
 test("the way from one stop to another can be followed, either way", () => {
@@ -23,8 +29,8 @@ test("the way from one stop to another can be followed, either way", () => {
 });
 
 test("without a track a line is straight, and none is drawn before it is known", () => {
-  expect(drawn([[a, d]], false, tracks)).toEqual([{ points: [[0, 0], [3, 3]], on: ["a", "d"] }]);
-  expect(drawn([[a, b]], false)).toEqual([{ points: [[0, 0], [1, 0]], on: ["a", "b"] }]);
-  expect(drawn([[a, b]], false, "loading")).toEqual([]);
-  expect(drawn([[a, d]], true)[0]!.points.length).toBeGreaterThan(2);
+  expect(drawn({ routes: [[a, d]] }, false, tracks)).toEqual([{ points: [[0, 0], [3, 3]], on: ["a", "d"] }]);
+  expect(drawn({ routes: [[a, b]] }, false)).toEqual([{ points: [[0, 0], [1, 0]], on: ["a", "b"] }]);
+  expect(drawn({ routes: [[a, b]] }, false, "loading")).toEqual([]);
+  expect(drawn({ routes: [[a, d]] }, true)[0]!.points.length).toBeGreaterThan(2);
 });

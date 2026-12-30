@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { km } from "../../shared/geo.ts";
 import { backwards, stretchesOf, trackFinder, type TracksFile } from "../../shared/tracks.ts";
+import { faults } from "./faults.ts";
 import { cut } from "./paths.ts";
 import { RailNet, type Rails } from "./rails.ts";
 import { simplify, weave } from "./weave.ts";
@@ -82,16 +82,10 @@ it("finds stations that moved a little, and trains the other way", () => {
 });
 
 it("the committed tracks lead from station to station", () => {
-  const { stations, lines, ways, grid } = JSON.parse(readFileSync(join(import.meta.dirname, "../../data/tracks.json"), "utf8")) as TracksFile;
-  const ends = lines.map((steps) => { let [x, y] = [0, 0]; const all = []; for (let i = 0; i < steps.length; i += 2) all.push({ lon: ((x += steps[i]!) * grid) / 1e6, lat: ((y += steps[i + 1]!) * grid) / 1e6 }); return [all[0]!, all.at(-1)!] as const; });
-  const tip = (d: number, last: boolean) => ends[d >> 1]![(d & 1) === (last ? 1 : 0) ? 0 : 1]!;
-  let far = 0;
-  for (const [a, b, ...way] of ways) {
-    if (!way.length) continue;
-    const spot = (i: number) => ({ lat: stations[i]![0], lon: stations[i]![1] });
-    if (km(spot(a!), tip(way[0]!, false)) > 2.5 || km(spot(b!), tip(way.at(-1)!, true)) > 2.5) far++;
-    for (let i = 1; i < way.length; i++) if (km(tip(way[i - 1]!, true), tip(way[i]!, false)) > 1.7) far++;
-  }
-  expect(far).toBe(0);
-  expect(ways.filter((w) => w.length === 2).length).toBeLessThan(ways.length / 50);
+  const file = JSON.parse(readFileSync(join(import.meta.dirname, "../../data/tracks.json"), "utf8")) as TracksFile;
+  expect(faults(file)).toEqual([]);
+  // One way turned round.
+  const i = file.ways.findIndex((w) => w.length > 6);
+  expect(faults({ ...file, ways: [...file.ways.slice(0, i), [...file.ways[i]!.slice(0, 2), ...file.ways[i]!.slice(2).reverse()], ...file.ways.slice(i + 1)] })).toHaveLength(1);
+  expect(faults({ ...file, ways: file.ways.map(([a, b]) => [a!, b!]) })).toHaveLength(1);
 });

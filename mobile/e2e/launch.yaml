@@ -10,6 +10,13 @@ name: launch
     timeout: 90000
 - waitForAnimationToEnd
 - takeScreenshot: 1-start
+- tapOn: "About and credits"
+- extendedWaitUntil:
+    visible: "About Pinpoints"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 10-about
+- tapOn: "Back"
 
 # Search, and a place on the map.
 - tapOn:

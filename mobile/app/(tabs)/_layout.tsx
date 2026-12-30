@@ -1,10 +1,11 @@
 import { NativeTabs } from "expo-router/native-tabs";
-import { C } from "../../src/theme.ts";
+import { C, FONT } from "../../src/theme.ts";
 
 export default function Tabs() {
   return (
-    <NativeTabs tintColor={C.teal} minimizeBehavior="never" labelStyle={{ fontFamily: "Figtree_600SemiBold", fontSize: 11 }}>
-      <NativeTabs.Trigger name="(hotels)"><NativeTabs.Trigger.Icon sf={{ default: "bed.double", selected: "bed.double.fill" }} /><NativeTabs.Trigger.Label>Hotels</NativeTabs.Trigger.Label></NativeTabs.Trigger>
+    // The hotel screens leave room for the bars themselves.
+    <NativeTabs tintColor={C.teal} minimizeBehavior="never" labelStyle={{ fontFamily: FONT.bold, fontSize: 11 }}>
+      <NativeTabs.Trigger name="(hotels)" disableAutomaticContentInsets><NativeTabs.Trigger.Icon sf={{ default: "bed.double", selected: "bed.double.fill" }} /><NativeTabs.Trigger.Label>Hotels</NativeTabs.Trigger.Label></NativeTabs.Trigger>
       <NativeTabs.Trigger name="flights"><NativeTabs.Trigger.Icon sf="airplane" /><NativeTabs.Trigger.Label>Flights</NativeTabs.Trigger.Label></NativeTabs.Trigger>
       <NativeTabs.Trigger name="trains"><NativeTabs.Trigger.Icon sf={{ default: "tram", selected: "tram.fill" }} /><NativeTabs.Trigger.Label>Trains</NativeTabs.Trigger.Label></NativeTabs.Trigger>
       <NativeTabs.Trigger name="saved"><NativeTabs.Trigger.Icon sf={{ default: "heart", selected: "heart.fill" }} /><NativeTabs.Trigger.Label>Saved</NativeTabs.Trigger.Label></NativeTabs.Trigger>

@@ -11,7 +11,7 @@ import { HotelCard } from "../../../../src/hotel.tsx";
 import { HotelMap } from "../../../../src/map.tsx";
 import { Sheet } from "../../../../src/sheet.tsx";
 import { NO_FILTERS, setFilters, useHotels, useStore } from "../../../../src/store.ts";
-import { C, T } from "../../../../src/theme.ts";
+import { C, FONT, T } from "../../../../src/theme.ts";
 import { Button, FieldButton, Pill, Round, Say, Swatch } from "../../../../src/ui.tsx";
 
 const NONE: Hotel[] = [];
@@ -113,7 +113,7 @@ const s = StyleSheet.create({
   field: { flex: 1 },
   pills: { flexDirection: "row", gap: 8 },
   credit: { position: "absolute", right: 10, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 9, backgroundColor: C.glass },
-  creditText: { fontFamily: "Figtree_400Regular", fontSize: 11, lineHeight: 16, color: C.soft },
+  creditText: { fontFamily: FONT.text, fontSize: 11, lineHeight: 16, color: C.soft },
   title: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingBottom: 10 },
   words: { flex: 1, gap: 3 },
   big: { fontSize: 23, lineHeight: 28 },

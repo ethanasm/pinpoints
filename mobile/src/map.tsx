@@ -10,7 +10,7 @@ import { BLANK, recolor, STYLE_URL } from "../../web/src/basemap.ts";
 import type { Hotel } from "../../web/src/data.ts";
 import { hotels as count } from "../../web/src/text.ts";
 import { levelOf, MAX_ZOOM, Pins, type Mix, type Pin } from "./cluster.ts";
-import { C } from "./theme.ts";
+import { C, FONT } from "./theme.ts";
 
 /** The style from the last time there was a connection, so that places seen before still show without one. */
 const saved = new File(Paths.cache, "map-style.json");
@@ -149,4 +149,4 @@ export function HotelMap({ hotels, whole, picked, top, bottom, onHotel, onGroup 
   );
 }
 
-const s = StyleSheet.create({ number: { fontFamily: "Figtree_600SemiBold", fontSize: 14, color: C.ink } });
+const s = StyleSheet.create({ number: { fontFamily: FONT.bold, fontSize: 14, color: C.ink } });

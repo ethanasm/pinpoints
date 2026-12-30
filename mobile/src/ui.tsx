@@ -15,7 +15,7 @@ export const Round = ({ icon, label, onPress }: { icon: SFSymbol; label: string;
 );
 
 export const Pill = ({ children, on, onPress }: { children: string; on: boolean; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress} style={(state) => [s.pill, on && s.pillOn, pressed(state)]}>
+  <Pressable accessibilityRole="button" accessibilityLabel={children} accessibilityState={{ selected: on }} onPress={onPress} style={(state) => [s.pill, on && s.pillOn, pressed(state)]}>
     <Text style={[T.bold, s.pillText, on && { color: C.teal }]} numberOfLines={1}>{children}</Text><Icon name="chevron.down" size={11} color={on ? C.teal : C.ink} />
   </Pressable>
 );

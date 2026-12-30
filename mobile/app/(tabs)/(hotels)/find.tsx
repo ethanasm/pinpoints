@@ -8,12 +8,12 @@ import { mark, search } from "../../../../web/src/search.ts";
 import { hotels, placeLine } from "../../../../web/src/text.ts";
 import { Icon } from "../../../src/icons.tsx";
 import { useStore } from "../../../src/store.ts";
-import { C, T } from "../../../src/theme.ts";
+import { C, FONT, T } from "../../../src/theme.ts";
 import { Say } from "../../../src/ui.tsx";
 
 function Marked({ text, query }: { text: string; query: string }) {
   const [before, hit, after] = mark(text, query);
-  return <Text style={T.text}>{before}<Text style={{ fontFamily: "Figtree_600SemiBold" }}>{hit}</Text>{after}</Text>;
+  return <Text style={T.text}>{before}<Text style={{ fontFamily: FONT.bold }}>{hit}</Text>{after}</Text>;
 }
 
 export default function Find() {

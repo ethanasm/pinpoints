@@ -1,0 +1,81 @@
+import { expect, test } from "vitest";
+import type { AirportSpots, LinesFile, NearFile, RoutesFile, TownsFile } from "../../shared/packed.ts";
+import { packCommittedFlights } from "../../tools/site/flights.ts";
+import { packCommittedTrains } from "../../tools/site/trains.ts";
+import type { Hotel, Place } from "./data.ts";
+import { Net as Flights } from "./flights/net.ts";
+import { readFlights } from "./flights/view.ts";
+import { both, flightItem, flightLine, has, hotelItem, hotelOf, kindOf, placeItem, placeOf, readSaved, trainItem, trainLine, withItem, without, writeSaved, type Saved } from "./saved.ts";
+import { Net as Trains } from "./trains/net.ts";
+import { servicesOf } from "./trains/service.ts";
+import { readTrains } from "./trains/view.ts";
+
+const tuscany = { id: "tuscany-it", name: "Tuscany", where: "Italy" } as Place;
+const hotel = { id: "marriott:FLRWH", name: "W Florence", chain: "marriott", brand: "W Hotels", lat: 43.77, lon: 11.25 } as Hotel;
+const at = (address: string, when: number): Saved => ({ at: address, name: address, note: "", when });
+
+test("each is kept by its address on the site, without what only narrows the page", () => {
+  expect(placeItem(tuscany)).toEqual({ at: "?in=tuscany-it", name: "Tuscany", note: "Italy" });
+  expect(hotelItem(hotel)).toEqual({ at: "?hotel=marriott:FLRWH", name: "W Florence", note: "W Hotels, Marriott Bonvoy", spot: [43.77, 11.25] });
+  expect(flightItem(readFlights("?fly=SFO~TYO&chain=hyatt"), "San Francisco to Tokyo")).toEqual({ at: "?fly=SFO~TYO", name: "San Francisco to Tokyo", note: "Nonstop route" });
+  expect(flightItem(readFlights("?fly=SFO&by=airline"), "San Francisco").at).toBe("?fly=SFO");
+  expect(trainItem(readTrains("?train=paris-fr~lyon-fr&day=tue&chain=hyatt"), "Paris to Lyon").at).toBe("?train=paris-fr~lyon-fr");
+  expect(trainItem(readTrains("?rail=amtrak&line=coast-starlight&back&day=tue"), "Coast Starlight", "Amtrak")).toEqual({ at: "?rail=amtrak&line=coast-starlight", name: "Coast Starlight", note: "Amtrak" });
+  // A part of the map has no name to keep it by.
+  expect(placeItem({ ...tuscany, box: [0, 0, 1, 1] })).toBeUndefined();
+});
+
+test("with an airline or a company picked, it is about that one there", () => {
+  expect(flightItem(readFlights("?fly=SFO&airline=UAL"), "San Francisco", "United")).toMatchObject({ at: "?fly=SFO&airline=UAL", name: "San Francisco, United" });
+  expect(flightItem(readFlights("?airline=UAL"), "United", "United").name).toBe("United");
+  expect(trainItem(readTrains("?train=paris-fr&rail=sncf"), "Paris", "SNCF").name).toBe("Paris, SNCF");
+});
+
+test("the address says what it is", () => {
+  expect(["?in=tuscany-it", "?hotel=marriott:FLRWH", "?fly=SFO", "?airline=UAL", "?train=paris-fr", "?rail=amtrak", "?fly", "?train", "/", "nonsense"].map(kindOf)).toEqual(["places", "hotels", "flights", "flights", "trains", "trains", undefined, undefined, undefined, undefined]);
+  expect([placeOf("?in=tuscany-it"), hotelOf("?hotel=marriott:FLRWH")]).toEqual(["tuscany-it", "marriott:FLRWH"]);
+});
+
+test("the newest is first, and one that is put back returns to where it was", () => {
+  const [a, b, c] = [at("?in=a", 1), at("?in=b", 2), at("?in=c", 3)];
+  const list = [a, b, c].reduce(withItem, [] as Saved[]);
+  expect(list).toEqual([c, b, a]);
+  expect(withItem(list, at("?in=a", 9))).toBe(list);
+  const fewer = without(list, b.at);
+  expect([has(fewer, b.at), has(fewer, a.at)]).toEqual([false, true]);
+  expect(withItem(fewer, b)).toEqual(list);
+  expect(both(list, [at("?in=d", 4), a])).toEqual([at("?in=d", 4), c, b, a]);
+});
+
+test("reads back what it wrote, and leaves out only what makes no sense", () => {
+  const list: Saved[] = [{ ...hotelItem(hotel), when: 5 }, { ...placeItem(tuscany)!, when: 4 }];
+  expect(readSaved(writeSaved(list))).toEqual(list);
+  const odd = [null, 3, {}, { at: "?fly", name: "x", when: 1 }, { ...list[0], spot: undefined }, { ...list[0], spot: [1, "2"] }, list[1], list[1]];
+  expect(readSaved(JSON.stringify(odd))).toEqual([list[1]]);
+  expect([readSaved(""), readSaved("{}"), readSaved('[{"at":')]).toEqual([null, null, null]);
+});
+
+test("a flight says what the newest file has for it", () => {
+  const files = packCommittedFlights("web/e2e/data")!.files;
+  const read = <T>(name: string) => JSON.parse(files.get(name)!) as T;
+  const net = new Flights(read<RoutesFile>("routes.json"), read<AirportSpots>("airports.json"), read<NearFile>("near.json"));
+  const now = Date.parse(net.to);
+  expect(flightLine(net, "?fly=SFO", now)).toMatch(/^\d+ nonstop destinations$/);
+  expect(flightLine(net, "?fly=SFO~HND", now)).toMatch(/^\d+ airlines? nonstop/);
+  expect(flightLine(net, "?airline=UAL", now)).toMatch(/^\d+ airports, \d+ routes$/);
+  expect([flightLine(net, "?fly=QQQ", now), flightLine(net, "?airline=QQQ", now)]).toEqual([null, null]);
+  // Too old to go by, so it says nothing.
+  expect(flightLine(net, "?fly=SFO", now + 60 * 86_400_000)).toBe("");
+});
+
+test("and so does a train", () => {
+  const files = packCommittedTrains("web/e2e/data", "2026-12-30")!.files;
+  const read = <T>(name: string) => JSON.parse(files.get(name)!) as T;
+  const net = new Trains(read<TownsFile>("towns.json"), [...files.keys()].filter((n) => n !== "towns.json").map((n) => read<LinesFile>(n)), "2026-12-30");
+  expect(trainLine(net, "?train=paris-fr")).toMatch(/^\d+ places by direct train$/);
+  expect(trainLine(net, "?train=paris-fr~lyon-fr")).toMatch(/direct trains/);
+  expect(trainLine(net, "?rail=amtrak")).toMatch(/^\d+ routes?$/);
+  const line = servicesOf(net, "amtrak")[0]!;
+  expect(trainLine(net, `?rail=amtrak&line=${line.id}`)).toBe(line.company.name);
+  expect(["?train=nowhere-xx", "?rail=nobody", "?rail=amtrak&line=gone"].map((a) => trainLine(net, a))).toEqual([null, null, null]);
+});

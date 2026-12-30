@@ -1,0 +1,106 @@
+# The Saved tab, run the same way as launch.yaml. Kept short, because all of these share one time limit.
+appId: me.ethanasm.pinpoints
+name: saved
+---
+- runFlow: parts/start.yaml
+- tapOn: "Saved"
+- extendedWaitUntil:
+    visible: "Keep what you find"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 60-saved-empty
+
+# A place, and one of its hotels.
+- tapOn: "Find hotels"
+- extendedWaitUntil:
+    visible: "Maui, [0-9]+ hotels"
+    timeout: 20000
+- tapOn: "Maui, [0-9]+ hotels"
+- extendedWaitUntil:
+    visible: "Save Maui"
+    timeout: 30000
+- tapOn: "Save Maui"
+- assertVisible: "Remove Maui from Saved"
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 61-place-saved
+- tapOn:
+    id: "row"
+    index: 0
+- extendedWaitUntil:
+    visible: "Directions"
+    timeout: 20000
+- tapOn:
+    id: "heart"
+- assertVisible: "Remove .* from Saved"
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 62-hotel-saved
+
+# An airline and a city's trains.
+- tapOn: "Flights"
+- extendedWaitUntil:
+    visible: "United.*, [0-9,]+ routes"
+    timeout: 60000
+- tapOn: "United.*, [0-9,]+ routes"
+- extendedWaitUntil:
+    visible: "Save United.*"
+    timeout: 30000
+- tapOn: "Save United.*"
+- tapOn: "Trains"
+- extendedWaitUntil:
+    visible: "Paris, [0-9]+ places"
+    timeout: 60000
+- tapOn: "Paris, [0-9]+ places"
+- extendedWaitUntil:
+    visible: "Save Paris"
+    timeout: 30000
+- tapOn: "Save Paris"
+
+# All of them are there the next time the app opens.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 90000
+- tapOn: "Saved"
+- extendedWaitUntil:
+    visible: "Paris, [0-9]+ places by direct train"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "United.*, [0-9]+ airports, [0-9,]+ routes"
+    timeout: 60000
+- assertVisible: "Maui, .*[0-9]+ hotels"
+- waitForAnimationToEnd
+- takeScreenshot: 63-saved
+
+# One taken away stays in the list until the tab is left, so that it can be put back.
+- tapOn: "Remove Maui from Saved"
+- assertVisible: "Save Maui"
+- takeScreenshot: 64-taken-away
+- tapOn: "Save Maui"
+- assertVisible: "Remove Maui from Saved"
+- tapOn: "Remove Paris from Saved"
+- tapOn:
+    id: "saved"
+    index: 1
+- extendedWaitUntil:
+    visible: "Directions"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "pin"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 65-saved-hotel
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Remove Maui from Saved"
+    timeout: 20000
+- assertNotVisible: "Paris.*"
+- tapOn: "Maui, .*[0-9]+ hotels"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels in Maui"
+    timeout: 30000
+- assertVisible: "Remove Maui from Saved"

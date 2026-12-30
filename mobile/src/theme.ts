@@ -1,7 +1,8 @@
 // The site's colours and type (web/src/style.css).
 import { StyleSheet } from "react-native";
 
-export const C = { ink: "#2a2b36", soft: "#5a5b69", teal: "#0e6470", tint: "#e1f0f1", edge: "#8b8c9a", rule: "#e3e3ea", ground: "#f3f4f6", glass: "rgba(255,255,255,0.94)", white: "#ffffff" };
+/** Coral is only for a heart that is filled. */
+export const C = { ink: "#2a2b36", soft: "#5a5b69", teal: "#0e6470", tint: "#e1f0f1", edge: "#8b8c9a", rule: "#e3e3ea", ground: "#f3f4f6", glass: "rgba(255,255,255,0.94)", white: "#ffffff", coral: "#ff6b4a" };
 
 /** iOS knows an embedded font by the name inside the file, not by the file's own name. */
 export const FONT = { head: "Gabarito-SemiBold", text: "Figtree-Regular", bold: "Figtree-SemiBold" };

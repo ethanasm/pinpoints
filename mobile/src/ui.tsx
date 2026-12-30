@@ -21,7 +21,7 @@ export const Pill = ({ children, on, onPress }: { children: string; on: boolean;
 );
 
 export const Button = ({ children, icon, quiet, link, onPress, style }: { children: string; icon?: SFSymbol; quiet?: boolean; link?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
-  <Pressable accessibilityRole={link ? "link" : "button"} onPress={onPress} style={(state) => [s.button, quiet && s.quiet, pressed(state), style]}>{icon && <Icon name={icon} size={18} color={quiet ? C.teal : C.white} />}<Text style={[T.bold, { flexShrink: 1, color: quiet ? C.ink : C.white, textAlign: "center" }]}>{children}</Text></Pressable>
+  <Pressable accessibilityRole={link ? "link" : "button"} accessibilityLabel={children} onPress={onPress} style={(state) => [s.button, quiet && s.quiet, pressed(state), style]}>{icon && <Icon name={icon} size={18} color={quiet ? C.teal : C.white} />}<Text style={[T.bold, { flexShrink: 1, color: quiet ? C.ink : C.white, textAlign: "center" }]}>{children}</Text></Pressable>
 );
 
 /** A field that opens the search rather than being typed in. */

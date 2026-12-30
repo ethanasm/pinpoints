@@ -7,6 +7,8 @@ it("sends http to https, with the rest of the address kept", () => {
   expect(secured("https://pinpoints.ethanasm.me/")).toBeNull();
   expect(secured("http://localhost:8787/")).toBeNull();
   expect(secured("http://127.0.0.1:8787/api/account")).toBeNull();
+  expect(secured("http://anna.localhost:8787/")).toBeNull();
+  expect(secured("http://[::1]:8787/")).toBeNull();
   expect(secured("http://localhost.example.com/")).toBe("https://localhost.example.com/");
 });
 

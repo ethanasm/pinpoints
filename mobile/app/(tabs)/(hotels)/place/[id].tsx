@@ -5,6 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Data, type Hotel } from "../../../../../web/src/data.ts";
 import { byChain, isFiltered, matches } from "../../../../../web/src/filter.ts";
+import { placeItem } from "../../../../../web/src/saved.ts";
 import { hotels as count, inside } from "../../../../../web/src/text.ts";
 import { HotelsView } from "../../../../src/hotels.tsx";
 import { NearView } from "../../../../src/nearview.tsx";
@@ -39,6 +40,7 @@ function PlaceView({ id, open }: { id: string; open: string | undefined }) {
     <HotelsView name={name} open={open} all={all} shown={shown} filters={filters} whole={all} groups={groups}
       title={!ready && !place?.count ? `Hotels in ${inside(name)}` : `${count(ready ? shown.length : place!.count)} in ${inside(name)}`}
       sub={isFiltered(filters) && ready ? `${count(all.length)} with every program` : ""}
+      item={place && placeItem(place)}
       say={loaded === "loading" ? <Say title="Loading hotels…" />
         : loaded === "failed" ? <Say title="We couldn't read this place's hotels." />
         : !shown.length && <Say title={`None of what you picked is in ${inside(name)}.`}><Button onPress={() => setFilters(NO_FILTERS)}>{`Show all ${count(all.length)}`}</Button></Say>} />

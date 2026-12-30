@@ -9,6 +9,7 @@ import { nearOf, overlap, type Airport, type Net, type Spot } from "../../../../
 import { airlinePage, airportPage, airportWords, HOTEL, hotelsAt, legWords, placeWords, routePage, stopWords, type Page } from "../../../../web/src/flights/page.ts";
 import { START, type View as Shown } from "../../../../web/src/flights/view.ts";
 import { age, aWeek, count, gap, holiday, span } from "../../../../web/src/flights/words.ts";
+import { flightItem } from "../../../../web/src/saved.ts";
 import { flightSource, showing, viewOf } from "../../../src/flights/store.ts";
 import { PickMenu, type Picking } from "../../../src/menu.tsx";
 import { Results, type Section } from "../../../src/side/results.tsx";
@@ -160,7 +161,7 @@ function Showing({ net, view }: { net: Net; view: Shown }) {
             <Pill on={!!view.chain} onPress={() => setMenu("chain")}>{view.chain ? shortChain(view.chain) : "Hotel program"}</Pill>
           </>
         )}
-        title={page.brief} onClear={page.clear ? () => ways.tweak({ chain: "" }) : undefined}
+        title={page.brief} onClear={page.clear ? () => ways.tweak({ chain: "" }) : undefined} item={flightItem(view, name, flown?.name)}
         scene={page.scene} curved closest={7} credit="Flights: adsb.lol (ODbL). " onCredit={() => router.push("/flights/about")} onPick={onPick}
         list={`${view.from} ${view.to} ${view.airline} ${view.chain} ${view.by}`} sections={sections}
         before={<>{age(net.to) === "old" && <Note title={`These flights are from ${span(net.from, net.to)}.`} text="Newer ones download by themselves when you're online." />}{before}</>}

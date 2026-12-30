@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { chainOf, type Hotel, type Region } from "../../shared/data.ts";
+import { lights } from "./lights.ts";
 import { FEATURED, onStill, type FeaturedPlace } from "../../shared/featured.ts";
 import { boundsOf } from "../../shared/geo.ts";
 import { KINDS, type HotelRow, type PlacesFile, type ShardFile } from "../../shared/packed.ts";
@@ -63,17 +64,18 @@ function area(h: Hotel, places: Region[]): string {
 }
 
 /** The packed files from the committed data, and a folder name that changes when they do. */
-export function packCommitted(folder = join(import.meta.dirname, "../../data")): { version: string; files: Map<string, string> } {
+export function packCommitted(folder = join(import.meta.dirname, "../../data")): { version: string; files: Map<string, string>; lights: string } {
   const read = <T>(name: string) => JSON.parse(readFileSync(join(folder, name), "utf8")) as T;
+  const { hotels } = read<{ hotels: Hotel[] }>("hotels.json");
   const files = pack(
-    read<{ hotels: Hotel[] }>("hotels.json").hotels,
+    hotels,
     read<{ regions: Region[] }>("regions.json").regions,
     new Map(read<{ hotels: [string, ...string[]][] }>("hotel-regions.json").hotels.map(([id, ...ids]) => [id, ids])),
     read<{ built: string }>("meta.json").built,
   );
   const hash = createHash("sha256");
   for (const [name, body] of files) hash.update(name).update(body);
-  return { version: hash.digest("hex").slice(0, 10), files };
+  return { version: hash.digest("hex").slice(0, 10), files, lights: JSON.stringify(lights(hotels)) };
 }
 
 /** What the start screen shows. A place that is no longer in the data is left out. */

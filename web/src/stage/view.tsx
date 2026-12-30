@@ -1,0 +1,75 @@
+// Puts the map under the page, and lets each side work with it once it is there. The page never waits for it.
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import type { Ground } from "../basemap.ts";
+import { getState, set } from "../store.ts";
+import type { Cover } from "./camera.ts";
+import type { Stage } from "./stage.ts";
+
+let stage: Stage | null = null;
+/** The map's own element. It outlives the screen it is on, so that the map flies from one to the next. */
+const ground = document.createElement("div");
+ground.className = "ground";
+let opening = false;
+const waiting = new Set<(stage: Stage) => void>();
+
+/** Runs once the map is there, which may be never. What `work` returns undoes it, when the returned function is called. */
+export function withStage(work: (stage: Stage) => void | (() => void)): () => void {
+  let undo: void | (() => void);
+  const run = (s: Stage) => { undo = work(s); };
+  if (stage) run(stage);
+  else waiting.add(run);
+  return () => { waiting.delete(run); undo?.(); };
+}
+
+/** Something a side draws on the map, for as long as the component is there. `make` may load its code first. */
+export function useOnStage<T extends { destroy(): void }>(make: (stage: Stage) => Promise<T>, ready: (made: T) => void): { readonly current: T | null } {
+  const made = useRef<T | null>(null);
+  useEffect(() => withStage((s) => {
+    let gone = false;
+    make(s).then((own) => {
+      if (gone) return own.destroy();
+      made.current = own;
+      ready(own);
+    }).catch((error: unknown) => { console.warn(error); if (!gone) set({ mapProblem: "map" }); });
+    return () => { gone = true; made.current?.destroy(); made.current = null; };
+  }), []);
+  return made;
+}
+
+/** `quiet` keeps trouble with the map to itself, on the start screen, where it is only a picture. */
+export function StageView({ ground: look, cover, credit, label, quiet }: { ground: Ground; cover: Cover; credit: string; label: string; quiet: boolean }) {
+  const box = useRef<HTMLElement>(null);
+  const now = useRef({ ground: look, cover, credit });
+  now.current = { ground: look, cover, credit };
+  const { mapProblem, phone } = getState();
+  const open = () => {
+    if (stage || opening) return;
+    opening = true;
+    import("./stage.ts").then(({ openStage }) => {
+      const own = openStage(ground, now.current, (mapProblem) => set({ mapProblem }));
+      own.credit(now.current.credit);
+      stage = own;
+      ground.classList.add("here");
+      if (getState().mapProblem === "map") set({ mapProblem: "" });
+      for (const work of [...waiting]) work(own);
+      waiting.clear();
+      // No WebGL, or the file didn't arrive. The list carries on without it.
+    }).catch((error: unknown) => { console.warn(error); set({ mapProblem: "map" }); }).finally(() => { opening = false; });
+  };
+  useLayoutEffect(() => { box.current?.prepend(ground); }, []);
+  // After the first paint, which the map would hold up.
+  useEffect(() => { const id = setTimeout(open, 0); return () => clearTimeout(id); }, []);
+  useLayoutEffect(() => stage?.cover(cover), [cover.top, cover.right, cover.bottom, cover.left]);
+  useLayoutEffect(() => stage?.ground(look), [look]);
+  useLayoutEffect(() => stage?.credit(credit), [credit, phone]);
+  return (
+    <section class="map" aria-label={label} ref={box}>
+      {mapProblem && !quiet && (
+        <div class="trouble" role="status">
+          <p><b>{mapProblem === "tiles" ? "The map background isn't loading." : "The map isn't loading."}</b> The list still works.</p>
+          <button type="button" class="quiet" onClick={() => { set({ mapProblem: "" }); if (stage) stage.retry(); else open(); }}>Try again</button>
+        </div>
+      )}
+    </section>
+  );
+}

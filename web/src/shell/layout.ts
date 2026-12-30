@@ -1,0 +1,42 @@
+// What floats over the map, and where the globe is on the start screen, in pixels. style.css draws the same sizes. Pure.
+import type { Cover } from "../stage/camera.ts";
+import type { Sheet } from "../store.ts";
+
+export interface Size {
+  width: number;
+  height: number;
+  /** Kept clear of a phone's camera, corners and home bar. */
+  safe: Cover;
+}
+
+const EDGE = 16;
+/** The search box at the top of a phone, with the room around it. */
+const TOP = 78;
+const PEEK = 132;
+
+/** The tabs along the bottom of a phone. */
+export const navHeight = ({ safe }: Size) => 60 + Math.max(14, safe.bottom);
+
+export function sheetHeight(sheet: Sheet, size: Size, card = false): number {
+  const most = size.height - navHeight(size) - TOP - size.safe.top;
+  if (sheet === "peek") return Math.min(PEEK, most);
+  return sheet === "full" ? most : Math.min(most, card ? Math.max(300, Math.min(500, size.height * 0.52)) : Math.max(230, size.height * 0.42));
+}
+
+/** The panel's and the card's widths. */
+export const widths = ({ width }: Size) => (width >= 1100 ? { panel: 400, card: 372 } : width >= 760 ? { panel: 340, card: 320 } : { panel: 300, card: 280 });
+
+export function coverOf(size: Size, phone: boolean, sheet: Sheet, card: boolean): Cover {
+  const { safe, height } = size;
+  // The map under a full sheet stays as it was under half of one.
+  if (phone) return { top: TOP + safe.top, left: 0, right: 0, bottom: navHeight(size) + sheetHeight(sheet === "full" ? "half" : sheet, size, card) };
+  const { panel, card: wide } = widths(size);
+  const short = height <= 500;
+  return { top: 0, bottom: 0, left: safe.left + EDGE + panel, right: card && !(short && size.width < 760) ? safe.right + EDGE + wide : 0 };
+}
+
+/** The globe on the start screen: beside the words on a wide screen, and rising from the bottom of a phone. */
+export function startGlobe({ width, height }: Size, phone: boolean): { cover: Cover; radius: number } {
+  if (phone) return { cover: { top: height * 0.8, right: 0, bottom: 0, left: 0 }, radius: width * 0.72 };
+  return { cover: { top: height * 0.04, right: 0, bottom: 0, left: width * 0.47 }, radius: Math.min(height * 0.52, width * 0.34) };
+}

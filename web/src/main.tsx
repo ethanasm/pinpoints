@@ -2,6 +2,7 @@ import { render } from "preact";
 import "@fontsource-variable/figtree/wght.css";
 import "@fontsource/gabarito/600.css";
 import "./style.css";
+import "./hotels.css";
 import { App } from "./app.tsx";
 import { start } from "./store.ts";
 

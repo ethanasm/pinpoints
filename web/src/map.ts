@@ -7,7 +7,8 @@ import { LIFT, lifted } from "./google.tsx";
 import type { Hotel } from "./data.ts";
 import { CHAINS, chainColor, type ChainId } from "../../shared/chains.ts";
 import { boundsOf, holds, type Box } from "../../shared/geo.ts";
-import type { Away, MapProblem } from "./store.ts";
+type Away = "" | "near" | "far";
+import type { MapProblem } from "./store.ts";
 import { hotels as countHotels, shortName } from "./text.ts";
 
 /** Pins closer than this many pixels become one numbered pin. */

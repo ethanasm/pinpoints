@@ -2,7 +2,7 @@
 // worker/test has the server's own tests.
 import { expect, test, type Page } from "@playwright/test";
 
-const SITE = "http://localhost:5181";
+const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 1}`;
 const DAY = 86_400;
 const now = () => Math.floor(Date.now() / 1000);
 const USD = { currency: "usd", taxIncluded: false, monthly: 199, yearly: 1999 };

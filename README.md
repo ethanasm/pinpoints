@@ -1,6 +1,6 @@
 # Pinpoints
 
-A free map for finding hotels by region and loyalty program. Pick a place,
+A map for finding hotels by region and loyalty program. Pick a place,
 filter by chain or brand, and see what's there. It covers Marriott Bonvoy,
 Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood.
 
@@ -29,8 +29,8 @@ the same for train companies, cities and routes, with every long-distance train 
   <img src="docs/trains-phone.webp" height="380" alt="The Coast Starlight on a phone: its line from Los Angeles to Seattle, how often it runs and every stop.">
 </p>
 
-It is a static site on GitHub Pages at https://pinpoints.ethanasm.me, with no
-backend, accounts or API keys. The data is free and refreshes weekly.
+The site is at https://pinpoints.ethanasm.me. It isn't open to the public yet, so only
+invited people can sign in. The data is open and refreshes weekly.
 
 Pinpoints is not affiliated with, or endorsed by, any hotel company,
 airline or railway. See

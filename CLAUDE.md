@@ -1,8 +1,8 @@
 # Pinpoints
 
-A free map for finding hotels by region and loyalty program: Marriott Bonvoy,
-Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood. A static site on GitHub
-Pages, with free data that refreshes weekly. Two more sides show which airline flies where, nonstop, and where long-distance trains go.
+A map for finding hotels by region and loyalty program: Marriott Bonvoy,
+Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood. A site behind sign-in,
+served by `worker/`, with free data that refreshes weekly. GitHub Pages keeps a spare copy. Two more sides show which airline flies where, nonstop, and where long-distance trains go.
 
 ## Layout
 

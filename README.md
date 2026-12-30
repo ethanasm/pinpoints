@@ -30,7 +30,7 @@ the same for train companies, cities and routes, with every long-distance train 
 </p>
 
 The site is at https://pinpoints.ethanasm.me. It isn't open to the public yet, so only
-invited people can sign in. The data is open and refreshes weekly.
+invited people can sign in. The data refreshes weekly.
 
 Pinpoints is not affiliated with, or endorsed by, any hotel company,
 airline or railway. See

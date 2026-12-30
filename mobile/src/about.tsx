@@ -6,10 +6,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Data } from "../../web/src/data.ts";
 import { day } from "../../web/src/text.ts";
 import { countryName } from "../../web/src/trains/net.ts";
+import { PAY } from "./pay/switch.ts";
 import { useStore } from "./store.ts";
 import { C, T } from "./theme.ts";
 import { trainCredits } from "./trains/store.ts";
-import { Round } from "./ui.tsx";
+import { Button, Round } from "./ui.tsx";
 
 const Out = ({ to, children }: { to: string; children: string }) => <Text accessibilityRole="link" style={s.link} onPress={() => void Linking.openURL(to)}>{children}</Text>;
 const Head = ({ children }: { children: string }) => <Text accessibilityRole="header" style={[T.head, s.head]}>{children}</Text>;
@@ -27,6 +28,7 @@ export default function About() {
     <ScrollView style={{ backgroundColor: C.white }} contentContainerStyle={{ paddingTop: top + 8, paddingBottom: bottom + 84, paddingHorizontal: 20, gap: 10 }}>
       <View style={s.bar}><Round icon="chevron.left" label="Back" onPress={() => router.back()} /></View>
       <Text accessibilityRole="header" style={[T.head, s.title]}>About Pinpoints</Text>
+      {PAY && <Button quiet onPress={() => router.push("/account")}>Subscription and account</Button>}
       <Text style={T.text}>A map of the hotels that belong to seven chains, of where airlines fly and of where trains go. All of it is on your phone and refreshes about once a week. {data instanceof Data ? `The hotels are from ${day(data.built)}. ` : ""}The list can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</Text>
       <Text style={T.text}>Pinpoints is not affiliated with, sponsored by or endorsed by any hotel company, airline or railway. Their names belong to their owners and are used only to say which hotels, flights and trains are shown.</Text>
       <Head>Where the hotels come from</Head>

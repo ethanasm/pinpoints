@@ -136,6 +136,7 @@ Greek and Brightline timetables, which state no license, are left out of it.
 | [MapLibre React Native](https://github.com/maplibre/maplibre-react-native) | MIT |
 | [MapLibre Native](https://github.com/maplibre/maplibre-native) | BSD 2-Clause |
 | [React Native SVG](https://github.com/software-mansion/react-native-svg) | MIT |
+| [RevenueCat for React Native](https://github.com/RevenueCat/react-native-purchases) and [for iOS](https://github.com/RevenueCat/purchases-ios) | MIT |
 | [Supercluster](https://github.com/mapbox/supercluster) | ISC |
 | [Figtree](https://github.com/erikdkennedy/figtree) and [Gabarito](https://github.com/naipefoundry/gabarito) | SIL Open Font License 1.1 |
 

@@ -31,6 +31,9 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
   on the phone and fetches newer copies, `src/source.ts` hands each kind to its screens, `src/map.tsx` is the hotel map, and `src/side/`
   is what Flights and Trains share. `src/cluster.ts`, `src/fresh.ts` and `src/side/frame.ts` are pure functions with tests
+- `mobile/src/pay/` subscribing through Apple, off unless the app is built with `PINPOINTS_PAID` (`mobile/app.config.ts`).
+  `pay.ts` decides everything and `pass.ts` who gets in, both with tests; `shop.ts` is RevenueCat, `login.ts` Google and Apple,
+  `demo.ts` a pretend store for the simulator. It talks to `worker/` as `worker/test/iphone.test.ts` checks
 - `tools/data/` the data build: `atp.ts` and `overture.ts` read the sources, `merge.ts`,
   `fill.ts` and `regions.ts` are pure functions with tests, `build.ts` runs it all
 - `tools/flights/` the flight data build: `archive.ts` and `day.ts` turn a day of adsb.lol's tracking
@@ -69,6 +72,9 @@ there, not into this repo.
 - **The paid site stays off until the maintainer says so.** That is two switches: `PINPOINTS_PAID=1` when building and
   `BILLING_MODE` (`off`, `test`, `live`) on the Worker. Never write a price in the code: the page and the checkout read
   it from Stripe. The website sells in the US, EU and UK only (`worker/src/billing/places.ts`). Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
+- **In the app, paying comes first and signing in is only offered after,** because Apple doesn't let an app insist on an account.
+  Its prices come from the App Store, and it never links to paying on the website. RevenueCat's package stays on version 11: 12 needs
+  Swift Package Manager, and the app uses CocoaPods.
 - **The paid site checks the page, not the data.** `/data/`, `/support`, `/privacy` and `/terms` stay open to everyone.
 - **No hotel or airline logos.** Chains and airlines appear as text names, and the "not affiliated"
   note stays on the site. `shared/logos.ts` has a switch per chain, all off. Turn one on

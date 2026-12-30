@@ -8,17 +8,27 @@ import { AppState } from "react-native";
 import { hotelSource, useStore } from "../src/store.ts";
 import "../src/flights/store.ts";
 import "../src/trains/store.ts";
+import { Paywall, Welcome } from "../src/pay/paywall.tsx";
+import { pay, useAccess } from "../src/pay/store.ts";
 import { refresh } from "../src/source.ts";
 
 void SplashScreen.preventAutoHideAsync();
 
 export default function Root() {
   const { data } = useStore();
+  const { status, welcome } = useAccess();
   useEffect(() => {
     void hotelSource.load().then(refresh);
-    const watch = AppState.addEventListener("change", (state) => { if (state === "active") void refresh(); });
+    void pay?.start();
+    const watch = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      void refresh();
+      void pay?.refresh();
+    });
     return () => watch.remove();
   }, []);
-  useEffect(() => { if (data !== "loading") SplashScreen.hide(); }, [data]);
-  return <><StatusBar style="dark" /><Stack screenOptions={{ headerShown: false }} /></>;
+  const ready = data !== "loading" && status !== "starting";
+  useEffect(() => { if (ready) SplashScreen.hide(); }, [ready]);
+  if (status === "starting") return null;
+  return <><StatusBar style="dark" />{status === "shut" ? <Paywall /> : welcome ? <Welcome /> : <Stack screenOptions={{ headerShown: false }}><Stack.Screen name="account" options={{ presentation: "fullScreenModal" }} /></Stack>}</>;
 }

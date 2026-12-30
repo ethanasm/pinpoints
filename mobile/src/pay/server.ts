@@ -1,0 +1,59 @@
+// Our server, as the app talks to it: sign-in, the account and nothing about buying.
+import type { Provider, Subscription } from "../../../web/src/account/words.ts";
+import type { AccountAnswer, Identity } from "./pass.ts";
+
+export interface Server {
+  /** Trades a sign-in's code for a session. Null when it took too long. */
+  trade(provider: Provider, code: string, verifier: string): Promise<string | null>;
+  /** Null when the session is over. */
+  account(token: string): Promise<AccountAnswer | null>;
+  /** Has it look at the purchases again. */
+  recheck(token: string): Promise<void>;
+  signOut(token: string): Promise<void>;
+  remove(token: string): Promise<void>;
+}
+
+const TIMEOUT = 20_000;
+
+export function makeServer(site: string, fetcher: typeof fetch, clock: () => number): Server {
+  /** Answers with the status and what was sent back, or throws when the server isn't there or fails. */
+  const ask = async (path: string, method: string, token: string | null, body?: object): Promise<{ status: number; data: Record<string, unknown> }> => {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), TIMEOUT);
+    try {
+      const res = await fetcher(site + path, {
+        method, cache: "no-store", credentials: "omit", signal: stop.signal,
+        headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body && { "content-type": "application/json" }) },
+        ...(body && { body: JSON.stringify(body) }),
+      });
+      if (!res.ok && res.status !== 401) throw new Error(`${path}: HTTP ${res.status}`);
+      return { status: res.status, data: (await res.json()) as Record<string, unknown> };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  return {
+    async trade(provider, code, verifier) {
+      const { status, data } = await ask(`/api/auth/app/${provider}`, "POST", null, { code, verifier });
+      if (status === 401) return null;
+      if (typeof data["token"] !== "string") throw new Error("No session in the answer");
+      return data["token"];
+    },
+    async account(token) {
+      const { status, data } = await ask("/api/account", "GET", token);
+      if (status === 401 || data["signedIn"] === false) return null;
+      // Anything else would open or close the app by accident.
+      if (typeof data["id"] !== "string" || typeof data["access"] !== "boolean" || !Array.isArray(data["subscriptions"])) throw new Error("Not an account");
+      return {
+        at: clock(), id: data["id"], access: data["access"], free: data["free"] === true,
+        subscriptions: data["subscriptions"] as Subscription[], identities: (data["identities"] ?? []) as Identity[],
+      };
+    },
+    async recheck(token) { await ask("/api/billing/refresh", "POST", token); },
+    async signOut(token) { await ask("/api/auth/sign-out", "POST", token); },
+    async remove(token) {
+      const { data } = await ask("/api/account", "DELETE", token);
+      if (data["deleted"] !== true) throw new Error("The account is still there");
+    },
+  };
+}

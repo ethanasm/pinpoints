@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { buttonText, hidesEmail, mapAddress, type Prices, standing, type Subscription, terms } from "./words.ts";
+import { runs, buttonText, hidesEmail, mapAddress, type Prices, standing, type Subscription, terms } from "./words.ts";
 
 const usd: Prices = { currency: "usd", taxIncluded: false, monthly: 199, yearly: 1999 };
 const eur: Prices = { currency: "eur", taxIncluded: true, monthly: 249, yearly: 2299 };
@@ -26,6 +26,7 @@ test("the terms give the date and amount of the first payment, and tax the way e
 
 test("a subscription says where it stands", () => {
   expect(standing(sub(), NOW)).toBe("Monthly plan, paid on this website. Renews on January 25, 2027.");
+  expect(standing(sub({ store: "stripe" }), NOW, "the website")).toContain("paid on the website.");
   expect(standing(sub({ trial: true, plan: "yearly", store: "app_store" }), NOW)).toBe("Yearly plan, paid through Apple. Your free trial ends on January 25, 2027, and your first payment is on that day.");
   expect(standing(sub({ willRenew: false }), NOW)).toContain("Cancelled. You can use Pinpoints until January 25");
   expect(standing(sub({ paymentProblem: true, graceUntil: NOW + 12 * DAY }), NOW)).toContain("Fix it by January 27, 2027");
@@ -42,4 +43,11 @@ test("only someone whose address Apple may hide is asked about Google", () => {
 test("the way back to the map keeps the place", () => {
   expect(mapAddress("?in=maui-us-hi&signin=new")).toBe("/?in=maui-us-hi");
   expect(mapAddress("?subscribe=done")).toBe("/");
+});
+
+test("one that ended doesn't count as a second subscription", () => {
+  expect(runs(sub(), NOW)).toBe(true);
+  expect(runs(sub({ expiresAt: NOW - 60 }), NOW)).toBe(true);
+  expect(runs(sub({ expiresAt: NOW - 60, willRenew: false }), NOW)).toBe(false);
+  expect(runs(sub({ expiresAt: NOW - 60, graceUntil: NOW + 60, paymentProblem: true }), NOW)).toBe(true);
 });

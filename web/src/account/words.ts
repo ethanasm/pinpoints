@@ -53,10 +53,13 @@ export function terms(prices: Prices, plan: Plan, trial: boolean, now: number): 
   return lines;
 }
 
-/** Where a subscription stands. */
-export function standing(s: Subscription, now: number): string {
+/** Whether one still opens Pinpoints. An ended one stays in the list for a while. */
+export const runs = (s: Subscription, now: number) => Math.max(s.expiresAt, s.graceUntil ?? 0) + (s.willRenew && !s.paymentProblem ? DAY : 0) > now;
+
+/** Where a subscription stands. The iPhone app says "the website" where the site says "this". */
+export function standing(s: Subscription, now: number, site = "this website"): string {
   const plan = s.plan === "yearly" ? "Yearly plan" : s.plan === "monthly" ? "Monthly plan" : "Subscription";
-  const from = `${plan}, paid ${s.store === "app_store" ? "through Apple" : "on this website"}.`;
+  const from = `${plan}, paid ${s.store === "app_store" ? "through Apple" : `on ${site}`}.`;
   const until = Math.max(s.expiresAt, s.graceUntil ?? 0);
   if (s.paymentProblem) return `${from} The last payment didn't go through.${until > now ? ` Fix it by ${day(until)} to keep access.` : ""}`;
   // The server keeps them in for a day while the store takes the next payment.

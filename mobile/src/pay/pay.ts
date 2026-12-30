@@ -1,6 +1,6 @@
 // Paying, signing in and what each changes. Everything outside is handed in, so the tests can run all of it.
 import { type Plan, type Provider, SIGN_IN_RESULT } from "../../../web/src/account/words.ts";
-import { type AppleAnswer, appleOpen, isOpen, type Memory, NOTHING, readMemory } from "./pass.ts";
+import { type AppleAnswer, appleOpen, isOpen, type Memory, NOTHING, readMemory, retrying } from "./pass.ts";
 import type { Server } from "./server.ts";
 import type { Offer } from "./words.ts";
 
@@ -31,7 +31,7 @@ export interface Keep {
   setMemory(text: string): void;
 }
 
-export type Doing = "buying" | "restoring" | "signing in" | "signing out" | "deleting";
+export type Doing = "buying" | "checking" | "restoring" | "signing in" | "signing out" | "deleting";
 
 export interface PayState {
   /** "starting" until it is known whether to open. */
@@ -55,6 +55,8 @@ export interface Pay {
   loadOffers(): Promise<void>;
   buy(plan: Plan): Promise<void>;
   restore(): Promise<void>;
+  /** Whether a payment that failed went through since. */
+  check(): Promise<void>;
   signIn(provider: Provider): Promise<void>;
   signOut(): Promise<void>;
   remove(): Promise<void>;
@@ -234,6 +236,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       // Under the wrong name the purchase would be recorded for somebody else.
       await settle();
       if (isOpen(state.memory, now())) return "You're already subscribed.";
+      if (retrying(state.memory, now()).length) return "You already have a subscription, and its last payment didn't go through. Fix that payment instead, so that you don't pay twice.";
       if (!token && state.memory.customer) {
         // Their session ran out, and they chose to go on without it.
         remember({ customer: null });
@@ -254,7 +257,14 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       const token = await keep.token();
       if (token) await tell(token);
       if (appleOpen(state.memory, now())) return "Your subscription is back.";
+      if (!isOpen(state.memory, now()) && retrying(state.memory, now()).length) return "We found your subscription, but its last payment didn't go through.";
       return isOpen(state.memory, now()) ? "There's no subscription with Apple to restore. The one from our website is what opens Pinpoints here." : "We found no active subscription for the Apple Account on this iPhone. If you subscribed on the website, sign in instead.";
+    }),
+    check: () => act("checking", "We couldn't check your payment. Check your connection and try again.", async () => {
+      const token = await keep.token();
+      if (token && !(await readAccount(token))) return SIGNED_OUT;
+      await settle();
+      return isOpen(state.memory, now()) ? "" : "The payment hasn't gone through yet. It can take a few minutes after you fix it.";
     }),
     signIn: (provider) => act("signing in", "Sign-in didn't work. Check your connection and try again.", async () => {
       const answer = await login(provider);
@@ -274,6 +284,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       }
       set({ welcome: false });
       if (isOpen(state.memory, now())) return "You're signed in. Your subscription works here and on the website.";
+      if (retrying(state.memory, now()).length) return "You're signed in, but the last payment for your subscription didn't go through.";
       return had ? "You're signed in, but the subscription on this iPhone belongs to the other account you used here. Sign out and use that one, or press “Restore purchases” to move it to this account." : "You're signed in, but this account has no subscription. If you used your other sign-in before, sign out and try that one.";
     }),
     signOut: () => act("signing out", "We couldn't sign you out. Please try again.", async () => {

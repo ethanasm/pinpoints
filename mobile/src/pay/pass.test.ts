@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Subscription } from "../../../web/src/account/words.ts";
-import { accountOpen, appleOpen, applePurchases, isOpen, NOTHING, openUntil, readMemory, type RevenueCatSubscription, subscriptionsOf } from "./pass.ts";
+import { accountOpen, appleOpen, applePurchases, isOpen, NOTHING, openUntil, readMemory, retrying, type RevenueCatSubscription, subscriptionsOf } from "./pass.ts";
 
 const DAY = 86_400;
 const NOW = 1_800_000_000;
@@ -8,15 +8,11 @@ const sub = (over: Partial<Subscription> = {}): Subscription => ({ store: "app_s
 const account = (over = {}) => ({ at: NOW, id: "a", identities: [], access: true, free: false, subscriptions: [], ...over });
 
 describe("until when a subscription opens the app", () => {
-  test("one that renews gets a day for the news to arrive, and longer for a phone that couldn't ask", () => {
-    const end = NOW + 10 * DAY;
-    expect(openUntil(sub(), end + 60)).toBe(end + DAY);
-    expect(openUntil(sub(), NOW)).toBe(end + 16 * DAY);
-  });
-  test("a cancelled one ends on its day", () => expect(openUntil(sub({ willRenew: false }), NOW)).toBe(NOW + 10 * DAY));
-  test("a failed payment has until Apple's grace ends, and nothing more", () => {
-    expect(openUntil(sub({ expiresAt: NOW - DAY, graceUntil: NOW + 5 * DAY, paymentProblem: true }), NOW)).toBe(NOW + 5 * DAY);
-    expect(openUntil(sub({ expiresAt: NOW - DAY, paymentProblem: true }), NOW)).toBe(NOW - DAY);
+  test("one that renews gets a day for the news to arrive", () => expect(openUntil(sub())).toBe(NOW + 11 * DAY));
+  test("a cancelled one ends on its day", () => expect(openUntil(sub({ willRenew: false }))).toBe(NOW + 10 * DAY));
+  test("a failed payment leaves the days already paid for, and nothing more", () => {
+    expect(openUntil(sub({ paymentProblem: true }))).toBe(NOW + 10 * DAY);
+    expect(openUntil(sub({ expiresAt: NOW - DAY, graceUntil: NOW + 5 * DAY, paymentProblem: true }))).toBe(NOW - DAY);
   });
 });
 
@@ -31,6 +27,10 @@ test("the server's yes holds for a day, then by what was bought, and always for 
   expect(accountOpen({ ...NOTHING, account: account({ subscriptions: [web] }) }, NOW + 4 * DAY)).toBe(true);
   expect(accountOpen({ ...NOTHING, account: account({ subscriptions: [web] }) }, NOW + 6 * DAY)).toBe(false);
   expect(accountOpen({ ...NOTHING, account: account({ free: true }) }, NOW + 900 * DAY)).toBe(true);
+  // A payment that failed before the end: the day doesn't stretch what was paid for.
+  const failed = account({ subscriptions: [sub({ store: "stripe", expiresAt: NOW + 60, paymentProblem: true })] });
+  expect(accountOpen({ ...NOTHING, account: failed }, NOW)).toBe(true);
+  expect(accountOpen({ ...NOTHING, account: failed }, NOW + 61)).toBe(false);
 });
 
 test("either store opens it", () => {
@@ -41,7 +41,7 @@ test("either store opens it", () => {
 
 const date = (at: number) => new Date(at * 1000).toISOString();
 const rc = (over: Partial<RevenueCatSubscription> = {}): RevenueCatSubscription => ({
-  store: "APP_STORE", productIdentifier: "pinpoints_monthly", expiresDate: date(NOW + DAY), gracePeriodExpiresDate: null, refundedAt: null, billingIssuesDetectedAt: null, periodType: "NORMAL", willRenew: true, ...over,
+  store: "APP_STORE", productIdentifier: "pinpoints_monthly", expiresDate: date(NOW + DAY), refundedAt: null, billingIssuesDetectedAt: null, unsubscribeDetectedAt: null, periodType: "NORMAL", ...over,
 });
 
 describe("what RevenueCat says", () => {
@@ -50,8 +50,16 @@ describe("what RevenueCat says", () => {
   });
   test("a trial", () => expect(applePurchases([rc({ periodType: "TRIAL" })], NOW)).toEqual({ at: NOW, subscriptions: [sub({ trial: true, expiresAt: NOW + DAY })] }));
   test("a refund ends it at once", () => {
-    const answer = applePurchases([rc({ refundedAt: date(NOW - 60), gracePeriodExpiresDate: date(NOW + 9 * DAY) })], NOW);
+    const answer = applePurchases([rc({ refundedAt: date(NOW - 60) })], NOW);
     expect(appleOpen({ ...NOTHING, apple: answer }, NOW)).toBe(false);
+  });
+  test("a failed payment is still tried by Apple, until someone cancels or two months pass", () => {
+    const memory = (over: Partial<RevenueCatSubscription>) => ({ ...NOTHING, apple: applePurchases([rc({ expiresDate: date(NOW - DAY), billingIssuesDetectedAt: date(NOW - DAY), ...over })], NOW) });
+    expect(appleOpen(memory({}), NOW)).toBe(false);
+    expect(retrying(memory({}), NOW)).toHaveLength(1);
+    expect(retrying(memory({}), NOW + 60 * DAY)).toEqual([]);
+    expect(retrying(memory({ unsubscribeDetectedAt: date(NOW) }), NOW)).toEqual([]);
+    expect(retrying(memory({ refundedAt: date(NOW) }), NOW)).toEqual([]);
   });
   test("after a change of plan, the one that runs longest is shown", () => {
     const answer = applePurchases([rc(), rc({ productIdentifier: "pinpoints_yearly", expiresDate: date(NOW + 300 * DAY) })], NOW);

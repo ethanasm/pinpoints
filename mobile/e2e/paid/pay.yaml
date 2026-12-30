@@ -106,3 +106,23 @@ name: pay
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 67-signed-out
+
+# A payment that failed: it is fixed, not bought again.
+- scrollUntilVisible:
+    element: "Restore purchases"
+    direction: DOWN
+- tapOn: "Restore purchases"
+- extendedWaitUntil:
+    visible: "Your payment didn't go through"
+    timeout: 20000
+- assertVisible: "Fix the payment with Apple"
+- assertNotVisible: "Start free trial, then .*"
+- waitForAnimationToEnd
+- takeScreenshot: 68-payment-failed
+- scrollUntilVisible:
+    element: "Check again"
+    direction: DOWN
+- tapOn: "Check again"
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 20000

@@ -8,7 +8,7 @@ import { C, T } from "../theme.ts";
 import { Button } from "../ui.tsx";
 import { APPLE_SUBSCRIPTIONS, SignedIn } from "./account.tsx";
 import { Head, Legal, Page, Title } from "./parts.tsx";
-import { subscriptionsOf } from "./pass.ts";
+import { retrying, subscriptionsOf } from "./pass.ts";
 import { usePay } from "./store.ts";
 import { Ways } from "./ways.tsx";
 import { buttonText, NAMES, type Offer, priceOf, terms } from "./words.ts";
@@ -49,16 +49,25 @@ export function Paywall() {
   const { account } = memory;
   useEffect(() => { void pay.loadOffers(); }, []);
   const ended = subscriptionsOf(memory);
+  // Fixing the subscription they have, never a second one beside it.
+  const failed = retrying(memory, Date.now() / 1000);
   const trial = Array.isArray(offers) ? offers[0]!.trialDays : null;
   return (
     <Page>
-      <Title>{trial ? `Try Pinpoints free for ${trial} days` : "Hotels, flights and trains on one map"}</Title>
+      <Title>{failed.length ? "Your payment didn't go through" : trial ? `Try Pinpoints free for ${trial} days` : "Hotels, flights and trains on one map"}</Title>
       {ended.map((e) => <Text key={e.store} style={T.text}>{standing(e, Date.now() / 1000, "the website")}</Text>)}
-      {ended.some((e) => e.store === "app_store" && e.paymentProblem) && <Button link onPress={() => void Linking.openURL(APPLE_SUBSCRIPTIONS)}>Fix the payment with Apple</Button>}
-      <View style={s.gets}>{GETS.map(([icon, text]) => <View key={icon} style={s.get}><Icon name={icon} /><Text style={[T.text, { flex: 1 }]}>{text}</Text></View>)}</View>
-      {offers === "loading" && <ActivityIndicator color={C.teal} style={{ height: 160 }} />}
-      {offers === "failed" && <><Text style={T.text}>We couldn't get the plans from the App Store. Check your connection and try again.</Text><Button quiet onPress={() => void pay.loadOffers()}>Try again</Button></>}
-      {Array.isArray(offers) && <Plans offers={offers} />}
+      {!!failed.length && (
+        <>
+          <Text style={T.text}>Pinpoints opens again as soon as it's paid.</Text>
+          {failed.some((f) => f.store === "app_store") && <Button link onPress={() => void Linking.openURL(APPLE_SUBSCRIPTIONS)}>Fix the payment with Apple</Button>}
+          {failed.some((f) => f.store === "stripe") && <Text style={T.text}>You subscribed on the web, so fix the payment there.</Text>}
+          <Button quiet onPress={() => void pay.check()}>Check again</Button>
+        </>
+      )}
+      {!failed.length && <View style={s.gets}>{GETS.map(([icon, text]) => <View key={icon} style={s.get}><Icon name={icon} /><Text style={[T.text, { flex: 1 }]}>{text}</Text></View>)}</View>}
+      {!failed.length && offers === "loading" && <ActivityIndicator color={C.teal} style={{ height: 160 }} />}
+      {!failed.length && offers === "failed" && <><Text style={T.text}>We couldn't get the plans from the App Store. Check your connection and try again.</Text><Button quiet onPress={() => void pay.loadOffers()}>Try again</Button></>}
+      {!failed.length && Array.isArray(offers) && <Plans offers={offers} />}
       <Button quiet onPress={() => void pay.restore()}>Restore purchases</Button>
       {account ? <SignedIn /> : <><Head>Already subscribed? Sign in</Head><Text style={T.text}>A subscription from our website works here too.</Text><Ways /></>}
       <Legal />

@@ -12,6 +12,8 @@ const bought = (plan: "monthly" | "yearly"): Subscription => ({ store: "app_stor
 
 export function demo(): { shop: Shop; server: Server; login: Login; keep: Keep } {
   let mine: Subscription[] = [];
+  /** After signing out, restoring finds a subscription whose payment failed. It is paid by the next look. */
+  let failed = false;
   let user: string | null = null;
   let token: string | null = null;
   let identities: Identity[] = [];
@@ -21,10 +23,18 @@ export function demo(): { shop: Shop; server: Server; login: Login; keep: Keep }
       start() {},
       offers: async () => { await pause(); return [{ plan: "monthly", price: "$1.11", trialDays: 14 }, { plan: "yearly", price: "$11.11", trialDays: 14 }]; },
       buy(plan) { mine = [bought(plan)]; return answer(); },
-      restore: answer, move: answer, purchases: answer,
+      restore() {
+        if (failed) mine = [{ ...bought("yearly"), trial: false, expiresAt: now() - 60, paymentProblem: true }];
+        return answer();
+      },
+      purchases() {
+        if (mine.some((s) => s.paymentProblem)) mine = [{ ...bought("yearly"), trial: false }];
+        return answer();
+      },
+      move: answer,
       account: async () => user,
       signIn(account) { user = account; return answer(); },
-      signOut() { user = null; mine = []; return answer(); },
+      signOut() { user = null; mine = []; failed = true; return answer(); },
     },
     server: {
       trade: async (provider) => { identities = [{ provider, email: "someone@example.com" }]; return "demo"; },

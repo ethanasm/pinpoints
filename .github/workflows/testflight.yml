@@ -44,6 +44,12 @@ defaults:
     shell: bash
 
 jobs:
+  # Every flow has to pass in a simulator before anything is uploaded.
+  test:
+    name: Test
+    if: github.ref == 'refs/heads/main' && !inputs.dry_run
+    uses: ./.github/workflows/ios.yml
+
   build:
     name: Build
     if: github.ref == 'refs/heads/main'
@@ -106,7 +112,8 @@ jobs:
 
   upload:
     name: ${{ inputs.dry_run && 'Sign, without uploading' || 'Sign and upload' }}
-    needs: build
+    needs: [test, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.test.result == 'success' || inputs.dry_run) }}
     runs-on: xcode-27
     timeout-minutes: 30
     environment: testflight

@@ -30,9 +30,10 @@ export const Row = ({ name, tag, sub, right, under, strong, onPress }: RowWords 
   </Pressable>;
 };
 
-export const Head = ({ text, right }: { text: string; right?: string | undefined }) => (
-  <View style={s.head}><Text accessibilityRole="header" style={[T.part, s.headText]}>{text}</Text>{!!right && <Text style={T.sub}>{right}</Text>}</View>
-);
+export const Head = ({ text, right }: { text: string; right?: string | undefined }) => {
+  const big = useWindowDimensions().fontScale > BIG;
+  return <View style={[s.head, big && s.stacked]}><Text accessibilityRole="header" style={[T.part, s.headText]}>{text}</Text>{!!right && <Text style={T.sub}>{right}</Text>}</View>;
+};
 
 export const Empty = ({ text, children }: { text?: string; children?: ReactNode }) => <View style={s.empty}>{!!text && <Text style={T.text}>{text}</Text>}{children}</View>;
 

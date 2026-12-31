@@ -32,11 +32,12 @@ export const Round = ({ icon, label, onPress }: { icon: SFSymbol; label: string;
   <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={(state) => [s.round, T.shadow, pressed(state)]}><Icon name={icon} /></Pressable>
 );
 
-export const Pill = ({ children, on, onPress }: { children: string; on: boolean; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={children} accessibilityState={{ selected: on }} onPress={onPress} style={(state) => [s.pill, on && s.pillOn, pressed(state)]}>
+export const Pill = ({ children, on, onPress }: { children: string; on: boolean; onPress: () => void }) => {
+  const big = useWindowDimensions().fontScale > BIG;
+  return <Pressable accessibilityRole="button" accessibilityLabel={children} accessibilityState={{ selected: on }} onPress={onPress} style={(state) => [s.pill, big && { maxWidth: "100%" }, on && s.pillOn, pressed(state)]}>
     <Text maxFontSizeMultiplier={GROW} style={[T.bold, s.pillText, on && { color: C.on }]} numberOfLines={1}>{children}</Text><Icon name="chevron.down" size={11} color={on ? C.on : C.soft} />
-  </Pressable>
-);
+  </Pressable>;
+};
 
 export const Button = ({ children, icon, quiet, link, onPress, style }: { children: string; icon?: SFSymbol; quiet?: boolean; link?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
   <Pressable accessibilityRole={link ? "link" : "button"} accessibilityLabel={children} onPress={onPress} style={(state) => [s.button, quiet && s.quiet, pressed(state), style]}>{icon && <Icon name={icon} size={18} color={quiet ? C.deep : C.on} />}<Text style={[T.bold, { flexShrink: 1, color: quiet ? C.ink : C.on, textAlign: "center" }]}>{children}</Text></Pressable>

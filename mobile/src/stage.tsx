@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sheet } from "./sheet.tsx";
-import { TYPE } from "../../shared/look.ts";
+import { TOUCH, TYPE } from "../../shared/look.ts";
 import { C, FONT, GROW, T } from "./theme.ts";
 import { FieldButton, Round } from "./ui.tsx";
 
@@ -63,18 +63,20 @@ export function Stage({ name, hint, action, onFind, pills, at, onStop, map, cred
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const under = insets.top + 8 + 52;
+  // In large text the filters take a second row.
+  const [filters, setFilters] = useState<number>(TOUCH);
   const stops: [number, number, number] = [under + 12, Math.round(height * 0.47), height - insets.bottom - TABS - 104];
   return (
     <View style={s.page}>
       {/* Under the panel, a screen reader would still find the pins. */}
-      <View style={StyleSheet.absoluteFill} accessibilityElementsHidden={at === 0}>{!covered && map(under + 60, height - stops[Math.max(1, at)]!)}</View>
+      <View style={StyleSheet.absoluteFill} accessibilityElementsHidden={at === 0}>{!covered && map(under + filters + 16, height - stops[Math.max(1, at)]!)}</View>
       <View style={[s.top, { top: insets.top + 8 }]} pointerEvents="box-none">
         <View style={s.bar}>
           <Round icon="chevron.left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
           {onFind ? <FieldButton text={name} hint={hint} {...(action && { action })} onPress={onFind} style={[s.field, T.shadow]} />
             : <View style={[s.field, s.name, T.shadow]}><Text accessibilityRole="header" maxFontSizeMultiplier={GROW} style={T.bold} numberOfLines={1}>{name}</Text></View>}
         </View>
-        {at > 0 && !!pills && <View style={s.pills}>{pills}</View>}
+        {at > 0 && !!pills && <View style={s.pills} onLayout={(e) => setFilters(Math.max(TOUCH, Math.round(e.nativeEvent.layout.height)))}>{pills}</View>}
       </View>
       {at > 0 && !!credit && (
         <View style={[s.credit, { bottom: height - stops[at]! + 6 }]} pointerEvents="box-none">
@@ -92,7 +94,7 @@ export const MAP_CREDIT = "OpenFreeMap © OpenMapTiles © OpenStreetMap";
 export const SheetHead = ({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) => (
   <View style={s.title}>
     <View style={s.words}>
-      <Text accessibilityRole="header" testID="title" maxFontSizeMultiplier={GROW} style={[T.head, s.big]}>{title}</Text>
+      <Text accessibilityRole="header" testID="title" maxFontSizeMultiplier={GROW} style={[T.head, s.big]} numberOfLines={5}>{title}</Text>
       {!!sub && <Text style={T.sub}>{sub}</Text>}
     </View>
     {children}

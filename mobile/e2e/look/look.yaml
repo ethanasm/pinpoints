@@ -79,6 +79,22 @@ name: look
 - waitForAnimationToEnd
 - takeScreenshot: 87-trains
 - scrollUntilVisible:
+    element: "Paris, [0-9]+ places"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Paris, [0-9]+ places"
+- extendedWaitUntil:
+    visible: "Save Paris.*"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 88-paris
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Where can you go.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- scrollUntilVisible:
     element: "Train, Coast Starlight"
     direction: DOWN
     centerElement: true
@@ -90,22 +106,6 @@ name: look
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 91-stops
-- tapOn: "Back"
-- extendedWaitUntil:
-    visible: "Where can you go.*"
-    timeout: 20000
-- waitForAnimationToEnd
-- scrollUntilVisible:
-    element: "Paris, [0-9]+ places"
-    direction: DOWN
-    centerElement: true
-- tapOn: "Paris, [0-9]+ places"
-- extendedWaitUntil:
-    visible: "Save Paris.*"
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 20000
-- takeScreenshot: 88-paris
 - tapOn: "Saved"
 - waitForAnimationToEnd
 - takeScreenshot: 89-saved

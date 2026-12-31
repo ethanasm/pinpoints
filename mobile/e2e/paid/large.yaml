@@ -6,6 +6,17 @@ name: large
 ---
 - launchApp:
     clearState: true
+# Opened once more when Maestro sees nothing of it, as in pay.yaml.
+- extendedWaitUntil:
+    visible: "Try Pinpoints free for 14 days"
+    timeout: 45000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Try Pinpoints free for 14 days"
+    commands:
+      - launchApp:
+          clearState: true
 - extendedWaitUntil:
     visible: "Try Pinpoints free for 14 days"
     timeout: 90000

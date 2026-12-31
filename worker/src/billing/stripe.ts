@@ -334,9 +334,31 @@ export class Stripe {
   }
 
   /** Where someone changes their card, reads invoices or cancels. */
-  async portal(customer: string): Promise<string> {
-    const { url } = await this.call<{ url: string }>("POST", "/billing_portal/sessions", { customer, configuration: this.config.portal, return_url: `${this.config.server}/account` });
+  async portal(customer: string, configuration = this.config.portal): Promise<string> {
+    const { url } = await this.call<{ url: string }>("POST", "/billing_portal/sessions", { customer, configuration, return_url: `${this.config.server}/account` });
     return url;
+  }
+
+  /**
+   * The same page without the list of invoices, for someone whose payment failed. Paying from that list opens a page
+   * that leads nowhere, and leaves the old card on the subscription, so the next payment fails too. Without it,
+   * the only way to pay is "Pay and save" on the plan. Made once in each Stripe account, and found by its metadata.
+   */
+  async overduePortal(): Promise<string> {
+    const { data } = await this.call<{ data: { id: string; metadata?: Record<string, string> | null }[] }>("GET", "/billing_portal/configurations", { active: "true", limit: "100" });
+    const known = data.find((c) => c.metadata?.app === APP && c.metadata.use === "overdue");
+    if (known) return known.id;
+    const { id } = await this.call<{ id: string }>("POST", "/billing_portal/configurations", {
+      name: "Pinpoints, overdue payment",
+      "metadata[app]": APP,
+      "metadata[use]": "overdue",
+      "features[browser_binding][enabled]": "true",
+      "features[invoice_history][enabled]": "false",
+      "features[payment_method_update][enabled]": "true",
+      "features[subscription_cancel][enabled]": "true",
+      "features[subscription_cancel][mode]": "at_period_end",
+    }, `${APP}-portal-overdue`);
+    return id;
   }
 
   /** Who paid and where, as they told Stripe in their newest finished checkout. */

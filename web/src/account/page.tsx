@@ -126,7 +126,7 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
       <>
         <h1 tabIndex={-1}>Your payment didn't go through</h1>
         <p>{standing(problem, now())}</p>
-        <Manage of={problem} say={say} />
+        <Manage of={problem} say={say} fixed={(access) => (access ? location.replace(mapPlace()) : void reload())} />
         {problem.store === "app_store" && <p>To pay here instead, cancel it with Apple first.</p>}
       </>
     );
@@ -158,14 +158,60 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
   );
 }
 
-function Manage({ of, say }: { of: Subscription; say: (text: string) => void }) {
+/** How often to look whether a failed payment has been made after all, and for how long. */
+const LOOK_MS = 6000;
+const LOOKS = 300;
+
+/** `fixed` is called once a failed payment has been made, or its subscription is over. */
+function Manage({ of, say, fixed }: { of: Subscription; say: (text: string) => void; fixed: (access: boolean) => void }) {
+  const [paying, setPaying] = useState(false);
+  // Stripe's page leads nobody back here by itself, so this one stays open beside it and sees the payment.
+  useEffect(() => {
+    if (!paying) return;
+    let [over, looking, looks] = [false, false, 0];
+    const look = async () => {
+      if (over || looking) return;
+      looking = true;
+      try {
+        await send("/api/billing/refresh");
+        const account = await read<Account>("/api/account");
+        if (!over && !(account.signedIn && account.subscriptions.some((s) => s.store === "stripe" && s.paymentProblem))) {
+          over = true;
+          setPaying(false);
+          fixed(account.signedIn && account.access);
+        }
+      } catch { /* The next look may work. */ }
+      looking = false;
+    };
+    // Behind another tab there's nobody to show it to. It looks as soon as they are back.
+    const timer = setInterval(() => { if (!document.hidden && looks++ < LOOKS) void look(); }, LOOK_MS);
+    const seen = () => { if (!document.hidden) void look(); };
+    document.addEventListener("visibilitychange", seen);
+    return () => { over = true; clearInterval(timer); document.removeEventListener("visibilitychange", seen); };
+  }, [paying]);
   if (of.store === "app_store") return <a class={of.paymentProblem ? "solid" : "quiet"} href={APPLE_SUBSCRIPTIONS} target="_blank" rel="noopener noreferrer">{of.paymentProblem ? "Fix the payment with Apple" : "Manage subscription with Apple"}</a>;
   const open = async () => {
-    const res = await send("/api/billing/portal");
-    if (!res.ok) throw new Error();
-    location.assign(((await res.json()) as { url: string }).url);
+    // Opened by the press itself, or the browser would block it.
+    const tab = of.paymentProblem ? window.open("", "_blank") : null;
+    try {
+      const res = await send("/api/billing/portal");
+      if (!res.ok) throw new Error();
+      const { url } = (await res.json()) as { url: string };
+      if (!tab) return location.assign(url);
+      tab.opener = null;
+      tab.location.replace(url);
+      setPaying(true);
+    } catch (err) {
+      tab?.close();
+      throw err;
+    }
   };
-  return <Act does={open} failed="We couldn't open the page. Please try again." class={of.paymentProblem ? "solid" : "quiet"} onFail={say}>{of.paymentProblem ? "Fix the payment" : "Manage subscription"}</Act>;
+  return (
+    <>
+      <Act does={open} failed="We couldn't open the page. Please try again." class={of.paymentProblem ? "solid" : "quiet"} onFail={say}>{of.paymentProblem ? "Fix the payment" : "Manage subscription"}</Act>
+      {of.paymentProblem && <p class="beside" role="status">{paying && "The payment page opened in a new tab. Choose your plan there, then “Pay failed amount”. When you've paid, come back to this tab. It updates by itself."}</p>}
+    </>
+  );
 }
 
 function Withdraw({ offer, setOffer, say, done }: Withdrawing & { say: (text: string) => void }) {
@@ -195,14 +241,14 @@ function Withdraw({ offer, setOffer, say, done }: Withdrawing & { say: (text: st
     : <p><button type="button" class="plain" ref={back.current ? focus : null} onClick={() => setAsking(true)}>Withdraw from contract here</button><br /><span class="soft">Until {last}</span></p>;
 }
 
-function Yours({ account, say, ...withdrawing }: Withdrawing & { account: SignedIn; say: (text: string) => void }) {
+function Yours({ account, say, reload, ...withdrawing }: Withdrawing & { account: SignedIn; say: (text: string) => void; reload: () => Promise<void> }) {
   return (
     <>
       <h1 tabIndex={-1}>Your account</h1>
       <p><a class="solid" href={mapPlace()}>Open Pinpoints</a></p>
       <h2>Subscription</h2>
       {account.free && <p>This account doesn't need one.</p>}
-      {account.subscriptions.map((s) => <div class="note" key={s.store}><p>{standing(s, now())}</p><Manage of={s} say={say} /></div>)}
+      {account.subscriptions.map((s) => <div class="note" key={s.store}><p>{standing(s, now())}</p><Manage of={s} say={say} fixed={() => void reload()} /></div>)}
       {account.subscriptions.filter((s) => runs(s, now())).length > 1 && <p>You have two subscriptions. Either one opens Pinpoints everywhere, so you can cancel the other.</p>}
       {account.subscriptions.some((s) => s.store === "stripe") && <Withdraw say={say} {...withdrawing} />}
     </>
@@ -333,7 +379,7 @@ export function AccountPage() {
     if (account === "off") return <><h1>There are no accounts right now</h1><p><a class="solid" href="/">Open Pinpoints</a></p></>;
     if (account === "failed") return <><h1>We couldn't load your account</h1><p>Check your connection and try again.</p><button type="button" class="solid" onClick={() => { setAccount("loading"); void load(); }}>Try again</button></>;
     if (!account.signedIn) return <Pitch prices={prices} elsewhere={elsewhere}><p>{!account.open ? "Pinpoints isn't open yet. If you were invited, sign in with the email address we invited." : elsewhere ? "Already subscribed? Sign in." : "Sign in to start, or to use the subscription you already have."}</p><SignIn providers={account.providers} /></Pitch>;
-    return <>{account.access ? <Yours account={account} say={setSaid} offer={offer} setOffer={setOffer} done={(what) => { setSaid(""); setWithdrawn(what); }} /> : <Plans account={account} prices={prices} elsewhere={elsewhere} say={setSaid} reload={load} />}<You account={account} canWithdraw={!!offer?.refund} say={setSaid} /></>;
+    return <>{account.access ? <Yours account={account} say={setSaid} reload={load} offer={offer} setOffer={setOffer} done={(what) => { setSaid(""); setWithdrawn(what); }} /> : <Plans account={account} prices={prices} elsewhere={elsewhere} say={setSaid} reload={load} />}<You account={account} canWithdraw={!!offer?.refund} say={setSaid} /></>;
   };
   return <><p class="said" role="status" ref={status}>{said}</p>{out()}{bought && <Thanks of={bought} map={mapPlace()} onClose={() => setBought(null)} />}</>;
 }

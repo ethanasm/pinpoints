@@ -89,9 +89,10 @@ name: look
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 88-paris
+# The start screen stays where it was scrolled to, so in large text its title is out of sight.
 - tapOn: "Back"
 - extendedWaitUntil:
-    visible: "Where can you go.*"
+    notVisible: "Save Paris.*"
     timeout: 20000
 - waitForAnimationToEnd
 - scrollUntilVisible:

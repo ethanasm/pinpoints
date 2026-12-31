@@ -1,11 +1,11 @@
 // The parts of a list on the Flights and Trains tabs.
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { CHAINS, chainColor, type ChainId } from "../../../shared/chains.ts";
 import { shortChain } from "../../../web/src/filter.ts";
 import { Icon } from "../icons.tsx";
 import { RADIUS } from "../../../shared/look.ts";
-import { C, GROW, T } from "../theme.ts";
+import { BIG, C, GROW, T } from "../theme.ts";
 import { Button, Swatch } from "../ui.tsx";
 
 export interface RowWords {
@@ -18,15 +18,17 @@ export interface RowWords {
   strong?: boolean;
 }
 
-export const Row = ({ name, tag, sub, right, under, strong, onPress }: RowWords & { onPress: () => void }) => (
-  <Pressable testID="row" accessibilityRole="button" accessibilityLabel={[name, tag, sub, right, under].filter(Boolean).join(", ")} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.hover }]}>
-    <View style={s.words}>
+/** In large text the right side goes under the name: beside it, a word such as "destinations" breaks in two. */
+export const Row = ({ name, tag, sub, right, under, strong, onPress }: RowWords & { onPress: () => void }) => {
+  const big = useWindowDimensions().fontScale > BIG;
+  return <Pressable testID="row" accessibilityRole="button" accessibilityLabel={[name, tag, sub, right, under].filter(Boolean).join(", ")} onPress={onPress} style={({ pressed }) => [s.row, big && s.stacked, pressed && { backgroundColor: C.hover }]}>
+    <View style={[s.words, big && s.whole]}>
       <Text style={T.bold}>{name}{!!tag && <Text style={T.sub}>  {tag}</Text>}</Text>
       {!!sub && <Text style={T.sub}>{sub}</Text>}
     </View>
-    {(!!right || !!under) && <View style={s.right}>{!!right && <Text style={strong ? T.bold : T.sub}>{right}</Text>}{!!under && <Text style={T.sub}>{under}</Text>}</View>}
-  </Pressable>
-);
+    {(!!right || !!under) && <View style={[s.right, big && s.below]}>{!!right && <Text style={strong ? T.bold : T.sub}>{right}</Text>}{!!under && <Text style={T.sub}>{under}</Text>}</View>}
+  </Pressable>;
+};
 
 export const Head = ({ text, right }: { text: string; right?: string | undefined }) => (
   <View style={s.head}><Text accessibilityRole="header" style={[T.part, s.headText]}>{text}</Text>{!!right && <Text style={T.sub}>{right}</Text>}</View>
@@ -66,6 +68,9 @@ export const Nearby = ({ title, near, chain, button, foot, onOpen }: { title: st
 const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 20, paddingVertical: 9 },
   words: { flex: 1, gap: 1 },
+  stacked: { flexDirection: "column", alignItems: "stretch", justifyContent: "center", gap: 1 },
+  whole: { flex: 0 },
+  below: { alignItems: "flex-start", maxWidth: "100%" },
   right: { alignItems: "flex-end", gap: 1, maxWidth: "46%" },
   head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4, backgroundColor: C.panel },
   headText: { flexShrink: 1 },

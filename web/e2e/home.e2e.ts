@@ -917,18 +917,31 @@ test("floating map controls never overlap the attribution box at narrow desktop 
   await expect(credit(page)).toBeVisible();
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
   await expect(page.getByRole("region", { name: "AC Hotel Firenze" })).toBeVisible();
-  for (const width of [768, 790, 900, 1024, 1100, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect.poll(() => page.evaluate(() => {
-      const panel = document.querySelector(".panel")!.getBoundingClientRect();
-      const attrib = document.querySelector(".maplibregl-ctrl-attrib")!.getBoundingClientRect();
-      const tools = document.querySelector(".tools")!.getBoundingClientRect();
-      return attrib.top >= tools.bottom && attrib.left >= panel.right;
-    }), { message: `width=${width}` }).toBe(true);
-  }
+  const apart = async (what: string) => {
+    for (const width of [768, 790, 900, 1024, 1100, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect.poll(() => page.evaluate(() => {
+        const panel = document.querySelector(".panel")!.getBoundingClientRect();
+        const attrib = document.querySelector(".maplibregl-ctrl-attrib")!.getBoundingClientRect();
+        const tools = document.querySelector(".tools")!.getBoundingClientRect();
+        return attrib.top >= tools.bottom && attrib.left >= panel.right;
+      }), { message: `${what}, width=${width}` }).toBe(true);
+    }
+  };
+  await apart("a hotel");
   await page.setViewportSize({ width: 790, height: 900 });
+  // Opened, the credit is wider than the strip of map, so it has to lie over the panel to be read.
+  await page.locator(".maplibregl-ctrl-attrib-button").click();
+  await expect(credit(page)).toBeVisible();
+  expect(await page.evaluate(() => {
+    const box = document.querySelector(".maplibregl-ctrl-attrib")!.getBoundingClientRect();
+    return !!document.elementFromPoint(box.left + 4, box.top + box.height / 2)?.closest(".maplibregl-ctrl-attrib");
+  })).toBe(true);
   await page.getByRole("button", { name: "Close" }).click();
   await expect(credit(page)).toBeVisible();
+  await page.goto("/?fly=SFO~TYO");
+  await expect(page.locator(".card")).toBeVisible();
+  await apart("a flight route");
 });
 
 test("pins carry their chain's color, and the list is the key", async ({ page }) => {

@@ -105,7 +105,7 @@ there, not into this repo.
 - **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the
   day's limit is used up.
 - **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.
-- **Keep the `noindex` tag** in `web/index.html`, `web/support.html`, `web/privacy.html` and `web/terms.html` until the maintainer says the
+- **Keep the `noindex` tag** in `web/index.html`, `web/support.html`, `web/privacy.html`, `web/terms.html` and `web/404.html` until the maintainer says the
   site is ready to share.
 - **Every data source is listed in `NOTICE.md`** with its license and credit,
   and credited on the site where its terms ask for it. Ask before adding one.

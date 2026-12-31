@@ -132,7 +132,7 @@ export class Billing {
   }
 
   /** Marked in the database, or on the list of people who never pay. */
-  private async isFree(userId: string): Promise<boolean> {
+  async isFree(userId: string): Promise<boolean> {
     return (await this.store.isFree(userId)) || (await this.store.verifiedEmails(userId)).some(this.accounts.paysNothing);
   }
 

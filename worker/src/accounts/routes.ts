@@ -31,6 +31,8 @@ export interface AccountDeps {
   log: Log;
   /** What else to say about an account: what it pays for. */
   describe: (userId: string) => Promise<object>;
+  /** Whether this account never has to pay, such as the maintainer's own. */
+  isFree: (userId: string) => Promise<boolean>;
   /** Ends what an account pays for. Throwing keeps the account, so it can be tried again. */
   beforeDelete: (userId: string) => Promise<void>;
   /** Once the account is gone. */
@@ -42,6 +44,7 @@ const defaults: AccountDeps = {
   now: () => Math.floor(Date.now() / 1000),
   log: (line) => console.error(line),
   describe: async () => ({}),
+  isFree: async () => false,
   beforeDelete: async () => {},
   afterDelete: async () => {},
 };
@@ -251,7 +254,19 @@ async function finishSignIn(
   const token = await store.startSession(userId, now);
   // This browser's cookie is about to be replaced, so its old session goes too.
   if (started) await store.endSession(started);
+  await noteSignIn(userId, provider, "web", deps);
   return { result: created ? "new" : "ok", token };
+}
+
+/**
+ * Counts a finished sign-in. It says nothing about who it was, except whether they never pay, so that the
+ * maintainer's own can be left out. Never add an account, email or session here, and never match these lines to
+ * accounts, not even by time: the privacy policy and Apple's privacy answers say they aren't tied to anyone.
+ * It never throws: nobody is kept out because a sign-in couldn't be counted.
+ */
+async function noteSignIn(userId: string, provider: Provider, platform: "web" | "app", deps: AccountDeps): Promise<void> {
+  const free = await deps.isFree(userId).catch(() => null);
+  deps.log(JSON.stringify({ event: "auth.signin", provider, platform, ...(free === null ? {} : { free }) }));
 }
 
 /**
@@ -288,7 +303,9 @@ async function appSignIn(path: string, request: Request, config: AccountsConfig,
     if (!config.welcomes(who.email, true)) return json({ error: "not on the test list" }, 403);
     ({ userId } = await store.signIn(who, who.appleToken && await seal(config.secret, who.appleToken.token), now));
   }
-  return json({ token: await store.startSession(userId, now, APP_TOKEN) });
+  const token = await store.startSession(userId, now, APP_TOKEN);
+  await noteSignIn(userId, path === "/api/auth/app/google" ? "google" : "apple", "app", deps);
+  return json({ token });
 }
 
 /** Whose sign-in a code from the page is for, or null when it isn't one, isn't this app's or is too old. */

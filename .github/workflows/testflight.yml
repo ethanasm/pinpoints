@@ -104,7 +104,7 @@ jobs:
     name: Tag the version
     needs: plan
     # Not for a build that asks people to subscribe, or the ordinary one with the same changes would never go out.
-    if: needs.plan.outputs.version != '' && !inputs.dry_run && needs.plan.outputs.subscribe == 'off'
+    if: github.run_attempt == '1' && needs.plan.outputs.version != '' && !inputs.dry_run && needs.plan.outputs.subscribe == 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -277,7 +277,8 @@ jobs:
   unclaim:
     name: Take the tag back
     needs: [plan, claim, build, upload]
-    if: always() && needs.claim.outputs.made == 'true' && needs.upload.result != 'success'
+    # Never in a rerun, which could be of a run that did send its build.
+    if: always() && github.run_attempt == '1' && needs.claim.outputs.made == 'true' && needs.upload.result != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

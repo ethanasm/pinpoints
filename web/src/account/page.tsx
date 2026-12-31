@@ -79,6 +79,8 @@ function Act({ children, does, failed, class: name = "quiet", onFail }: { childr
 
 /** Puts the keyboard and the screen reader where the page has just changed. */
 const focus = (to: HTMLElement | null) => to?.focus();
+/** For when the button that had the focus is gone. */
+const focusTop = () => requestAnimationFrame(() => focus(document.querySelector("h1")));
 
 const Still = ({ place }: { place: FeaturedPlace }) => (
   <figure class="still">
@@ -108,6 +110,7 @@ function Pitch({ prices, elsewhere, children }: { prices: Prices | null; elsewhe
 function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn; prices: Prices | null; elsewhere: boolean; say: (text: string) => void; reload: () => Promise<void> }) {
   const [plan, setPlan] = useState<Plan>("monthly");
   const trial = !account.trialUsed;
+  const again = () => reload().then(focusTop);
   // While the store is still trying to take a payment, a new subscription could be charged beside the old one.
   const problem = account.subscriptions.find((s) => s.paymentProblem && s.willRenew);
   const buy = async () => {
@@ -126,7 +129,7 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
       <>
         <h1 tabIndex={-1}>Your payment didn't go through</h1>
         <p>{standing(problem, now())}</p>
-        <Manage of={problem} say={say} fixed={(access) => (access ? location.replace(mapPlace()) : void reload())} />
+        <Manage of={problem} say={say} fixed={(access) => (access ? location.replace(mapPlace()) : void again())} />
         {problem.store === "app_store" && <p>To pay here instead, cancel it with Apple first.</p>}
       </>
     );
@@ -158,16 +161,18 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
   );
 }
 
-/** How often to look whether a failed payment has been made after all, and for how long. */
+/** How often to look whether a failed payment has been made after all, and how many times. */
 const LOOK_MS = 6000;
 const LOOKS = 300;
+const owes = (s: Subscription) => s.store === "stripe" && s.paymentProblem && s.willRenew;
 
-/** `fixed` is called once a failed payment has been made, or its subscription is over. */
+/** `fixed` is called once they no longer owe a payment, with whether they have access. */
 function Manage({ of, say, fixed }: { of: Subscription; say: (text: string) => void; fixed: (access: boolean) => void }) {
-  const [paying, setPaying] = useState(false);
+  /** Counts the times the payment page was opened, so that each one starts the looking again. */
+  const [opened, setOpened] = useState(0);
   // Stripe's page leads nobody back here by itself, so this one stays open beside it and sees the payment.
   useEffect(() => {
-    if (!paying) return;
+    if (!opened) return;
     let [over, looking, looks] = [false, false, 0];
     const look = async () => {
       if (over || looking) return;
@@ -175,9 +180,9 @@ function Manage({ of, say, fixed }: { of: Subscription; say: (text: string) => v
       try {
         await send("/api/billing/refresh");
         const account = await read<Account>("/api/account");
-        if (!over && !(account.signedIn && account.subscriptions.some((s) => s.store === "stripe" && s.paymentProblem))) {
+        if (!over && !(account.signedIn && account.subscriptions.some(owes))) {
           over = true;
-          setPaying(false);
+          if (account.signedIn) say(account.subscriptions.some((s) => s.store === "stripe" && !s.paymentProblem) ? "Your payment went through. Thank you!" : "Your subscription is cancelled.");
           fixed(account.signedIn && account.access);
         }
       } catch { /* The next look may work. */ }
@@ -188,28 +193,36 @@ function Manage({ of, say, fixed }: { of: Subscription; say: (text: string) => v
     const seen = () => { if (!document.hidden) void look(); };
     document.addEventListener("visibilitychange", seen);
     return () => { over = true; clearInterval(timer); document.removeEventListener("visibilitychange", seen); };
-  }, [paying]);
+  }, [opened]);
   if (of.store === "app_store") return <a class={of.paymentProblem ? "solid" : "quiet"} href={APPLE_SUBSCRIPTIONS} target="_blank" rel="noopener noreferrer">{of.paymentProblem ? "Fix the payment with Apple" : "Manage subscription with Apple"}</a>;
-  const open = async () => {
+  const url = async () => {
+    const res = await send("/api/billing/portal");
+    if (!res.ok) throw new Error();
+    return ((await res.json()) as { url: string }).url;
+  };
+  const failed = "We couldn't open the page. Please try again.";
+  if (!owes(of)) return <Act does={async () => location.assign(await url())} failed={failed} onFail={say}>Manage subscription</Act>;
+  const pay = async () => {
     // Opened by the press itself, or the browser would block it.
-    const tab = of.paymentProblem ? window.open("", "_blank") : null;
+    const tab = window.open("", "_blank");
+    if (!tab) return location.assign(await url());
+    tab.opener = null;
+    tab.document.body.textContent = "Opening the payment page…";
     try {
-      const res = await send("/api/billing/portal");
-      if (!res.ok) throw new Error();
-      const { url } = (await res.json()) as { url: string };
-      if (!tab) return location.assign(url);
-      tab.opener = null;
-      tab.location.replace(url);
-      setPaying(true);
+      const to = await url();
+      if (tab.closed) return;
+      tab.location.replace(to);
+      setOpened((n) => n + 1);
     } catch (err) {
-      tab?.close();
+      tab.close();
       throw err;
     }
   };
   return (
     <>
-      <Act does={open} failed="We couldn't open the page. Please try again." class={of.paymentProblem ? "solid" : "quiet"} onFail={say}>{of.paymentProblem ? "Fix the payment" : "Manage subscription"}</Act>
-      {of.paymentProblem && <p class="beside" role="status">{paying && "The payment page opened in a new tab. Choose your plan there, then “Pay failed amount”. When you've paid, come back to this tab. It updates by itself."}</p>}
+      <p>The payment page opens in a new tab. Choose your plan there, then “Pay failed amount”. Don't use “Pay now” in the list of invoices, because your plan would keep the old card.</p>
+      <Act class="solid" does={pay} failed={failed} onFail={say}>Fix the payment</Act>
+      <p class="beside" role="status">{opened > 0 && "When you've paid, come back to this tab. It updates by itself."}</p>
     </>
   );
 }
@@ -242,13 +255,14 @@ function Withdraw({ offer, setOffer, say, done }: Withdrawing & { say: (text: st
 }
 
 function Yours({ account, say, reload, ...withdrawing }: Withdrawing & { account: SignedIn; say: (text: string) => void; reload: () => Promise<void> }) {
+  const again = () => reload().then(focusTop);
   return (
     <>
       <h1 tabIndex={-1}>Your account</h1>
       <p><a class="solid" href={mapPlace()}>Open Pinpoints</a></p>
       <h2>Subscription</h2>
       {account.free && <p>This account doesn't need one.</p>}
-      {account.subscriptions.map((s) => <div class="note" key={s.store}><p>{standing(s, now())}</p><Manage of={s} say={say} fixed={() => void reload()} /></div>)}
+      {account.subscriptions.map((s) => <div class="note" key={s.store}><p>{standing(s, now())}</p><Manage of={s} say={say} fixed={() => void again()} /></div>)}
       {account.subscriptions.filter((s) => runs(s, now())).length > 1 && <p>You have two subscriptions. Either one opens Pinpoints everywhere, so you can cancel the other.</p>}
       {account.subscriptions.some((s) => s.store === "stripe") && <Withdraw say={say} {...withdrawing} />}
     </>

@@ -39,7 +39,7 @@ let userId: string;
 let token: string;
 /** RevenueCat and Stripe, played by the test. */
 let rc: { customers: Map<string, Record<string, Purchase>>; posted: { user: string; subscription: string }[]; down: boolean; receiptsDown: boolean; /** What it answers to a purchase while it is working on another request. */ busy: (() => Response | null); deleted: string[]; onPost: (user: string) => Promise<void> | void; onRead: (user: string) => Promise<void> | void; stripeName: string };
-let stripe: { subs: Sub[]; sessions: Record<string, unknown>[]; expired: string[]; calls: { method: string; path: string; form: URLSearchParams; headers: Headers }[]; customers: number; gone: Set<string>; down: boolean; archived: boolean; pages: { id: string; metadata: Record<string, string> }[]; noPages: boolean; onExpire: () => Promise<void> | void };
+let stripe: { subs: Sub[]; sessions: Record<string, unknown>[]; expired: string[]; calls: { method: string; path: string; form: URLSearchParams; headers: Headers }[]; customers: number; gone: Set<string>; down: boolean; archived: boolean; onExpire: () => Promise<void> | void };
 
 /** What Stripe has as invoices and finished checkouts, and what was sent and given back. */
 let invoices: { id: string; subscription: string; amount_paid: number; currency: string; created: number }[];
@@ -185,13 +185,6 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
   }
   if (path === "/checkout/sessions" && method === "GET") return Response.json({ data: stripe.sessions.filter((s) => s.status === "open") });
   if (path === "/checkout/sessions") return Response.json({ id: "cs_test_new", url: "https://checkout.stripe.com/c/new", status: "open" });
-  if (path === "/billing_portal/configurations" && stripe.noPages) return Response.json({ error: { code: "more_permissions_required" } }, { status: 403 });
-  if (path === "/billing_portal/configurations" && method === "GET") return Response.json({ data: stripe.pages });
-  if (path === "/billing_portal/configurations") {
-    const made = { id: "bpc_overdue", metadata: { app: form.get("metadata[app]")!, use: form.get("metadata[use]")! } };
-    stripe.pages.push(made);
-    return Response.json(made);
-  }
   if (path === "/billing_portal/sessions") return Response.json({ url: "https://billing.stripe.com/p/1" });
   const session = stripe.sessions.find((s) => path === `/checkout/sessions/${s.id as string}`);
   return session ? Response.json(session) : Response.json({ error: { code: "resource_missing" } }, { status: 404 });
@@ -279,7 +272,7 @@ beforeEach(async () => {
   mailDown = false;
   prices = new Map();
   country = "US";
-  stripe = { subs: [], sessions: [], expired: [], calls: [], customers: 0, gone: new Set(), down: false, archived: false, pages: [], noPages: false, onExpire: () => {} };
+  stripe = { subs: [], sessions: [], expired: [], calls: [], customers: 0, gone: new Set(), down: false, archived: false, onExpire: () => {} };
   vi.spyOn(console, "error").mockImplementation(() => {});
   ({ id: userId, token } = await person("g1"));
 });
@@ -442,26 +435,6 @@ describe("what RevenueCat says", () => {
       expect(await look()).toBe(true);
       mine({ status: "past_due", start: now - 60 });
       expect(await look()).toBe(false);
-    });
-    it("sends someone who owes a payment to a billing page without the invoices", async () => {
-      const page = async () => {
-        expect(await (await post("/api/billing/portal")).json()).toEqual({ url: "https://billing.stripe.com/p/1" });
-        return stripe.calls.at(-1)!.form.get("configuration");
-      };
-      const made = () => stripe.calls.filter((c) => c.method === "POST" && c.path === "/billing_portal/configurations");
-      mine({});
-      healthy();
-      expect(await look()).toBe(true);
-      expect(await page()).toBe("bpc_1");
-      mine({ status: "past_due", start: now - 60 });
-      expect(await look()).toBe(false);
-      stripe.pages = [{ id: "bpc_theirs", metadata: { app: "showbook", use: "overdue" } }];
-      expect(await page()).toBe("bpc_overdue");
-      expect(await page()).toBe("bpc_overdue");
-      expect(made()).toHaveLength(1);
-      expect(made()[0]!.form.get("features[invoice_history][enabled]")).toBe("false");
-      stripe.noPages = true;
-      expect(await page()).toBe("bpc_1");
     });
     it("ends a trial at its own end when the first payment fails", async () => {
       const end = now + 14 * DAY;

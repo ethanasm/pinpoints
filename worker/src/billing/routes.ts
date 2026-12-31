@@ -145,10 +145,10 @@ async function route(request: Request, url: URL, accounts: AccountsConfig, billi
   const who = await session();
   if (!who) return json({ error: "signed out" }, 401);
   const sale = { no: () => notSold(country, accounts.mode, billing, deps.log), prices: () => pricesFor(country, billing, deps, now, true) };
-  return extend(await signedIn(path, body, who.userId, sale, billing, deps.log, now), who.extended);
+  return extend(await signedIn(path, body, who.userId, sale, billing, now), who.extended);
 }
 
-async function signedIn(path: string, body: Record<string, unknown>, userId: string, sale: { no: () => Response | null; prices: () => Promise<Record<Plan, Price>> }, billing: Billing, log: Log, now: number): Promise<Response> {
+async function signedIn(path: string, body: Record<string, unknown>, userId: string, sale: { no: () => Response | null; prices: () => Promise<Record<Plan, Price>> }, billing: Billing, now: number): Promise<Response> {
   if (path === "/api/billing/refresh") {
     // RevenueCat's limit is shared by everyone, so nobody gets to ask in a loop.
     if (await billing.store.takeTurn(userId, "refresh_at", REFRESH_SECONDS, now)) await billing.refresh(userId, now);
@@ -157,11 +157,7 @@ async function signedIn(path: string, body: Record<string, unknown>, userId: str
   if (!billing.stripe) return json({ error: "not for sale here" }, 503);
   if (path === "/api/billing/portal") {
     const customer = await billing.store.stripeCustomer(userId);
-    if (!customer) return json({ error: "no web subscription" }, 404);
-    const overdue = (await billing.access(userId, now)).subscriptions.some((s) => s.store === "stripe" && s.problemSince !== null);
-    // They can still pay on the usual page, so a failure here mustn't stop them.
-    const page = overdue ? await billing.stripe.overduePortal().catch((err: unknown) => { log(JSON.stringify({ event: "overdue_page_failed", error: reason(err) })); }) : undefined;
-    return json({ url: await billing.stripe.portal(customer, page ?? undefined) });
+    return customer ? json({ url: await billing.stripe.portal(customer) }) : json({ error: "no web subscription" }, 404);
   }
   if (path === "/api/billing/withdrawal") return withdraw(userId, billing, now);
   const plan = body.plan;

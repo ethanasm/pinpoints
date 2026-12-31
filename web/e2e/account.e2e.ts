@@ -151,26 +151,55 @@ test("a failed payment shows how to fix it, and sells nothing beside it", async 
   await expect(page.getByRole("radio")).toHaveCount(0);
 });
 
-test("a failed payment is paid in a new tab, and this one opens the map by itself", async ({ page, context }) => {
-  let paid = false;
-  await context.route("https://billing.stripe.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>Billing</h1>" }));
-  await server(page, {
-    account: () => (paid ? PAID({ trial: false }) : { ...PAID({ trial: false, expiresAt: now() - DAY, paymentProblem: true }), access: false }),
-    more: { "POST /api/billing/portal": () => ({ json: { url: "https://billing.stripe.com/p/1" } }) },
-  });
+const OWES = (over: object = {}) => ({ ...PAID({ trial: false, expiresAt: now() - DAY, paymentProblem: true, ...over }), access: false });
+const PORTAL = { "POST /api/billing/portal": () => ({ json: { url: "https://billing.stripe.com/p/1" } }) };
+
+/** Presses the button and waits for the payment page in its own tab. */
+async function pay(page: Page) {
+  await page.context().route("https://billing.stripe.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>Billing</h1>" }));
   await page.goto(`${SITE}/account`);
-  const opened = context.waitForEvent("page");
+  await expect(page.getByText("then “Pay failed amount”")).toBeVisible();
+  const opened = page.context().waitForEvent("page");
   await page.getByRole("button", { name: "Fix the payment" }).click();
-  await (await opened).waitForURL("https://billing.stripe.com/p/1");
-  await expect(page.getByText("The payment page opened in a new tab.")).toBeVisible();
+  const tab = await opened;
+  await tab.waitForURL("https://billing.stripe.com/p/1");
+  expect(await tab.evaluate(() => window.opener === null)).toBe(true);
+  await expect(page.getByText("When you've paid, come back to this tab.")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/account");
-  paid = true;
+}
+
+test("a failed payment is paid in a new tab, and this one opens the map by itself", async ({ page }) => {
+  let account: object = OWES();
+  await server(page, { account: () => account, more: PORTAL });
+  await pay(page);
+  account = PAID({ trial: false });
   await page.waitForURL(`${SITE}/`, { timeout: 15_000 });
+});
+
+test("cancelling or signing out in the other tab is noticed too", async ({ page }) => {
+  let account: object = OWES();
+  await server(page, { account: () => account, more: PORTAL });
+  await pay(page);
+  account = OWES({ willRenew: false });
+  await expect(page.getByText("Your subscription is cancelled.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Subscribe to Pinpoints" })).toBeFocused();
+  account = OWES();
+  await pay(page);
+  account = { signedIn: false, providers: ["google"], open: true };
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible({ timeout: 15_000 });
+});
+
+test("where a new tab is blocked, the payment page opens in this one", async ({ page }) => {
+  await page.addInitScript(() => { window.open = () => null; });
+  await server(page, { account: OWES(), more: { "POST /api/billing/portal": () => ({ json: { url: "/support" } }) } });
+  await page.goto(`${SITE}/account`);
+  await page.getByRole("button", { name: "Fix the payment" }).click();
+  await page.waitForURL("**/support");
 });
 
 test("a payment page that can't be opened leaves no empty tab", async ({ page, context }) => {
   await server(page, {
-    account: { ...PAID({ trial: false, expiresAt: now() - DAY, paymentProblem: true }), access: false },
+    account: OWES(),
     more: { "POST /api/billing/portal": () => ({ status: 503, json: {} }) },
   });
   await page.goto(`${SITE}/account`);

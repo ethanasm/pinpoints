@@ -100,6 +100,13 @@ export class BillingStore {
       .filter((s) => !(this.mode === "live" && s.sandbox && s.store === "stripe"));
   }
 
+  /** How many other accounts have a test purchase that began later and hasn't ended by `since`. */
+  async newerTests(userId: string, startedAt: number, since: number): Promise<number> {
+    return (await this.db.prepare(
+      `SELECT COUNT(DISTINCT user_id) AS n FROM subscriptions WHERE sandbox = 1 AND store = 'app_store' AND expires_at > ?
+       AND (period_started_at > ? OR (period_started_at = ? AND user_id > ?))`).bind(since, startedAt, startedAt, userId).first<number>("n")) ?? 0;
+  }
+
   /**
    * Saves what the stores said when asked at `readAt`, and notes any trial. `missing` are stored rows
    * it left out, which stay as they are and are only marked as checked, and `moved` are ones that now belong to another account. A

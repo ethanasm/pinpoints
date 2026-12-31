@@ -28,6 +28,12 @@ const NEWS_SECONDS = 3 * DAY;
 /** An email or a refund that has failed this often, once an hour, won't work any more. */
 export const MAX_TRIES = 72;
 
+/**
+ * How many accounts Apple's test purchases can keep open in live at once. App Review and TestFlight need them, but they are free,
+ * and until the app's first real sale RevenueCat even takes ones that anybody can make on a Mac.
+ */
+export const TEST_ACCOUNTS = 10;
+
 /** How long opening a payment page can take before another try is let in. */
 export const CHECKOUT_SECONDS = 60;
 
@@ -139,8 +145,22 @@ export class Billing {
         this.deps.log(JSON.stringify({ event: "subscription_check_failed", error: reason(err) }));
       }
     }
+    subscriptions = await this.withinTestLimit(userId, subscriptions, now);
     const until = Math.max(0, ...subscriptions.map((s) => openUntil(s)));
     return { until: until > now ? until : null, free: false, subscriptions };
+  }
+
+  /**
+   * Without the test purchase, in live, when TEST_ACCOUNTS others were bought or renewed later. The newest stay, so a
+   * reviewer always gets in. Someone left out sees no subscription and can buy a real one, which is never counted.
+   */
+  private async withinTestLimit(userId: string, subscriptions: Saved[], now: number): Promise<Saved[]> {
+    const opens = (s: Saved) => openUntil(s) > now;
+    const test = subscriptions.find((s) => s.sandbox && opens(s));
+    if (this.accounts.mode !== "live" || !test || subscriptions.some((s) => !s.sandbox && opens(s))) return subscriptions;
+    if ((await this.store.newerTests(userId, test.periodStartedAt, now - RENEWAL_SECONDS)) < TEST_ACCOUNTS) return subscriptions;
+    this.deps.log(JSON.stringify({ event: "test_purchases_full" }));
+    return subscriptions.filter((s) => !s.sandbox);
   }
 
   /**

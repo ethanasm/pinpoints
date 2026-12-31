@@ -352,6 +352,51 @@ describe("what RevenueCat says", () => {
     expect(await look()).toBe(true);
     expect(d1.sqlite.prepare("SELECT product_id, sandbox FROM subscriptions ORDER BY sandbox").all()).toEqual([{ product_id: "pinpoints_yearly", sandbox: 0 }, { product_id: "pinpoints_monthly", sandbox: 1 }]);
   });
+  describe("ten accounts at most are open through Apple's test purchases in live", () => {
+    const others = (count: number, startedAt: number, sandbox = 1) => {
+      for (let i = 0; i < count; i++) {
+        d1.sqlite.exec(`INSERT INTO users (id, created_at) VALUES ('tester ${sandbox} ${i}', ${now})`);
+        d1.sqlite.exec(`INSERT INTO subscriptions (user_id, store, sandbox, product_id, is_trial, period_started_at, expires_at, will_renew, checked_at, read_at)
+          VALUES ('tester ${sandbox} ${i}', 'app_store', ${sandbox}, 'pinpoints_monthly', 0, ${startedAt}, ${now + DAY}, 1, ${now}, 1)`);
+      }
+    };
+    const test = () => paid({ store: "app_store", purchase_date: iso(now - 60) });
+    const live = () => { env.BILLING_MODE = "live"; env.STRIPE_SECRET_KEY = "rk_live_1"; };
+    it("and the newest stay, so a reviewer always gets in", async () => {
+      live();
+      others(30, now - DAY);
+      expect(await see(test())).toBe(true);
+    });
+    it("and an older one gives way, sees no subscription and is in the log", async () => {
+      live();
+      others(9, now);
+      expect(await see(test())).toBe(true);
+      d1.sqlite.exec("DELETE FROM users WHERE id LIKE 'tester%'");
+      others(10, now);
+      expect(await see(test())).toBe(false);
+      expect((await account()).subscriptions).toEqual([]);
+      expect((await account()).canSubscribe).toBe(true);
+      expect(vi.mocked(console.error).mock.calls.flat()).toContain(JSON.stringify({ event: "test_purchases_full" }));
+    });
+    it("and one that ended makes room", async () => {
+      live();
+      others(10, now);
+      d1.sqlite.exec(`UPDATE subscriptions SET expires_at = ${now - 30 * DAY} WHERE user_id = 'tester 1 0'`);
+      expect(await see(test())).toBe(true);
+    });
+    it("and real purchases neither count nor give way", async () => {
+      live();
+      others(20, now, 0);
+      expect(await see(test())).toBe(true);
+      others(20, now);
+      expect(await see(test())).toBe(false);
+      expect(await see(paid({ store: "app_store", is_sandbox: false, purchase_date: iso(now - 60) }))).toBe(true);
+    });
+    it("and not on a test server", async () => {
+      others(20, now);
+      expect(await see(test())).toBe(true);
+    });
+  });
   it("ends access at a refund", async () => {
     expect(await see(paid({ store: "app_store", refunded_at: iso(now - 60) }))).toBe(false);
   });

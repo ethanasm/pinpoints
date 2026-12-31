@@ -16,6 +16,11 @@ export interface AccountsEnv {
   /** "on" lets everyone sign in where BILLING_MODE is "live". Only the maintainer decides that. */
   OPEN_TO_EVERYONE?: string;
   /**
+   * "on" lets everyone sign in from the iPhone app where BILLING_MODE is "live", so that Apple's reviewers can,
+   * while the website stays closed. Only the maintainer decides that. It gives nobody access without paying.
+   */
+  OPEN_TO_APP?: string;
+  /**
    * Who never has to pay: email addresses with commas between them, a secret like the list above. It goes on
    * counting once Pinpoints is open, and doesn't let anyone sign in by itself.
    */
@@ -50,8 +55,8 @@ export interface AccountsConfig {
   secret: string;
   google: GoogleConfig | null;
   apple: AppleConfig | null;
-  /** Whether someone with this verified address may sign in. */
-  welcomes: (email: string | null) => boolean;
+  /** Whether someone with this verified address may sign in, on the website or in the iPhone app. */
+  welcomes: (email: string | null, app: boolean) => boolean;
   /** Whether the front page may invite everyone. The test site shows it the way it will be. */
   open: boolean;
   /** Whether someone with this verified address never has to pay. */
@@ -75,7 +80,8 @@ export function accountsConfig(env: AccountsEnv): AccountsConfig | null {
     : null;
   const people = addresses(env.TEST_PEOPLE);
   const everyone = mode === "live" ? env.OPEN_TO_EVERYONE === "on" : people.has("*");
-  const welcomes = (email: string | null) => everyone || (email !== null && people.has(email));
+  const everyApp = everyone || (mode === "live" && env.OPEN_TO_APP === "on");
+  const welcomes = (email: string | null, app: boolean) => (app ? everyApp : everyone) || (email !== null && people.has(email));
   const free = addresses(env.FREE_PEOPLE);
   return { mode, db: env.ACCOUNTS, secret: env.ACCOUNTS_SECRET, google, apple, welcomes, open: everyone || mode === "test", paysNothing: (email) => free.has(email) };
 }

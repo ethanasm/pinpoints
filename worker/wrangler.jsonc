@@ -28,10 +28,12 @@
   // src/billing/config.ts. On your own machine they go in worker/.dev.vars, which git ignores.
   // None of these is a secret. OPEN_TO_EVERYONE lets anyone sign in and pay: turning it on is the launch, and
   // only the maintainer decides that. Until then only the addresses in the TEST_PEOPLE secret can sign in, and
+  // with OPEN_TO_APP, which is for the time Apple reviews the iPhone app, everyone can in the app alone, and
   // those in FREE_PEOPLE never have to pay. Nothing is sold while there is no STRIPE_SECRET_KEY.
   "vars": {
     "BILLING_MODE": "live",
     "OPEN_TO_EVERYONE": "off",
+    "OPEN_TO_APP": "off",
     "GOOGLE_CLIENT_ID": "112603654045-i80mq1ieq5hjbqhg26om76ietv81vera.apps.googleusercontent.com",
     "APPLE_TEAM_ID": "RWT3WVHZ4F",
     "APPLE_KEY_ID": "9PZ67LW4G2",

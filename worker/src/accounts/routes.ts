@@ -241,8 +241,9 @@ async function finishSignIn(
     if (err instanceof CodeRejectedError) return { result: "expired" };
     throw err;
   }
-  // Before anything about them is stored.
-  if (!config.welcomes(who.email)) return { result: "not-open" };
+  // Before anything about them is stored. `pending` is a cookie, so an empty `app` has to count as the website here,
+  // as it does below.
+  if (!config.welcomes(who.email, Boolean(pending.app))) return { result: "not-open" };
   const sealed = who.appleToken ? await seal(config.secret, who.appleToken.token) : null;
 
   const { userId, created } = await store.signIn(who, sealed, now);
@@ -284,7 +285,7 @@ async function appSignIn(path: string, request: Request, config: AccountsConfig,
       if (err instanceof CodeRejectedError) return json({ error: "expired" }, 401);
       throw err;
     }
-    if (!config.welcomes(who.email)) return json({ error: "not on the test list" }, 403);
+    if (!config.welcomes(who.email, true)) return json({ error: "not on the test list" }, 403);
     ({ userId } = await store.signIn(who, who.appleToken && await seal(config.secret, who.appleToken.token), now));
   }
   return json({ token: await store.startSession(userId, now) });

@@ -1,8 +1,7 @@
 // Small pieces that every screen uses.
 import type { SFSymbol } from "expo-symbols";
 import { useIsFocused } from "expo-router";
-import { StatusBar } from "expo-status-bar";
-import type { ReactNode } from "react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { chainColor, type ChainId } from "../../shared/chains.ts";
 import { Icon } from "./icons.tsx";
@@ -14,7 +13,20 @@ export const Swatch = ({ chain, night }: { chain: ChainId; /** On the dark groun
 const pressed = ({ pressed: down }: { pressed: boolean }) => down && s.down;
 
 /** A light clock and battery, for a screen that is dark whatever the phone is set to. Only while it is the one in front. */
-export const LightBar = () => (useIsFocused() ? <StatusBar style="light" /> : null);
+export function LightBar() {
+  const front = useIsFocused();
+  useEffect(() => {
+    if (!front) return;
+    dark += 1;
+    told.forEach((tell) => tell());
+    return () => { dark -= 1; told.forEach((tell) => tell()); };
+  }, [front]);
+  return null;
+}
+let dark = 0;
+const told = new Set<() => void>();
+/** For the outermost stack, the only place where iOS asks: it ignores <StatusBar> under a stack, and doesn't look inside the tabs. */
+export const useDarkInFront = () => useSyncExternalStore((tell) => { told.add(tell); return () => told.delete(tell); }, () => dark > 0);
 
 export const Round = ({ icon, label, onPress }: { icon: SFSymbol; label: string; onPress: () => void }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={(state) => [s.round, T.shadow, pressed(state)]}><Icon name={icon} /></Pressable>

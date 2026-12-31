@@ -44,5 +44,6 @@ export const N = StyleSheet.create({
   text: { fontFamily: FONT.text, color: NIGHT.soft, fontSize: TYPE.text, lineHeight: 21 },
   bold: { fontFamily: FONT.bold, color: NIGHT.ink, fontSize: TYPE.text, lineHeight: 20 },
   fine: { fontFamily: FONT.text, color: NIGHT.faint, fontSize: TYPE.fine, lineHeight: 18 },
-  chip: { backgroundColor: NIGHT.chip, borderRadius: RADIUS.chip },
+  /** NIGHT.chip as it looks on the plain ground. Solid, because the lights of the globe would run into the words. */
+  chip: { backgroundColor: "#285559", borderRadius: RADIUS.chip },
 });

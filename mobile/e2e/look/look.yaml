@@ -31,14 +31,16 @@ name: look
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 83-place
+- tapOn: "Save Maui"
+- extendedWaitUntil:
+    visible: "Remove Maui from Saved"
+    timeout: 20000
 - tapOn:
     id: "row"
     index: 0
-- extendedWaitUntil:
-    visible: "Remove .* from Saved|Save .*"
-    timeout: 20000
-- tapOn:
-    id: "heart"
+- scrollUntilVisible:
+    element: "Directions"
+    direction: DOWN
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 84-hotel

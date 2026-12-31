@@ -1,17 +1,15 @@
 // The start screens: the night ground of the icon, one question, the search, and a few places to begin.
-import { useFocusEffect } from "expo-router";
-import { setStatusBarStyle } from "expo-status-bar";
-import { useCallback, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NIGHT, RADIUS, SPACE, TOUCH } from "../../shared/look.ts";
 import { Icon } from "./icons.tsx";
 import { MAP_CREDIT, TABS } from "./stage.tsx";
-import { N } from "./theme.ts";
-import { NightField, NightRound } from "./ui.tsx";
+import { C, N } from "./theme.ts";
+import { LightBar, NightField, NightRound } from "./ui.tsx";
 
-/** How far down the screen its top is, and its width over its height. */
-const GLOBE = { top: 529 / 932, shape: 1290 / 1208 };
+/** How far down the screen its top is, and its width over its height. tools/site/globes.ts draws them. */
+const GLOBE = { top: 529 / 932, shape: 1290 / 1209 };
 
 interface Props {
   title: string;
@@ -30,14 +28,13 @@ interface Props {
 export function NightPage({ title, text, hint, onFind, onAbout, globe, say, children, foot }: Props) {
   const { top, bottom } = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  // The clock and the battery, which every other screen has on a light or dark ground of the phone's own.
-  useFocusEffect(useCallback(() => { setStatusBarStyle("light"); return () => setStatusBarStyle("auto"); }, []));
   return (
     <View style={N.page}>
+      <LightBar />
       <Image source={globe} accessible={false} style={{ position: "absolute", left: 0, top: height * GLOBE.top, width, height: width / GLOBE.shape }} />
       <ScrollView contentContainerStyle={{ minHeight: height, paddingTop: top + 12, paddingBottom: bottom + TABS + 16, paddingHorizontal: SPACE.pad, gap: 16 }}>
         <View style={s.bar}><Text style={[N.bold, s.brand]}>Pinpoints</Text><NightRound icon="info" label="About and credits" onPress={onAbout} /></View>
-        <Text accessibilityRole="header" style={N.title}>{title}</Text>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={N.title}>{title}</Text>
         <Text style={N.text}>{text}</Text>
         {say ? <View style={s.say}>{say}</View> : <><NightField hint={hint} onPress={onFind} />{children}</>}
         <Text style={[N.fine, s.foot]}>{foot} Map: {MAP_CREDIT}</Text>
@@ -59,21 +56,27 @@ export const NightChips = ({ all }: { all: Pick[] }) => (
 );
 
 /** Something to do that fills a line, such as finding what is near. */
-export const NightRow = ({ icon, kind, name, label, right, onPress }: { icon: Parameters<typeof Icon>[0]["name"]; kind?: string; name: ReactNode; label: string; right?: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [N.chip, s.row, pressed && { opacity: 0.6 }]}>
-    <Icon name={icon} size={18} color={NIGHT.ink} />
-    <View style={s.words}>{!!kind && <Text style={N.fine}>{kind}</Text>}{typeof name === "string" ? <Text style={N.bold}>{name}</Text> : name}</View>
-    {!!right && <Text style={N.bold}>{right}</Text>}
-  </Pressable>
-);
+export function NightRow({ icon, kind, name, label, right, onPress }: { icon: Parameters<typeof Icon>[0]["name"]; kind?: string; name: ReactNode; label: string; right?: string; onPress: () => void }) {
+  // Beside the name there is no room for it at the large text sizes.
+  const under = useWindowDimensions().fontScale > 1.5;
+  const end = !!right && <Text style={N.bold}>{right}</Text>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [N.chip, s.row, pressed && { opacity: 0.6 }]}>
+      <Icon name={icon} size={18} color={NIGHT.ink} />
+      <View style={s.words}>{!!kind && <Text style={N.fine}>{kind}</Text>}{typeof name === "string" ? <Text style={N.bold}>{name}</Text> : name}{under && end}</View>
+      {!under && end}
+    </Pressable>
+  );
+}
 
 const s = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   brand: { fontSize: 20, lineHeight: 26 },
-  say: { borderRadius: RADIUS.panel, backgroundColor: NIGHT.field },
+  say: { borderRadius: RADIUS.panel, backgroundColor: C.panel },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: SPACE.gap },
   chip: { minHeight: TOUCH, justifyContent: "center", paddingHorizontal: 14, paddingVertical: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56, borderRadius: RADIUS.row, paddingHorizontal: 16, paddingVertical: 9 },
   words: { flex: 1, gap: 1 },
-  foot: { marginTop: "auto", paddingTop: 8, textAlign: "center" },
+  /** The globe shows through a little, but its lights stay out of the small print. */
+  foot: { marginTop: "auto", paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.chip, overflow: "hidden", textAlign: "center", backgroundColor: "rgba(11,63,69,0.88)" },
 });

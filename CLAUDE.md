@@ -35,7 +35,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
   `web/src/side/` is what those two share: the lines and dots on the map (`lines.ts`, `onmap.tsx`), the menus that pick one thing, and rows
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build, and
-  `lights.ts` the hotels into lights; `thumbs.ts` draws the still maps of the app's start screens and the account page
+  `lights.ts` the hotels into lights; `thumbs.ts` draws the still maps of the account page and `globes.ts` the globes behind the app's start screens
 - `tools/site/paid.ts` everything that differs in the paid build (`PINPOINTS_PAID=1`), which is off
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
@@ -188,7 +188,8 @@ npm run typecheck
 npm test            # Vitest
 npm run e2e         # Playwright, against the built site: Chromium, WebKit (Safari) and Firefox
 npm run build       # web/dist
-npm run thumbs      # redraw the still maps of the app and the account page (needs the network)
+npm run thumbs      # redraw the still maps of the account page (needs the network)
+npm run globes      # redraw the globes of the app's start screens, after a build (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
 npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
 npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only de,fr for some of it)
@@ -200,7 +201,7 @@ npm run dev:worker  # the paid site with its server at http://localhost:8787 (ke
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 
-`.github/workflows/ios.yml` builds the app and opens it in a simulator on PRs that change it, and keeps screenshots. Its flows (`mobile/e2e/`) are shared out over four simulators that run at the same time: a new flow needs a part there.
+`.github/workflows/ios.yml` builds the app and opens it in a simulator on PRs that change it, and keeps screenshots. Its flows (`mobile/e2e/`) are shared out over five simulators, as many as GitHub gives a free account, that run at the same time: a new flow needs a part there.
 `testflight.yml` sends a build to TestFlight, by hand from the Actions tab. Its `subscribe` choice makes the app ask people to subscribe, and `dry_run` signs without uploading.
 
 CI (`.github/workflows/ci.yml`) runs typecheck and tests, the build, the

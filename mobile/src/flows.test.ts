@@ -7,7 +7,8 @@ const flows = ["", "look/", "paid/"].flatMap((folder) => readdirSync(`${root}/mo
 
 test("every simulator flow runs in one part of ios.yml", () => {
   const parts = [...readFileSync(`${root}/.github/workflows/ios.yml`, "utf8").matchAll(/^ +flows: (.+)$/gm)].flatMap(([, names]) => names!.split(" "));
-  expect(parts.sort()).toEqual(flows);
+  // look/look runs twice, once in the dark and once with large text.
+  expect([...new Set(parts)].sort()).toEqual(flows);
 });
 
 test("a flow has the name of its file, which is how ios-flows.sh knows what passed", () => {

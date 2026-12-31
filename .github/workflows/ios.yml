@@ -14,7 +14,6 @@ on:
       - "web/src/flights/*.ts"
       - "web/src/side/*.ts"
       - "web/src/trains/*.ts"
-      - "web/public/places/**"
       - ".github/workflows/ios.yml"
       - "scripts/ios-flows.sh"
   workflow_dispatch:
@@ -81,7 +80,7 @@ jobs:
           retention-days: 3
 
   # The flows, shared out over machines that work at the same time. GitHub gives a free account five Macs
-  # at once, and a simulator takes about seven minutes to start, so there is not one for each flow.
+  # at once, and a simulator takes about seven minutes to start, so there are five parts and not one for each flow.
   open:
     name: Open the iPhone app (${{ matrix.part }})
     needs: build
@@ -97,8 +96,12 @@ jobs:
             flows: flights trains
           - part: subscribing
             flows: paid/pay
-          - part: dark mode and large text
+          - part: dark mode
             flows: look/look
+            set: appearance dark
+          - part: largest text
+            flows: look/look
+            set: content_size accessibility-extra-extra-extra-large
     steps:
       - uses: actions/checkout@v7
         with:
@@ -149,21 +152,16 @@ jobs:
         timeout-minutes: 45
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
-          PART: ${{ matrix.part }}
+          SET: ${{ matrix.set }}
           FLOWS: ${{ matrix.flows }}
         run: |
           read -ra flows <<< "$FLOWS"
           flows=("${flows[@]/#/mobile/e2e/}")
-          flows=("${flows[@]/%/.yaml}")
-          if [ "$PART" != "dark mode and large text" ]; then
-            scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results" "${flows[@]}"
-            exit
+          if [ -n "$SET" ]; then
+            read -ra set <<< "$SET"
+            xcrun simctl ui "$UDID" "${set[@]}"
           fi
-          xcrun simctl ui "$UDID" appearance dark
-          scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results/dark" "${flows[@]}"
-          xcrun simctl ui "$UDID" appearance light
-          xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
-          scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results/large" "${flows[@]}"
+          scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results" "${flows[@]/%/.yaml}"
       - name: Look for crash reports
         if: always()
         run: |

@@ -10,7 +10,7 @@ import { blank, recolor, STYLE_URL, type Ground } from "../../web/src/basemap.ts
 import type { Hotel } from "../../web/src/data.ts";
 import { hotels as count } from "../../web/src/text.ts";
 import { levelOf, MAX_ZOOM, Pins, viewOf, type Mix, type Pin } from "./cluster.ts";
-import { BRAND, MARKS } from "../../shared/look.ts";
+import { BRAND, MARKS, TOUCH } from "../../shared/look.ts";
 import { glide } from "./motion.ts";
 import { FONT, T, useDark } from "./theme.ts";
 
@@ -111,7 +111,7 @@ function Ring({ mix, total, on }: { mix: Mix; total: number; on: boolean }) {
 
 const PinMarker = memo(({ pin, on, onPress }: { pin: Pin; on: boolean; onPress: (pin: Pin) => void }) => (
   <Marker id={pin.key} lngLat={[pin.lon, pin.lat]} anchor="center" onPress={() => onPress(pin)}>
-    <View testID={pin.hotel ? "pin" : "pins"} accessible accessibilityRole="button" accessibilityLabel={pin.hotel ? pin.hotel.name : `${count(pin.count)} here`} collapsable={false}>
+    <View testID={pin.hotel ? "pin" : "pins"} accessible accessibilityRole="button" accessibilityLabel={pin.hotel ? pin.hotel.name : `${count(pin.count)} here`} collapsable={false} style={!pin.hotel && s.finger}>
       {pin.hotel ? <Dot color={chainColor(pin.hotel.chain)} big={on} /> : <Ring mix={pin.mix!} total={pin.count} on={on} />}
     </View>
   </Marker>
@@ -189,6 +189,7 @@ export function HotelMap({ hotels, whole, turn = 0, me, picked, top, bottom, onH
 
 const s = StyleSheet.create({
   number: { fontFamily: FONT.bold, fontSize: 13, color: INK },
+  finger: { minWidth: TOUCH, minHeight: TOUCH, alignItems: "center", justifyContent: "center" },
   reach: { width: 34, height: 34, alignItems: "center", justifyContent: "center" },
   dot: { width: MARKS.pin.size, height: MARKS.pin.size, borderRadius: MARKS.pin.open, borderWidth: MARKS.pin.rim, borderColor: FACE, alignItems: "center", justifyContent: "center", ...T.shadow, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.35 },
   open: { width: MARKS.pin.open + 4, height: MARKS.pin.open + 4 },

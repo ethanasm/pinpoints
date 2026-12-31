@@ -46,10 +46,10 @@ body:has(.front) > :is(header, footer) { display: none; }
 .front > .foots { margin: 0 0 18px calc(56px + var(--safe-left)); }
 .front :is(h1, .foots p) { margin: 0; }
 .front .hero .lead { max-width: 480px; margin-bottom: 20px; }
-.front .hero > p { max-width: 480px; }
+.front .hero > p { max-width: 480px; text-wrap: pretty; }
 .front .hero .said:not(:empty) { margin: 0 0 16px; padding: 12px 16px; border-radius: 15px; background: rgb(255 246 233 / 0.14); }
-.front .ways { flex-flow: row wrap; max-width: 480px; margin: 18px 0 0; }
-.front .way { flex: 1 1 195px; border-color: #fff; background: #fff; color: #10292d; box-shadow: 0 16px 50px rgb(3 20 24 / 0.4); }
+.front .ways { flex-flow: row wrap; max-width: 480px; margin: 18px 0 0; filter: drop-shadow(0 12px 24px rgb(3 20 24 / 0.35)); }
+.front .way { flex: 1 1 195px; border-color: #fff; background: #fff; color: #10292d; }
 .front .way:hover { background: #f1f6f5; border-color: #f1f6f5; }
 .front .way.apple { color: #000; }
 .front .links a { display: inline-block; margin-right: 10px; padding: 6px 0; }

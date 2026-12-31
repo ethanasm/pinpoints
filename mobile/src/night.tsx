@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NIGHT, RADIUS, SPACE, TOUCH } from "../../shared/look.ts";
 import { Icon } from "./icons.tsx";
 import { MAP_CREDIT, TABS } from "./stage.tsx";
-import { C, N } from "./theme.ts";
+import { BIG, C, GROW, N } from "./theme.ts";
 import { LightBar, NightField, NightRound } from "./ui.tsx";
 
 /** How far down the screen its top is, and its width over its height. tools/site/globes.ts draws them. */
@@ -27,14 +27,15 @@ interface Props {
 
 export function NightPage({ title, text, hint, onFind, onAbout, globe, say, children, foot }: Props) {
   const { top, bottom } = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   return (
     <View style={N.page}>
       <LightBar />
-      <Image source={globe} accessible={false} style={{ position: "absolute", left: 0, top: height * GLOBE.top, width, height: width / GLOBE.shape }} />
+      {/* Large words reach down over it, and its lines would run through them. */}
+      {fontScale <= BIG && <Image source={globe} accessible={false} style={{ position: "absolute", left: 0, top: height * GLOBE.top, width, height: width / GLOBE.shape }} />}
       <ScrollView contentContainerStyle={{ minHeight: height, paddingTop: top + 12, paddingBottom: bottom + TABS + 16, paddingHorizontal: SPACE.pad, gap: 16 }}>
         <View style={s.bar}><Text style={[N.bold, s.brand]}>Pinpoints</Text><NightRound icon="info" label="About and credits" onPress={onAbout} /></View>
-        <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={N.title}>{title}</Text>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={GROW} style={N.title}>{title}</Text>
         <Text style={N.text}>{text}</Text>
         {say ? <View style={s.say}>{say}</View> : <><NightField hint={hint} onPress={onFind} />{children}</>}
         <Text style={[N.fine, s.foot]}>{foot} Map: {MAP_CREDIT}</Text>
@@ -58,7 +59,7 @@ export const NightChips = ({ all }: { all: Pick[] }) => (
 /** Something to do that fills a line, such as finding what is near. */
 export function NightRow({ icon, kind, name, label, right, onPress }: { icon: Parameters<typeof Icon>[0]["name"]; kind?: string; name: ReactNode; label: string; right?: string; onPress: () => void }) {
   // Beside the name there is no room for it at the large text sizes.
-  const under = useWindowDimensions().fontScale > 1.5;
+  const under = useWindowDimensions().fontScale > BIG;
   const end = !!right && <Text style={N.bold}>{right}</Text>;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [N.chip, s.row, pressed && { opacity: 0.6 }]}>

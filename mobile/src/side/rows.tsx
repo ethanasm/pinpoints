@@ -5,7 +5,7 @@ import { CHAINS, chainColor, type ChainId } from "../../../shared/chains.ts";
 import { shortChain } from "../../../web/src/filter.ts";
 import { Icon } from "../icons.tsx";
 import { RADIUS } from "../../../shared/look.ts";
-import { C, T } from "../theme.ts";
+import { C, GROW, T } from "../theme.ts";
 import { Button, Swatch } from "../ui.tsx";
 
 export interface RowWords {
@@ -42,7 +42,7 @@ export const Note = ({ title, text }: { title: string; text: string }) => (
 export const Segments = <K extends string>({ now, all, onPick }: { now: K; all: [key: K, name: string][]; onPick: (key: K) => void }) => (
   <View style={s.segments} accessibilityRole="tablist">
     {all.map(([key, name]) => (
-      <Pressable key={key} accessibilityRole="tab" accessibilityLabel={name} accessibilityState={{ selected: key === now }} onPress={() => onPick(key)} style={[s.segment, key === now && s.on]}><Text style={[T.bold, s.segmentText, key === now && { color: C.deep }]}>{name}</Text></Pressable>
+      <Pressable key={key} accessibilityRole="tab" accessibilityLabel={name} accessibilityState={{ selected: key === now }} onPress={() => onPick(key)} style={[s.segment, key === now && s.on]}><Text maxFontSizeMultiplier={GROW} style={[T.bold, s.segmentText, key === now && { color: C.deep }]}>{name}</Text></Pressable>
     ))}
   </View>
 );

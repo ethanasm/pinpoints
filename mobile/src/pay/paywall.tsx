@@ -1,11 +1,11 @@
 // What someone without a subscription sees, and what they see right after getting one.
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type { Plan } from "../../../web/src/account/words.ts";
 import { standing } from "../../../web/src/account/words.ts";
 import { Icon } from "../icons.tsx";
 import { RADIUS } from "../../../shared/look.ts";
-import { C, T } from "../theme.ts";
+import { BIG, C, GROW, T } from "../theme.ts";
 import { Button } from "../ui.tsx";
 import { APPLE_SUBSCRIPTIONS, SignedIn } from "./account.tsx";
 import { Head, Legal, Page, Title } from "./parts.tsx";
@@ -23,6 +23,7 @@ const GETS = [
 
 function Plans({ offers }: { offers: Offer[] }) {
   const { pay } = usePay();
+  const big = useWindowDimensions().fontScale > BIG;
   const [plan, setPlan] = useState<Plan>(offers[0]!.plan);
   const offer = offers.find((o) => o.plan === plan) ?? offers[0]!;
   return (
@@ -33,7 +34,7 @@ function Plans({ offers }: { offers: Offer[] }) {
           return (
             <Pressable key={o.plan} testID={o.plan} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${NAMES[o.plan]}, ${priceOf(o)}`} onPress={() => setPlan(o.plan)} style={[s.plan, on && s.on]}>
               <Icon name={on ? "checkmark.circle.fill" : "circle"} color={on ? C.deep : C.edge} />
-              <Text style={[T.bold, { flex: 1 }]}>{NAMES[o.plan]}</Text><Text style={T.text}>{priceOf(o)}</Text>
+              <View style={[s.words, !big && s.line]}><Text style={T.bold}>{NAMES[o.plan]}</Text><Text style={T.text}>{priceOf(o)}</Text></View>
             </Pressable>
           );
         })}
@@ -90,7 +91,7 @@ export function Thanks() {
         <View style={[s.dialog, T.shadow]} accessibilityViewIsModal>
           {/* With large text it can be longer than the screen. */}
           <ScrollView contentContainerStyle={s.inside} alwaysBounceVertical={false}>
-            <Text accessibilityRole="header" style={[T.head, s.thanks]}>{THANKS}</Text>
+            <Text accessibilityRole="header" maxFontSizeMultiplier={GROW} style={[T.head, s.thanks]}>{THANKS}</Text>
             <Started />
             <Text style={T.text}>One subscription covers the website and the iPhone app. You can see or cancel it any time under About, Subscription and account.</Text>
             <Button onPress={pay.later}>Done</Button>
@@ -124,6 +125,8 @@ const s = StyleSheet.create({
   gets: { gap: 10 },
   get: { flexDirection: "row", gap: 12 },
   plans: { gap: 10 },
-  plan: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderColor: C.edge },
+  words: { flex: 1 },
+  line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  plan: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, borderWidth: 1.5, borderColor: C.edge },
   on: { borderColor: C.deep, backgroundColor: C.tint },
 });

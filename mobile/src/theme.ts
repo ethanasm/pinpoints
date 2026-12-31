@@ -15,11 +15,17 @@ export const C = {
   coral: BRAND.coral,
   glass: both("rgba(255,255,255,0.95)", "rgba(15,52,58,0.95)"),
   /** Around the dot of a chain, as one is almost black. */
-  rim: both("rgba(255,255,255,0)", "rgba(255,255,255,0.4)"),
+  rim: both("rgba(255,255,255,0)", "rgba(255,255,255,0.75)"),
   shade: both("rgba(6,35,42,0.45)", "rgba(0,0,0,0.6)"),
   busy: both("rgba(255,255,255,0.6)", "rgba(15,52,58,0.6)"),
   warn: both("#fdf3dc", "#3f3720"), warnIcon: both("#8a5a00", "#f2c879"),
 };
+
+/**
+ * How far words grow that have to share one line, such as filters, tabs and titles. The lists under them grow all the
+ * way. BIG is where a line has no room for a second thing beside its words.
+ */
+export const GROW = 1.6, BIG = 1.5;
 
 /** For the map, which can't take a colour that changes by itself. */
 export const useDark = () => useColorScheme() === "dark";

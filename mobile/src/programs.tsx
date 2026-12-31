@@ -6,7 +6,7 @@ import { CHAINS, type ChainId } from "../../shared/chains.ts";
 import { Icon } from "./icons.tsx";
 import { inOrder, named } from "./mine.ts";
 import { mine, setMine } from "./store.ts";
-import { C, T } from "./theme.ts";
+import { C, GROW, T } from "./theme.ts";
 import { Button, Round, Swatch } from "./ui.tsx";
 
 export function Programs({ first, onDone }: { first?: boolean; onDone?: () => void }) {
@@ -23,7 +23,7 @@ export function Programs({ first, onDone }: { first?: boolean; onDone?: () => vo
     <View style={s.page}>
       <ScrollView contentContainerStyle={[s.inside, { paddingTop: top + (first ? 28 : 12) }]}>
         {!first && <View style={s.bar}><Round icon="xmark" label="Close" onPress={() => onDone?.()} /></View>}
-        <Text accessibilityRole="header" style={[T.head, s.title]}>Which programs do you use?</Text>
+        <Text accessibilityRole="header" maxFontSizeMultiplier={GROW} style={[T.head, s.title]}>Which programs do you use?</Text>
         <Text style={[T.text, s.sub]}>The Hotels tab starts with only these. One tap shows the rest.{first && " You can change this later."}</Text>
         {CHAINS.map(({ id, name }) => {
           const on = ticked.has(id);

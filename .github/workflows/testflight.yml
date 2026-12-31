@@ -10,9 +10,10 @@ name: TestFlight
 # mobile/package.json is used as it is.
 #
 # The tag is the only record of a version. Nothing is committed to main, so no key has to get past its
-# rules and no second release starts. The tag is made before the build and taken back if nothing was uploaded, so the next run sends its changes too. It
-# can't wait for the upload: GitHub refuses the workflow's own token a tag on a commit once a workflow file has
-# changed on main since. A tag made with that token starts no workflow.
+# rules and no second release starts. The tag is made before the build and taken back if nothing was
+# uploaded, so the next run sends its changes too. It can't wait for the upload: GitHub refuses
+# the workflow's own token a tag on a commit once a workflow file has changed on main since. A tag made
+# with that token starts no workflow.
 #
 # Nothing is uploaded before every flow has passed in a simulator (ios.yml).
 #

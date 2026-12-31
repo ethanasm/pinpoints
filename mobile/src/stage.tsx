@@ -5,7 +5,7 @@ import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sheet } from "./sheet.tsx";
 import { TYPE } from "../../shared/look.ts";
-import { C, FONT, T } from "./theme.ts";
+import { C, FONT, GROW, T } from "./theme.ts";
 import { FieldButton, Round } from "./ui.tsx";
 
 const openOsm = () => void Linking.openURL("https://www.openstreetmap.org/copyright");
@@ -72,7 +72,7 @@ export function Stage({ name, hint, action, onFind, pills, at, onStop, map, cred
         <View style={s.bar}>
           <Round icon="chevron.left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
           {onFind ? <FieldButton text={name} hint={hint} {...(action && { action })} onPress={onFind} style={[s.field, T.shadow]} />
-            : <View style={[s.field, s.name, T.shadow]}><Text accessibilityRole="header" style={T.bold} numberOfLines={1}>{name}</Text></View>}
+            : <View style={[s.field, s.name, T.shadow]}><Text accessibilityRole="header" maxFontSizeMultiplier={GROW} style={T.bold} numberOfLines={1}>{name}</Text></View>}
         </View>
         {at > 0 && !!pills && <View style={s.pills}>{pills}</View>}
       </View>
@@ -92,7 +92,7 @@ export const MAP_CREDIT = "OpenFreeMap © OpenMapTiles © OpenStreetMap";
 export const SheetHead = ({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) => (
   <View style={s.title}>
     <View style={s.words}>
-      <Text accessibilityRole="header" testID="title" style={[T.head, s.big]} numberOfLines={3}>{title}</Text>
+      <Text accessibilityRole="header" testID="title" maxFontSizeMultiplier={GROW} style={[T.head, s.big]}>{title}</Text>
       {!!sub && <Text style={T.sub}>{sub}</Text>}
     </View>
     {children}
@@ -105,7 +105,7 @@ const s = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 10 },
   field: { flex: 1 },
   name: { minHeight: 52, justifyContent: "center", paddingHorizontal: 18, borderRadius: 26, backgroundColor: C.glass },
-  pills: { flexDirection: "row", gap: 8 },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   credit: { position: "absolute", left: 10, right: 10, alignItems: "flex-end" },
   creditBox: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 9, backgroundColor: C.glass },
   creditText: { fontFamily: FONT.text, fontSize: 11, lineHeight: 16, color: C.soft, textAlign: "right" },

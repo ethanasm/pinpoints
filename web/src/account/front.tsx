@@ -40,7 +40,7 @@ export function Front({ said, status, prices, notSold, children }: { said: strin
         <p class="word"><Mark size={phone ? 34 : 42} />Pinpoints</p>
         <div class="hero" ref={hero}>
           <h1 tabIndex={-1}>Where are you headed?</h1>
-          <p class="lead">Find Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood hotels there, and see where airlines fly nonstop and long-distance trains go, all on one map.</p>
+          <p class="lead">Find hotels in your loyalty programs, see which airlines fly there nonstop, and follow the long-distance trains, all on one map.</p>
           <p class="said" role="status" ref={status}>{said}</p>
           {prices && <p>Try it free for {TRIAL_DAYS} days. After that it's {priceOf(prices, "monthly")} or {priceOf(prices, "yearly")}{prices.taxIncluded ? ", VAT included" : ", plus tax where it applies"}. One subscription works on the website and on iPhone.</p>}
           {notSold && <p><b>{notSold}</b></p>}

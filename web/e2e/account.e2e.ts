@@ -54,7 +54,7 @@ test("the front page is the start screen, with signing in where the search is an
   await page.goto(`${SITE}/?in=maui-us-hi`);
   // The globe and the words don't wait for the server.
   await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
-  await expect(page.getByText("Find Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood hotels there")).toBeVisible();
+  await expect(page.getByText("Find hotels in your loyalty programs, see which airlines fly there nonstop, and follow the long-distance trains, all on one map.")).toBeVisible();
   await expect(page.getByRole("region", { name: "The world, with a light wherever there are hotels" })).toBeVisible();
   answer();
   await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/auth/google?return=%2F%3Fin%3Dmaui-us-hi");

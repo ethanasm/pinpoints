@@ -29,13 +29,13 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   test site, https://pinpoints-next.ethanasm.me (`wrangler.test.jsonc`): `src/accounts/` signs people
   in with Google and Apple, `src/billing/` is Stripe, RevenueCat and who has access, `gate.ts` decides who gets the
   map at `/`, `hourly.ts` is the one timer, `migrations/` the database. Ported from tiny-transit's `worker/`, so take a fix there too
-- `web/account.html` and `web/src/account/` the page that sells, signs in and shows the account. Only in the paid build. `web/src/shell/account.tsx` is the button on the map that leads there and signs out
+- `web/account.html` and `web/src/account/` the page that sells, signs in and shows the account. Only in the paid build. `front.tsx` is what someone who isn't signed in sees: the start screen's globe, from `web/src/shell/frame.tsx`, without the search or any hotels. `web/src/shell/account.tsx` is the button on the map that leads there and signs out
 - `web/src/flights/` and `web/src/trains/` the other two sides, each loaded when someone opens it or types in the search, with the
   same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions. `page.ts` in each decides what a search shows, for the site and the app.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
   `web/src/side/` is what those two share: the lines and dots on the map (`lines.ts`, `onmap.tsx`), the menus that pick one thing, and rows
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build, and
-  `lights.ts` the hotels into lights; `thumbs.ts` draws the still maps of the app's start screens and the account page
+  `lights.ts` the hotels into lights; `thumbs.ts` draws the still maps of the app's start screens
 - `tools/site/paid.ts` everything that differs in the paid build (`PINPOINTS_PAID=1`), which is off
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
@@ -185,7 +185,7 @@ npm run typecheck
 npm test            # Vitest
 npm run e2e         # Playwright, against the built site: Chromium, WebKit (Safari) and Firefox
 npm run build       # web/dist
-npm run thumbs      # redraw the still maps of the app and the account page (needs the network)
+npm run thumbs      # redraw the still maps of the app (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
 npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
 npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only de,fr for some of it)

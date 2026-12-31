@@ -40,6 +40,62 @@ test("someone new sees what it costs and signs in, keeping the place they came f
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+/** The Worker shows this page at / too. The preview server has the map there. */
+const atRoot = (page: Page) => page.route((url) => url.origin === SITE && url.pathname === "/", async (route) => route.fulfill({ response: await route.fetch({ url: `${SITE}/account.html` }) }));
+
+test("the front page is the start screen, with signing in where the search is and nothing below the fold", async ({ page }) => {
+  await atRoot(page);
+  let answer = () => {};
+  const waits = new Promise<void>((r) => { answer = r; });
+  await server(page, { account: { signedIn: false, providers: ["google", "apple"], open: true } });
+  await page.route("**/api/account", async (route) => { await waits; await route.fallback(); });
+  const got: string[] = [];
+  page.on("request", (request) => { got.push(new URL(request.url()).pathname); });
+  await page.goto(`${SITE}/?in=maui-us-hi`);
+  // The globe and the words don't wait for the server.
+  await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
+  await expect(page.getByText("Find Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood hotels there")).toBeVisible();
+  await expect(page.getByRole("region", { name: "The world, with a light wherever there are hotels" })).toBeVisible();
+  answer();
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/auth/google?return=%2F%3Fin%3Dmaui-us-hi");
+  for (const name of ["Continue with Google", "Continue with Apple", "Privacy policy"]) await expect(page.getByRole("link", { name })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/^Not affiliated with, or endorsed by/)).toHaveCount(2);
+  await expect(page.getByText(/^Not affiliated with, or endorsed by/).filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect.poll(() => got.filter((path) => path.startsWith("/data/")).map((path) => path.split("/").at(-1))).toEqual(["lights.json"]);
+});
+
+test("the front page scrolls in a window too low for it", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await server(page, { account: { signedIn: false, providers: ["google", "apple"], open: true } });
+  await page.goto(`${SITE}/account`);
+  for (const name of ["Continue with Apple", "Support"]) {
+    await page.getByRole("link", { name }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("link", { name })).toBeInViewport({ ratio: 1 });
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("the front page is whole without WebGL or prices", async ({ page }) => {
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await server(page, { account: { signedIn: false, providers: ["google"], open: true }, more: { "GET /api/billing/prices": () => ({ status: 500, json: {} }) } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByText("Sign in to start, or to use the subscription you already have.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/\$|isn't loading/);
+});
+
+test("someone signed in leaves the globe for the plain page", async ({ page }) => {
+  await atRoot(page);
+  await server(page, { account: PERSON });
+  await page.goto(`${SITE}/`);
+  await expect(page.getByRole("heading", { name: "Try Pinpoints free for 14 days" })).toBeVisible();
+  await expect(page.locator(".shell")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Privacy policy" }).filter({ visible: true }).last()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.classList.contains("night"))).toBe(false);
+});
+
 test("subscribing sends the plan and the price that the button showed", async ({ page }) => {
   const asked = await server(page, { account: PERSON, prices: EUR, more: { "POST /api/billing/checkout": () => ({ json: { url: "/support" } }) } });
   await page.goto(`${SITE}/account`);

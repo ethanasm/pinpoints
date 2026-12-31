@@ -156,5 +156,5 @@ test("a program whose name starts with a number or ends in Hotels still reads ri
   expect([aChain("hyatt"), aChain("ihg"), aChain("onehotels")]).toEqual(["a Hyatt", "an IHG", "a 1 Hotel"]);
   expect([ofChain(3, "hyatt"), ofChain(3, "onehotels")]).toEqual(["3 Hyatt", "1 Hotels: 3"]);
   expect([hotelsOf("Hyatt"), hotelsOf("1 Hotels")]).toEqual(["Hyatt hotels", "1 Hotels"]);
-  expect([noneOf("Hyatt"), noneOf("Conrad Hotels"), noneOf("1 Hotels")]).toEqual(["No Hyatt hotels", "No Conrad hotels", "There is no 1 Hotel"]);
+  expect([noneOf("Hyatt"), noneOf("Conrad Hotels"), noneOf("1 Hotels"), noneOf("25hours")]).toEqual(["No Hyatt hotels", "No Conrad hotels", "There is no 1 Hotel", "No 25hours hotels"]);
 });

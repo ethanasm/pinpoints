@@ -7,6 +7,8 @@ main .note b { display: inline; }
 .note p:last-child { margin: 0; }
 main .lead { color: var(--soft); font-size: 19px; line-height: 1.5; }
 .soft { color: var(--soft); }
+.beside { margin: 14px 0; }
+.beside:empty { margin: 0; }
 main :is(.solid, .quiet) { min-height: 50px; padding: 4px 22px; }
 .still { margin: 24px 0; }
 .still .shot { position: relative; display: block; overflow: hidden; border-radius: 22px; background: #cbe0e4; aspect-ratio: 326 / 202; }

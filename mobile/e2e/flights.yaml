@@ -145,3 +145,44 @@ name: flights
 - assertVisible:
     id: "row"
 - takeScreenshot: 31-allentown
+
+# A route with a train beside it, and the trains from where it lands. Each opens on the Trains tab.
+- tapOn: "Flights"
+- waitForAnimationToEnd
+- tapOn: "Flights"
+- extendedWaitUntil:
+    visible: "Where can you fly nonstop.*"
+    timeout: 20000
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "sfo to ord"
+- extendedWaitUntil:
+    visible: "San Francisco.* to Chicago.*"
+    timeout: 20000
+- tapOn: "San Francisco.* to Chicago.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 20000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "California Zephyr, .*"
+    direction: DOWN
+    timeout: 40000
+- takeScreenshot: 32-by-train
+- scrollUntilVisible:
+    element: "See all trains from Chicago"
+    direction: DOWN
+    timeout: 30000
+    # At the bottom it can be under the tab bar.
+    centerElement: true
+- takeScreenshot: 33-trains-from-chicago
+- tapOn: "See all trains from Chicago"
+- extendedWaitUntil:
+    visible: "[0-9]+ places by direct train"
+    timeout: 40000
+- takeScreenshot: 34-chicago-trains

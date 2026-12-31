@@ -10,6 +10,7 @@ import { airlinePage, airportPage, airportWords, HOTEL, hotelsAt, legWords, plac
 import { START, type View as Shown } from "../../../../web/src/flights/view.ts";
 import { age, aWeek, count, gap, holiday, span } from "../../../../web/src/flights/words.ts";
 import { flightItem } from "../../../../web/src/saved.ts";
+import { ByTrain, TrainsFrom, useTrainsThere } from "../../../src/flights/bytrain.tsx";
 import { flightSource, showing, viewOf } from "../../../src/flights/store.ts";
 import { PickMenu, type Picking } from "../../../src/menu.tsx";
 import { Results, type Section } from "../../../src/side/results.tsx";
@@ -150,6 +151,7 @@ function Showing({ net, view }: { net: Net; view: Shown }) {
     hotels: (place, chain) => openHotels(router, place, chain),
   }), [view]);
   const { page, sections, before, after, onPick } = useMemo(() => (from && to ? route(net, from, to, view, ways) : from ? airport(net, from, view, ways) : whole(net, view.airline, view, ways)), [net, view]);
+  const trains = useTrainsThere(from && to ? from : undefined, to);
   const picking = useMemo(() => (menu ? menuFor(menu, net, view, ways) : undefined), [menu, net, view]);
   const name = from && to ? `${from.label} to ${to.label}` : from ? from.label : flown!.name;
   return (
@@ -165,7 +167,7 @@ function Showing({ net, view }: { net: Net; view: Shown }) {
         scene={page.scene} curved closest={7} credit="Flights: adsb.lol (ODbL). " onCredit={() => router.push("/flights/about")} onPick={onPick}
         list={`${view.from} ${view.to} ${view.airline} ${view.chain} ${view.by}`} sections={sections}
         before={<>{age(net.to) === "old" && <Note title={`These flights are from ${span(net.from, net.to)}.`} text="Newer ones download by themselves when you're online." />}{before}</>}
-        after={<>{after}<Text style={[T.sub, s.foot]}>{page.foot ? `${page.foot} ` : ""}Flights tracked {span(net.from, net.to)}{holiday(net) ? ", a holiday week, so other weeks may differ" : ""}. Counts are approximate.</Text></>} />
+        after={<><ByTrain trains={trains} />{after}<TrainsFrom trains={trains} /><Text style={[T.sub, s.foot]}>{page.foot ? `${page.foot} ` : ""}Flights tracked {span(net.from, net.to)}{holiday(net) ? ", a holiday week, so other weeks may differ" : ""}. Counts are approximate.</Text></>} />
       <PickMenu menu={picking} onClose={() => setMenu("")} />
     </>
   );

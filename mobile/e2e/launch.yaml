@@ -12,6 +12,38 @@ name: launch
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 10-about
+- scrollUntilVisible:
+    element: "License texts"
+    direction: DOWN
+    speed: 80
+    timeout: 60000
+- tapOn: "License texts"
+- extendedWaitUntil:
+    visible: "Boost"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 11-licenses
+- tapOn: "Boost"
+# The text opens under its name, which can be the last thing on the screen.
+- scrollUntilVisible:
+    element: "Boost Software License.*"
+    direction: DOWN
+    # It is nearly as tall as the screen, so any part of it will do.
+    visibilityPercentage: 10
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 12-license
+- scrollUntilVisible:
+    element: "Close"
+    direction: UP
+    speed: 80
+    timeout: 60000
+- tapOn: "Close"
+- scrollUntilVisible:
+    element: "Back"
+    direction: UP
+    speed: 80
+    timeout: 60000
 - tapOn: "Back"
 
 # Search, and a place on the map.

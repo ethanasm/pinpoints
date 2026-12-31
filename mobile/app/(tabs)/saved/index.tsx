@@ -88,7 +88,7 @@ function useLines(items: Saved[]) {
 function Row({ item, line: { icon, name = item.name, sub, open } }: { item: Saved; line: Line }) {
   return (
     <View style={s.row}>
-      <Pressable testID="saved" accessibilityRole="button" accessibilityLabel={`${name}, ${sub}`} disabled={!open} onPress={open} style={({ pressed }) => [s.open, pressed && { backgroundColor: C.ground }]}>
+      <Pressable testID="saved" accessibilityRole="button" accessibilityLabel={`${name}, ${sub}`} disabled={!open} onPress={open} style={({ pressed }) => [s.open, pressed && { backgroundColor: C.hover }]}>
         <View style={s.mark}>{icon ? <Icon name={icon} size={19} /> : <Swatch chain={chainOf(hotelOf(item.at))} />}</View>
         <View style={s.words}><Text style={T.bold}>{name}</Text>{!!sub && <Text style={T.sub}>{sub}</Text>}</View>
       </Pressable>
@@ -112,7 +112,7 @@ export default function SavedList() {
           <View key={kind}>
             <View style={s.head}>
               <Text accessibilityRole="header" style={[T.head, s.kind]}>{title}</Text>
-              {kind === "hotels" && own.length > 1 && <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push("/saved/hotels")}><Text style={[T.bold, { color: C.teal }]}>See on a map</Text></Pressable>}
+              {kind === "hotels" && own.length > 1 && <Pressable accessibilityRole="button" hitSlop={12} onPress={() => router.push("/saved/hotels")}><Text style={[T.bold, { color: C.deep }]}>See on a map</Text></Pressable>}
             </View>
             {own.map((item) => <Row key={item.at} item={item} line={lineOf(item)} />)}
           </View>
@@ -132,7 +132,7 @@ export default function SavedList() {
 }
 
 const s = StyleSheet.create({
-  page: { backgroundColor: C.white },
+  page: { backgroundColor: C.panel },
   title: { fontSize: 33, lineHeight: 39, paddingHorizontal: 20 },
   head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 10, paddingHorizontal: 20, paddingBottom: 4 },
   kind: { fontSize: 20 },

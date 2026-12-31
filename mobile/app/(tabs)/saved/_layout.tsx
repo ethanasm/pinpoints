@@ -5,7 +5,7 @@ export const unstable_settings = { initialRouteName: "index" };
 
 export default function SavedTab() {
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.white } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.panel } }}>
       <Stack.Screen name="index" />
       {/* The map needs its left edge for itself, but not all of it. */}
       <Stack.Screen name="hotels" options={{ fullScreenGestureEnabled: false }} />

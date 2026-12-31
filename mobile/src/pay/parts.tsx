@@ -29,18 +29,18 @@ export function Page({ children, top }: { children: ReactNode; top?: ReactNode }
         {top}
         {children}
       </ScrollView>
-      {doing && <View style={s.over} accessibilityViewIsModal><View style={[s.busy, T.shadow]}><ActivityIndicator color={C.teal} /><Text style={T.bold}>{WORKING[doing]}</Text></View></View>}
+      {doing && <View style={s.over} accessibilityViewIsModal><View style={[s.busy, T.shadow]}><ActivityIndicator color={C.deep} /><Text style={T.bold}>{WORKING[doing]}</Text></View></View>}
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: C.white },
+  page: { flex: 1, backgroundColor: C.panel },
   inside: { paddingHorizontal: 20, gap: 14 },
   title: { fontSize: 31, lineHeight: 36, marginTop: 8 },
   head: { fontSize: 20, marginTop: 12 },
-  link: { color: C.teal, textDecorationLine: "underline" },
+  link: { color: C.deep, textDecorationLine: "underline" },
   said: { marginHorizontal: 20, padding: 14, borderRadius: 14, backgroundColor: C.tint },
-  over: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.6)" },
-  busy: { flexDirection: "row", alignItems: "center", gap: 12, padding: 20, borderRadius: 18, backgroundColor: C.white },
+  over: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: C.busy },
+  busy: { flexDirection: "row", alignItems: "center", gap: 12, padding: 20, borderRadius: 18, backgroundColor: C.panel },
 });

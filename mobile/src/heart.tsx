@@ -9,7 +9,7 @@ export function Heart({ item }: { item: Item & { when?: number } }) {
   const on = has(useSaved(), item.at);
   return (
     <Pressable testID="heart" accessibilityRole="button" accessibilityHint={item.note} accessibilityLabel={on ? `Remove ${item.name} from Saved` : `Save ${item.name}`} onPress={() => toggle(item)} style={({ pressed }) => [{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.6 }]}>
-      <Icon name={on ? "heart.fill" : "heart"} size={24} color={on ? C.coral : C.teal} />
+      <Icon name={on ? "heart.fill" : "heart"} size={24} color={on ? C.coral : C.deep} />
     </Pressable>
   );
 }

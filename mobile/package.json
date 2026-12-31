@@ -9,7 +9,9 @@
     "start": "expo start",
     "ios": "npm run data && expo run:ios",
     "typecheck": "tsc --noEmit",
-    "bundle": "npm run data && expo export --platform ios --output-dir dist"
+    "export": "npm run data && expo export --platform ios --source-maps --output-dir dist",
+    "bundle": "npm run export && node ../tools/site/licenses.ts --check",
+    "licenses": "npm run export && node ../tools/site/licenses.ts"
   },
   "dependencies": {
     "@expo-google-fonts/figtree": "^0.4.1",

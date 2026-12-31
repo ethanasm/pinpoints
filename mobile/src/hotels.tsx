@@ -86,7 +86,7 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
   const row = (h: Hotel, whose: boolean) => {
     const away = me && miles(milesTo(me, h));
     return (
-      <Pressable key={h.id} testID="row" accessibilityRole="button" onPress={() => pick(h)} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.ground }]}>
+      <Pressable key={h.id} testID="row" accessibilityRole="button" onPress={() => pick(h)} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.hover }]}>
         <View style={s.words}>
           <Text style={T.bold}>{h.name}</Text>
           {whose ? <View style={s.who}><Swatch chain={h.chain} /><Text style={T.sub}>{brandAndChain(h)}</Text></View> : !!missingBrand(h) && <Text style={T.sub}>{missingBrand(h)}</Text>}
@@ -116,7 +116,7 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
           : group ? <SectionList sections={[{ data: group }]} keyExtractor={(h) => h.id} renderItem={({ item }) => row(item, true)} contentContainerStyle={end} />
           : say || (
             <SectionList<Hotel, Group> sections={groups} keyExtractor={(h) => h.id} renderItem={({ item, section }) => row(item, !section.chain)} contentContainerStyle={end} initialNumToRender={14} ListFooterComponent={foot}
-              renderSectionHeader={({ section: { chain, data } }) => (chain ? <View style={s.chain}><Swatch chain={chain} /><Text accessibilityRole="header" style={[T.head, s.chainName]}>{chainName(chain)}</Text><Text style={T.sub}>{data.length.toLocaleString("en-US")}</Text></View> : null)} />
+              renderSectionHeader={({ section: { chain, data } }) => (chain ? <View style={s.chain}><Text accessibilityRole="header" style={[T.part, s.chainName]}>{chainName(chain)}</Text><Text style={T.sub}>{data.length.toLocaleString("en-US")}</Text></View> : null)} />
           )}
       </Stage>
       {filters && <FilterMenu menu={menu} all={offer?.hotels ?? all} unit={offer?.unit} filters={filters} shown={shown.length} onClose={() => setMenu("")} />}
@@ -128,6 +128,6 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 20, paddingVertical: 9 },
   words: { flex: 1, gap: 2 },
   who: { flexDirection: "row", alignItems: "center", gap: 7 },
-  chain: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingVertical: 8, backgroundColor: C.white },
-  chainName: { flex: 1, fontSize: 17, color: C.teal },
+  chain: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingVertical: 8, backgroundColor: C.panel },
+  chainName: { flex: 1 },
 });

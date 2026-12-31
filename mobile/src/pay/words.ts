@@ -20,16 +20,19 @@ export const buttonText = (o: Offer) => `${o.trialDays ? "Start free trial, then
 /** Stands right above the button. */
 export function terms(o: Offer): string[] {
   const renews = `It renews every ${EVERY[o.plan]} until you cancel.`;
-  const how = "Cancel in your Apple Account's subscriptions at least a day before";
+  const how = "Cancel in your Apple Account's subscriptions at least 24 hours before";
   return o.trialDays
     ? [`Free for ${o.trialDays} days, then ${priceOf(o)}. ${renews}`, `${how} the trial ends and you pay nothing.`]
     : [`You pay ${o.price} today. ${renews}`, `${how} it renews. You keep Pinpoints until the time you paid for ends.`];
 }
 
+/** Before the launch the server signs in only the people on a list. */
+export const NOT_OPEN = "Pinpoints isn't open yet, so only invited people can sign in.";
+
 /** Said once, right after subscribing. */
 export const THANKS = "Thank you for subscribing";
 export const started = (s: Subscription) =>
-  s.trial ? `Your free trial has started. It ends on ${day(s.expiresAt)}, and then the first charge is made. To pay nothing, cancel at least a day before.` : `Your subscription is running and renews on ${day(s.expiresAt)}.`;
+  s.trial ? `Your free trial has started. It ends on ${day(s.expiresAt)}, and then the first charge is made. To pay nothing, cancel at least 24 hours before.` : `Your subscription is running and renews on ${day(s.expiresAt)}.`;
 
 const DAYS: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
 

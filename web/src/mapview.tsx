@@ -30,10 +30,12 @@ export function useHotelPins(): void {
   const tell = (pins: Pins) => {
     const { active, followed, far, group } = getState();
     const [whole, shown, hotel] = [placeHotels(), shownHotels(), selected()];
+    const paused = far && (followed || active.startsWith("@"));
+    const visible = paused ? (hotel ? [hotel] : []) : shown;
     const was = last.current;
-    if (was?.shown !== shown) pins.setHotels(shown);
+    if (was?.shown !== visible && (!paused || !was?.far || was.hotel !== hotel)) pins.setHotels(visible);
     // The hotels of a new place are still on their way.
-    if (!Array.isArray(whole)) { last.current = { place: "", far: false, shown, hotel: undefined, group: null }; return; }
+    if (!Array.isArray(whole)) { last.current = { place: "", far: false, shown: visible, hotel: undefined, group: null }; return; }
     const how = { jump: jump.current };
     const goes = !followed && (was?.place !== active || (was.far && !far));
     if (goes) pins.show(placeOf(active)?.box ?? whole, how);
@@ -43,7 +45,7 @@ export function useHotelPins(): void {
     else if (goes) pins.select(undefined, null, false);
     fromMap = false;
     jump.current = false;
-    last.current = { place: active, far, shown, hotel, group };
+    last.current = { place: active, far, shown: visible, hotel, group };
   };
   const pins = useOnStage(() => import("./map.ts").then(({ createPins }) => (stage) => {
     map.current = stage.map;

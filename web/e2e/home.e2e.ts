@@ -853,10 +853,82 @@ test("opening a hotel from far out leaves no advice to zoom in", async ({ page, 
   await page.goto("/?in=tuscany-it");
   await expect(page.locator(".pin").nth(1)).toBeVisible();
   const far = page.getByText("Zoom in to list hotels");
-  for (let i = 0; i < 9 && !(await far.isVisible()); i++) await zoomOut(page);
+  const [x, y] = phone(page) ? [60, 330] : [900, 500];
+  await page.mouse.move(x!, y!);
+  for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 1200);
   await expect(far).toBeVisible();
+  await expect(title(page)).toHaveText("36 hotels in Tuscany");
   await list(page).locator(".row").first().click();
   await expect(far).toHaveCount(0);
+});
+
+test("zooming all the way out from hotels-in-view pauses the left list instead of keeping a stale count", async ({ page, browserName, isMobile }) => {
+  test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
+  await page.goto("/?in=tuscany-it");
+  await expect(pinOf(page, /^La Roqqa/)).toBeInViewport();
+  await drag(page, 40, 60);
+  await expect(title(page)).toHaveText(/^\d+ hotels in view$/);
+  const far = page.getByText("Zoom in to list hotels");
+  for (let i = 0; i < 12 && !(await far.isVisible()); i++) await zoomOut(page);
+  await expect(far).toBeVisible();
+  await expect(title(page)).toHaveText("Zoom in to see hotels");
+  await expect(page.locator(".title")).toContainText("The list pauses when zoomed out");
+  await expect(list(page).locator(".row")).toHaveCount(0);
+  await expect(programs(page)).toHaveCount(0);
+  await expect(page.locator(".pin")).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to Tuscany" }).click();
+  await expect(title(page)).toHaveText("36 hotels in Tuscany");
+  await expect(far).toHaveCount(0);
+  await expect(list(page).locator(".row").first()).toBeVisible();
+});
+
+test("the start screen's search list is opaque and sits above the chips and footer in dark mode", async ({ page }) => {
+  test.skip(phone(page), "phones open search full-screen");
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+  for (const [address, query] of [["/", "Maui"], ["/?train", "california zeph"]] as const) {
+    await page.goto(address);
+    await page.getByRole("combobox").click();
+    await page.keyboard.type(query);
+    const drop = page.locator(".drop");
+    await expect(drop.getByRole("option").first()).toBeVisible();
+    const state = await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>(".drop")!;
+      const tries = document.querySelector<HTMLElement>(".tries")!.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      const top = document.elementFromPoint(Math.max(8, tries.left + tries.width / 2), tries.top + 16);
+      return {
+        opacity: Number(cs.opacity),
+        bg: cs.backgroundColor,
+        color: cs.color,
+        aboveTries: !!top?.closest(".drop"),
+      };
+    });
+    expect(state.opacity, address).toBe(1);
+    expect(state.bg, address).toBe("rgb(255, 255, 255)");
+    expect(state.color, address).toBe("rgb(16, 41, 45)");
+    expect(state.aboveTries, address).toBe(true);
+  }
+});
+
+test("floating map controls never overlap the attribution box at narrow desktop widths", async ({ page }) => {
+  test.skip(phone(page), "phones put tools at the top");
+  await mapWorks(page);
+  await page.goto("/?in=tuscany-it");
+  await expect(credit(page)).toBeVisible();
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await expect(page.getByRole("region", { name: "AC Hotel Firenze" })).toBeVisible();
+  for (const width of [768, 790, 900, 1024, 1100, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => {
+      const panel = document.querySelector(".panel")!.getBoundingClientRect();
+      const attrib = document.querySelector(".maplibregl-ctrl-attrib")!.getBoundingClientRect();
+      const tools = document.querySelector(".tools")!.getBoundingClientRect();
+      return attrib.top >= tools.bottom && attrib.left >= panel.right;
+    }), { message: `width=${width}` }).toBe(true);
+  }
+  await page.setViewportSize({ width: 790, height: 900 });
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(credit(page)).toBeVisible();
 });
 
 test("pins carry their chain's color, and the list is the key", async ({ page }) => {

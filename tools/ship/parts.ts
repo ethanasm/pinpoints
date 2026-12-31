@@ -30,12 +30,15 @@ export function parts(): string[] {
   return [...found].sort();
 }
 
-/** Every flow in mobile/e2e/, shared out over machines that work at the same time. */
+/**
+ * Every flow in mobile/e2e/, shared out over machines that work at the same time. scripts/ios-flows.sh ends a try after
+ * 17 minutes, and a slow machine takes 9 for `launch` and 5 for `near`, so nothing else fits beside those two.
+ */
 export const EVERY = [
-  { part: "hotels", flows: "launch near saved" },
+  { part: "hotels", flows: "launch near" },
   { part: "flights and trains", flows: "flights trains" },
   { part: "subscribing", flows: "paid/pay" },
-  { part: "dark mode", flows: "look/look", set: "appearance dark" },
+  { part: "dark mode", flows: "look/look saved", set: "appearance dark" },
   { part: "largest text", flows: "look/look", set: "content_size accessibility-extra-extra-extra-large" },
 ];
 

@@ -10,8 +10,7 @@ name: TestFlight
 # mobile/package.json is used as it is.
 #
 # The tag is the only record of a version. Nothing is committed to main, so no key has to get past its
-# rules, no second release starts, and a deploy of the site isn't overtaken by a commit that CI never sees. The
-# tag is made before the build and taken back if nothing was uploaded, so the next run sends its changes too. It
+# rules and no second release starts. The tag is made before the build and taken back if nothing was uploaded, so the next run sends its changes too. It
 # can't wait for the upload: GitHub refuses the workflow's own token a tag on a commit once a workflow file has
 # changed on main since. A tag made with that token starts no workflow.
 #
@@ -72,7 +71,7 @@ defaults:
 jobs:
   plan:
     name: Decide
-    # The same checks as deploy.yml: a pull request from a fork must never get here. Every job uses the commit
+    # As in deploy.yml, a pull request from a fork must never get here. Unlike there, every job uses the commit
     # that was the newest on main when CI finished, never one that the event names. If that isn't the one CI
     # passed, its own CI run comes here later.
     if: >-

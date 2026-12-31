@@ -18,6 +18,8 @@ SECRET=DATA_DEPLOY_KEY
 ENVIRONMENT=data-refresh
 # Holds the Cloudflare token that deploys the Worker, put in by hand (.github/workflows/deploy-worker.yml).
 CLOUDFLARE=cloudflare
+# Holds the App Store Connect key that sends the app to TestFlight, put in by hand (.github/workflows/testflight.yml).
+TESTFLIGHT=testflight
 RULESET='{name,target,enforcement,conditions,rules,bypass_actors}'
 
 step() { printf '\n== %s\n' "$*"; }
@@ -69,6 +71,9 @@ JSON
   step "Environment for the Worker's Cloudflare token"
   main_only "$CLOUDFLARE"
 
+  step "Environment for the App Store Connect key"
+  main_only "$TESTFLIGHT"
+
   step "Deploy key for the weekly data commit"
   local keys secrets
   main_only "$ENVIRONMENT"
@@ -116,7 +121,7 @@ check() {
   gh api "$R/keys" | jq 'map({title, read_only, created_at})'
   echo "Repository secrets: $(gh api "$R/actions/secrets" --jq '[.secrets[].name] | join(", ")')"
   local name
-  for name in "$ENVIRONMENT" "$CLOUDFLARE"; do
+  for name in "$ENVIRONMENT" "$CLOUDFLARE" "$TESTFLIGHT"; do
     if gh api "$R/environments/$name" >/dev/null 2>&1; then
       echo "$name environment secrets: $(gh api "$R/environments/$name/secrets" --jq '[.secrets[].name] | join(", ")')"
       echo "$name environment branches: $(gh api "$R/environments/$name/deployment-branch-policies" --jq '[.branch_policies[].name] | join(", ")')"

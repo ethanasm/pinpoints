@@ -145,3 +145,50 @@ name: flights
 - assertVisible:
     id: "row"
 - takeScreenshot: 31-allentown
+
+# A route with the trains between its two cities, the direct one first. Each opens the Trains tab, which has both ways.
+- tapOn: "Flights"
+- waitForAnimationToEnd
+- tapOn: "Flights"
+- extendedWaitUntil:
+    visible: "Where can you fly nonstop.*"
+    timeout: 20000
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "sfo to ord"
+- extendedWaitUntil:
+    visible: "San Francisco.* to Chicago.*"
+    timeout: 20000
+- tapOn: "San Francisco.* to Chicago.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 20000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "California Zephyr, .*"
+    direction: DOWN
+    timeout: 40000
+- takeScreenshot: 32-by-train
+- scrollUntilVisible:
+    element: "Coast Starlight, then Empire Builder, .*"
+    direction: DOWN
+    timeout: 30000
+    # At the bottom it can be under the tab bar.
+    centerElement: true
+- takeScreenshot: 33-with-a-change
+- tapOn: "Coast Starlight, then Empire Builder, .*"
+- extendedWaitUntil:
+    visible: "Every train on a .*"
+    timeout: 40000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "One change, on a .*"
+    direction: DOWN
+    timeout: 30000
+- takeScreenshot: 34-one-change

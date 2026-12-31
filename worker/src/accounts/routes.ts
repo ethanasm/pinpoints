@@ -3,7 +3,7 @@
 import type { Log } from "../axiom.ts";
 import { accountsConfig, type AccountsConfig, type AccountsEnv } from "./config.ts";
 import { randomToken, seal, sha256, unseal } from "./crypto.ts";
-import { bearer, cookie, json, PENDING, PENDING_SECONDS, pendingCookie, readText, reason, redirect, routeName, SESSION, sessionCookie } from "./http.ts";
+import { APP_TOKEN, bearer, cookie, json, PENDING, PENDING_SECONDS, pendingCookie, readText, reason, redirect, routeName, SESSION, sessionCookie } from "./http.ts";
 import { appleIdentity, appleSignInUrl, CodeRejectedError, googleIdentity, googleSignInUrl, type Identity, type Provider, revokeAppleToken } from "./providers.ts";
 import { AccountStore } from "./store.ts";
 
@@ -241,8 +241,9 @@ async function finishSignIn(
     if (err instanceof CodeRejectedError) return { result: "expired" };
     throw err;
   }
-  // Before anything about them is stored.
-  if (!config.welcomes(who.email)) return { result: "not-open" };
+  // Before anything about them is stored. `pending` is a cookie, so an empty `app` has to count as the website here,
+  // as it does below.
+  if (!config.welcomes(who.email, Boolean(pending.app))) return { result: "not-open" };
   const sealed = who.appleToken ? await seal(config.secret, who.appleToken.token) : null;
 
   const { userId, created } = await store.signIn(who, sealed, now);
@@ -284,10 +285,10 @@ async function appSignIn(path: string, request: Request, config: AccountsConfig,
       if (err instanceof CodeRejectedError) return json({ error: "expired" }, 401);
       throw err;
     }
-    if (!config.welcomes(who.email)) return json({ error: "not on the test list" }, 403);
+    if (!config.welcomes(who.email, true)) return json({ error: "not on the test list" }, 403);
     ({ userId } = await store.signIn(who, who.appleToken && await seal(config.secret, who.appleToken.token), now));
   }
-  return json({ token: await store.startSession(userId, now) });
+  return json({ token: await store.startSession(userId, now, APP_TOKEN) });
 }
 
 /** Whose sign-in a code from the page is for, or null when it isn't one, isn't this app's or is too old. */

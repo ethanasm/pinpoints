@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { APP_TOKEN } from "../src/accounts/http.ts";
 import { AccountStore } from "../src/accounts/store.ts";
 import { handleAccounts } from "../src/accounts/routes.ts";
 import type { BillingEnv } from "../src/billing/config.ts";
@@ -645,6 +646,9 @@ describe("paying on the website", () => {
   it("needs a real plan, a session and our own page", async () => {
     expect((await post("/api/billing/checkout", { plan: "free" })).status).toBe(400);
     expect((await post("/api/billing/checkout", { plan: "monthly" }, "")).status).toBe(401);
+    // The app's session is no session here: it can be had without being invited.
+    const fromApp = await new AccountStore(d1.db).startSession(userId, now, APP_TOKEN);
+    expect((await post("/api/billing/checkout", { plan: "monthly" }, `__Host-pp-session=${fromApp}`)).status).toBe(401);
     expect((await send("/api/billing/checkout", { method: "POST", body: "{}", headers: { origin: "https://x.example" } })).status).toBe(403);
     expect((await send("/api/billing/checkout")).status).toBe(404);
   });

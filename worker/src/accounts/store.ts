@@ -100,9 +100,9 @@ export class AccountStore {
 
   // ---------- sessions ----------
 
-  /** A new session's token. Old sessions are cleared here, so no timer is needed. */
-  async startSession(userId: string, now: number): Promise<string> {
-    const token = randomToken();
+  /** A new session's token, which starts with `prefix`. Old sessions are cleared here, so no timer is needed. */
+  async startSession(userId: string, now: number, prefix = ""): Promise<string> {
+    const token = prefix + randomToken();
     await this.db.batch([
       this.db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
       this.db.prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")

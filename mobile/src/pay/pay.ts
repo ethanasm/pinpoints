@@ -256,7 +256,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
         await settle();
       }
       const answer = await shop.buy(plan);
-      if (answer === "cancelled") return "You haven't been charged.";
+      // Apple also says this when it ended the purchase itself.
+      if (answer === "cancelled") return "The purchase was cancelled, so you haven't been charged. If you didn't cancel it, try again in a few minutes.";
       ordered = true;
       if (answer === "pending") return "Your purchase is waiting for approval. Pinpoints opens once it's approved.";
       remember({ apple: answer });

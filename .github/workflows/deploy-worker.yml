@@ -1,17 +1,13 @@
-name: Deploy the Workers
+name: Deploy the Worker
 
-# Puts the paid build and its server at https://pinpoints-next.ethanasm.me once CI has passed on a push to
-# main. Sign-in and payment are tried there with test keys. Until the cloudflare environment has its
-# token, it does nothing.
+# Deploys the live site's Worker, `pinpoints`, with the paid build once CI has passed on a push to main. Only
+# invited people can sign in to it. Visitors get it only while Cloudflare has the route
+# `pinpoints.ethanasm.me/*`, and what deploy.yml publishes otherwise (worker/wrangler.jsonc). Until the
+# cloudflare environment has its token, this does nothing.
 #
-# It also deploys the live site's Worker, `pinpoints`, which only invited people can sign in to. Visitors get that one
-# only while Cloudflare has the route `pinpoints.ethanasm.me/*`, and what deploy.yml publishes otherwise
-# (worker/wrangler.jsonc). Its secrets are GOOGLE_CLIENT_SECRET, APPLE_PRIVATE_KEY and AXIOM_TOKEN, from the
-# same script, the five payment ones from `scripts/test-site-keys.sh live`, and TEST_PEOPLE and FREE_PEOPLE, by hand.
-#
-# The test Worker's own secrets are set in Cloudflare: TEST_PEOPLE, by hand, and the ones
-# scripts/test-site-keys.sh asks for: GOOGLE_CLIENT_SECRET, APPLE_PRIVATE_KEY, STRIPE_SECRET_KEY,
-# STRIPE_WEBHOOK_SECRET, REVENUECAT_SECRET_KEY, REVENUECAT_WEBHOOK_AUTH, REVENUECAT_WEBHOOK_SIGNING_SECRET, AXIOM_TOKEN
+# The Worker's secrets are set in Cloudflare: TEST_PEOPLE and FREE_PEOPLE, by hand, and the ones
+# scripts/worker-keys.sh asks for: GOOGLE_CLIENT_SECRET, APPLE_PRIVATE_KEY, AXIOM_TOKEN, STRIPE_SECRET_KEY,
+# STRIPE_WEBHOOK_SECRET, REVENUECAT_SECRET_KEY, REVENUECAT_WEBHOOK_AUTH, REVENUECAT_WEBHOOK_SIGNING_SECRET
 # and, once it sells in Europe, RESEND_API_KEY. Each has to be of the type Secret, because a deploy deletes plain ones.
 # ACCOUNTS_SECRET is made here.
 #
@@ -19,7 +15,8 @@ name: Deploy the Workers
 # change every Worker in the account, so only main may reach it.
 #
 # The site has a real database, which never runs a migration twice: add a file to worker/migrations/ and
-# never change one that is on main.
+# never change one that is on main. Nothing runs it before the live database does, so try it with
+# `npm run dev:worker` first.
 on:
   workflow_run:
     workflows: [Pinpoints CI]
@@ -60,14 +57,14 @@ jobs:
           fi
 
   deploy:
-    name: Deploy to pinpoints-next and pinpoints
+    name: Deploy to pinpoints
     needs: check
     if: needs.check.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # On the job and not the workflow, so that a run that skips itself never takes the place of a waiting one.
     concurrency:
-      group: deploy-test
+      group: deploy-worker
       cancel-in-progress: false
     # Only main can use it (scripts/setup-repo.sh).
     environment: cloudflare
@@ -109,14 +106,10 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          deploy() {
-            npx wrangler d1 migrations apply ACCOUNTS --remote -c "$1"
-            npx wrangler deploy -c "$1"
-            # Made once, straight into Cloudflare, so nobody ever sees it.
-            names=$(npx wrangler secret list -c "$1")
-            if ! grep -q '"ACCOUNTS_SECRET"' <<< "$names"; then
-              openssl rand -hex 32 | npx wrangler secret put ACCOUNTS_SECRET -c "$1"
-            fi
-          }
-          deploy worker/wrangler.test.jsonc
-          deploy worker/wrangler.jsonc
+          npx wrangler d1 migrations apply ACCOUNTS --remote -c worker/wrangler.jsonc
+          npx wrangler deploy -c worker/wrangler.jsonc
+          # Made once, straight into Cloudflare, so nobody ever sees it.
+          names=$(npx wrangler secret list -c worker/wrangler.jsonc)
+          if ! grep -q '"ACCOUNTS_SECRET"' <<< "$names"; then
+            openssl rand -hex 32 | npx wrangler secret put ACCOUNTS_SECRET -c worker/wrangler.jsonc
+          fi

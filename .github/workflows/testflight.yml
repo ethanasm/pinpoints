@@ -29,7 +29,7 @@ on:
       subscribe:
         description: "Ask people to subscribe, with this server"
         type: choice
-        options: ["off", "pinpoints-next.ethanasm.me", "pinpoints.ethanasm.me"]
+        options: ["off", "pinpoints.ethanasm.me"]
         default: "off"
 
 permissions:

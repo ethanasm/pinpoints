@@ -57,7 +57,7 @@ export interface AccountsConfig {
   apple: AppleConfig | null;
   /** Whether someone with this verified address may sign in, on the website or in the iPhone app. */
   welcomes: (email: string | null, app: boolean) => boolean;
-  /** Whether the front page may invite everyone. The test site shows it the way it will be. */
+  /** Whether the front page may invite everyone. A test server shows it the way it will be. */
   open: boolean;
   /** Whether someone with this verified address never has to pay. */
   paysNothing: (email: string) => boolean;

@@ -24,9 +24,9 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   JavaScript, follows the device's light or dark, and has to stay open to everyone
 - `web/privacy.html` and `web/terms.html` the privacy policy and the terms, made the same way. Each is a promise in the maintainer's name: they approve every change to the
   wording, and a change to what is collected changes the policy first
-- `worker/` the server for accounts and the paid site (Cloudflare Worker, D1). `.github/workflows/deploy-test.yml` deploys it twice: as `pinpoints`
-  (`wrangler.jsonc`), the live site, which people get only while Cloudflare has the route `pinpoints.ethanasm.me/*`, and as a private
-  test site, https://pinpoints-next.ethanasm.me (`wrangler.test.jsonc`): `src/accounts/` signs people
+- `worker/` the server for accounts and the paid site (Cloudflare Worker, D1). `.github/workflows/deploy-worker.yml` deploys it as `pinpoints`
+  (`wrangler.jsonc`), the live site, which people get only while Cloudflare has the route `pinpoints.ethanasm.me/*`. There is no test site,
+  so try payments with `npm run dev:worker`: `src/accounts/` signs people
   in with Google and Apple, `src/billing/` is Stripe, RevenueCat and who has access, `gate.ts` decides who gets the
   map at `/`, `hourly.ts` is the one timer, `migrations/` the database. Ported from tiny-transit's `worker/`, so take a fix there too
 - `web/account.html` and `web/src/account/` the page that sells, signs in and shows the account. Only in the paid build. `web/src/shell/account.tsx` is the button on the map that leads there and signs out
@@ -63,7 +63,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
-- `scripts/` `setup-repo.sh` applies and prints the GitHub settings; `ios-flows.sh` runs the app's simulator tests on GitHub, and once more if the simulator hangs, `test-site-keys.sh` asks the maintainer for the test site's keys
+- `scripts/` `setup-repo.sh` applies and prints the GitHub settings; `ios-flows.sh` runs the app's simulator tests on GitHub, and once more if the simulator hangs, `worker-keys.sh` asks the maintainer for the server's keys
 
 ## Design and plan
 
@@ -193,7 +193,7 @@ npm run tracks      # find the railways that new trains run on (about 5 minutes;
 npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
 (cd mobile && npm ci && npm run typecheck && npm run bundle)   # check the iPhone app without a Mac
 (cd mobile && npm run ios)   # run it in a simulator (needs a Mac with Xcode)
-npm run dev:worker  # the paid site with its server at http://localhost:8787 (keys, BILLING_MODE=test and TEST_PEOPLE=* in worker/.dev.vars)
+npm run dev:worker  # the paid site with its server at http://localhost:8787 (keys, BILLING_MODE=test, BILLING_SERVER and TEST_PEOPLE=* in worker/.dev.vars)
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 

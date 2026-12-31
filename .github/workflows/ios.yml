@@ -85,7 +85,7 @@ jobs:
     name: Open the iPhone app (${{ matrix.part }})
     needs: build
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -149,9 +149,10 @@ jobs:
           xcrun simctl bootstatus "$UDID"
           xcrun simctl install "$UDID" "$RUNNER_TEMP/Pinpoints.app"
       - name: Run the flows
-        timeout-minutes: 45
+        timeout-minutes: 65
         env:
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+          # Less than the quiet that ios-flows.sh allows. Three minutes were too few once.
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "330000"
           SET: ${{ matrix.set }}
           FLOWS: ${{ matrix.flows }}
         run: |

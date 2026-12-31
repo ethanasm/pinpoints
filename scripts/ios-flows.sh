@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Runs Maestro flows in a simulator, for .github/workflows/ios.yml. On GitHub's machines the simulator
 # sometimes stops answering, or shows Maestro an empty screen while the app is there. So a run that
-# writes nothing for five minutes is ended, and the flows that didn't pass get a second try after the
-# simulator is restarted.
+# writes nothing for seven minutes is ended, and the flows that didn't pass are tried again, twice at most,
+# after the simulator is restarted.
 #
 #   scripts/ios-flows.sh <simulator udid> <folder for results> <flow>...
 #
@@ -11,18 +11,20 @@ set -euo pipefail
 
 udid=$1 out=$2
 shift 2
-# Minutes without news, and minutes a try may take in all.
-QUIET=5 MOST=15
+# Minutes without news, minutes a try may take in all, how many tries, and the minute after which no other begins.
+QUIET=7 MOST=15 TRIES=3 LAST=30
 
 # macOS has no `timeout`. The alarm outlives exec, and ends the command that takes perl's place.
 limit() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
 
 restart() {
-  limit 60 xcrun simctl shutdown "$udid" || {
-    # Not even that answers: end the service that runs simulators. It comes back by itself.
+  limit 180 xcrun simctl shutdown "$udid" || {
+    # Not even that answers. End the simulator itself, or the next try would get the same broken one, and
+    # the service that runs simulators, which comes back by itself.
+    pkill -9 launchd_sim || true
     killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
-    sleep 5
-    limit 60 xcrun simctl shutdown "$udid" || true
+    sleep 10
+    limit 120 xcrun simctl shutdown "$udid" || true
   }
   limit 600 xcrun simctl bootstatus "$udid" -b
 }
@@ -43,7 +45,7 @@ watch() {
   done
 }
 
-# try <1 or 2> <flow>...
+# try <number> <flow>...
 try() {
   local number=$1 log="$out/maestro/try-$1.txt" pid began=$SECONDS
   shift
@@ -74,12 +76,17 @@ watch &
 watcher=$!
 trap 'kill "$watcher" 2> /dev/null || true' EXIT
 
-try 1 "$@" && exit
-again=()
-for flow in "$@"; do
-  grep -qF "[Passed] $(basename "$flow" .yaml) " "$out/maestro/try-1.txt" || again+=("$flow")
+left=("$@") number=1
+until try "$number" "${left[@]}"; do
+  again=()
+  for flow in "${left[@]}"; do
+    grep -qF "[Passed] $(basename "$flow" .yaml) " "$out/maestro/try-$number.txt" || again+=("$flow")
+  done
+  # All passed, and only the ending went wrong: once more, to be sure.
+  [ "${#again[@]}" -gt 0 ] || again=("${left[@]}")
+  left=("${again[@]}")
+  if [ "$number" -eq "$TRIES" ] || [ "$SECONDS" -gt $((LAST * 60)) ]; then exit 1; fi
+  number=$((number + 1))
+  echo "::warning::Restarting the simulator for try $number: ${left[*]}"
+  restart
 done
-[ "${#again[@]}" -gt 0 ] || again=("$@")
-echo "::warning::Restarting the simulator to try once more: ${again[*]}"
-restart
-try 2 "${again[@]}"

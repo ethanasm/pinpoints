@@ -11,6 +11,7 @@ import type { MapLook } from "../shell/frame.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
 import type { Scene } from "../side/scene.ts";
 import { getState, visitHotels } from "../store.ts";
+import { ByTrain, TrainsFrom, useTrainsThere } from "./bytrain.tsx";
 import { ChainDrop, Drop, Menu, pickAirline } from "./menu.tsx";
 import { nearOf, Net, type Airport, type Leg, type Spot } from "./net.ts";
 import { airlinePage, airportPage, airportWords, chipsOf, HOTEL, hotelsAt, legWords, opened, placeWords, routePage, stopWords, type AirlinePage, type AirportPage, type RoutePage } from "./page.ts";
@@ -187,6 +188,7 @@ function shutRoute(): void {
 
 function RouteCard({ net, from, to, page, order }: { net: Net; from: Spot; to: Spot; page: RoutePage; order: string[] }) {
   const { view } = getFlights();
+  const trains = useTrainsThere(from, to);
   const at = order.indexOf(to.code);
   const step = (by: number) => tweak({ to: order[(at + by + order.length) % order.length]! });
   const most = Math.max(1, ...page.pairs.flatMap((p) => p.legs.map((l) => l.n)));
@@ -207,8 +209,10 @@ function RouteCard({ net, from, to, page, order }: { net: Net; from: Spot; to: S
           {page.foot && <p class="fine">{page.foot}</p>}
         </>
       )}
+      <ByTrain trains={trains} />
       <div class="acts"><button type="button" class="quiet" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap direction</button></div>
       <Hotels to={to} />
+      <TrainsFrom trains={trains} />
     </Card>
   );
 }

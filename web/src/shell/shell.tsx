@@ -64,7 +64,8 @@ export function Start({ title, lead, tries, over, spin = false, lost, look, cred
           {lost && <p class="lost" role="status">{lost}</p>}
           {children}
           {!!tries.length && <div class="tries" role="group" aria-label="To start with"
-            // Where they are one row, a mouse has only its wheel to get to the last ones.
+            // Where they are one row, a mouse has only its wheel to get to the last ones, and Tab can stop at one that is half out of it.
+            onFocusIn={(event) => (event.target as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest" })}
             onWheel={(event) => { if (!event.deltaX) event.currentTarget.scrollLeft += event.deltaY; }}>{tries.map((t) => <button type="button" key={t.name} onClick={t.go}>{t.name}{t.note && <span> {t.note}</span>}</button>)}</div>}
         </div>
         <div class="foots"><FootNote />{credit}

@@ -2007,6 +2007,12 @@ describe("the page", () => {
     d1.sqlite.exec("UPDATE identities SET trusted_email = NULL");
     expect(await (await open())!.text()).not.toContain("map</html>");
   });
+  it("marks those people in the count of sign-ins", async () => {
+    const hooks = () => accountHooks(env, { fetch: fakeFetch, now: () => now });
+    expect(await hooks().isFree(userId)).toBe(false);
+    d1.sqlite.exec("UPDATE users SET free = 1");
+    expect(await hooks().isFree(userId)).toBe(true);
+  });
   it("opens the map when the visit can't be counted", async () => {
     d1.sqlite.exec("UPDATE users SET free = 1; DROP TABLE user_activity_days");
     expect(await (await open())!.text()).toContain("map</html>");

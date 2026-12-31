@@ -1,6 +1,6 @@
 // The trains with a flight route, as on the site. They come after the flights, or not at all, and the flights never wait for them.
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { Spot } from "../../../web/src/flights/net.ts";
 import { trainsThere, type TrainRow, type TrainsThere } from "../../../web/src/trains/there.ts";
@@ -11,7 +11,7 @@ import { T } from "../theme.ts";
 import { openTrains, trainSource } from "../trains/store.ts";
 import { Button } from "../ui.tsx";
 
-/** Lets the route be drawn, and its screen slide in, before the trains are read. */
+/** Lets the route be drawn, and its screen slide in, before the trains are read or looked through. */
 const WAIT = 600;
 
 /** For a route. Without both its ends the trains aren't even read. */
@@ -20,9 +20,14 @@ export function useTrainsThere(from: Spot | undefined, to: Spot | undefined): Tr
   const net = typeof now === "string" ? undefined : now.net;
   const key = from && to ? `${from.code} ${to.code}` : "";
   const [found, setFound] = useState<{ key: string; trains: TrainsThere } | null>(null);
+  const waited = useRef("");
   useEffect(() => {
     if (!from || !to) return;
-    const later = setTimeout(() => { if (net) setFound({ key, trains: trainsThere(net, from, to, weekday()) }); else void trainSource.load(); }, net ? 30 : WAIT);
+    const later = setTimeout(() => {
+      waited.current = key;
+      if (net) setFound({ key, trains: trainsThere(net, from, to, weekday()) });
+      else void trainSource.load();
+    }, waited.current === key ? 30 : WAIT);
     return () => clearTimeout(later);
   }, [net, key]);
   return found && found.key === key ? found.trains : null;

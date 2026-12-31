@@ -23,7 +23,7 @@ const UNTOLD = 2;
 const CHECKS = 20;
 const CHECKS_UNTIL = 26;
 const AT_ONCE = 5;
-/** Each takes 3 to 5. The billing page's settings take 1 before them, or 2 when they were off. */
+/** Each takes 3 to 5. The billing page's settings take 1 before them, or 2 when they were wrong. */
 const EMAILS = 4;
 const EMAIL_REQUESTS = 5;
 const HOUR = 3_600;

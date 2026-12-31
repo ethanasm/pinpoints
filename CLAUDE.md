@@ -121,7 +121,8 @@ there, not into this repo.
   the flight one stops on a code in no list, look the airline up and add it to
   `data/airlines.json`.
 - **Deploys go through CI.** `.github/workflows/deploy.yml` publishes to Pages
-  after CI passes on `main`.
+  after CI passes on `main`. A commit that passed goes live even while newer ones are still being checked, and
+  never on top of a newer one (`scripts/deploy-turn.sh`).
 - **Secrets stay away from pull requests.** The repo is public, so anyone can
   open a PR from a fork. Never check out or run PR code under
   `pull_request_target`, and keep each workflow's `permissions` minimal.

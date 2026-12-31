@@ -1,5 +1,5 @@
 // What runs every hour: finish withdrawals that failed halfway, ask about payments nobody has asked
-// about for a day, send reminders and other waiting emails, and count.
+// about for a day, keep Stripe's billing page as it should be, send reminders and other waiting emails, and count.
 import { accountsConfig } from "./accounts/config.ts";
 import { reason } from "./accounts/http.ts";
 import type { Log } from "./axiom.ts";
@@ -23,7 +23,7 @@ const UNTOLD = 2;
 const CHECKS = 20;
 const CHECKS_UNTIL = 26;
 const AT_ONCE = 5;
-/** Each takes 3 to 5. */
+/** Each takes 3 to 5. The billing page's settings take 1 before them, or 2 when they were off. */
 const EMAILS = 4;
 const EMAIL_REQUESTS = 5;
 const HOUR = 3_600;
@@ -65,6 +65,12 @@ export async function hourly(env: BillingEnv, deps: { fetch: typeof fetch; now: 
       if (bad.length === some.length && some.length > 1) break;
     }
     if (failed) deps.log(JSON.stringify({ event: "subscription_check_failed", accounts: failed, error }));
+
+    if (billing.stripe) try {
+      if (await billing.stripe.keepPortal()) deps.log(JSON.stringify({ event: "portal_settings_put_back" }));
+    } catch (err) {
+      deps.log(JSON.stringify({ event: "portal_settings_failed", error: reason(err) }));
+    }
 
     if (billing.stripe) await billing.remind(now);
     if (billing.config.mail) for (const notice of await billing.store.waiting(EMAILS)) if (used <= REQUESTS - EMAIL_REQUESTS) await billing.send(notice, now);

@@ -30,6 +30,7 @@ Each other file keeps the terms of the sources it is made from.
 | [Wikidata](https://www.wikidata.org/wiki/Q2696772) | The position of one island hotel, Four Seasons Voavah (`data/four-seasons.json`) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
 | The chains' own hotel lists | `data/four-seasons.json`, `data/rosewood.json` and `data/extra.json`, checked by hand | Facts only: names, addresses, positions. No text or pictures copied. | None |
 | [Chem Chem Safaris fact sheet](https://wetu.com/Resources//134372/fact_sheet_-_chem_chem_safaris.pdf), [American Express Travel](https://www.americanexpress.com/de-at/travel/discover/brand/auberge-resorts) and [MilePro](https://milepro.com/auberge-resorts-list/) | Which hotels are in Auberge Collection, and the positions of a few safari lodges (`data/auberge.json`), checked by hand | Facts only: names, addresses, positions. No text or pictures copied. | None |
+| [Hospitality Net](https://www.hospitalitynet.org/brand/23000260/1-hotels.html) | Which hotels of 1 Hotels are open (`data/one-hotels.json`), checked by hand | Facts only. No text or pictures copied. | None |
 | Drawn for this project | `data/travel-regions.json` | The same as the code | None |
 
 `data/regions.json`, `data/hotel-regions.json` and `data/region-ids.json` are databases derived from

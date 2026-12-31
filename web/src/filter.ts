@@ -15,6 +15,8 @@ export const shortChain = (id: ChainId) => chainName(id).replace(" Bonvoy", "");
 export const aChain = (id: ChainId) => `${/^[AI]/.test(chainName(id)) ? "an" : "a"} ${shortChain(id).replace(/ Hotels$/, " Hotel")}`;
 /** "3 Hyatt", but "1 Hotels: 3", since "3 1 Hotels" reads as 31. */
 export const ofChain = (n: number, id: ChainId) => (/^\d/.test(chainName(id)) ? `${shortChain(id)}: ${n}` : `${n} ${shortChain(id)}`);
+/** "No Hyatt hotels", but "There is no 1 Hotel", since "No 1 hotels" reads as the best ones. */
+export const noneOf = (name: string) => (/^\d/.test(name) ? `There is no ${name.replace(/ Hotels$/, " Hotel")}` : `No ${name.replace(/ Hotels$/, "")} hotels`);
 /** "Hyatt hotels", and "1 Hotels" as it is. */
 export const hotelsOf = (name: string) => (name.endsWith(" Hotels") ? name : `${name} hotels`);
 export const isFiltered = (f: Filters) => f.chains.size > 0 || f.brands.size > 0;

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { chainOf } from "../../shared/data.ts";
 import { BLANK, recolor } from "./basemap.ts";
 import type { Hotel, Place } from "./data.ts";
-import { aChain, brandChoices, byChain, chainChoices, hotelsOf, matches, ofChain, toggleBrand, toggleChain, type Filters } from "./filter.ts";
+import { aChain, brandChoices, byChain, chainChoices, hotelsOf, noneOf, matches, ofChain, toggleBrand, toggleChain, type Filters } from "./filter.ts";
 import { areaBox, areaId, boundsOf, boxAround, holds, km, overlap } from "../../shared/geo.ts";
 import { buildIndex, mark, search } from "./search.ts";
 import { brandAndChain, confirmed, googleMaps, inside, missingBrand, placeLine, shortName, website } from "./text.ts";
@@ -156,4 +156,5 @@ test("a program whose name starts with a number or ends in Hotels still reads ri
   expect([aChain("hyatt"), aChain("ihg"), aChain("onehotels")]).toEqual(["a Hyatt", "an IHG", "a 1 Hotel"]);
   expect([ofChain(3, "hyatt"), ofChain(3, "onehotels")]).toEqual(["3 Hyatt", "1 Hotels: 3"]);
   expect([hotelsOf("Hyatt"), hotelsOf("1 Hotels")]).toEqual(["Hyatt hotels", "1 Hotels"]);
+  expect([noneOf("Hyatt"), noneOf("Conrad Hotels"), noneOf("1 Hotels")]).toEqual(["No Hyatt hotels", "No Conrad hotels", "There is no 1 Hotel"]);
 });

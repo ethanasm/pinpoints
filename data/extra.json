@@ -1,7 +1,7 @@
 {
   "checked": "2026-12-29",
-  "note": "hotels: ones no source gives a hotel code for, found in Overture and checked by hand. They drop out by themselves when a coded record for the same brand appears within 300 metres. fixes: corrections by id, over what the source says. exclude: hotels that left the chain, old codes of ones that changed brand, and ones listed before they open (ihg:kulkm, Regent Kuala Lumpur, due summer 2027: take it out once it opens), and eleven Wyndhams in China whose given position is in another city, across a border or rounded to a whole degree, with no better one found. Wyndham's own data has some positions with the numbers swapped, a digit wrong or a minus sign missing or extra, or a town's centre where the address wasn't found: those are in fixes, from the digits themselves or from Overture's record of the same hotel.",
-  "exclude": ["ihg:kulkm", "marriott:chibh", "marriott:denjw", "marriott:flrwi", "marriott:milex", "marriott:mrujw", "marriott:ptyjw", "marriott:sjdhm", "marriott:vcewi", "wyndham:32977", "wyndham:45917", "wyndham:48262", "wyndham:50507", "wyndham:58562", "wyndham:58877", "wyndham:59119", "wyndham:59868", "wyndham:60725", "wyndham:61331", "wyndham:61506"],
+  "note": "hotels: ones no source gives a hotel code for, found in Overture and checked by hand. They drop out by themselves when a coded record for the same brand appears within 300 metres. fixes: corrections by id, over what the source says. exclude: hotels that left the chain, old codes of ones that changed brand, and ones listed before they open (ihg:kulkm, Regent Kuala Lumpur, due summer 2027: take it out once it opens), and twelve Wyndhams in China whose given position is in another city, across a border or rounded to a whole degree, with no better one found. Wyndham's own data has some positions with the numbers swapped, a digit wrong or a minus sign missing or extra, or a town's centre where the address wasn't found: those are in fixes, from the digits themselves or from Overture's record of the same hotel.",
+  "exclude": ["ihg:kulkm", "marriott:chibh", "marriott:denjw", "marriott:flrwi", "marriott:milex", "marriott:mrujw", "marriott:ptyjw", "marriott:sjdhm", "marriott:vcewi", "wyndham:32977", "wyndham:45917", "wyndham:48262", "wyndham:50507", "wyndham:54732", "wyndham:58562", "wyndham:58877", "wyndham:59119", "wyndham:59868", "wyndham:60725", "wyndham:61331", "wyndham:61506"],
   "fixes": {
     "hilton:szxadhx": {"country": "CN", "lat": 22.5235, "lon": 114.0685},
     "ihg:ckgrh": {"lat": 29.574, "lon": 106.56698, "city": "Chongqing", "country": "CN"},
@@ -64,7 +64,9 @@
     "wyndham:55410": {"lat": 36.1104, "lon": 128.4186},
     "wyndham:56060": {"country": "US", "lon": -77.35958},
     "wyndham:56388": {"lat": 28.07602, "lon": -16.72437},
+    "wyndham:56603": {"lat": 41.1565, "lon": -8.6048},
     "wyndham:56706": {"country": "US", "lon": -115.06086},
+    "wyndham:56812": {"lat": 33.75842, "lon": -84.39236},
     "wyndham:57406": {"lat": 49.74475, "lon": 6.64479},
     "wyndham:57876": {"country": "CA", "lon": -119.4778},
     "wyndham:58162": {"lon": 112.98133},

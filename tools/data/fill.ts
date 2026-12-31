@@ -15,7 +15,7 @@ import type { Place } from "./overture.ts";
 const MISSING = new Set(["Autograph Collection", "The Luxury Collection", "Tribute Portfolio", "JW Marriott", "Westin", "W Hotels", "citizenM", "StudioRes", "Series by Marriott", "MGM Collection"]);
 const BY_BRAND_FIELD: Record<string, string> = { "W Hotels Worldwide": "W Hotels", "Westin Hotels & Resorts": "Westin", "The Luxury Collection": "The Luxury Collection" };
 /** Counties in China and Turkey are often further than this from the city they belong to, so this only asks for a look. */
-const STRAY_KM = 40;
+const STRAY_KM = 25;
 const NOT_CODES = new Set(["hotel", "local", "photo", "event", "about", "deals", "rooms", "meeti", "resta", "search", "loyal", "brand", "maps", "offer"]);
 // A bar, spa or car park inside the hotel, as opposed to the hotel.
 const INSIDE = /\b(restaurants?|bar|grill|lounge|café|cafe|coffee|spa at|pool|parking|gym|fitness|ballroom|salon|bistro|kitchen|suite|golf club|weddings?|events?|starbucks|store|shop|reclutamiento|valet|green room|(?<!(?:&|and|resort) )spa$|recruit\w*|villa rental|condos?|rentals?)\b/i;

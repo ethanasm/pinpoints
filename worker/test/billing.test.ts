@@ -277,7 +277,7 @@ beforeEach(async () => {
   mailDown = false;
   prices = new Map();
   country = "US";
-  stripe = { subs: [], sessions: [], expired: [], calls: [], customers: 0, gone: new Set(), down: false, archived: false, portal: { browser_binding: { enabled: true }, invoice_history: { enabled: false } }, onExpire: () => {} };
+  stripe = { subs: [], sessions: [], expired: [], calls: [], customers: 0, gone: new Set(), down: false, archived: false, portal: { browser_binding: { enabled: false }, invoice_history: { enabled: false } }, onExpire: () => {} };
   vi.spyOn(console, "error").mockImplementation(() => {});
   ({ id: userId, token } = await person("g1"));
 });
@@ -1963,15 +1963,15 @@ describe("the hourly run", () => {
     expect(mails).toHaveLength(1);
     expect(JSON.stringify(lines)).not.toContain("example.com");
   });
-  it("puts the billing page's settings back, and only when they are off", async () => {
+  it("puts the billing page's settings back, and only when they are wrong", async () => {
     const asked = () => stripe.calls.filter((c) => c.path.startsWith("/billing_portal/configurations/"));
     await run();
     expect(asked().map((c) => c.method)).toEqual(["GET"]);
     expect(asked()[0]!.path).toBe(`/billing_portal/configurations/${env.STRIPE_PORTAL_CONFIGURATION}`);
-    for (const off of [{ browser_binding: { enabled: false } }, { invoice_history: { enabled: true } }]) {
-      stripe.portal = { ...stripe.portal, ...off };
+    for (const wrong of [{ browser_binding: { enabled: true } }, { invoice_history: { enabled: true } }]) {
+      stripe.portal = { ...stripe.portal, ...wrong };
       await run();
-      expect(stripe.portal).toEqual({ browser_binding: { enabled: true }, invoice_history: { enabled: false } });
+      expect(stripe.portal).toEqual({ browser_binding: { enabled: false }, invoice_history: { enabled: false } });
       expect(lines).toContainEqual({ event: "portal_settings_put_back" });
     }
     expect([...asked().at(-1)!.form.keys()]).toEqual(["features[browser_binding][enabled]", "features[invoice_history][enabled]"]);
@@ -1983,7 +1983,7 @@ describe("the hourly run", () => {
     // Or when the key may not change it.
     stripe.down = false;
     stripe.portalFixed = true;
-    stripe.portal.browser_binding.enabled = false;
+    stripe.portal.browser_binding.enabled = true;
     await run();
     expect(lines.map((l) => l.event)).toEqual(["portal_settings_failed", "users.stats"]);
   });

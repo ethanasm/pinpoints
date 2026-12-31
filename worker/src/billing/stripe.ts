@@ -340,16 +340,17 @@ export class Stripe {
   }
 
   /**
-   * Keeps two settings of our billing page in Stripe, and says whether they had to be changed. A link to the page only
-   * works in the browser that opened it first, which Stripe's dashboard can't set. The list of invoices is off, because
-   * paying a bill from it leaves the old card on the plan.
+   * Keeps two settings of our billing page in Stripe, and says whether they had to be changed. A link to the page
+   * isn't tied to the browser that opened it: someone who comes back from Cash App in another browser would be stuck, and
+   * our links only ever go to the person who pressed the button. Stripe's dashboard can't set that one. The list of
+   * invoices is off, because paying a bill from it leaves the old card on the plan.
    */
   async keepPortal(): Promise<boolean> {
     const path = `/billing_portal/configurations/${encodeURIComponent(this.config.portal)}`;
     type Portal = { features?: { browser_binding?: { enabled?: boolean }; invoice_history?: { enabled?: boolean } } };
-    const right = ({ features }: Portal) => features?.browser_binding?.enabled === true && features.invoice_history?.enabled === false;
+    const right = ({ features }: Portal) => !features?.browser_binding?.enabled && features?.invoice_history?.enabled === false;
     if (right(await this.call<Portal>("GET", path))) return false;
-    if (!right(await this.call<Portal>("POST", path, { "features[browser_binding][enabled]": "true", "features[invoice_history][enabled]": "false" }))) throw new Error("the billing page's settings didn't change");
+    if (!right(await this.call<Portal>("POST", path, { "features[browser_binding][enabled]": "false", "features[invoice_history][enabled]": "false" }))) throw new Error("the billing page's settings didn't change");
     return true;
   }
 

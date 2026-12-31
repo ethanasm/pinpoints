@@ -339,6 +339,19 @@ export class Stripe {
     return url;
   }
 
+  /**
+   * Keeps two settings of our billing page in Stripe, and says whether they had to be changed. A link to the page only
+   * works in the browser that opened it first, which Stripe's dashboard can't set. The list of invoices is off, because
+   * paying a bill from it leaves the old card on the plan.
+   */
+  async keepPortal(): Promise<boolean> {
+    const path = `/billing_portal/configurations/${encodeURIComponent(this.config.portal)}`;
+    const { features } = await this.call<{ features?: { browser_binding?: { enabled?: boolean }; invoice_history?: { enabled?: boolean } } }>("GET", path);
+    if (features?.browser_binding?.enabled === true && features.invoice_history?.enabled === false) return false;
+    await this.call("POST", path, { "features[browser_binding][enabled]": "true", "features[invoice_history][enabled]": "false" });
+    return true;
+  }
+
   /** Who paid and where, as they told Stripe in their newest finished checkout. */
   async contact(customer: string): Promise<{ email: string | null; country: string | null }> {
     const { data } = await this.call<{ data: { customer_details?: { email?: string | null; address?: { country?: string | null } | null } | null }[] }>(

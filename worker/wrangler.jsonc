@@ -26,8 +26,8 @@
   "triggers": { "crons": ["23 * * * *"] },
   // BILLING_MODE is off, test or live. The keys are secrets, listed in src/accounts/config.ts and
   // src/billing/config.ts. On your own machine they go in worker/.dev.vars, which git ignores.
-  // With test keys, also put the sandbox's own two there: STRIPE_PORTAL_CONFIGURATION=bpc_1UsREELcfKewUaLqZs2GUtoW
-  // and REVENUECAT_STRIPE_PUBLIC_KEY=strp_sb_pxrrLoHpCMBYHSwsPzuobLdT.
+  // With test keys that file also needs BILLING_MODE=test, BILLING_SERVER=http://<name>.localhost:8787 and the sandbox's
+  // own STRIPE_PORTAL_CONFIGURATION=bpc_1UsREELcfKewUaLqZs2GUtoW and REVENUECAT_STRIPE_PUBLIC_KEY=strp_sb_pxrrLoHpCMBYHSwsPzuobLdT.
   // None of these is a secret. OPEN_TO_EVERYONE lets anyone sign in and pay: turning it on is the launch, and
   // only the maintainer decides that. Until then only the addresses in the TEST_PEOPLE secret can sign in, and
   // with OPEN_TO_APP everyone can in the iPhone app alone. That is for Apple's review, and has to stay on for as long

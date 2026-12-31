@@ -193,7 +193,7 @@ npm run tracks      # find the railways that new trains run on (about 5 minutes;
 npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
 (cd mobile && npm ci && npm run typecheck && npm run bundle)   # check the iPhone app without a Mac
 (cd mobile && npm run ios)   # run it in a simulator (needs a Mac with Xcode)
-npm run dev:worker  # the paid site with its server at http://localhost:8787 (keys, BILLING_MODE=test and TEST_PEOPLE=* in worker/.dev.vars)
+npm run dev:worker  # the paid site with its server at http://localhost:8787 (keys, BILLING_MODE=test, BILLING_SERVER and TEST_PEOPLE=* in worker/.dev.vars)
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 

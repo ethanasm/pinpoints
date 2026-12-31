@@ -15,7 +15,8 @@ name: Deploy the Worker
 # change every Worker in the account, so only main may reach it.
 #
 # The site has a real database, which never runs a migration twice: add a file to worker/migrations/ and
-# never change one that is on main.
+# never change one that is on main. Nothing runs it before the live database does, so try it with
+# `npm run dev:worker` first.
 on:
   workflow_run:
     workflows: [Pinpoints CI]

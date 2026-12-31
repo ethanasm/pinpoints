@@ -125,8 +125,9 @@ that route away brings GitHub Pages back.
 Until the site opens, only the people in its `TEST_PEOPLE` secret can sign in. The list is read at sign-in, so
 taking someone off it also means deleting their account, and an address hidden by Apple has to be on
 it as Apple made it. `.github/workflows/deploy-worker.yml` deploys it from `main`, and
-`scripts/worker-keys.sh` asks for its keys, on a Mac, and puts them in place. Sign-in and payment
-can be tried with test keys on your own machine, with `npm run dev:worker`.
+`scripts/worker-keys.sh` asks for its keys, on a Mac, and puts them in place. Google sign-in and
+payment can be tried with test keys on your own machine, with `npm run dev:worker`. Apple's sign-in
+can't, and Stripe's and RevenueCat's webhooks have to be forwarded there.
 
 The repo's settings (ruleset, merge options, Pages, deploy key) are applied by
 `scripts/setup-repo.sh`; `scripts/setup-repo.sh --check` prints them.

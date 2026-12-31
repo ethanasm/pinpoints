@@ -44,6 +44,17 @@ export interface AirportPage extends Page {
   /** Whether its airlines are listed instead. */
   airlines: boolean;
   who: ReturnType<Net["airlinesFrom"]>;
+  /** The airline picked. */
+  airline: Airline | undefined;
+}
+
+/** The airlines with the most destinations, the one picked among them, and how many more there are. */
+export function chipsOf(who: AirportPage["who"], picked: string, most = 7): { few: AirportPage["who"]; more: number } {
+  const sorted = [...who].sort((a, b) => b.places - a.places);
+  const few = sorted.slice(0, most);
+  const own = sorted.find((w) => w.airline.code === picked);
+  if (own && !few.includes(own)) few[most - 1] = own;
+  return { few, more: who.length - few.length };
 }
 
 export function airportPage(net: Net, from: Spot, { airline: code, chain, by }: View, all = net.destinations(from, code)): AirportPage {
@@ -69,7 +80,7 @@ export function airportPage(net: Net, from: Spot, { airline: code, chain, by }: 
       key: `${from.code} ${code}`, routes: list.flatMap((d) => [...new Set(d.legs.map((l) => l.from))].map((a) => way(a, d.to))),
       dots: dotsFor(list.map((d) => ({ airport: d.to, size: chain ? nearOf(d.to, chain) : d.n || 1 })), from.airports, chain), ...colored(chain),
     },
-    all, list, airlines, who,
+    all, list, airlines, who, airline,
     groups: [...groups].sort((a, b) => Number(b[0] === own) - Number(a[0] === own) || b[1].length - a[1].length || (a[0] < b[0] ? -1 : 1)).map(([country, ds]) => [country, [...ds].sort(byHotels)]),
   };
 }
@@ -124,6 +135,14 @@ export function routePage(net: Net, from: Spot, to: Spot, view: View): RoutePage
     why: city ? `Both airports serve ${city}. Flights between them are nearly always planes being moved, so we leave them out.`
       : `${airline ? `${airline.name} wasn't` : "No airline was"} tracked flying this regularly in the four weeks to ${daysBefore(net.to, 0)}.${stops.length ? ` ${count(fliers, "airline")} ${fliers === 1 ? "flies" : "fly"} both legs with one stop.` : " We didn't find one airline that gets there with one stop either."}`,
   };
+}
+
+/** The map with a route open: everything from where it starts with this one marked, or the ways there with a stop. `every` is the page without the hotel chain, for a place that has none of it. */
+export function opened(airport: AirportPage, route: RoutePage, every: () => AirportPage): { scene: Scene; picked: string[] } {
+  if (!route.pairs.length) return { scene: route.scene, picked: [] };
+  const picked = [...new Set(route.pairs.flatMap((p) => p.legs.map((l) => l.to.code)))];
+  const drawn = new Set(airport.scene.dots.map((d) => d.place.id));
+  return { scene: (picked.every((code) => drawn.has(code)) ? airport : every()).scene, picked };
 }
 
 export const legWords = (net: Net, l: Leg) => ({ name: l.airline.name, sub: l.n ? `Last seen ${daysBefore(net.to, l.quiet)}` : UNCOUNTED, right: aWeek(l.n) });

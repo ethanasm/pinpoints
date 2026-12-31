@@ -14,7 +14,8 @@ export interface Drawn {
 }
 
 export class Tracks {
-  private readonly lines: Point[][];
+  /** Every piece of track, each once. */
+  readonly lines: Point[][];
   private readonly ways = new Map<string, number[]>();
 
   /** `stations` are all of them, in the order of the towns file. */

@@ -2,6 +2,8 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 const isCI = !!process.env.CI;
+/** The paid site is on the next one. Set it to run the tests twice at once. */
+const PORT = Number(process.env.E2E_PORT ?? 5180);
 
 // For machines with their own Chromium (cloud sessions): PW_CHROMIUM=/path/to/chromium.
 // Software WebGL, for the map.
@@ -28,7 +30,9 @@ export default defineConfig({
   reporter: isCI ? [["list"], ["html", { open: "never", outputFolder: "../playwright-report" }]] : [["list"]],
   outputDir: "../test-results",
   use: {
-    baseURL: "http://localhost:5180",
+    baseURL: `http://localhost:${PORT}`,
+    // The globe turns and the map flies, which would only make the tests wait. One that is about moving asks for it.
+    contextOptions: { reducedMotion: "reduce" },
     trace: isCI ? "on-all-retries" : "off",
     screenshot: "only-on-failure",
   },
@@ -45,5 +49,5 @@ export default defineConfig({
     // Without a graphics card, Firefox only has WebGL in a window. CI gives it one on a virtual screen.
     { name: "firefox-desktop", use: { ...devices["Desktop Firefox"], viewport: { width: 1440, height: 900 }, headless: !isCI, launchOptions: { firefoxUserPrefs: { "webgl.force-enabled": true } } } },
   ],
-  webServer: [site(5180, "dist-e2e"), site(5181, "dist-e2e-paid", { PINPOINTS_PAID: "1" })],
+  webServer: [site(PORT, `dist-e2e${PORT === 5180 ? "" : `-${PORT}`}`), site(PORT + 1, `dist-e2e-paid${PORT === 5180 ? "" : `-${PORT}`}`, { PINPOINTS_PAID: "1" })],
 });

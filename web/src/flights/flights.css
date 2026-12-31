@@ -1,0 +1,25 @@
+/* Only what the Flights side adds. The rest is in ../style.css. */
+.list .pick { margin: 10px 8px 4px; }
+.list .pick + .empty { padding-top: 12px; }
+.list .more { margin: 4px 8px 0; }
+/* How often: a bar as long as its share of the most there is. */
+.often { display: block; height: 4px; border-radius: 2px; background: var(--coral); }
+.row .right:has(.often) { width: 92px; }
+.row .right .often { margin-bottom: 5px; }
+.row .right b { font-size: 14px; white-space: nowrap; }
+.card .leg { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 9px 12px; }
+.leg .track { grid-column: 1 / -1; margin: 6px 0 5px; border-radius: 3px; background: var(--tint); overflow: hidden; }
+.leg:hover .track { background: var(--line); }
+.leg .often { height: 6px; border-radius: 3px; }
+.leg .go .icon { width: 16px; height: 16px; }
+.card .pair { display: flex; justify-content: space-between; gap: 12px; }
+.card .empty { padding: 16px 0 4px; }
+.card .note { margin: 14px 0 4px; }
+.card .acts { margin: 14px 0 0; }
+.hotels > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.hotels > div button { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border-radius: 13px; background: var(--tint); font-size: 14px; font-weight: 600; }
+.hotels > div button:hover { filter: brightness(0.97); }
+.hotels > div button.on { background: var(--deep); color: var(--on); }
+.hotels > div span:last-child { font-weight: 500; opacity: 0.8; }
+.hotels .solid { width: 100%; margin: 14px 0 10px; }
+.phone .hotels > div button { min-height: 44px; }

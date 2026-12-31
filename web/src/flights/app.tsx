@@ -1,154 +1,151 @@
-// The Flights side: its start screen, and one results screen for an airport, a route or an airline.
+// The Flights side: its start screen, and the airport or airline that was searched for, with the route that is open beside it.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { CHAINS, type ChainId } from "../../../shared/chains.ts";
-import { FLIGHT_STILLS, STILL } from "../../../shared/featured.ts";
+import { FootNote } from "../about.tsx";
 import { aChain, chainName, shortChain } from "../filter.ts";
-import { SearchIcon } from "../icons.tsx";
+import { NextIcon, SwapIcon, WarnIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
+import { Card, Chip, Chips, Results, Start, type MapLook, type Try } from "../shell/shell.tsx";
+import { hoverPlace, useLines } from "../side/onmap.tsx";
+import type { Scene } from "../side/scene.ts";
 import { getState, visitHotels } from "../store.ts";
-import { SideSwitch } from "../switch.tsx";
-import { MapView } from "../side/mapview.tsx";
-import { Head, Note, Row } from "../side/rows.tsx";
-import type { Look } from "../side/scene.ts";
-import { Finder, FindScreen, HINT, KindIcon } from "./finder.tsx";
-import { chainText, Drop, Menu } from "./menu.tsx";
-import { nearOf, Net, type Airport, type Spot } from "./net.ts";
-import { airlinePage, airportPage, airportWords, HOTEL, hotelsAt, legWords, placeWords, routePage, stillOf, stopWords, type Page } from "./page.ts";
-import { examples } from "./search.ts";
-import { destinationsFrom, getFlights, go, goStart, loadFlights, openAbout, openFind, setFlights, takesFocus, tweak } from "./store.ts";
-import { START } from "./view.ts";
-import { age, aWeek, count, gap, holiday, span } from "./words.ts";
-import "../side/side.css";
+import { ChainDrop, Drop, Menu, pickAirline } from "./menu.tsx";
+import { nearOf, Net, type Airport, type Leg, type Spot } from "./net.ts";
+import { airlinePage, airportPage, airportWords, chipsOf, HOTEL, hotelsAt, legWords, opened, placeWords, routePage, stopWords, type AirlinePage, type AirportPage, type RoutePage } from "./page.ts";
+import { destinationsFrom, getFlights, go, goStart, loadFlights, tweak } from "./store.ts";
+import { START, type View } from "./view.ts";
+import { age, count, gap, holiday, span, weekly } from "./words.ts";
+import "./flights.css";
+
+const LINES = { curved: true, closest: 5.5 };
+const CREDIT = 'Flights: <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL)';
+const look = (label: string): MapLook => ({ ground: "night", credit: CREDIT, label });
 
 // --- The start screen ---
 
-/** Routes over a still map, as one drawing. */
-function Still({ net, view }: { net: Net; view: (typeof FLIGHT_STILLS)[number] }) {
-  const { path, dots, home } = useMemo(() => stillOf(net, view), [net]);
+/** The searches it offers, for as many as there are flights for. */
+const TRIES: Partial<View>[] = [{ from: "SFO" }, { airline: "UAL" }, { from: "SFO", to: "TYO" }, { from: "LHR" }, { airline: "DLH" }, { from: "SIN" }];
+function triesOf(net: Net): Try[] {
+  return TRIES.flatMap((view): Try[] => {
+    const [from, to, airline] = [net.spot(view.from ?? ""), net.spot(view.to ?? ""), net.airlines.get(view.airline ?? "")];
+    const open = () => go({ ...START, ...view });
+    if (from && to) return [{ name: `${from.label} to ${to.label}`, go: open }];
+    if (from && !view.to) return [{ name: from.label, note: count(net.destinations(from).length, "destination"), go: open }];
+    return airline ? [{ name: airline.name, note: count(net.whole(airline.code).routes.length, "route"), go: open }] : [];
+  });
+}
+
+function FlightStart({ net, lost = "", children }: { net: Net | null; lost?: string; children?: ComponentChildren }) {
+  const tries = useMemo(() => (net ? triesOf(net) : []), [net]);
   return (
-    <svg viewBox={`0 0 ${STILL.width} ${STILL.height}`} preserveAspectRatio="xMidYMid slice">
-      <path d={path} fill="none" stroke="#0e6470" stroke-width={view.airline ? 0.6 : 0.9} stroke-opacity={view.airline ? 0.35 : 0.5} />
-      {dots.map(([x, y]) => <circle key={`${x} ${y}`} cx={x} cy={y} r={view.airline ? 1.6 : 2.2} fill="#0e6470" stroke="#fff" stroke-width="0.7" />)}
-      {home && <circle cx={home[0]} cy={home[1]} r="4.5" fill="#2a2b36" stroke="#fff" stroke-width="1.5" />}
-    </svg>
+    <Start title="Where can you fly nonstop?" lead="Search an airline for its route map, an airport for everywhere it goes, or a route for who flies it." over={[-110, 34]} tries={children ? [] : tries}
+      look={{ credit: CREDIT, label: "The world, with the flights from San Francisco" }} {...(lost && { lost })}
+      credit={<p>{net && `Flights tracked ${span(net.from, net.to)}. `}Contains information from <a href="https://www.adsb.lol/">adsb.lol</a>, made available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>.</p>}>
+      {children}
+    </Start>
   );
 }
 
-function Tile({ net, view }: { net: Net | null; view: (typeof FLIGHT_STILLS)[number] }) {
-  const spot = net?.spot(view.from);
-  const airline = net?.airlines.get(view.airline);
-  if (net && !spot && !airline) return null;
-  const right = !net ? "" : spot ? count(net.destinations(spot).length, "destination") : count(net.whole(view.airline).routes.length, "route");
+// --- The parts of a list ---
+
+const lights = (id: string) => ({ onMouseEnter: () => hoverPlace(id), onMouseLeave: () => hoverPlace(""), onFocus: (event: { currentTarget: HTMLElement }) => { if (event.currentTarget.matches(":focus-visible")) hoverPlace(id); }, onBlur: () => hoverPlace("") });
+const rowOf = (code: string) => document.querySelector<HTMLElement>(`.list [data-place="${CSS.escape(code)}"]`);
+/** Marks the row of what the pointer is over on the map. Like the marks on the map, it isn't state. */
+function hoverRow(code: string): void {
+  for (const row of document.querySelectorAll(".list .row.hot")) row.classList.remove("hot");
+  if (code) rowOf(code)?.classList.add("hot");
+}
+
+/** `id` is its place on the map, and `share` how long its bar is, of 1. */
+function Row({ id, name, tag, sub, right, under, share, on = false, onClick }: { id?: string; name: string; tag?: string; sub?: string; right?: string; under?: string; share?: number; on?: boolean; onClick: () => void }) {
   return (
-    <button type="button" class="tile" disabled={!net} onClick={() => go({ ...START, from: view.from, airline: view.airline })}>
-      <span class="shot" aria-hidden="true"><img src={`/places/${view.id}.webp`} alt="" width={STILL.width * 2} height={STILL.height * 2} />{net && <Still net={net} view={view} />}</span>
-      <span class="under"><b>{spot?.label ?? airline?.name ?? "…"}</b><span>{right}</span></span>
+    <button type="button" class={on ? "row on" : "row"} data-place={id} aria-current={on || undefined} onClick={onClick} {...(id && lights(id))}>
+      <span class="two"><b>{name}{tag && <> <i>{tag}</i></>}</b>{sub && <span class="sub">{sub}</span>}</span>
+      {(right || under) && <span class="right">{!!share && <span class="often" style={{ width: `${Math.max(3, share * 100)}%` }} />}<b>{right}</b>{under && <span class="sub">{under}</span>}</span>}
     </button>
   );
 }
-
-function Start({ lost, children }: { lost: string; children?: ComponentChildren }) {
-  const { phone } = getState();
-  const { net } = getFlights();
-  const ready = net instanceof Net ? net : null;
-  useEffect(() => {
-    // The map is next, so fetch it while the person is choosing.
-    const id = setTimeout(() => void import("../side/map.ts").catch(() => {}), 1500);
-    return () => clearTimeout(id);
-  }, []);
-  return (
-    <main class="start fly">
-      <div class="lead">
-        <div class="top"><p class="brand">Pinpoints</p><SideSwitch /></div>
-        <div class="ask">
-          <h1>Where can you fly nonstop?</h1>
-          <p>Search an airline for its route map, an airport for everywhere it goes, or a route for who flies it.</p>
-          {children ?? (
-            <>
-              {phone ? <button type="button" class="field where" aria-label="Search for an airline, airport or route" onClick={openFind}><SearchIcon /><span class="soft">{HINT}</span></button> : <Finder />}
-              {lost && <p class="lost" role="status">{lost}</p>}
-              {net === "failed" && <div class="say" role="status"><p>We couldn't load the flights. Check your connection and try again.</p><button type="button" class="quiet" onClick={loadFlights}>Try again</button></div>}
-              {ready && (
-                <div class="tries">
-                  <p class="hint">For example</p>
-                  {examples(ready).map((hit) => <button type="button" class="place" key={hit.title} onClick={() => go(hit.go)}><KindIcon kind={hit.kind} /><span class="sub kind">{hit.kind[0]!.toUpperCase() + hit.kind.slice(1)}</span><span class="name">{hit.title}</span></button>)}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-      {!children && net !== "failed" && (
-        <section class="tiles">
-          <h2>A few to start with</h2>
-          <div>{FLIGHT_STILLS.map((view) => <Tile key={view.id} net={ready} view={view} />)}</div>
-        </section>
-      )}
-      <div class="end">
-        <footer class="foot">Not affiliated with, or endorsed by, any airline or hotel company. {ready && `Flights tracked ${span(ready.from, ready.to)}. `}<button type="button" onClick={openAbout}>About and credits</button></footer>
-        <p>Contains information from <a href="https://www.adsb.lol/">adsb.lol</a>, made available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>. Maps <a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p>
-      </div>
-    </main>
-  );
-}
-
-// --- Rows ---
-
+const Head = ({ text, right }: { text: string; right?: string }) => <h2 class="group"><span>{text}</span><span>{right}</span></h2>;
+const Note = ({ title, text }: { title: string; text: string }) => <div class="note" role="note"><WarnIcon /><p><b>{title}</b> {text}</p></div>;
 /** Says where tracking misses flights. */
 function Gap({ airports }: { airports: Airport[] }) {
   const missing = gap(airports);
   return missing && <Note title={missing.title} text={missing.text} />;
 }
 
-// --- What each search shows ---
+// --- From an airport ---
 
-interface Shown extends Page {
-  body: ComponentChildren;
-  onPick: (code: string) => void;
-}
-
-const LOOK: Look = { credit: { wide: 'Flights: <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL)', narrow: '<a href="https://www.adsb.lol/">adsb.lol</a>' }, curved: true, closest: 7 };
-
-function airport(net: Net, from: Spot): Shown {
+type FromPage = AirportPage & { net: Net };
+function AirportList({ from, page }: { from: Spot; page: FromPage }) {
   const { view } = getFlights();
-  const { airline: code, chain } = view;
-  const airline = net.airlines.get(code);
-  const page = airportPage(net, from, view, destinationsFrom(net, from, code));
-  const { all, list, airlines } = page;
-  const toPlace = (to: string) => go({ to, by: "place" });
-  const nothing = !all.length;
-  return {
-    ...page,
-    onPick: (to) => { if (!from.airports.some((a) => a.code === to)) toPlace(to); },
-    body: (
-      <>
-        {!airline && !nothing && (
-          <div class="seg by" role="group" aria-label="List">
+  const { chain, airline: code, to } = view;
+  const { all, list, airlines, who } = page;
+  const airline = page.airline;
+  if (!all.length) return (
+    <>
+      <Gap airports={from.airports} />
+      <div class="empty">
+        <p>{airline ? `${airline.name} wasn't tracked flying from here regularly.` : "Either no airline flies from here regularly now, or nobody nearby was tracking planes."}</p>
+        <div>{airline && <button type="button" class="solid" onClick={() => go({ airline: "" })}>See every airline</button>}<button type="button" class="quiet" onClick={goStart}>Search again</button></div>
+      </div>
+    </>
+  );
+  const most = Math.max(1, ...(airlines ? who : list).map((d) => d.n));
+  return (
+    <>
+      {airline
+        ? <button type="button" class="text more" onClick={() => go({ from: "", to: "", by: "place" })}>See all of {airline.name}'s routes</button>
+        : (
+          <div class="pick" role="group" aria-label="List">
             <button type="button" aria-pressed={!airlines} onClick={() => tweak({ by: "place" })}>Destinations</button>
-            <button type="button" aria-pressed={airlines} onClick={() => tweak({ by: "airline" })}>Airlines</button>
+            <button type="button" aria-pressed={airlines} onClick={() => tweak({ by: "airline", to: "" })}>Airlines</button>
           </div>
         )}
-        <Gap airports={from.airports} />
-        {airline && <button type="button" class="text more" onClick={() => go({ from: "", to: "", by: "place" })}>See all of {airline.name}'s routes</button>}
-        {nothing && (
-          <div class="empty">
-            <p>{airline ? `${airline.name} wasn't tracked flying from here regularly.` : "Either no airline flies from here regularly now, or nobody nearby was tracking planes."}</p>
-            <div>{airline && <button type="button" class="solid" onClick={() => go({ airline: "" })}>See every airline</button>}<button type="button" class="quiet" onClick={goStart}>Search again</button></div>
-          </div>
-        )}
-        {!nothing && !airlines && chain && !list.length && (
-          <div class="empty"><p role="status">None of these places has {aChain(chain)} within {HOTEL} miles of the airport.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {count(all.length, "destination")}</button></div></div>
-        )}
-        {airlines
-          ? page.who.map(({ airline, places, n }) => <Row key={airline.code} name={airline.name} sub={count(places, "destination")} right={aWeek(n)} onClick={() => go({ airline: airline.code, by: "place" })} />)
-          : page.groups.map(([country, ds]) => (
-            <section key={country}><Head text={country} right={ds.length.toLocaleString("en-US")} />{ds.map((d) => <Row key={d.to.code} id={d.to.code} {...placeWords(d, chain, code)} onClick={() => toPlace(d.to.code)} />)}</section>
-          ))}
-      </>
-    ),
-  };
+      <Gap airports={from.airports} />
+      {!airlines && !list.length && <div class="empty"><p role="status">None of these places has {chain && aChain(chain)} within {HOTEL} miles of the airport.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {count(all.length, "destination")}</button></div></div>}
+      {airlines
+        ? who.map(({ airline, places, n }) => <Row key={airline.code} name={airline.name} sub={count(places, "destination")} right={weekly(n)} share={n / most} onClick={() => pickAirline(page.net, airline.code)} />)
+        : page.groups.map(([country, ds]) => (
+          <section key={country}><Head text={country} right={ds.length.toLocaleString("en-US")} />{ds.map((d) => (
+            <Row key={d.to.code} id={d.to.code} {...placeWords(d, chain, code)} {...(chain ? { under: weekly(d.n) } : { right: weekly(d.n), share: d.n / most })} on={d.to.code === to} onClick={() => go({ to: d.to.code, by: "place" })} />
+          ))}</section>
+        ))}
+    </>
+  );
 }
+
+/** The airlines from here, each a tap to see where it goes. */
+function Airlines({ page }: { page: FromPage }) {
+  const { phone } = getState();
+  const { few, more } = chipsOf(page.who, page.airline?.code ?? "");
+  return (
+    <Chips label="Filters">
+      {/* A phone has one long row, and the end of it is out of sight. */}
+      {phone && <ChainDrop />}
+      {few.map(({ airline, places }) => <Chip key={airline.code} name={airline.name} count={places} on={airline === page.airline} onClick={() => pickAirline(page.net, airline === page.airline ? "" : airline.code)} />)}
+      {more > 0 && <Drop menu="airline" text={`${more} more`} />}
+      {!phone && <ChainDrop />}
+    </Chips>
+  );
+}
+
+// --- An airline's whole map ---
+
+const showFrom = (net: Net, code: string, from: string) => go({ from, airline: net.leaves(code, from) ? code : "" });
+function AirlineList({ net, page }: { net: Net; page: AirlinePage }) {
+  const { chain } = getFlights().view;
+  const most = Math.max(1, ...page.list.map((a) => a.places));
+  return (
+    <>
+      <Head text={chain ? `Most ${shortChain(chain)} hotels first` : "Most destinations first"} />
+      {!page.list.length && <div class="empty"><p role="status">None of them.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {count(page.total, "airport")}</button></div></div>}
+      {page.list.map((a) => <Row key={a.airport.code} id={a.airport.code} {...airportWords(a, chain)} {...(!chain && { share: a.places / most })} onClick={() => showFrom(net, page.airline.code, a.airport.code)} />)}
+    </>
+  );
+}
+
+// --- A route, opened ---
 
 /** The hotels where a route ends, and the way to them. */
 function Hotels({ to }: { to: Spot }) {
@@ -160,128 +157,143 @@ function Hotels({ to }: { to: Spot }) {
   const picked = chain && nearOf(airport, chain) ? chain : "";
   return (
     <section class="hotels">
-      <h2>Hotels near {to.label}</h2>
-      <div>{CHAINS.filter((c) => nearOf(airport, c.id)).map((c) => <button type="button" key={c.id} class={c.id === chain ? "on" : ""} aria-label={`${c.name}, ${count(nearOf(airport, c.id), "hotel")}`} onClick={() => open(c.id)}><Swatch chain={c.id} />{shortChain(c.id)} {nearOf(airport, c.id)}</button>)}</div>
+      <h3>Hotels near {to.label}</h3>
+      <div>{CHAINS.filter((c) => nearOf(airport, c.id)).map((c) => <button type="button" key={c.id} class={c.id === chain ? "on" : ""} aria-label={`${c.name}, ${count(nearOf(airport, c.id), "hotel")}`} onClick={() => open(c.id)}><Swatch chain={c.id} />{shortChain(c.id)} <span>{nearOf(airport, c.id).toLocaleString("en-US")}</span></button>)}</div>
       <button type="button" class="solid" onClick={() => open(picked)}>See {picked ? `${chainName(picked)} ` : ""}hotels {near.where}</button>
-      <p class="sub">Counts are hotels within {HOTEL} miles of the airport.</p>
+      <p class="fine">Counts are hotels within {HOTEL} miles of the airport.</p>
     </section>
   );
 }
 
-function route(net: Net, from: Spot, to: Spot): Shown {
-  const { view } = getFlights();
-  const page = routePage(net, from, to, view);
-  const { stops } = page;
-  return {
-    ...page,
-    onPick: (code) => { if (stops.some((s) => s.hub.code === code)) go({ to: code, airline: "" }); },
-    body: (
-      <>
-        {!page.city && <Gap airports={page.mains} />}
-        {page.pairs.map((p) => <section key={p.key}><Head text={p.heading} right={p.right} />{p.legs.map((l) => <Row key={l.airline.code} {...legWords(net, l)} onClick={() => go({ ...START, airline: l.airline.code, chain: view.chain })} />)}</section>)}
-        {!page.pairs.length && (
-          <>
-            <div class="empty">
-              <p>{page.why}</p>
-              {page.others && <div><button type="button" class="solid" onClick={() => go({ airline: "" })}>See airlines that fly nonstop</button></div>}
-            </div>
-            {!!stops.length && <Head text="One stop, same airline" right={String(stops.length)} />}
-            {stops.slice(0, 40).map((s) => <Row key={s.airline.code + s.hub.code} id={s.hub.code} {...stopWords(s)} onClick={() => go({ to: s.hub.code, airline: "" })} />)}
-          </>
-        )}
-        <Hotels to={to} />
-      </>
-    ),
-  };
+/** One airline on a route, with how often it flies as a bar under it. */
+function LegRow({ net, leg, most }: { net: Net; leg: Leg; most: number }) {
+  const { name, sub } = legWords(net, leg);
+  return (
+    <button type="button" class="row leg" onClick={() => go({ ...START, airline: leg.airline.code, chain: getFlights().view.chain })}>
+      <b>{name}</b><b>{weekly(leg.n)}</b>
+      <span class="track" aria-hidden="true"><span class="often" style={{ width: `${(leg.n / most) * 100}%` }} /></span>
+      <span class="sub">{sub}</span><span class="go"><NextIcon /></span>
+    </button>
+  );
 }
 
-function wholeAirline(net: Net, code: string): Shown {
+/** Shuts the card and puts the focus back on the row it was opened from, or on the title if it has none. */
+function shutRoute(): void {
+  const { to } = getFlights().view;
+  go({ to: "" });
+  (rowOf(to) ?? document.querySelector<HTMLElement>(".title h1"))?.focus({ preventScroll: true });
+}
+
+function RouteCard({ net, from, to, page, order }: { net: Net; from: Spot; to: Spot; page: RoutePage; order: string[] }) {
   const { view } = getFlights();
-  const { chain } = view;
-  const page = airlinePage(net, code, view);
-  const show = (from: string) => go({ from, airline: net.leaves(code, from) ? code : "" });
-  return {
-    ...page,
-    onPick: show,
-    body: (
-      <>
-        <Head text={chain ? `Most ${shortChain(chain)} hotels first` : "Most destinations first"} />
-        {!page.list.length && <div class="empty"><p role="status">None of them.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {count(page.total, "airport")}</button></div></div>}
-        {page.list.map((a) => <Row key={a.airport.code} id={a.airport.code} {...airportWords(a, chain)} onClick={() => show(a.airport.code)} />)}
-      </>
-    ),
-  };
+  const at = order.indexOf(to.code);
+  const step = (by: number) => tweak({ to: order[(at + by + order.length) % order.length]! });
+  const most = Math.max(1, ...page.pairs.flatMap((p) => p.legs.map((l) => l.n)));
+  return (
+    <Card label={`${from.label} to ${to.label}`} what="route" onClose={shutRoute} {...(at >= 0 && order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
+      <h2 tabIndex={-1}>{from.label} to {to.label}</h2>
+      <p class="who">{page.brief}</p>
+      {!page.city && <Gap airports={page.mains} />}
+      {page.pairs.map((p) => <section key={p.key}><h3 class="pair"><span>{p.heading}</span><span>{page.pairs.length > 1 && p.right.replace("about ", "")}</span></h3>{p.legs.map((l) => <LegRow key={l.airline.code} net={net} leg={l} most={most} />)}</section>)}
+      {!page.pairs.length && (
+        <>
+          <div class="empty">
+            <p>{page.why}</p>
+            {page.others && <div><button type="button" class="solid" onClick={() => go({ airline: "" })}>See airlines that fly nonstop</button></div>}
+          </div>
+          {!!page.stops.length && <h3 class="pair"><span>One stop, same airline</span><span>{page.stops.length}</span></h3>}
+          {page.stops.slice(0, 40).map((s) => <Row key={s.airline.code + s.hub.code} id={s.hub.code} {...stopWords(s)} onClick={() => go({ to: s.hub.code, airline: "" })} />)}
+          {page.foot && <p class="fine">{page.foot}</p>}
+        </>
+      )}
+      <div class="acts"><button type="button" class="quiet" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap direction</button></div>
+      <Hotels to={to} />
+    </Card>
+  );
 }
 
 // --- The results screen ---
 
-function Results({ net, page }: { net: Net; page: Shown }) {
-  const { phone } = getState();
-  const { view, menu, tall, mapProblem } = getFlights();
-  const { from, to, airline, chain, by } = view;
-  const [a, b, flown] = [net.spot(from), net.spot(to), net.airlines.get(airline)];
-  const title = useRef<HTMLHeadingElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (takesFocus() && (document.activeElement === document.body || document.activeElement === null)) title.current?.focus();
-  }, [from, to, airline]);
-  useLayoutEffect(() => { list.current?.scrollTo(0, 0); list.current?.parentElement?.scrollTo(0, 0); }, [from, to, airline, chain, by]);
-  useEffect(() => { document.title = `${page.tab} · Pinpoints`; }, [page.tab]);
-  // The map is told only when what it shows changes, not on every draw of the page.
-  const scene = useMemo(() => page.scene, [net, from, to, airline, chain]);
-  const late = age(net.to);
-  const said = a && b ? `${a.label} to ${b.label}` : a ? a.label : flown!.name;
-  return (
-    <main class={`results fly${tall ? " tall" : ""}`}>
-      <header>
-        <button type="button" class="brand" aria-label="Pinpoints, start again" onClick={goStart}>Pinpoints</button>
-        <SideSwitch />
-        {phone
-          ? <button type="button" class="field where" aria-label={`Search: ${said}. ${a && !b ? "Add a destination" : "Change"}`} onClick={openFind}><SearchIcon /><span>{said}</span><b>{a && !b ? "Add destination" : "Change"}</b></button>
-          : <Finder />}
-        {a ? <Drop menu="airline" text={flown?.name ?? "All airlines"} on={!!flown} /> : <Drop menu="from" text="From anywhere" on={false} />}
-        <Drop menu="chain" text={chainText(chain)} on={!!chain} />
-      </header>
-      <div class="side"><div class="pane">
-        <div class="total">
-          <h1 ref={title} tabIndex={-1} aria-live="polite">{phone ? page.brief : page.title}</h1>
-          {page.clear && <button type="button" class="text" onClick={() => tweak({ chain: "" })}>Clear</button>}
-          {phone && <button type="button" class="text" aria-expanded={tall} onClick={() => setFlights({ tall: !tall })}>{tall ? "Show map" : "Full list"}</button>}
-        </div>
-        <div class="scroll" ref={list}>
-          {late === "old" && <Note title={`These flights are from ${span(net.from, net.to)}.`} text="The weekly update hasn't come through since." />}
-          {page.body}
-          {phone && <Foot net={net} page={page} />}
-        </div>
-        {!phone && <Foot net={net} page={page} />}
-      </div></div>
-      <MapView scene={scene} look={LOOK} name={page.tab} problem={mapProblem} onProblem={(mapProblem) => setFlights({ mapProblem })} onPick={page.onPick} />
-      {menu && <Menu key={menu} net={net} />}
-    </main>
-  );
-}
-
-const Foot = ({ net, page }: { net: Net; page: Shown }) => (
-  <footer class="foot">{page.foot && `${page.foot} `}Flights tracked {span(net.from, net.to)}{holiday(net) ? ", a holiday week, so other weeks may differ" : ""}. Counts are approximate. <button type="button" onClick={openAbout}>About and credits</button></footer>
+const Foot = ({ net, more = "" }: { net: Net; more?: string }) => (
+  <><p>{more && `${more} `}Flights tracked {span(net.from, net.to)}{holiday(net) ? ", a holiday week, so other weeks may differ" : ""}. Counts are approximate.</p><FootNote /></>
 );
 
-export function Flights() {
-  const { phone } = getState();
-  const { net, view, finding } = getFlights();
-  const ready = net instanceof Net ? net : null;
-  const gone = !!ready && age(ready.to) === "gone";
-  const [from, to, airline] = [ready?.spot(view.from), ready?.spot(view.to), ready?.airlines.get(view.airline)];
-  const asked = view.from || view.airline;
-  const lost = !ready ? "" : view.from && !from ? `We don't know an airport with the code ${view.from}.` : view.to && !to ? `We don't know an airport with the code ${view.to}.` : view.airline && !airline ? "That airline wasn't tracked flying any route regularly in the last four weeks." : "";
-  const page = ready && asked && !lost && !gone ? (from && to ? route(ready, from, to) : from ? airport(ready, from) : wholeAirline(ready, airline!.code)) : null;
-  useEffect(() => { if (!page) document.title = "Flights · Pinpoints"; }, [!page]);
-  if (gone) return <Start lost=""><div class="say" role="status"><p><b>Flights are out of date.</b> The last ones we have are from {span(ready.from, ready.to)}, too long ago to go by. Hotels are still up to date.</p></div></Start>;
+/** Everything on show for a search. */
+interface Shown { from?: Spot; to?: Spot; airport?: FromPage; route?: RoutePage; airline?: AirlinePage; scene: Scene; picked: readonly string[] }
+
+function Found({ net, shown }: { net: Net; shown: Shown }) {
+  const { view, menu } = getFlights();
+  const { chain, by } = view;
+  const { from, to, airport, route, airline } = shown;
+  const page = (airport ?? airline)!;
+  const tab = (route ?? page).tab;
+  useEffect(() => { document.title = `${tab} · Pinpoints`; }, [tab]);
+  // Brings the open route's row into view, or the one that was open when a phone shows the list again.
+  const before = useRef("");
+  useLayoutEffect(() => {
+    const row = rowOf(view.to || before.current);
+    before.current = view.to;
+    const scroller = row?.closest<HTMLElement>(".list");
+    if (!row || !scroller?.clientHeight) return;
+    const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    if (top < 34 || top + row.offsetHeight > scroller.clientHeight) scroller.scrollTop += top - scroller.clientHeight / 3;
+  }, [view.to]);
+  const order = useMemo(() => airport?.groups.flatMap(([, list]) => list.map((d) => d.to.code)) ?? [], [airport]);
+  const flown = airport?.airline ?? airline?.airline;
+  const said = from ? (from.airports.length > 1 ? `${from.label} (all airports)` : `${from.label} (${from.code})`) : flown!.name;
   return (
     <>
-      {page ? <Results net={ready!} page={page} /> : asked && !ready && net === "loading" ? <Waiting /> : <Start lost={lost} />}
-      {phone && finding && <FindScreen />}
+      <Results look={look(`Map of ${tab}`)} said={from && to ? `${from.label} to ${to.label}` : said} title={page.brief} onHome={goStart} about={`${view.from} ${view.airline} ${chain} ${by}`}
+        sub={from ? (airport!.airlines ? `Nonstop from ${from.label}` : `From ${from.label}${flown ? ` on ${flown.name}` : ", all airlines"}`) : `Everywhere ${flown!.name} flies`}
+        action={(page.clear || (from && flown)) && <button type="button" class="text" onClick={() => (page.clear ? tweak({ chain: "" }) : pickAirline(net, ""))}>Show all</button>}
+        chips={airport ? airport.who.length > 0 && <Airlines page={airport} /> : <Chips label="Filters"><Drop menu="from" text="From anywhere" /><ChainDrop /></Chips>}
+        foot={<Foot net={net} {...(page.foot && { more: page.foot })} />}
+        card={from && to && route && <RouteCard net={net} from={from} to={to} page={route} order={order} />}>
+        {age(net.to) === "old" && <Note title={`These flights are from ${span(net.from, net.to)}.`} text="The weekly update hasn't come through since." />}
+        {airport ? <AirportList from={from!} page={airport} /> : <AirlineList net={net} page={airline!} />}
+      </Results>
+      {menu && <Menu key={menu} net={net} />}
     </>
   );
 }
 
-const Waiting = () => <main class="start wait"><div class="lead"><div class="top"><p class="brand">Pinpoints</p><SideSwitch /></div><p class="say" role="status">Loading flights…</p></div></main>;
+function find(net: Net, view: View): Shown | null {
+  const [from, to] = [net.spot(view.from), net.spot(view.to)];
+  if (!from) {
+    const airline = airlinePage(net, view.airline, view);
+    return { airline, scene: airline.scene, picked: [] };
+  }
+  const airport = { ...airportPage(net, from, view, destinationsFrom(net, from, view.airline)), net };
+  if (!to) return { from, airport, scene: airport.scene, picked: [] };
+  const route = routePage(net, from, to, view);
+  return { from, to, airport, route, ...opened(airport, route, () => airportPage(net, from, { ...view, chain: "" }, airport.all)) };
+}
+
+export function Flights() {
+  const { net, view } = getFlights();
+  const ready = net instanceof Net ? net : null;
+  const gone = !!ready && age(ready.to) === "gone";
+  const asked = view.from || view.airline;
+  const lost = !ready ? "" : view.from && !ready.spot(view.from) ? `We don't know an airport with the code ${view.from}.` : view.to && !ready.spot(view.to) ? `We don't know an airport with the code ${view.to}.`
+    : view.airline && !ready.airlines.get(view.airline) ? "That airline wasn't tracked flying any route regularly in the last four weeks." : "";
+  const shown = useMemo(() => (ready && asked && !lost && !gone ? find(ready, view) : null), [ready, view]);
+  // The globe of the start screen has one airport's flights on it.
+  const first = useMemo(() => {
+    const sfo = !gone && ready?.spot("SFO");
+    return sfo ? { ...airportPage(ready!, sfo, START).scene, key: "start" } : null;
+  }, [ready]);
+  const onPick = (code: string) => {
+    if (!ready) return;
+    if (!shown) go({ ...START, from: "SFO", to: code });
+    else if (!shown.from) showFrom(ready, view.airline, code);
+    else if (shown.route?.stops.some((s) => s.hub.code === code)) go({ to: code, airline: "" });
+    else if (!shown.from.airports.some((a) => a.code === code)) go({ to: code, by: "place" });
+  };
+  useLines({ scene: shown?.scene ?? first, ground: "night", look: LINES, picked: shown?.picked ?? [], move: !!shown, onPick, onHover: hoverRow });
+  useEffect(() => { if (!shown) document.title = "Flights · Pinpoints"; }, [!shown]);
+  if (shown) return <Found net={ready!} shown={shown} />;
+  if (gone) return <FlightStart net={null}><div class="say" role="status"><p><b>Flights are out of date.</b> The last ones we have are from {span(ready!.from, ready!.to)}, too long ago to go by. Hotels are still up to date.</p></div></FlightStart>;
+  if (net === "failed") return <FlightStart net={null}><div class="say" role="status"><p>We couldn't load the flights. Check your connection and try again.</p><button type="button" class="quiet" onClick={loadFlights}>Try again</button></div></FlightStart>;
+  if (asked && !ready) return <FlightStart net={null}><p class="say" role="status">Loading flights…</p></FlightStart>;
+  return <FlightStart net={ready} lost={lost} />;
+}

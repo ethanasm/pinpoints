@@ -1,8 +1,8 @@
 {
   "brand": "Auberge Collection",
   "checked": "2026-12-31",
-  "source": "Overture Maps places, trade fact sheets and press",
-  "note": "Don't read auberge.com with scripts or copy from it: its terms bar both. Positions are Overture's or from trade fact sheets, checked against aerial pictures. Which hotels belong is confirmed by American Express Travel, MilePro's list, the press and trade fact sheets. Not open yet: Cambridge House and The Knox (early 2027), Shell Bay and The Birdsall (2027), Shore Club, Moncayo and The Stockman. Left out: Auberge Beach Residences (homes), and three safari camps with no known position, because they move with the seasons or are new: Songa, Nyasi and Mwiba Plains. approx: the pin is near the hotel, not on it.",
+  "source": "Overture Maps places, a trade fact sheet, American Express Travel and MilePro",
+  "note": "Don't read auberge.com with scripts or copy from it: its terms bar both. Positions are Overture's, or from Chem Chem Safaris' fact sheet, checked against aerial pictures. Which hotels belong is confirmed by American Express Travel, MilePro's list and news reports. Not open yet: Cambridge House and The Knox (early 2027), Shell Bay and The Birdsall (2027), Shore Club, Moncayo and The Stockman. Left out: Auberge Beach Residences (homes), and four safari camps with no position we can trust: Songa and Nyasi move with the seasons, Mwiba Plains is new, and Mila's comes from one tour operator. approx: the pin is near the hotel, not on it.",
   "hotels": [
     {"id": "auberge-du-soleil", "name": "Auberge du Soleil", "street": "180 Rutherford Hill Rd", "city": "Rutherford", "region": "CA", "country": "US", "lat": 38.49344, "lon": -122.40602, "web": "https://auberge.com/auberge-du-soleil/"},
     {"id": "bishops-lodge", "name": "Bishop's Lodge", "street": "1297 Bishops Lodge Rd", "city": "Santa Fe", "region": "NM", "country": "US", "lat": 35.73028, "lon": -105.90993, "web": "https://auberge.com/bishops-lodge/"},
@@ -37,7 +37,6 @@
     {"id": "mwiba-lodge", "name": "Mwiba Lodge", "street": "Mwiba Wildlife Reserve", "city": "Meatu", "region": "", "country": "TZ", "lat": -3.4476, "lon": 34.86652, "web": "https://auberge.com/safari/travel/camps-lodges/"},
     {"id": "chem-chem-lodge", "name": "Chem Chem Lodge", "street": "Burunge Wildlife Management Area", "city": "Babati", "region": "", "country": "TZ", "lat": -3.74611, "lon": 35.84389, "web": "https://auberge.com/safari/camp/chem-chem-lodge-burunge-lake-manyara/", "approx": true},
     {"id": "little-chem-chem", "name": "Little Chem Chem", "street": "Burunge Wildlife Management Area", "city": "Babati", "region": "", "country": "TZ", "lat": -3.84494, "lon": 35.90822, "web": "https://auberge.com/safari/camp/little-chem-chem-burunge-tarangire/"},
-    {"id": "forest-chem-chem", "name": "Forest Chem Chem", "street": "Burunge Wildlife Management Area", "city": "Babati", "region": "", "country": "TZ", "lat": -3.8012, "lon": 35.90627, "web": "https://auberge.com/safari/camp/forest-chem-chem-burunge-tarangire/", "approx": true},
-    {"id": "mila", "name": "Mila", "street": "Nyasirori, Serengeti National Park", "city": "Serengeti", "region": "", "country": "TZ", "lat": -2.2854, "lon": 34.49638, "web": "https://auberge.com/safari/camp/mila-western-serengeti/", "approx": true}
+    {"id": "forest-chem-chem", "name": "Forest Chem Chem", "street": "Burunge Wildlife Management Area", "city": "Babati", "region": "", "country": "TZ", "lat": -3.8012, "lon": 35.90627, "web": "https://auberge.com/safari/camp/forest-chem-chem-burunge-tarangire/", "approx": true}
   ]
 }

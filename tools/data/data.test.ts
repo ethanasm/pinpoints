@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { CHAINS } from "../../shared/chains.ts";
 import type { Hotel, Region } from "../../shared/data.ts";
 import { searchKey } from "../../shared/text.ts";
+import { inEnglish } from "./atp.ts";
 import { countByChain, metres } from "./merge.ts";
 
 const read = <T>(name: string) => JSON.parse(readFileSync(join(import.meta.dirname, "../../data", name), "utf8")) as T;
@@ -23,6 +24,10 @@ test("every hotel is complete, unique and somewhere", () => {
   expect(new Set(hotels.map((h) => h.id)).size).toBe(hotels.length);
   // Real codes, not Overture's own. XK is what everyone uses for Kosovo.
   expect(hotels.filter((h) => /^(X[^K]|UK|ZZ)$/.test(h.country)).map((h) => h.id)).toEqual([]);
+});
+
+test("Hilton's and Marriott's links lead to pages in English", () => {
+  expect(hotels.filter((h) => inEnglish(h.web) !== h.web).map((h) => h.web)).toEqual([]);
 });
 
 test("every region id is on record, so it is never given to another place", () => {

@@ -61,6 +61,8 @@ export interface AccountsConfig {
   open: boolean;
   /** Whether someone with this verified address never has to pay. */
   paysNothing: (email: string) => boolean;
+  /** Whether this verified address was invited. In live that means before the opening, so it's the maintainer or a tester. */
+  invited: (email: string) => boolean;
 }
 
 const addresses = (list = "") => new Set(list.toLowerCase().split(",").map((p) => p.trim()).filter(Boolean));
@@ -83,5 +85,5 @@ export function accountsConfig(env: AccountsEnv): AccountsConfig | null {
   const everyApp = everyone || (mode === "live" && env.OPEN_TO_APP === "on");
   const welcomes = (email: string | null, app: boolean) => (app ? everyApp : everyone) || (email !== null && people.has(email));
   const free = addresses(env.FREE_PEOPLE);
-  return { mode, db: env.ACCOUNTS, secret: env.ACCOUNTS_SECRET, google, apple, welcomes, open: everyone || mode === "test", paysNothing: (email) => free.has(email) };
+  return { mode, db: env.ACCOUNTS, secret: env.ACCOUNTS_SECRET, google, apple, welcomes, open: everyone || mode === "test", paysNothing: (email) => free.has(email), invited: (email) => people.has(email) };
 }

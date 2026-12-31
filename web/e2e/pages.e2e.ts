@@ -5,7 +5,7 @@ test.beforeEach(({ page }) => page.route(/openfreemap/, (route) => route.abort()
 
 const color = (page: Page, of: string, what: "backgroundColor" | "color") => page.locator(of).evaluate((e, what) => getComputedStyle(e)[what], what);
 
-for (const [path, title] of [["/support", "Support"], ["/privacy", "Privacy policy"]] as const) {
+for (const [path, title] of [["/support", "Support"], ["/privacy", "Privacy policy"], ["/404.html", "Page not found"]] as const) {
   test.describe(`${path} without JavaScript`, () => {
     test.use({ javaScriptEnabled: false });
     test("can be read to its end, in light and dark, and leads home", async ({ page }) => {
@@ -16,10 +16,12 @@ for (const [path, title] of [["/support", "Support"], ["/privacy", "Privacy poli
       expect(await color(page, "body", "backgroundColor")).toBe("rgb(15, 52, 58)");
       expect(await color(page, "h1", "color")).toBe("rgb(243, 241, 234)");
       const last = page.locator("footer a").last();
-      await expect(last).not.toBeInViewport();
+      if (path !== "/404.html") await expect(last).not.toBeInViewport();
       await last.scrollIntoViewIfNeeded();
       await expect(last).toBeInViewport();
       await expect(page.locator("header").getByRole("link", { name: "Pinpoints" })).toHaveAttribute("href", "/");
+      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
   });
 }

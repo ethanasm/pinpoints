@@ -18,7 +18,7 @@
     "binding": "ASSETS",
     // Only these reach the Worker, and only they count towards Cloudflare's daily limit.
     "run_worker_first": ["/", "/index.html", "/account", "/account.html", "/api/*"],
-    "not_found_handling": "none"
+    "not_found_handling": "404-page"
   },
   // `wrangler dev` makes its own on this machine.
   "d1_databases": [{ "binding": "ACCOUNTS", "database_name": "pinpoints", "database_id": "97e5ec13-005b-46db-b54b-9c1df34f5763", "migrations_dir": "migrations" }],

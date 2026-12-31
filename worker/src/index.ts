@@ -31,7 +31,7 @@ export default {
     return (await handleAccounts(request, env, { fetch: own.fetch, log: own.log, ...accountHooks(env, { log: own.log }) }))
       ?? (await handleBilling(request, env, { log: own.log }))
       ?? (await handlePage(request, env, { ...own, file: (path) => env.ASSETS.fetch(new Request(new URL(path, request.url))) }))
-      ?? env.ASSETS.fetch(request);
+      ?? (new URL(request.url).pathname.startsWith("/api/") ? new Response(null, { status: 404 }) : env.ASSETS.fetch(request));
   },
   async scheduled(_event: unknown, env: Env, context: Context): Promise<void> {
     await hourly(env, deps(env, context));

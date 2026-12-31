@@ -9,6 +9,8 @@
     <!-- The start screen's night, in light and dark alike. shell.tsx changes it once there is a map. -->
     <meta name="theme-color" content="#0b3f45">
     <title>Pinpoints</title>
+    <!-- Before first paint, so reloading in light mode never flashes dark. -->
+    <script>try { var t = localStorage.getItem("pinpoints-theme"); document.documentElement.dataset.theme = t === "light" || t === "dark" ? t : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch {}</script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <!-- Until the styles are here, so that the start screen never flashes white. -->

@@ -19,6 +19,8 @@ const RAD = Math.PI / 180;
 /** Degrees a second that the globe turns by itself on the start screen, and for how long, in milliseconds. */
 const SPIN = 1.6;
 const SPIN_FOR = 90_000;
+/** Below this open map width on desktop, full attribution wraps into the floating controls and folds into a button. */
+const TIGHT_CREDIT = 360;
 
 /** Given to the events of moves that nobody made with the map itself. */
 export const OWN = { own: true } as const;
@@ -199,6 +201,38 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
 
   void load();
   let credits: AttributionControl | undefined;
+  let creditHtml = "";
+  let creditMode: "full" | "compact" | "folded" | "" = "";
+  let creditOpened = false;
+  const foldCredits = () => {
+    if (creditMode !== "folded" || creditOpened) return;
+    const el = container.querySelector<HTMLElement>(".maplibregl-ctrl-attrib");
+    if (!el) return;
+    el.classList.remove("maplibregl-compact-show");
+    el.removeAttribute("open");
+  };
+  const syncCredits = (force = false) => {
+    const mode: "full" | "compact" | "folded" = container.clientWidth < 760 ? "compact" : open().width < TIGHT_CREDIT ? "folded" : "full";
+    if (!force && mode === creditMode && credits) {
+      foldCredits();
+      return;
+    }
+    if (credits) map.removeControl(credits);
+    creditMode = mode;
+    creditOpened = false;
+    credits = new AttributionControl({ compact: mode !== "full", ...(creditHtml && { customAttribution: creditHtml }) });
+    map.addControl(credits, "bottom-right");
+    if (mode === "folded") {
+      foldCredits();
+      container.querySelector(".maplibregl-ctrl-attrib-button")?.addEventListener("click", () => {
+        creditOpened = !!container.querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
+      });
+    }
+  };
+  map.on("resize", () => queueMicrotask(() => { if (credits) syncCredits(); }));
+  map.on("movestart", () => { creditOpened = false; });
+  map.on("styledata", () => queueMicrotask(foldCredits));
+  map.on("sourcedata", () => queueMicrotask(foldCredits));
   return {
     map, go, fit, open, halt,
     ground(next) {
@@ -209,6 +243,7 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
     cover(next) {
       if ((["top", "right", "bottom", "left"] as const).every((k) => next[k] === cover[k])) return;
       cover = next;
+      if (credits) syncCredits();
       if (going) return going.again();
       if (map.getZoom() < ROUND) {
         if (calm()) map.jumpTo({ padding: cover }, OWN);
@@ -245,9 +280,8 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
       };
     },
     credit(html) {
-      if (credits) map.removeControl(credits);
-      credits = new AttributionControl({ compact: container.clientWidth < 760, ...(html && { customAttribution: html }) });
-      map.addControl(credits, "bottom-right");
+      creditHtml = html;
+      syncCredits(true);
     },
     behind(lon, lat) {
       const { lng, lat: up } = map.getCenter();

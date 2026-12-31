@@ -166,6 +166,7 @@ export function Results() {
   const place = placeOf(active);
   const name = place?.name ?? "";
   const moved = followed || active.startsWith("@");
+  const paused = far && moved;
   const loaded = Array.isArray(list);
   const filtered = isFiltered(filters);
   const failed = data === "failed" || list === "failed";
@@ -179,14 +180,14 @@ export function Results() {
     const top = row.offsetTop - scroller.scrollTop;
     if (top < 44 || top + row.offsetHeight > scroller.clientHeight) scroller.scrollTop = row.offsetTop - scroller.clientHeight / 3;
   }, [open, list]);
-  const title = loaded ? (moved ? `${hotels(list.length)} in view` : `${hotels(list.length)} in ${inside(name)}`) : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`;
+  const title = paused ? "Zoom in to see hotels" : loaded ? (moved ? `${hotels(list.length)} in view` : `${hotels(list.length)} in ${inside(name)}`) : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`;
   const programs = loaded ? new Set(list.map((h) => h.chain)).size : 0;
   return (
     <>
       <Screen look={{ ground: theme, credit: "Hotels: All The Places, Overture Maps", label: `Map of hotels in ${inside(name)}` }} said={moved ? "This area" : name} title={title} onHome={goHome}
-        sub={!loaded ? "" : filtered && list.length ? `Showing ${shown.length.toLocaleString("en-US")}` : moved ? "The list follows the map" : [place?.where, programs && `${programs} ${programs === 1 ? "program" : "programs"}`].filter(Boolean).join(", ")}
-        action={filtered && shown.length ? <button type="button" class="text" onClick={clearFilters}>Show all</button> : loaded && !moved ? <button type="button" class="round" aria-label="Add another place" onClick={() => openSearch(true)}><PlusIcon /></button> : undefined}
-        above={<Places />} chips={loaded && !!list.length && <Programs all={list} />} about={`${followed ? "moved" : active} ${[...filters.chains, ...filters.brands].join()}`}
+        sub={paused ? "The list pauses when zoomed out" : !loaded ? "" : filtered && list.length ? `Showing ${shown.length.toLocaleString("en-US")}` : moved ? "The list follows the map" : [place?.where, programs && `${programs} ${programs === 1 ? "program" : "programs"}`].filter(Boolean).join(", ")}
+        action={paused ? undefined : filtered && shown.length ? <button type="button" class="text" onClick={clearFilters}>Show all</button> : loaded && !moved ? <button type="button" class="round" aria-label="Add another place" onClick={() => openSearch(true)}><PlusIcon /></button> : undefined}
+        above={<Places />} chips={!paused && loaded && !!list.length && <Programs all={list} />} about={`${paused ? "paused" : followed ? "moved" : active} ${[...filters.chains, ...filters.brands].join()}`}
         card={hotel ? <HotelCard key="hotel" hotel={hotel} /> : group ? <GroupCard key="group" group={group} /> : undefined}
         over={stuck ? <p class="pill" role="status">We couldn't load the hotels here. <button type="button" onClick={() => followMap(stuck)}>Try again</button>{was && <button type="button" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button>}</p> : far ? <p class="pill" role="status">Zoom in to list hotels</p> : was ? <button type="button" class="pill" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button> : undefined}>
         <div ref={box}>
@@ -198,8 +199,17 @@ export function Results() {
               <div><button type="button" class="solid" onClick={() => (data === "failed" ? location.reload() : loadHotels(true))}>Try again</button><button type="button" class="quiet" onClick={() => location.reload()}>Reload the page</button></div>
             </div>
           )}
-          {loaded && !shown.length && <Empty whole={list.length} />}
-          <HotelList shown={shown} picked={hotel?.id ?? ""} />
+          {paused ? (
+            <div class="empty">
+              <p role="status">Move closer on the map to list hotels in view.</p>
+              {was && <div><button type="button" class="solid" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button></div>}
+            </div>
+          ) : (
+            <>
+              {loaded && !shown.length && <Empty whole={list.length} />}
+              <HotelList shown={shown} picked={hotel?.id ?? ""} />
+            </>
+          )}
         </div>
       </Screen>
       {menu && places.length > 0 && <Menu key={menu} />}

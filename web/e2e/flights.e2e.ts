@@ -141,7 +141,7 @@ test("a hotel chain narrows the places, and a route ends at its hotels", async (
 
 test("a route shows the train there and the trains from where it lands, and each opens in Trains", async ({ page }) => {
   await page.goto("/?fly=SFO~ORD");
-  const zephyr = card(page).getByRole("button", { name: /^California Zephyr.*Emeryville to Chicago/ });
+  const zephyr = card(page).getByRole("button", { name: /^California Zephyr.*Emeryville, near San Francisco, to Chicago/ });
   await expect(zephyr).toBeVisible();
   await expect(card(page).getByRole("heading", { name: "Train routes from Chicago" })).toBeVisible();
   await zephyr.click();

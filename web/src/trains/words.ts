@@ -52,12 +52,15 @@ export const staleRemark = (country: string): Remark => ({ title: `Our timetable
 export const NO_BRIGHTLINE: Remark = { title: "Brightline trains aren't included.", text: "They run between Miami and Orlando." };
 export const NO_ITALY: Remark = { title: "Some trains to and from Italy are missing.", text: "We don't have Italy's own timetable, so some trains end at its border here, or aren't here at all." };
 
+/** For a country with only the trains that come in from others. */
+export const partRemark = (country: string): Remark => ({ title: `Many trains in ${the(country)} are missing.`, text: "We don't have its own timetable yet, only trains that other countries' timetables list." });
+
 /** What to say about places and files that aren't complete. */
 export function remarks(net: Net, spots: Spot[], feeds: Feed[]): Remark[] {
   const out: Remark[] = [];
   const open = [...new Map(spots.map(({ town }) => [town.cc, town.country])).entries()];
   for (const [cc, country] of open) if (net.stale.has(cc)) out.push(staleRemark(country));
-    else if (!net.covered.has(cc)) out.push({ title: `Many trains in ${the(country)} are missing.`, text: `We don't have its own timetable yet, only trains that other countries' timetables list.` });
+    else if (!net.covered.has(cc)) out.push(partRemark(country));
   for (const [cc, country] of open) {
     const more = net.gaps(cc);
     if (more.length && net.covered.has(cc)) out.push({ title: `Some trains in ${the(country)} are missing.`, text: more.join(" ") });

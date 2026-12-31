@@ -6,17 +6,21 @@ import { countryName, type Feed, type Net, type Spot, type Town } from "./net.ts
 import { carriers, footOf, markOf, routePage, throughWords, viewOfService } from "./page.ts";
 import { servicesAt } from "./service.ts";
 import { START, type View } from "./view.ts";
-import { remarks, staleRemark, the, type Remark } from "./words.ts";
+import { partRemark, remarks, staleRemark, the, WEEKDAYS, type Remark } from "./words.ts";
 
 /** How far the station of an airport's own city can be, in kilometres, and that of another town when the city has none. */
 const OWN = 80;
 const OTHER = 50;
 /** So near the airport, in kilometres, that a town by another name is the same place: Sevilla for Seville. */
 const SAME = 12;
+/** Airports whose nearest town with trains is over the water. */
+const ISLAND = new Set(["ISP"]);
 /** How many routes are listed, before the button to all of them. */
 const MOST = 4;
 /** Flights shorter than this, in kilometres, are ones a train could take the place of. */
 const SHORT = 1000;
+/** A way with a change that is slower than this, in kilometres an hour as the crow flies, goes so far round that nobody would take it: Dallas to Houston in 70 hours. */
+const SLOW = 20;
 
 export interface TrainRow { key: string; name: string; sub: string; right: string; under?: string; go: View }
 export interface TrainsThere {
@@ -38,19 +42,25 @@ export function townAt(net: Net, { airports }: Airports): { town: Town; near: st
   const all = airports.flatMap((airport) => [...net.towns.values()].map((town) => ({ airport, town, far: Math.min(...town.stations.map((s) => distance(airport, s))) })).filter((x) => x.far < OWN));
   const called = ({ town }: { town: Town }, { city }: Airport) => [town.name, town.nearest, ...town.alias].some((name) => name && fold(name) === fold(plain(city)));
   const most = (list: typeof all, worth: (x: (typeof all)[number]) => number) => list.reduce<(typeof all)[number] | undefined>((a, b) => (a && worth(a) >= worth(b) ? a : b), undefined);
-  const found = most(all.filter((x) => called(x, x.airport)), (x) => net.traffic(x.town)) ?? most(all.filter((x) => x.far < OTHER), (x) => net.traffic(x.town) / (1 + (x.far / 15) ** 2));
-  if (!found) return undefined;
-  const { town, airport, far } = found;
-  const city = plain(airport.city);
-  return { town, near: town.nearest || (called(found, airport) || far < SAME ? "" : city) };
+  const own = most(all.filter((x) => called(x, x.airport)), (x) => net.traffic(x.town));
+  if (own) return { town: own.town, near: own.town.nearest };
+  const other = most(all.filter((x) => x.far < OTHER && !ISLAND.has(x.airport.code)), (x) => net.traffic(x.town) / (1 + (x.far / 15) ** 2));
+  if (!other) return undefined;
+  // By the airport's own name: Skavsta is sold as Stockholm and is nowhere near it.
+  const { town, airport, far } = other;
+  return { town, near: far < SAME && (town.country === airport.country || codeOf(net, airport)) ? "" : plain(airport.label) };
 }
 
-/** What to say about a country whose timetable isn't here, or not all of it. */
-function missing(net: Net, { country }: Airport): Remark[] {
-  const cc = [...net.covered, ...net.stale].find((c) => countryName(c) === country);
-  if (!cc) return [{ title: `We don't have train times for ${the(country)} yet.`, text: "There may be trains that aren't shown here." }];
+/** The code of an airport's country, if its own timetable is here or was. */
+const codeOf = (net: Net, { country }: Airport) => [...net.covered, ...net.stale].find((c) => countryName(c) === country);
+
+/** What to say about a country whose timetable isn't here, or not all of it. `whole` is whether every train has to be, and not just every place. */
+function missing(net: Net, airport: Airport, whole = false): Remark[] {
+  const { country } = airport;
+  const cc = codeOf(net, airport);
+  if (!cc) return [...net.towns.values()].some((t) => t.country === country) ? [partRemark(country)] : [{ title: `We don't have train times for ${the(country)} yet.`, text: "There may be trains that aren't shown here." }];
   if (net.stale.has(cc)) return [staleRemark(country)];
-  return net.everyPlace(cc) ? [] : [{ title: `Some trains in ${the(country)} are missing.`, text: net.gaps(cc).join(" ") }];
+  return (whole ? net.complete(cc) : net.everyPlace(cc)) ? [] : [{ title: `Some trains in ${the(country)} are missing.`, text: net.gaps(cc).join(" ") }];
 }
 
 /** `day` is the weekday it is now, 0 for Monday. */
@@ -64,15 +74,25 @@ export function trainsThere(net: Net, from: Airports, to: Airports, day: number)
   let way: TrainRow | undefined;
   if (start && end && start.town !== end.town) {
     const go = { ...START, from: start.id, to: end.id };
-    const page = routePage(net, start, end, go, day, "");
-    if (page.compare) {
-      const direct = net.rides(start, end);
-      way = { key: "way", name: direct.length ? carriers({ rides: direct }) : "With one change", sub: `${start.label} to ${end.label}`, right: direct.length ? page.compare.right : "", under: page.compare.under, go };
+    const direct = net.rides(start, end);
+    // Trains with a change can meet on some days only, so this looks for the next day that has a way.
+    const straight = distance(from.airports[0]!, to.airports[0]!);
+    let [page, on] = [routePage(net, start, end, go, day, ""), day];
+    const found = () => !!direct.length || page.ways.some((w) => straight / (w.total / 60) >= SLOW);
+    for (let n = 1; n < 7 && !found(); n++) page = routePage(net, start, end, go, (on = (day + n) % 7), "");
+    if (page.compare && found()) {
+      const called = (x: Spot, near = "") => (near ? `${x.label}, near ${near},` : x.label);
+      const sub = `${called(start, a!.near)} to ${called(end, b!.near)}`.replace(/,$/, "");
+      way = direct.length ? { key: "way", name: carriers({ rides: direct }), sub, right: page.compare.right, under: page.compare.under, go }
+        : { key: "way", name: `With one change, on a ${WEEKDAYS[on]}`, sub, right: "", under: page.compare.under, go: { ...go, day: on } };
       for (const f of page.feeds) feeds.add(f);
       notes.push(...page.remarks);
     }
   }
-  if (!way && distance(from.airports[0]!, to.airports[0]!) < SHORT) notes.push(...missing(net, from.airports[0]!));
+  if (!way && distance(from.airports[0]!, to.airports[0]!) < SHORT) {
+    if (!start || !end) notes.push(...missing(net, from.airports[0]!, true), ...missing(net, to.airports[0]!, true));
+    else if (start.town !== end.town && !net.allDirect(start, end)) notes.push(...remarks(net, [start, end], []));
+  }
 
   let onward: TrainsThere["from"];
   const through = end ? servicesAt(net, end) : [];
@@ -87,6 +107,9 @@ export function trainsThere(net: Net, from: Airports, to: Airports, day: number)
     const own = [...new Set(shown.flatMap((t) => t.service.lines.flatMap((l) => l.feeds)))];
     for (const f of own) feeds.add(f);
     notes.push(...remarks(net, [end], own));
+    // Tijuana's nearest trains are San Diego's, which says nothing about Mexico's own.
+    const at = to.airports[0]!;
+    if (at.country !== end.town.country && !codeOf(net, at)) notes.push(...missing(net, at));
   } else notes.push(...missing(net, to.airports[0]!));
 
   return { way, from: onward, notes: [...new Map(notes.map((n) => [n.title, n])).values()], foot: footOf([...feeds]) };

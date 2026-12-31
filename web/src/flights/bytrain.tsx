@@ -1,5 +1,5 @@
 // The trains on a flight route's card. They come after the card, or not at all, and the flights never wait for them.
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { HAS_TRAINS } from "../store.ts";
 import type { TrainRow, TrainsThere } from "../trains/there.ts";
 import type { Spot } from "./net.ts";
@@ -10,9 +10,21 @@ let side: Side | undefined;
 
 export function useTrainsThere(from: Spot, to: Spot): TrainsThere | null {
   const [, ready] = useState(!!side);
-  useEffect(() => { if (HAS_TRAINS && !side) load().then((all) => { side = all; ready(true); }, (error: unknown) => console.warn(error)); }, []);
+  const [found, set] = useState<{ key: string; trains: TrainsThere } | null>(null);
+  useEffect(() => {
+    if (HAS_TRAINS && !side) load().then((all) => { side = all; ready(true); }, (error: unknown) => console.warn(error));
+    else if (side?.getTrains().net === "failed") side.loadTrains();
+  }, []);
   const net = side?.getTrains().net;
-  return useMemo(() => (side && net && typeof net !== "string" ? side.trainsThere(net, from, to, side.weekday()) : null), [net, from.code, to.code]);
+  const key = `${from.code} ${to.code}`;
+  // The first route in a country takes a moment to work out, so the card is drawn before.
+  useEffect(() => {
+    if (!side || !net || typeof net === "string") return;
+    const { trainsThere, weekday } = side;
+    const later = setTimeout(() => set({ key, trains: trainsThere(net, from, to, weekday()) }), 30);
+    return () => clearTimeout(later);
+  }, [net, key]);
+  return found?.key === key ? found.trains : null;
 }
 
 const Row = ({ row }: { row: TrainRow }) => (

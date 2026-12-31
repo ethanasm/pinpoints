@@ -28,10 +28,16 @@
   // src/billing/config.ts. On your own machine they go in worker/.dev.vars, which git ignores.
   // None of these is a secret. OPEN_TO_EVERYONE lets anyone sign in and pay: turning it on is the launch, and
   // only the maintainer decides that. Until then only the addresses in the TEST_PEOPLE secret can sign in, and
-  // those in FREE_PEOPLE never have to pay. Nothing is sold while there is no STRIPE_SECRET_KEY.
+  // with OPEN_TO_APP everyone can in the iPhone app alone. That is for Apple's review, and has to stay on for as long
+  // as the app is on sale and the website isn't open.
+  // People in the FREE_PEOPLE secret never have to pay. Nothing is sold until all five payment secrets are set (`scripts/test-site-keys.sh live`).
   "vars": {
     "BILLING_MODE": "live",
+    "BILLING_SERVER": "https://pinpoints.ethanasm.me",
+    "STRIPE_PORTAL_CONFIGURATION": "bpc_1UsVYBLoLiMZlFnn1zEmaPCt",
+    "REVENUECAT_STRIPE_PUBLIC_KEY": "strp_QOKXKqYXYJCstFeQDBqGAaTJtNp",
     "OPEN_TO_EVERYONE": "off",
+    "OPEN_TO_APP": "off",
     "GOOGLE_CLIENT_ID": "112603654045-i80mq1ieq5hjbqhg26om76ietv81vera.apps.googleusercontent.com",
     "APPLE_TEAM_ID": "RWT3WVHZ4F",
     "APPLE_KEY_ID": "9PZ67LW4G2",

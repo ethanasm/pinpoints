@@ -213,12 +213,73 @@ test("nobody is asked to connect sign-ins, only to use the first one", async ({ 
   await expect(page.locator('a[href*="/api/auth/"]')).toHaveCount(0);
 });
 
-test("the paid map links to the account, and isn't called free", async ({ page }) => {
+test("the note under the paid map links to the account, and isn't called free", async ({ page }) => {
   await page.goto(`${SITE}/`);
   await expect(page.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/account");
   await page.getByRole("button", { name: "About and credits" }).click();
   await expect(page.getByText("A map of the hotels that belong to seven chains")).toBeVisible();
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^A map/);
+});
+
+for (const [side, start, open] of [["Hotels", "/", "/?in=tuscany-it"], ["Flights", "/?fly", "/?fly=SFO"], ["Trains", "/?train", "/?train=paris-fr"]] as const) test(`${side} leads to the account and signs out, from its start and from the map`, async ({ page }) => {
+  let status = 500;
+  const asked = await server(page, { account: PAID(), more: { "POST /api/auth/sign-out": () => ({ status, json: {} }) } });
+  for (const address of [start, open]) {
+    await page.goto(`${SITE}${address}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.getByRole("button", { name: "Your account" }).click();
+    const menu = page.getByRole("dialog", { name: "Your account" });
+    await expect(menu.getByRole("link", { name: "Account and subscription" })).toHaveAttribute("href", "/account");
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Your account" })).toBeFocused();
+  }
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("alert")).toHaveText("We couldn't sign you out. Please try again.");
+  status = 200;
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(`${SITE}/`);
+  expect(asked.filter((a) => a.path === "/api/auth/sign-out")).toHaveLength(2);
+});
+
+test("on a phone on its side, the map's credits stay clear of the note", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(`${SITE}/`);
+  const credits = page.locator(".maplibregl-ctrl-attrib");
+  await expect(credits).toBeVisible();
+  // As long as they are once the map's own tiles are here.
+  await credits.locator(".maplibregl-ctrl-attrib-inner").evaluate((inner) => { inner.textContent = "Hotels: All The Places, Overture Maps | OpenFreeMap © OpenMapTiles Data from OpenStreetMap"; });
+  const note = (await page.locator(".foots").boundingBox())!;
+  expect((await credits.boundingBox())!.x).toBeGreaterThanOrEqual(note.x + note.width);
+});
+
+test("turning the phone with the account menu open never leaves the page stuck", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}/?fly=SFO~ATH`);
+  await expect(page.locator(".card")).toBeVisible();
+  await page.getByRole("button", { name: "Your account" }).click();
+  await expect(page.getByRole("dialog", { name: "Your account" })).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
+  await page.locator(".card").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".card")).toHaveCount(0);
+  // A window that only gets lower.
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.goto(`${SITE}/?fly=SFO~ATH`);
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.setViewportSize({ width: 1000, height: 450 });
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+
+test("the free site has no account button", async ({ page }) => {
+  for (const address of ["/", "/?in=tuscany-it"]) {
+    await page.goto(address);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toHaveCount(0);
+  }
 });
 
 test("where the law asks for it, Google waits for a yes", async ({ page }) => {

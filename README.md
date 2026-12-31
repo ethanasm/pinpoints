@@ -128,7 +128,8 @@ deleting their account there, and an address hidden by Apple has to be on it as 
 made it.
 `.github/workflows/deploy-test.yml` deploys both from `main`, the test site with
 `worker/wrangler.test.jsonc`. `scripts/test-site-keys.sh` asks for their keys, on a Mac, and
-puts them in place.
+puts them in place. `scripts/test-site-keys.sh live` asks for the live site's payment keys, once
+paying has been tried on the test site.
 
 The repo's settings (ruleset, merge options, Pages, deploy key) are applied by
 `scripts/setup-repo.sh`; `scripts/setup-repo.sh --check` prints them.

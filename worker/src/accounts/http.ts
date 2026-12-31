@@ -6,10 +6,16 @@ export const PENDING = "__Host-pp-sign-in";
 /** How long someone has to finish on Google's or Apple's page. */
 export const PENDING_SECONDS = 600;
 
+/** How the app's own session tokens start. They count only in its header, because the app can be open to more people than the website. */
+export const APP_TOKEN = "app.";
+
 export function cookie(request: Request, name: string): string | null {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
     const at = part.indexOf("=");
-    if (at > 0 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim();
+    if (at > 0 && part.slice(0, at).trim() === name) {
+      const value = part.slice(at + 1).trim();
+      return name === SESSION && value.startsWith(APP_TOKEN) ? null : value;
+    }
   }
   return null;
 }

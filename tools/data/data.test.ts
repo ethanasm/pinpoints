@@ -33,7 +33,7 @@ test("every region id is on record, so it is never given to another place", () =
 test("every chain is there, and not a fragment of itself", () => {
   // Low on purpose. The build is what stops a 10% fall, and it can be told to accept one.
   const counts = countByChain(hotels);
-  const least = { marriott: 7000, hilton: 6000, hyatt: 1000, ihg: 5000, accor: 4000, fourseasons: 100, rosewood: 30 };
+  const least = { marriott: 7000, hilton: 6000, hyatt: 1000, ihg: 5000, accor: 4000, fourseasons: 100, rosewood: 30, auberge: 25 };
   for (const [chain, n] of Object.entries(least)) expect(counts[chain as keyof typeof least], chain).toBeGreaterThan(n);
 });
 
@@ -81,9 +81,8 @@ test("the start screen's places are there", () => {
 });
 
 test("every hand-checked hotel is in the build, where its list says it is", () => {
-  for (const file of ["four-seasons.json", "rosewood.json"]) {
-    const list = read<{ hotels: { id: string; lat: number; lon: number }[] }>(file).hotels;
-    const chain = file === "rosewood.json" ? "rosewood" : "fourseasons";
+  for (const [chain, file] of [["fourseasons", "four-seasons.json"], ["rosewood", "rosewood.json"], ["auberge", "auberge.json"]]) {
+    const list = read<{ hotels: { id: string; lat: number; lon: number }[] }>(file!).hotels;
     for (const h of list) {
       const built = hotels.find((b) => b.id === `${chain}:${h.id}`);
       expect(built, h.id).toBeDefined();

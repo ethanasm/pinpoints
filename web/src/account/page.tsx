@@ -96,7 +96,7 @@ function Pitch({ prices, elsewhere, children }: { prices: Prices | null; elsewhe
   return (
     <>
       <h1>Hotels, flights and trains on one map</h1>
-      <p class="lead">Find the Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood hotels in the place you're going. See which airlines fly there nonstop, and where long-distance trains go.</p>
+      <p class="lead">Find the Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood and Auberge Collection hotels in the place you're going. See which airlines fly there nonstop, and where long-distance trains go.</p>
       {__FEATURED__[0] && <Still place={__FEATURED__[0]} />}
       {prices && <p>Try it free for {TRIAL_DAYS} days. After that it's {priceOf(prices, "monthly")} or {priceOf(prices, "yearly")}{prices.taxIncluded ? ", VAT included" : ", plus tax where it applies"}. One subscription works on the website and on iPhone.</p>}
       {elsewhere && <p><b>{NOT_SOLD}</b></p>}

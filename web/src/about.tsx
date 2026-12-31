@@ -23,14 +23,14 @@ export function About() {
   return (
     <Dialog label="About Pinpoints" class={phone ? "about up" : "about"} onClose={close}>
       <div class="head"><h2 tabIndex={-1} autofocus>About Pinpoints</h2><button type="button" class="shut" aria-label="Close" onClick={close}><CloseIcon /></button></div>
-      <p>A map of the hotels that belong to seven chains{HAS_FLIGHTS && HAS_TRAINS ? ", of where airlines fly and of where trains go" : HAS_FLIGHTS ? ", and of where airlines fly" : HAS_TRAINS ? ", and of where trains go" : ""}. The list of hotels refreshes every week{data instanceof Data ? `, last on ${day(data.built)}` : ""}. It can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</p>
+      <p>A map of the hotels that belong to eight chains{HAS_FLIGHTS && HAS_TRAINS ? ", of where airlines fly and of where trains go" : HAS_FLIGHTS ? ", and of where airlines fly" : HAS_TRAINS ? ", and of where trains go" : ""}. The list of hotels refreshes every week{data instanceof Data ? `, last on ${day(data.built)}` : ""}. It can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</p>
       <p>Found a mistake, or need help? See <a href="/support">Support</a>.</p>
       <p>Pinpoints is not affiliated with, sponsored by or endorsed by any hotel company, airline or railway. Their names belong to their owners and are used only to say which hotels, flights and trains are shown.</p>
       <h3>Where the hotels come from</h3>
       <ul>
         <li><Out to="https://www.alltheplaces.xyz/">All The Places</Out> (CC0)</li>
         <li><Out to="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</Out>, places (CDLA Permissive 2.0). Includes Foursquare data: Copyright 2024 Foursquare Labs, Inc. All rights reserved. (Apache 2.0)</li>
-        <li>Four Seasons and Rosewood were checked by hand.</li>
+        <li>Four Seasons, Rosewood and Auberge Collection were checked by hand.</li>
       </ul>
       <h3>Where the places come from</h3>
       <ul>

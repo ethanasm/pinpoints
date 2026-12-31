@@ -59,6 +59,8 @@ export function Globe({ over: [lon, lat], spin = false, look, words, children }:
   const size = useSize();
   const { cover, radius } = startGlobe(size, phone, words);
   const first = useRef(true);
+  // style.css keeps the pointer off it. The keys would zoom it too, if the map had the focus before.
+  useEffect(() => withStage(({ map }) => { map.keyboard.disable(); return () => map.keyboard.enable(); }), []);
   // A phone sees only the top of the globe.
   useEffect(() => withStage((stage) => { stage.globe(lon, lat - (phone ? 24 : 0), radius, { spin, jump: first.current && stage.map.getZoom() === 1.5 }); first.current = false; return stage.halt; }), [lon, lat, phone, words, size.width, size.height]);
   return (

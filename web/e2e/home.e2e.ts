@@ -250,6 +250,29 @@ test("with the map's server down, the list and pins still work and the page says
   await expect(page.locator(".pin").first()).toBeVisible();
 });
 
+for (const [side, address] of [["Hotels", "/"], ["Flights", "/?fly"], ["Trains", "/?train"]] as const) test(`nothing moves or zooms the globe behind the ${side} start, and its words keep apart on a laptop`, async ({ page, browserName, isMobile }) => {
+  test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
+  if (!phone(page)) await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(address);
+  await expect(page.locator(".ground.here canvas")).toBeVisible();
+  const { width, height } = page.viewportSize()!;
+  const globe = () => page.screenshot({ clip: phone(page) ? { x: 0, y: height * 0.55, width, height: height * 0.2 } : { x: width / 2, y: 100, width: width / 2, height: height - 220 } });
+  // What a side draws on it comes a little later.
+  let before = await globe();
+  await expect(async () => { const now = await globe(); const same = now.equals(before); before = now; expect(same).toBe(true); }).toPass({ intervals: [700] });
+  for (const [x, y] of [[0.75, 0.62], [0.5, 0.06], [0.97, 0.7]] as const) {
+    await page.mouse.move(width * x, height * y);
+    await page.mouse.wheel(0, 600);
+    await page.mouse.down();
+    await page.mouse.move(width * x - 40, height * y + 30, { steps: 4 });
+    await page.mouse.up();
+  }
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(600);
+  expect((await globe()).equals(before)).toBe(true);
+  if (!phone(page)) expect(await page.evaluate(() => document.querySelector(".tries")!.getBoundingClientRect().bottom <= document.querySelector(".foots")!.getBoundingClientRect().top && document.querySelector(".word")!.getBoundingClientRect().bottom <= document.querySelector(".hero")!.getBoundingClientRect().top)).toBe(true);
+});
+
 test("without WebGL the list still works", async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;

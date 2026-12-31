@@ -87,7 +87,7 @@ jobs:
         run: |
           tar -xzf compiled/app.tgz -C "$RUNNER_TEMP"
           scripts/ios-refresh.sh "$RUNNER_TEMP/Pinpoints.app"
-          GZIP=-1 tar -czf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP" Pinpoints.app
+          tar -cf - -C "$RUNNER_TEMP" Pinpoints.app | gzip -1 > "$RUNNER_TEMP/app.tgz"
       - if: steps.new.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
@@ -127,8 +127,6 @@ jobs:
             ~/Library/Caches/CocoaPods
             ~/Library/Caches/ReactNative
           key: pods-rn-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json') }}
-          restore-keys: |
-            pods-rn-${{ runner.os }}-
       - name: Cache Xcode compilation cache
         uses: actions/cache@v6
         with:
@@ -163,19 +161,19 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
             COMPILATION_CACHE_CAS_PATH="$HOME/Library/Caches/xcode-cas" \
-            COMPILATION_CACHE_LIMIT_SIZE=1G \
+            COMPILATION_CACHE_LIMIT_SIZE=2G \
             > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
-              grep -nE 'error:|BUILD FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" | head -40
+              grep -nEm 40 'error:|BUILD FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" || true
               tail -60 "$RUNNER_TEMP/xcodebuild.log"
               exit 1
             }
-          awk '/Build Timing Summary/,0' "$RUNNER_TEMP/xcodebuild.log" | head -40
+          awk '/Build Timing Summary/{f=1} f && ++n<=40' "$RUNNER_TEMP/xcodebuild.log"
           hits=$(grep -c 'Cache hit' "$RUNNER_TEMP/xcodebuild.log" || true)
           misses=$(grep -c 'Cache miss' "$RUNNER_TEMP/xcodebuild.log" || true)
           echo "Xcode compilation cache: $hits hits, $misses misses ($(du -sh "$HOME/Library/Caches/xcode-cas" 2>/dev/null | cut -f1 || echo 0))"
-          grep -iE 'caching is not supported|compiler caching requires|incompatible option.*fcas' "$RUNNER_TEMP/xcodebuild.log" | head -10 || true
+          grep -iEm 10 'caching is not supported|compiler caching requires|incompatible option.*fcas' "$RUNNER_TEMP/xcodebuild.log" || true
           # As one file, since an artifact forgets which files can be run.
-          GZIP=-1 tar -czf "$RUNNER_TEMP/app.tgz" -C build/Build/Products/Release-iphonesimulator Pinpoints.app
+          tar -cf - -C build/Build/Products/Release-iphonesimulator Pinpoints.app | gzip -1 > "$RUNNER_TEMP/app.tgz"
       - uses: actions/upload-artifact@v7
         with:
           name: ios-app
@@ -205,7 +203,7 @@ jobs:
           key: ${{ needs.refresh.outputs.key }}
 
   # The flows, shared out over machines that work at the same time. GitHub gives a free account five Macs
-  # at once, so there are five parts at most and not one for each flow.
+  # at once, and starting a simulator takes a minute or two, so there are six parts and not one for each flow.
   open:
     name: Open the iPhone app (${{ matrix.part }})
     needs: [plan, refresh, build]
@@ -244,9 +242,23 @@ jobs:
           fi
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           # xcode-27 preinstalls Java 17 (JAVA_HOME_17_arm64), avoiding a 1-2 minute JDK download.
-          if [ -n "${JAVA_HOME_17_arm64:-}" ] && [ -d "$JAVA_HOME_17_arm64" ]; then
-            echo "JAVA_HOME=$JAVA_HOME_17_arm64" >> "$GITHUB_ENV"
-            echo "$JAVA_HOME_17_arm64/bin" >> "$GITHUB_PATH"
+          # Fall back to Java 21 or /usr/libexec/java_home if the image variable changes, and fail fast if missing.
+          java_home=""
+          for candidate in "${JAVA_HOME_17_arm64:-}" "${JAVA_HOME_21_arm64:-}" "$(/usr/libexec/java_home -v 17+ 2>/dev/null || true)"; do
+            if [ -n "$candidate" ] && [ -x "$candidate/bin/java" ]; then
+              java_home="$candidate"
+              break
+            fi
+          done
+          if [ -n "$java_home" ]; then
+            echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
+            echo "$java_home/bin" >> "$GITHUB_PATH"
+            "$java_home/bin/java" -version
+          elif command -v java > /dev/null; then
+            java -version
+          else
+            echo "::error::No Java 17+ runtime found on runner for Maestro."
+            exit 1
           fi
       - name: Save Maestro
         if: steps.maestro-cache.outputs.cache-hit != 'true'

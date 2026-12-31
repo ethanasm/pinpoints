@@ -10,9 +10,10 @@ name: TestFlight
 # mobile/package.json is used as it is.
 #
 # The tag is the only record of a version. Nothing is committed to main, so no key has to get past its
-# rules and no second release starts. The tag is made before the build and taken back if nothing was uploaded, so the next run sends its changes too. It
-# can't wait for the upload: GitHub refuses the workflow's own token a tag on a commit once a workflow file has
-# changed on main since. A tag made with that token starts no workflow.
+# rules and no second release starts. The tag is made before the build and taken back if nothing was
+# uploaded, so the next run sends its changes too. It can't wait for the upload: GitHub refuses
+# the workflow's own token a tag on a commit once a workflow file has changed on main since. A tag made
+# with that token starts no workflow.
 #
 # Nothing is uploaded before every flow has passed in a simulator (ios.yml).
 #
@@ -184,8 +185,6 @@ jobs:
             ~/Library/Caches/CocoaPods
             ~/Library/Caches/ReactNative
           key: pods-rn-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json') }}
-          restore-keys: |
-            pods-rn-${{ runner.os }}-
       - name: Cache Xcode compilation cache
         uses: actions/cache@v6
         with:
@@ -212,9 +211,9 @@ jobs:
             -archivePath "$RUNNER_TEMP/Pinpoints.xcarchive" CODE_SIGNING_ALLOWED=NO \
             COMPILATION_CACHE_ENABLE_CACHING=YES \
             COMPILATION_CACHE_CAS_PATH="$HOME/Library/Caches/xcode-cas" \
-            COMPILATION_CACHE_LIMIT_SIZE=1G \
+            COMPILATION_CACHE_LIMIT_SIZE=2G \
             > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
-              grep -nE 'error:|ARCHIVE FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" | head -40
+              grep -nEm 40 'error:|ARCHIVE FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" || true
               tail -60 "$RUNNER_TEMP/xcodebuild.log"
               exit 1
             }

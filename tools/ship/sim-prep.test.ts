@@ -28,7 +28,7 @@ test("slim service list keeps required simulator and XCUITest daemons enabled", 
   }
 });
 
-test("ios-sim-prep.sh merges disabled.plist, sets Reduce Motion, and rejects invalid UDIDs", () => {
+test("ios-sim-prep.sh merges disabled.plist, preserves Accessibility keys, and handles cold simulators", () => {
   const dir = mkdtempSync(join(tmpdir(), "pinpoints-sim-prep-"));
   try {
     const disabledRoot = join(dir, "tmp");
@@ -43,8 +43,15 @@ test("ios-sim-prep.sh merges disabled.plist, sets Reduce Motion, and rejects inv
       `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict><key>com.apple.runtime.keep</key><false/></dict></plist>\n`,
     );
 
+    // Seed an existing Accessibility plist key to ensure Reduce Motion merges rather than clobbering.
     const prefsDir = join(devicesRoot, udid, "data/Library/Preferences");
     mkdirSync(prefsDir, { recursive: true });
+    const accPath = join(prefsDir, "com.apple.Accessibility.plist");
+    execFileSync("python3", [
+      "-c",
+      "import plistlib,sys; plistlib.dump({'ExistingKey': 'keep'}, open(sys.argv[1],'wb'), fmt=plistlib.FMT_BINARY)",
+      accPath,
+    ]);
 
     execFileSync(script, [udid], {
       env: { ...process.env, SIM_DISABLED_ROOT: disabledRoot, SIM_DEVICES_ROOT: devicesRoot },
@@ -55,16 +62,31 @@ test("ios-sim-prep.sh merges disabled.plist, sets Reduce Motion, and rejects inv
     expect(disabledXml).toContain("<key>com.apple.apsd</key>\n\t<true/>");
     expect(disabledXml).toContain("<key>com.apple.PosterBoard</key>\n\t<true/>");
 
-    const accPath = join(prefsDir, "com.apple.Accessibility.plist");
     expect(existsSync(accPath)).toBe(true);
-    const reduced = execFileSync("python3", ["-c", "import plistlib,sys; print(plistlib.load(open(sys.argv[1],'rb'))['ReduceMotionEnabled'])", accPath], { encoding: "utf8" }).trim();
-    expect(reduced).toBe("True");
+    const accJson = execFileSync("python3", [
+      "-c",
+      "import json,plistlib,sys; print(json.dumps(plistlib.load(open(sys.argv[1],'rb')), sort_keys=True))",
+      accPath,
+    ], { encoding: "utf8" }).trim();
+    expect(JSON.parse(accJson)).toEqual({ ExistingKey: "keep", ReduceMotionEnabled: true });
 
-    // Reject path-traversal or malformed UDIDs.
-    expect(() => execFileSync(script, ["../bad"], {
+    // Cold simulator: neither disabled.plist nor data/Library/Preferences exists yet.
+    const coldUdid = "A1B2C3D4-E5F6-4789-ABCD-0123456789AB";
+    execFileSync(script, [coldUdid], {
       env: { ...process.env, SIM_DISABLED_ROOT: disabledRoot, SIM_DEVICES_ROOT: devicesRoot },
-      stdio: "pipe",
-    })).toThrow();
+    });
+    const coldDisabled = join(disabledRoot, `com.apple.CoreSimulator.SimDevice.${coldUdid}`, "disabled.plist");
+    expect(existsSync(coldDisabled)).toBe(true);
+    expect(readFileSync(coldDisabled, "utf8")).toContain("<key>com.apple.apsd</key>\n\t<true/>");
+    expect(existsSync(join(devicesRoot, coldUdid, "data/Library/Preferences/com.apple.Accessibility.plist"))).toBe(false);
+
+    // Reject missing, empty, degenerate, or path-traversal UDIDs.
+    for (const args of [[], [""], ["---"], ["../bad"], ["8032D466-0CD8-413E-84DF-4E303703E12"]]) {
+      expect(() => execFileSync(script, args, {
+        env: { ...process.env, SIM_DISABLED_ROOT: disabledRoot, SIM_DEVICES_ROOT: devicesRoot },
+        stdio: "pipe",
+      }), JSON.stringify(args)).toThrow();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

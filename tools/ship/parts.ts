@@ -37,7 +37,8 @@ export function parts(): string[] {
 export const EVERY = [
   { part: "hotels", flows: "launch near" },
   { part: "flights and trains", flows: "flights trains" },
-  { part: "subscribing", flows: "paid/pay" },
+  { part: "subscribing", flows: "paid/pay", set: "appearance dark" },
+  { part: "subscribing, largest text", flows: "paid/large", set: "content_size accessibility-extra-extra-extra-large" },
   { part: "dark mode", flows: "look/look saved", set: "appearance dark" },
   { part: "largest text", flows: "look/look", set: "content_size accessibility-extra-extra-extra-large" },
 ];

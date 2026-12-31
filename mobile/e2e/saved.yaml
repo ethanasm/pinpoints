@@ -1,4 +1,4 @@
-# The Saved tab, run the same way as launch.yaml.
+# The Saved tab. .github/workflows/ios.yml runs it in dark mode, after look/look.yaml.
 appId: me.ethanasm.pinpoints
 name: saved
 ---

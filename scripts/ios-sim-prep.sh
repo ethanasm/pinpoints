@@ -9,7 +9,7 @@
 set -euo pipefail
 
 udid=${1:?simulator UDID required}
-[[ "$udid" =~ ^[0-9A-Fa-f-]+$ ]] || { echo "Invalid simulator UDID: $udid" >&2; exit 1; }
+[[ "$udid" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]] || { echo "Invalid simulator UDID: $udid" >&2; exit 1; }
 
 list="$(cd "$(dirname "$0")" && pwd)/ios-slim-services.txt"
 
@@ -30,7 +30,7 @@ with open(list_path, "r", encoding="utf-8") as fh:
 
 # launchd_sim reads its disable overrides from this per-UDID host directory at boot.
 # Merging preserves any explicit false (enabled) entries written by the runtime.
-disabled_root = os.environ.get("SIM_DISABLED_ROOT", "/private/var/tmp")
+disabled_root = os.environ.get("SIM_DISABLED_ROOT") or "/private/var/tmp"
 store_dir = os.path.join(disabled_root, f"com.apple.CoreSimulator.SimDevice.{udid}")
 store_path = os.path.join(store_dir, "disabled.plist")
 os.makedirs(store_dir, mode=0o700, exist_ok=True)
@@ -55,9 +55,9 @@ except BaseException:
     raise
 
 # Turn on Reduce Motion before boot when the simulator's Preferences folder already exists.
-devices_root = os.environ.get(
-    "SIM_DEVICES_ROOT",
-    os.path.expanduser("~/Library/Developer/CoreSimulator/Devices"),
+devices_root = (
+    os.environ.get("SIM_DEVICES_ROOT")
+    or os.path.expanduser("~/Library/Developer/CoreSimulator/Devices")
 )
 prefs_dir = os.path.join(devices_root, udid, "data/Library/Preferences")
 if os.path.isdir(prefs_dir):

@@ -4,8 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sheet } from "./sheet.tsx";
-import { TYPE } from "../../shared/look.ts";
-import { C, FONT, T } from "./theme.ts";
+import { TOUCH, TYPE } from "../../shared/look.ts";
+import { BIG, C, FONT, GROW, T } from "./theme.ts";
 import { FieldButton, Round } from "./ui.tsx";
 
 const openOsm = () => void Linking.openURL("https://www.openstreetmap.org/copyright");
@@ -60,21 +60,23 @@ interface Props {
 export function Stage({ name, hint, action, onFind, pills, at, onStop, map, credit = "", onCredit = openOsm, head, children }: Props) {
   const router = useRouter();
   const covered = useCovered();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const under = insets.top + 8 + 52;
+  // In large text the filters take a second row. The map sets its first view before they are measured, so it starts from a guess.
+  const [filters, setFilters] = useState<number>(fontScale > BIG ? 2 * TOUCH + 8 : TOUCH);
   const stops: [number, number, number] = [under + 12, Math.round(height * 0.47), height - insets.bottom - TABS - 104];
   return (
     <View style={s.page}>
       {/* Under the panel, a screen reader would still find the pins. */}
-      <View style={StyleSheet.absoluteFill} accessibilityElementsHidden={at === 0}>{!covered && map(under + 60, height - stops[Math.max(1, at)]!)}</View>
+      <View style={StyleSheet.absoluteFill} accessibilityElementsHidden={at === 0}>{!covered && map(under + filters + 16, height - stops[Math.max(1, at)]!)}</View>
       <View style={[s.top, { top: insets.top + 8 }]} pointerEvents="box-none">
         <View style={s.bar}>
           <Round icon="chevron.left" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
           {onFind ? <FieldButton text={name} hint={hint} {...(action && { action })} onPress={onFind} style={[s.field, T.shadow]} />
-            : <View style={[s.field, s.name, T.shadow]}><Text accessibilityRole="header" style={T.bold} numberOfLines={1}>{name}</Text></View>}
+            : <View style={[s.field, s.name, T.shadow]}><Text accessibilityRole="header" maxFontSizeMultiplier={GROW} style={T.bold} numberOfLines={1}>{name}</Text></View>}
         </View>
-        {at > 0 && !!pills && <View style={s.pills}>{pills}</View>}
+        {at > 0 && !!pills && <View style={s.pills} onLayout={(e) => setFilters(Math.max(TOUCH, Math.round(e.nativeEvent.layout.height)))}>{pills}</View>}
       </View>
       {at > 0 && !!credit && (
         <View style={[s.credit, { bottom: height - stops[at]! + 6 }]} pointerEvents="box-none">
@@ -92,7 +94,7 @@ export const MAP_CREDIT = "OpenFreeMap © OpenMapTiles © OpenStreetMap";
 export const SheetHead = ({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) => (
   <View style={s.title}>
     <View style={s.words}>
-      <Text accessibilityRole="header" testID="title" style={[T.head, s.big]} numberOfLines={3}>{title}</Text>
+      <Text accessibilityRole="header" testID="title" maxFontSizeMultiplier={GROW} style={[T.head, s.big]} numberOfLines={5}>{title}</Text>
       {!!sub && <Text style={T.sub}>{sub}</Text>}
     </View>
     {children}
@@ -105,7 +107,7 @@ const s = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", gap: 10 },
   field: { flex: 1 },
   name: { minHeight: 52, justifyContent: "center", paddingHorizontal: 18, borderRadius: 26, backgroundColor: C.glass },
-  pills: { flexDirection: "row", gap: 8 },
+  pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   credit: { position: "absolute", left: 10, right: 10, alignItems: "flex-end" },
   creditBox: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 9, backgroundColor: C.glass },
   creditText: { fontFamily: FONT.text, fontSize: 11, lineHeight: 16, color: C.soft, textAlign: "right" },

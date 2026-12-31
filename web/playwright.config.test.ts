@@ -7,9 +7,11 @@ test("CI runs the browser tests of every project", () => {
   const rows = [...workflow.matchAll(/\{\s*project:\s*([\w-]+)([^}\n]*)\}/g)];
   const byProject = new Map<string, Array<{ shard?: number; shards?: number }>>();
   for (const [, project, rest] of rows) {
-    const match = rest!.match(/\bshard:\s*(\d+),\s*shards:\s*(\d+)/);
+    const shard = rest!.match(/\bshard:\s*(\d+)\b/);
+    const shards = rest!.match(/\bshards:\s*(\d+)\b/);
+    expect(Boolean(shard), `${project}: ${rest}`).toBe(Boolean(shards));
     const list = byProject.get(project!) ?? [];
-    list.push(match ? { shard: Number(match[1]), shards: Number(match[2]) } : {});
+    list.push(shard && shards ? { shard: Number(shard[1]), shards: Number(shards[1]) } : {});
     byProject.set(project!, list);
   }
   expect([...byProject.keys()]).toEqual(config.projects!.map((project) => project.name));

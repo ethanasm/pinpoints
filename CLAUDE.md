@@ -205,7 +205,7 @@ npm run dev:worker  # the paid site with its server at http://localhost:8787 (ke
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 
-`.github/workflows/ios.yml` opens the app in a simulator and keeps screenshots. A PR that changes the app gets one look at each tab, and one that changes the tests every flow. The flows (`mobile/e2e/`) are shared out over five simulators, as many as GitHub gives a free account: a new one needs a part in `tools/ship/parts.ts`. The app is compiled only when its native parts change; otherwise `scripts/ios-refresh.sh` puts the new code in the last one.
+`.github/workflows/ios.yml` opens the app in a simulator and keeps screenshots. A PR that changes the app gets one look at each tab, and one that changes the tests every flow. The flows (`mobile/e2e/`) are shared out over six simulators, one more than GitHub runs at once for a free account: a new one needs a part in `tools/ship/parts.ts`. The app is compiled only when its native parts change; otherwise `scripts/ios-refresh.sh` puts the new code in the last one.
 `testflight.yml` sends a build to TestFlight, to the internal group only, whenever a merge to `main` changes the app, CI has passed and so has every simulator flow. It
 raises the version from the commit subjects, and its `mobile-v*` tag is the record of it. `tools/ship/` decides. Set a version by hand, such as 1.0.0,
 in `mobile/package.json`. It can still be started from the Actions tab, and only there with subscriptions on. `dry_run` signs without uploading.

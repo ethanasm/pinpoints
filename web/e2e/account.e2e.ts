@@ -40,6 +40,79 @@ test("someone new sees what it costs and signs in, keeping the place they came f
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+/** The Worker shows this page at / too. The preview server has the map there. */
+const atRoot = (page: Page) => page.route((url) => url.origin === SITE && url.pathname === "/", async (route) => route.fulfill({ response: await route.fetch({ url: `${SITE}/account.html` }) }));
+
+test("the front page is the start screen, with signing in where the search is and nothing below the fold", async ({ page }) => {
+  await atRoot(page);
+  let answer = () => {};
+  const waits = new Promise<void>((r) => { answer = r; });
+  await server(page, { account: { signedIn: false, providers: ["google", "apple"], open: true } });
+  await page.route("**/api/account", async (route) => { await waits; await route.fallback(); });
+  const got: string[] = [];
+  page.on("request", (request) => { got.push(new URL(request.url()).pathname); });
+  await page.goto(`${SITE}/?in=maui-us-hi`);
+  // The globe and the words don't wait for the server.
+  await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
+  await expect(page.getByText("Find hotels by loyalty program, see which airlines fly there nonstop, and follow the long-distance trains, all on one map.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "The world, with a light wherever there are hotels" })).toBeVisible();
+  answer();
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/auth/google?return=%2F%3Fin%3Dmaui-us-hi");
+  for (const name of ["Continue with Google", "Continue with Apple", "Privacy policy"]) await expect(page.getByRole("link", { name })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText(/^Not affiliated with, or endorsed by/)).toHaveCount(2);
+  await expect(page.getByText(/^Not affiliated with, or endorsed by/).filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  // Out to every edge.
+  expect(await page.locator(".shell").evaluate((shell) => { const { x, y, width, height } = shell.getBoundingClientRect(); return [x, y, width - innerWidth, height - innerHeight]; })).toEqual([0, 0, 0, 0]);
+  await page.waitForLoadState("networkidle");
+  expect(got.filter((path) => path.startsWith("/data/")).map((path) => path.split("/").at(-1))).toEqual(["lights.json"]);
+});
+
+test("the front page scrolls in a window too low for it", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  await server(page, { account: { signedIn: false, providers: ["google", "apple"], open: true } });
+  await page.goto(`${SITE}/account`);
+  for (const name of ["Continue with Apple", "Support"]) {
+    await page.getByRole("link", { name }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("link", { name })).toBeInViewport({ ratio: 1 });
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("a window that is wide but low says what Pinpoints does, and scrolls from anywhere", async ({ page, browserName, isMobile }) => {
+  test.skip(isMobile && browserName === "webkit", "It has no mouse wheel.");
+  await page.setViewportSize({ width: 844, height: 330 });
+  await server(page, { account: { signedIn: false, providers: ["google", "apple"], open: true } });
+  await page.goto(`${SITE}/account?signin=failed`);
+  await expect(page.getByText("Find hotels by loyalty program, see which airlines fly there nonstop")).toBeVisible();
+  await expect(page.getByRole("status")).not.toBeEmpty();
+  await expect(page.getByRole("link", { name: "Continue with Apple" })).toBeVisible();
+  await page.mouse.move(700, 150);
+  await page.mouse.wheel(0, 900);
+  await expect(page.getByRole("link", { name: "Support" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("link", { name: "OpenStreetMap" }).filter({ visible: true })).toHaveCount(1);
+});
+
+test("the front page is whole without WebGL or prices", async ({ page }) => {
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await server(page, { account: { signedIn: false, providers: ["google"], open: true }, more: { "GET /api/billing/prices": () => ({ status: 500, json: {} }) } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByText("Sign in to start, or to use the subscription you already have.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/\$|isn't loading/);
+});
+
+test("someone signed in leaves the globe for the plain page", async ({ page }) => {
+  await atRoot(page);
+  await server(page, { account: PERSON });
+  await page.goto(`${SITE}/`);
+  await expect(page.getByRole("heading", { name: "Try Pinpoints free for 14 days" })).toBeVisible();
+  await expect(page.locator(".shell")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Privacy policy" }).filter({ visible: true }).last()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.classList.contains("night"))).toBe(false);
+});
+
 test("subscribing sends the plan and the price that the button showed", async ({ page }) => {
   const asked = await server(page, { account: PERSON, prices: EUR, more: { "POST /api/billing/checkout": () => ({ json: { url: "/support" } }) } });
   await page.goto(`${SITE}/account`);
@@ -151,6 +224,67 @@ test("a failed payment shows how to fix it, and sells nothing beside it", async 
   await expect(page.getByRole("radio")).toHaveCount(0);
 });
 
+const OWES = (over: object = {}) => ({ ...PAID({ trial: false, expiresAt: now() - DAY, paymentProblem: true, ...over }), access: false });
+const PORTAL = { "POST /api/billing/portal": () => ({ json: { url: "https://billing.stripe.com/p/1" } }) };
+
+/** Presses the button and waits for the payment page in its own tab. */
+async function pay(page: Page) {
+  await page.context().route("https://billing.stripe.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<h1>Billing</h1>" }));
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByText("then “Pay failed amount”")).toBeVisible();
+  const opened = page.context().waitForEvent("page");
+  await page.getByRole("button", { name: "Fix the payment" }).click();
+  const tab = await opened;
+  await tab.waitForURL("https://billing.stripe.com/p/1");
+  expect(await tab.evaluate(() => window.opener === null)).toBe(true);
+  await expect(page.getByText("When you've paid, come back to this tab.")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/account");
+}
+
+test("a failed payment is paid in a new tab, and this one opens the map by itself", async ({ page }) => {
+  let account: object = OWES();
+  await server(page, { account: () => account, more: PORTAL });
+  await pay(page);
+  account = PAID({ trial: false });
+  await page.waitForURL(`${SITE}/`, { timeout: 15_000 });
+});
+
+test("cancelling or signing out in the other tab is noticed too", async ({ page }) => {
+  test.slow(); // The page looks every 6 seconds, three times over.
+  let account: object = OWES();
+  await server(page, { account: () => account, more: PORTAL });
+  await pay(page);
+  for (const paymentProblem of [true, false]) {
+    account = OWES({ willRenew: false, paymentProblem });
+    await expect(page.getByText("Your subscription has ended.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Subscribe to Pinpoints" })).toBeFocused();
+    account = OWES();
+    await pay(page);
+  }
+  account = { signedIn: false, providers: ["google"], open: true };
+  await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("where a new tab is blocked, the payment page opens in this one", async ({ page }) => {
+  await page.addInitScript(() => { window.open = () => null; });
+  await server(page, { account: OWES(), more: { "POST /api/billing/portal": () => ({ json: { url: "/support" } }) } });
+  await page.goto(`${SITE}/account`);
+  await page.getByRole("button", { name: "Fix the payment" }).click();
+  await page.waitForURL("**/support");
+});
+
+test("a payment page that can't be opened leaves no empty tab", async ({ page, context }) => {
+  await server(page, {
+    account: OWES(),
+    more: { "POST /api/billing/portal": () => ({ status: 503, json: {} }) },
+  });
+  await page.goto(`${SITE}/account`);
+  await page.getByRole("button", { name: "Fix the payment" }).click();
+  await expect(page.getByText("We couldn't open the page. Please try again.")).toBeVisible();
+  await expect.poll(() => context.pages().length).toBe(1);
+});
+
 test("the address alone never says that someone paid", async ({ page }) => {
   await server(page, { account: { signedIn: false, providers: ["google"], open: true }, more: { "POST /api/billing/refresh": () => ({ status: 401, json: {} }) } });
   await page.goto(`${SITE}/account?subscribe=done`);
@@ -218,7 +352,7 @@ test("the note under the paid map links to the account, and isn't called free", 
   await expect(page.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/account");
   await page.getByRole("button", { name: "About and credits" }).click();
   await expect(page.getByText("A map of the hotels that belong to seven chains")).toBeVisible();
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^A map/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^Find hotels by loyalty program,(?!.*free)/);
 });
 
 for (const [side, start, open] of [["Hotels", "/", "/?in=tuscany-it"], ["Flights", "/?fly", "/?fly=SFO"], ["Trains", "/?train", "/?train=paris-fr"]] as const) test(`${side} leads to the account and signs out, from its start and from the map`, async ({ page }) => {

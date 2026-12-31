@@ -120,16 +120,14 @@ publishes `web/dist` to GitHub Pages.
 
 The site with sign-in and payment is a Cloudflare Worker (`worker/wrangler.jsonc`). It is
 deployed too, and answers at the live address only while Cloudflare has a route for it. Taking
-that route away brings GitHub Pages back. Until it opens, only invited people can sign in.
+that route away brings GitHub Pages back.
 
-Sign-in and payment are tried on a private test site with test keys and its own database. Only the people in its `TEST_PEOPLE`
-secret can sign in. The list is read at sign-in, so taking someone off it also means
-deleting their account there, and an address hidden by Apple has to be on it as Apple
-made it.
-`.github/workflows/deploy-test.yml` deploys both from `main`, the test site with
-`worker/wrangler.test.jsonc`. `scripts/test-site-keys.sh` asks for their keys, on a Mac, and
-puts them in place. `scripts/test-site-keys.sh live` asks for the live site's payment keys, once
-paying has been tried on the test site.
+Until the site opens, only the people in its `TEST_PEOPLE` secret can sign in. The list is read at sign-in, so
+taking someone off it also means deleting their account, and an address hidden by Apple has to be on
+it as Apple made it. `.github/workflows/deploy-worker.yml` deploys it from `main`, and
+`scripts/worker-keys.sh` asks for its keys, on a Mac, and puts them in place. Google sign-in and
+payment can be tried with test keys on your own machine, with `npm run dev:worker`. Apple's sign-in
+can't, and Stripe's and RevenueCat's webhooks have to be forwarded there.
 
 The repo's settings (ruleset, merge options, Pages, deploy key) are applied by
 `scripts/setup-repo.sh`; `scripts/setup-repo.sh --check` prints them.

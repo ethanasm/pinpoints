@@ -7,12 +7,9 @@ main .note b { display: inline; }
 .note p:last-child { margin: 0; }
 main .lead { color: var(--soft); font-size: 19px; line-height: 1.5; }
 .soft { color: var(--soft); }
+.beside { margin: 14px 0; }
+.beside:empty { margin: 0; }
 main :is(.solid, .quiet) { min-height: 50px; padding: 4px 22px; }
-.still { margin: 24px 0; }
-.still .shot { position: relative; display: block; overflow: hidden; border-radius: 22px; background: #cbe0e4; aspect-ratio: 326 / 202; }
-.still img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.still i { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid #fff; border-radius: 50%; }
-.still figcaption { padding: 8px 4px 0; color: var(--soft); font-size: 15px; }
 .ways { display: flex; flex-direction: column; gap: 10px; max-width: 380px; margin: 18px 0; }
 /* Google's and Apple's own buttons, in the colours they ask for. */
 .way { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 52px; border: 1.5px solid var(--edge); border-radius: 15px; background: #fff; color: #10292d; font-weight: 600; text-decoration: none; }
@@ -31,7 +28,7 @@ main :is(.solid, .quiet) { min-height: 50px; padding: 4px 22px; }
 .plans span { margin-left: auto; }
 .terms { font-size: 16px; }
 .terms p { margin: 0 0 8px; }
-main .wide { width: 100%; min-height: 56px; margin: 8px 0 12px; font-size: 18px; }
+main .solid.wide { width: 100%; min-height: 56px; margin: 8px 0 12px; font-size: 18px; }
 .plain { min-height: 44px; color: var(--deep); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 main .acts { flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 12px 0 0; }
 main .acts > * { flex: none; }
@@ -39,3 +36,40 @@ main .signed { margin: 8px 0; padding: 0; list-style: none; overflow-wrap: anywh
 [aria-busy="true"] { opacity: 0.6; cursor: progress; }
 footer nav { margin-top: 6px; }
 main > :is(p:focus, h1:focus), .note p:focus { outline: none; }
+
+/* The front page, on the start screen's globe. It scrolls when a window is too low for all of it. */
+html.night, html.night body { background: var(--teal); color: var(--cream); }
+html.night footer { color: #a9c6c6; }
+body:has(.front) > :is(header, footer) { display: none; }
+.start.front { display: flex; flex-direction: column; overflow-y: auto; font-size: 16px; line-height: 1.5; }
+.front > :is(.word, .hero, .foots) { position: static; flex: none; pointer-events: auto; }
+.front > .word { align-self: flex-start; margin: 40px 0 0 calc(56px + var(--safe-left)); }
+.front > .hero { width: min(540px, 45%); margin: auto 0 auto calc(56px + var(--safe-left)); padding: 20px 0; transform: none; }
+.front > .foots { margin: 0 0 18px calc(56px + var(--safe-left)); }
+.front :is(h1, .foots p) { margin: 0; }
+.front .hero .lead { max-width: 480px; margin-bottom: 20px; }
+.front .hero > p { max-width: 480px; text-wrap: pretty; }
+.front .hero .said:not(:empty) { margin: 0 0 16px; padding: 12px 16px; border-radius: 15px; background: rgb(255 246 233 / 0.14); }
+.front .ways { flex-flow: row wrap; max-width: 480px; margin: 18px 0 0; filter: drop-shadow(0 12px 24px rgb(3 20 24 / 0.35)); }
+.front .way { flex: 1 1 195px; border-color: #fff; background: #fff; color: #10292d; }
+.front .way:hover { background: #f1f6f5; border-color: #f1f6f5; }
+.front .way.apple { color: #000; }
+.front .links a { display: inline-block; margin-right: 10px; padding: 6px 0; }
+.phone .front .links a { margin: 0 6px; }
+/* The words take the pointer from the globe only when they need it to scroll. Then the map's credits stand under them. */
+.start.scrolls { pointer-events: auto; }
+.shell:has(.scrolls) .map .maplibregl-ctrl-bottom-right { display: none; }
+.shell:has(.low) :is(.map, .halo) { opacity: 0.25; }
+.phone .front > .word { margin: calc(18px + var(--safe-top)) 0 0 20px; }
+.phone .front > .hero { width: auto; margin: 0 20px; padding: 24px 0 16px; }
+.phone .front > .foots { margin: auto 0 0; padding-bottom: calc(10px + var(--safe-bottom)); }
+@media (max-width: 1100px) { .wide .front > :is(.word, .hero, .foots) { margin-left: calc(32px + var(--safe-left)); } }
+@media (max-height: 500px) {
+  .wide .front > .word { margin-top: 14px; }
+  .wide .front > .hero { width: min(540px, 52%); padding: 10px 0; }
+  .wide .front h1 { margin-bottom: 8px; }
+  .wide .front .hero .lead { display: block; margin: 0 0 8px; font-size: 16px; line-height: 1.45; }
+  .wide .front .hero > p { max-width: 44vw; margin-bottom: 8px; }
+  .wide .front .ways { margin-top: 12px; }
+  .wide .front > .foots { margin-bottom: 6px; }
+}

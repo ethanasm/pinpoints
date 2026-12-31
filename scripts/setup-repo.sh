@@ -16,7 +16,7 @@ KEY_TITLE="weekly data refresh"
 SECRET=DATA_DEPLOY_KEY
 # The key gets past the ruleset, so its secret lives in an environment only main can use.
 ENVIRONMENT=data-refresh
-# Holds the Cloudflare token that deploys the Workers, put in by hand (.github/workflows/deploy-test.yml).
+# Holds the Cloudflare token that deploys the Worker, put in by hand (.github/workflows/deploy-worker.yml).
 CLOUDFLARE=cloudflare
 RULESET='{name,target,enforcement,conditions,rules,bypass_actors}'
 
@@ -66,7 +66,7 @@ JSON
   error=$(gh api -X PUT "$R/pages" -F https_enforced=true 2>&1 >/dev/null) ||
     echo "HTTPS isn't enforced yet: $error. Run this script again once the certificate is issued."
 
-  step "Environment for the test site's Cloudflare token"
+  step "Environment for the Worker's Cloudflare token"
   main_only "$CLOUDFLARE"
 
   step "Deploy key for the weekly data commit"

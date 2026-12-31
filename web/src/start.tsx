@@ -1,17 +1,14 @@
 // The Hotels start screen: every hotel as a light on the globe.
 import { useEffect } from "preact/hooks";
+import { lights } from "./shell/lit.ts";
 import { Start } from "./shell/shell.tsx";
 import { withStage } from "./stage/view.tsx";
 import { addPlace, FEATURED, getState } from "./store.ts";
 import { hotels } from "./text.ts";
 
-declare const __DATA__: string;
-
 /** Takes off the lights that were left on for the way to a place. */
 let off = () => {};
 export const putOut = () => { off(); off = () => {}; };
-let lights: Promise<number[]> | undefined;
-const load = () => (lights ??= fetch(`${__DATA__}/lights.json`).then((r) => { if (!r.ok) throw new Error(`${r.status} for lights`); return r.json() as Promise<number[]>; }).catch((error: unknown) => { lights = undefined; throw error; }));
 
 export function HotelStart() {
   const { lost } = getState();
@@ -19,7 +16,7 @@ export function HotelStart() {
     let gone = false;
     let mine = () => {};
     putOut();
-    Promise.all([load(), import("./lights.ts")]).then(([list, { overlay }]) => { if (!gone) mine = stage.lay(overlay(list)); }).catch((error: unknown) => console.warn(error));
+    lights().then((overlay) => { if (!gone) mine = stage.lay(overlay); }).catch((error: unknown) => console.warn(error));
     return () => {
       gone = true;
       if (getState().side !== "hotels") return mine();

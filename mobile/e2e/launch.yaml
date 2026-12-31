@@ -24,11 +24,18 @@ name: launch
 - waitForAnimationToEnd
 - takeScreenshot: 11-licenses
 - tapOn: "Boost"
-- extendedWaitUntil:
-    visible: "Boost Software License.*"
-    timeout: 20000
+# The text opens under its name, which can be the last thing on the screen.
+- scrollUntilVisible:
+    element: "Boost Software License.*"
+    direction: DOWN
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 12-license
+- scrollUntilVisible:
+    element: "Close"
+    direction: UP
+    speed: 80
+    timeout: 60000
 - tapOn: "Close"
 - scrollUntilVisible:
     element: "Back"

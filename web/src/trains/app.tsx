@@ -25,6 +25,8 @@ import { START, type View } from "./view.ts";
 import { count, often, WEEKDAYS, type Remark } from "./words.ts";
 import "./trains.css";
 
+declare const __PAID__: boolean;
+
 /** A small map has no room for it, nor a small start screen for the list of countries. Both are under About and credits, and the list says whose times it has. */
 const small = (card = false) => getState().phone || window.innerWidth < (card ? 1400 : 1100);
 const credit = (card = false) => (small(card) ? "" : "Timetables: the railways, under About and credits");
@@ -33,7 +35,8 @@ const credit = (card = false) => (small(card) ? "" : "Timetables: the railways, 
 
 /** A few to start with: one of each kind of search, then the places and companies with the most to see. */
 function triesOf(net: Net): Try[] {
-  const more = TRAIN_STILLS.flatMap((v) => { const [spot, company] = [net.spot(v.from), net.companies.get(v.company)]; return spot ? [spotHit(net, spot, "")] : company ? [companyHit(net, company, "")] : []; });
+  // Without Italy's own timetables, which the paid site leaves out, Milan is no place to start.
+  const more = TRAIN_STILLS.filter((v) => !__PAID__ || v.id !== "train-milan").flatMap((v) => { const [spot, company] = [net.spot(v.from), net.companies.get(v.company)]; return spot ? [spotHit(net, spot, "")] : company ? [companyHit(net, company, "")] : []; });
   const hits = [...new Map([...examples(net), ...more].map((h) => [h.title, h])).values()];
   return hits.slice(0, 7).map((h) => ({ name: h.title, note: h.right, go: () => go(h.go) }));
 }

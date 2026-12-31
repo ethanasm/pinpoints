@@ -9,6 +9,7 @@ import { StageView, withStage } from "../stage/view.tsx";
 import { getState, HAS_FLIGHTS, HAS_TRAINS, set, setTheme, switchTo, takesFocus, type Sheet } from "../store.ts";
 import type { Side } from "../url.ts";
 import { FootNote } from "../about.tsx";
+import { AccountButton } from "./account.tsx";
 import { Find } from "./find.tsx";
 import { coverOf, navHeight, sheetHeight, startGlobe, widths, type Size } from "./layout.ts";
 
@@ -97,6 +98,7 @@ export function Start({ title, lead, tries, over: [lon, lat], spin = false, lost
       <div class="halo" aria-hidden="true" style={{ "--r": `${Math.round(radius)}px`, "--x": `${Math.round((size.width + cover.left) / 2)}px`, "--y": `${Math.round((size.height + cover.top) / 2)}px` }} />
       <main class="start">
         <p class="word"><Mark size={phone ? 34 : 42} />Pinpoints</p>
+        <AccountButton />
         <div class="hero">
           <h1>{title}</h1>
           <p class="lead">{lead}</p>
@@ -206,6 +208,7 @@ export function Results({ look, said, title, sub, action, above, chips, children
         {card}
         <div class="over">{over}</div>
         <div class="tools">
+          <AccountButton />
           <button type="button" aria-label={theme === "dark" ? "Light colors" : "Dark colors"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <SunIcon /> : <MoonIcon />}</button>
           {!phone && <div><button type="button" aria-label="Zoom in" onClick={() => zoom(1)}><PlusIcon /></button><button type="button" aria-label="Zoom out" onClick={() => zoom(-1)}><MinusIcon /></button></div>}
         </div>

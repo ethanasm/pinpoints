@@ -23,7 +23,7 @@ export function About() {
   return (
     <Dialog label="About Pinpoints" class={phone ? "about up" : "about"} onClose={close}>
       <div class="head"><h2 tabIndex={-1} autofocus>About Pinpoints</h2><button type="button" class="shut" aria-label="Close" onClick={close}><CloseIcon /></button></div>
-      <p>A {__PAID__ ? "" : "free "}map of the hotels that belong to seven chains{HAS_FLIGHTS && HAS_TRAINS ? ", of where airlines fly and of where trains go" : HAS_FLIGHTS ? ", and of where airlines fly" : HAS_TRAINS ? ", and of where trains go" : ""}. The list of hotels refreshes every week{data instanceof Data ? `, last on ${day(data.built)}` : ""}. It can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</p>
+      <p>A map of the hotels that belong to seven chains{HAS_FLIGHTS && HAS_TRAINS ? ", of where airlines fly and of where trains go" : HAS_FLIGHTS ? ", and of where airlines fly" : HAS_TRAINS ? ", and of where trains go" : ""}. The list of hotels refreshes every week{data instanceof Data ? `, last on ${day(data.built)}` : ""}. It can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</p>
       <p>Found a mistake, or need help? See <a href="/support">Support</a>.</p>
       <p>Pinpoints is not affiliated with, sponsored by or endorsed by any hotel company, airline or railway. Their names belong to their owners and are used only to say which hotels, flights and trains are shown.</p>
       <h3>Where the hotels come from</h3>

@@ -45,7 +45,7 @@ export interface BillingEnv extends AccountsEnv {
    * invoice.created, which holds up the renewals of all four apps when one of them is down.
    */
   STRIPE_WEBHOOK_SECRET?: string;
-  /** The customer portal's settings for this app (bpc_…). */
+  /** The customer portal's settings for this app (bpc_…). The hourly run keeps two of them as `keepPortal` says, and the rest are set in Stripe. */
   STRIPE_PORTAL_CONFIGURATION?: string;
   REVENUECAT_SECRET_KEY?: string;
   REVENUECAT_STRIPE_PUBLIC_KEY?: string;

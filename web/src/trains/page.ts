@@ -61,7 +61,7 @@ function together(services: Service[], which: "track" | "fast"): Scene["routes"]
 /** Britain's file leaves out most companies' slow trains, so a count of theirs would mislead. */
 const tellable = (company: Company, cc: string) => cc !== "GB" || BRITISH_WHOLE.has(company.name);
 /** Who goes there: the trains by name where they have one, and otherwise the companies. */
-function carriers(d: Destination): string {
+export function carriers(d: { rides: Ride[] }): string {
   const n = new Map<string, number>();
   for (const { line } of d.rides) { const name = isNamed(line) ? line.kind : line.company.name; n.set(name, (n.get(name) ?? 0) + line.runs.length); }
   return names([...n].sort((x, y) => y[1] - x[1]).map(([name]) => ({ name })));

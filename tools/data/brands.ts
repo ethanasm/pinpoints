@@ -1,7 +1,7 @@
 // The brand names the site shows, and how to work one out when a source leaves it blank.
 import type { ChainId } from "../../shared/chains.ts";
 
-type Scraped = Exclude<ChainId, "fourseasons" | "rosewood">;
+type Scraped = Exclude<ChainId, "fourseasons" | "rosewood" | "auberge">;
 
 /** Source name to the name on the site. Names that are already right are not listed. */
 const RENAME: Record<Scraped, Record<string, string>> = {

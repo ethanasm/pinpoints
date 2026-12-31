@@ -39,7 +39,7 @@ let userId: string;
 let token: string;
 /** RevenueCat and Stripe, played by the test. */
 let rc: { customers: Map<string, Record<string, Purchase>>; posted: { user: string; subscription: string }[]; down: boolean; receiptsDown: boolean; /** What it answers to a purchase while it is working on another request. */ busy: (() => Response | null); deleted: string[]; onPost: (user: string) => Promise<void> | void; onRead: (user: string) => Promise<void> | void; stripeName: string };
-let stripe: { subs: Sub[]; sessions: Record<string, unknown>[]; expired: string[]; calls: { method: string; path: string; form: URLSearchParams; headers: Headers }[]; customers: number; gone: Set<string>; down: boolean; archived: boolean; onExpire: () => Promise<void> | void };
+let stripe: { subs: Sub[]; sessions: Record<string, unknown>[]; expired: string[]; calls: { method: string; path: string; form: URLSearchParams; headers: Headers }[]; customers: number; gone: Set<string>; down: boolean; archived: boolean; portalFixed?: boolean; portal: { browser_binding: { enabled: boolean }; invoice_history: { enabled: boolean } }; onExpire: () => Promise<void> | void };
 
 /** What Stripe has as invoices and finished checkouts, and what was sent and given back. */
 let invoices: { id: string; subscription: string; amount_paid: number; currency: string; created: number }[];
@@ -185,6 +185,11 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
   }
   if (path === "/checkout/sessions" && method === "GET") return Response.json({ data: stripe.sessions.filter((s) => s.status === "open") });
   if (path === "/checkout/sessions") return Response.json({ id: "cs_test_new", url: "https://checkout.stripe.com/c/new", status: "open" });
+  if (path.startsWith("/billing_portal/configurations/")) {
+    if (method === "POST" && stripe.portalFixed) return Response.json({ error: { type: "invalid_request_error" } }, { status: 403 });
+    if (method === "POST") for (const name of ["browser_binding", "invoice_history"] as const) stripe.portal[name].enabled = form.get(`features[${name}][enabled]`) === "true";
+    return Response.json({ features: stripe.portal });
+  }
   if (path === "/billing_portal/sessions") return Response.json({ url: "https://billing.stripe.com/p/1" });
   const session = stripe.sessions.find((s) => path === `/checkout/sessions/${s.id as string}`);
   return session ? Response.json(session) : Response.json({ error: { code: "resource_missing" } }, { status: 404 });
@@ -272,7 +277,7 @@ beforeEach(async () => {
   mailDown = false;
   prices = new Map();
   country = "US";
-  stripe = { subs: [], sessions: [], expired: [], calls: [], customers: 0, gone: new Set(), down: false, archived: false, onExpire: () => {} };
+  stripe = { subs: [], sessions: [], expired: [], calls: [], customers: 0, gone: new Set(), down: false, archived: false, portal: { browser_binding: { enabled: true }, invoice_history: { enabled: false } }, onExpire: () => {} };
   vi.spyOn(console, "error").mockImplementation(() => {});
   ({ id: userId, token } = await person("g1"));
 });
@@ -1958,6 +1963,30 @@ describe("the hourly run", () => {
     expect(mails).toHaveLength(1);
     expect(JSON.stringify(lines)).not.toContain("example.com");
   });
+  it("puts the billing page's settings back, and only when they are off", async () => {
+    const asked = () => stripe.calls.filter((c) => c.path.startsWith("/billing_portal/configurations/"));
+    await run();
+    expect(asked().map((c) => c.method)).toEqual(["GET"]);
+    expect(asked()[0]!.path).toBe(`/billing_portal/configurations/${env.STRIPE_PORTAL_CONFIGURATION}`);
+    for (const off of [{ browser_binding: { enabled: false } }, { invoice_history: { enabled: true } }]) {
+      stripe.portal = { ...stripe.portal, ...off };
+      await run();
+      expect(stripe.portal).toEqual({ browser_binding: { enabled: true }, invoice_history: { enabled: false } });
+      expect(lines).toContainEqual({ event: "portal_settings_put_back" });
+    }
+    expect([...asked().at(-1)!.form.keys()]).toEqual(["features[browser_binding][enabled]", "features[invoice_history][enabled]"]);
+  });
+  it("does the rest of the hour's work when the billing page can't be read", async () => {
+    stripe.down = true;
+    await run();
+    expect(lines.map((l) => l.event)).toEqual(["portal_settings_failed", "users.stats"]);
+    // Or when the key may not change it.
+    stripe.down = false;
+    stripe.portalFixed = true;
+    stripe.portal.browser_binding.enabled = false;
+    await run();
+    expect(lines.map((l) => l.event)).toEqual(["portal_settings_failed", "users.stats"]);
+  });
   it("counts people without naming them", async () => {
     const other = await person("g2");
     for (const [id, ago] of [[userId, 0], [other.id, 0], [other.id, 40], [userId, 8]] as const) await noteActivity(d1.db, id, now - ago * DAY, () => {});
@@ -2006,6 +2035,12 @@ describe("the page", () => {
     // An address that nobody vouched for counts for nothing.
     d1.sqlite.exec("UPDATE identities SET trusted_email = NULL");
     expect(await (await open())!.text()).not.toContain("map</html>");
+  });
+  it("marks those people in the count of sign-ins", async () => {
+    const hooks = () => accountHooks(env, { fetch: fakeFetch, now: () => now });
+    expect(await hooks().isFree(userId)).toBe(false);
+    d1.sqlite.exec("UPDATE users SET free = 1");
+    expect(await hooks().isFree(userId)).toBe(true);
   });
   it("opens the map when the visit can't be counted", async () => {
     d1.sqlite.exec("UPDATE users SET free = 1; DROP TABLE user_activity_days");

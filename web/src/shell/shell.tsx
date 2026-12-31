@@ -65,7 +65,8 @@ export function Start({ title, lead, tries, over, spin = false, lost, look, cred
           {children}
           {!!tries.length && <div class="tries" role="group" aria-label="To start with"
             // Where they are one row, a mouse has only its wheel to get to the last ones, and Tab can stop at one that is half out of it.
-            onFocusIn={(event) => (event.target as HTMLElement).scrollIntoView({ block: "nearest", inline: "nearest" })}
+            // Not for a click: the row would move away from under it.
+            onFocusIn={(event) => { const at = event.target as HTMLElement; if (at.matches(":focus-visible")) at.scrollIntoView({ block: "nearest", inline: "nearest" }); }}
             onWheel={(event) => { if (!event.deltaX) event.currentTarget.scrollLeft += event.deltaY; }}>{tries.map((t) => <button type="button" key={t.name} onClick={t.go}>{t.name}{t.note && <span> {t.note}</span>}</button>)}</div>}
         </div>
         <div class="foots"><FootNote />{credit}

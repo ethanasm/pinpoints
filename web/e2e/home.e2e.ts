@@ -314,6 +314,24 @@ test("the words of the start screens keep apart on a laptop", async ({ page }) =
   }
 });
 
+test("a click on the end of an example that is cut off opens it", async ({ page }) => {
+  test.skip(phone(page));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/?train");
+  await expect(page.locator(".tries button").first()).toBeVisible();
+  const spot = await page.evaluate(() => {
+    const row = document.querySelector(".tries")!.getBoundingClientRect();
+    const at = [...document.querySelectorAll(".tries button")].map((b) => b.getBoundingClientRect()).find((b) => b.left < row.right && b.right > row.right);
+    return at && { x: (at.left + row.right) / 2, y: at.top + at.height / 2 };
+  });
+  expect(spot, "an example that is cut off").toBeTruthy();
+  await page.mouse.move(spot!.x, spot!.y);
+  await page.mouse.down();
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await expect(page.locator(".tries")).toHaveCount(0);
+});
+
 test("without WebGL the list still works", async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;

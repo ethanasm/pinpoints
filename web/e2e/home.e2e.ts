@@ -250,6 +250,88 @@ test("with the map's server down, the list and pins still work and the page says
   await expect(page.locator(".pin").first()).toBeVisible();
 });
 
+/** The part of a start screen that shows only the globe. Without the cities' names: which ones find room can differ from one visit to the next. */
+const globe = (page: Page) => {
+  const { width, height } = page.viewportSize()!;
+  return page.screenshot({ style: ".maplibregl-marker { visibility: hidden !important; }", clip: phone(page) ? { x: 0, y: height * 0.55, width, height: height * 0.2 } : { x: width / 2, y: 100, width: width / 2, height: height - 220 } });
+};
+/** Whether it looks as it does on a page that nobody touched. What is drawn on it comes a little later, on both. */
+async function sameGlobe(page: Page, address: string): Promise<void> {
+  await page.waitForTimeout(1500);
+  const touched = await globe(page);
+  await page.goto("about:blank");
+  await page.goto(address);
+  await expect(async () => expect((await globe(page)).equals(touched)).toBe(true)).toPass({ timeout: 10_000 });
+}
+
+for (const [side, address] of [["Hotels", "/"], ["Flights", "/?fly"], ["Trains", "/?train"]] as const) test(`nothing moves or zooms the globe of the ${side} start`, async ({ page, browserName, isMobile }) => {
+  test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
+  await page.goto(address);
+  await expect(page.locator(".ground.here canvas")).toBeVisible();
+  const { width, height } = page.viewportSize()!;
+  for (const [x, y] of [[0.75, 0.62], [0.5, 0.06], [0.97, 0.7]] as const) {
+    await page.mouse.move(width * x, height * y);
+    await page.mouse.wheel(0, 600);
+    await page.mouse.down();
+    await page.mouse.move(width * x - 40, height * y + 30, { steps: 4 });
+    await page.mouse.up();
+  }
+  await page.mouse.move(5, 5);
+  await sameGlobe(page, address);
+});
+
+test("a map still zooming when someone goes back leaves the globe alone, and can be zoomed again after", async ({ page, browserName, isMobile }) => {
+  test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Tuscany/ }).click();
+  await expect(title(page)).toHaveText("36 hotels in Tuscany");
+  await expect(page.locator(".pin").first()).toBeVisible();
+  const [x, y] = phone(page) ? [60, 330] : [900, 700];
+  await page.mouse.move(x!, y!);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 500);
+  await page.evaluate(() => history.back());
+  await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
+  await page.mouse.move(5, 5);
+  await sameGlobe(page, "/");
+  await page.getByRole("button", { name: /^Tuscany/ }).click();
+  await expect(page.locator(".pin").first()).toBeVisible();
+  await page.mouse.move(x!, y!);
+  for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, 500); await page.waitForTimeout(80); }
+  await expect(title(page)).not.toHaveText("36 hotels in Tuscany");
+});
+
+test("the words of the start screens keep apart on a laptop", async ({ page }) => {
+  test.skip(phone(page));
+  for (const address of ["/", "/?fly", "/?train"]) for (const [width, height] of [[1280, 720], [1366, 620], [1100, 820], [1024, 560], [760, 700], [760, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(address);
+    await expect(page.locator(".tries button").first()).toBeVisible();
+    const [logo, top, bottom, notes, end] = await page.evaluate(() => { const at = (name: string) => document.querySelector(name)!.getBoundingClientRect(); return [at(".word").bottom, at(".hero h1").top, at(".tries").bottom, at(".foots").top, at(".foots").bottom]; });
+    expect([logo! <= top!, bottom! <= notes!, end! <= height], `${address} at ${width}x${height}`).toEqual([true, true, true]);
+    // Someone who goes through the examples with Tab sees each of them whole.
+    const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".tries button")].filter((b) => { b.focus(); const at = b.getBoundingClientRect(), row = b.parentElement!.getBoundingClientRect(); return at.left < row.left || at.right > row.right; }).length);
+    expect(cut, `examples cut off at ${address}, ${width}x${height}`).toBe(0);
+  }
+});
+
+test("a click on the end of an example that is cut off opens it", async ({ page }) => {
+  test.skip(phone(page));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/?train");
+  await expect(page.locator(".tries button").first()).toBeVisible();
+  const spot = await page.evaluate(() => {
+    const row = document.querySelector(".tries")!.getBoundingClientRect();
+    const at = [...document.querySelectorAll(".tries button")].map((b) => b.getBoundingClientRect()).find((b) => b.left < row.right && b.right > row.right);
+    return at && { x: (at.left + row.right) / 2, y: at.top + at.height / 2 };
+  });
+  expect(spot, "an example that is cut off").toBeTruthy();
+  await page.mouse.move(spot!.x, spot!.y);
+  await page.mouse.down();
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  await expect(page.locator(".tries")).toHaveCount(0);
+});
+
 test("without WebGL the list still works", async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;

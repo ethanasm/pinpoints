@@ -35,6 +35,9 @@ name: look
 - extendedWaitUntil:
     visible: "Remove Maui from Saved"
     timeout: 20000
+# At the largest text size the first hotel starts out under the tabs.
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
 - tapOn:
     id: "row"
     index: 0

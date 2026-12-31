@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { CHAINS, type ChainId } from "../../../shared/chains.ts";
 import { FootNote } from "../about.tsx";
-import { aChain, chainName, shortChain } from "../filter.ts";
+import { aChain, chainName, hotelsOf, shortChain } from "../filter.ts";
 import { NextIcon, SwapIcon, WarnIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
 import { Card, Chip, Chips, Results, Start, type Try } from "../shell/shell.tsx";
@@ -140,7 +140,7 @@ function AirlineList({ net, page }: { net: Net; page: AirlinePage }) {
   const most = Math.max(1, ...page.list.map((a) => a.places));
   return (
     <>
-      <Head text={chain ? `Most ${shortChain(chain)} hotels first` : "Most destinations first"} />
+      <Head text={chain ? `Most ${hotelsOf(shortChain(chain))} first` : "Most destinations first"} />
       {!page.list.length && <div class="empty"><p role="status">None of them.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {count(page.total, "airport")}</button></div></div>}
       {page.list.map((a) => <Row key={a.airport.code} id={a.airport.code} {...airportWords(a, chain)} {...(!chain && { share: a.places / most })} onClick={() => showFrom(net, page.airline.code, a.airport.code)} />)}
     </>
@@ -161,7 +161,7 @@ function Hotels({ to }: { to: Spot }) {
     <section class="hotels">
       <h3>Hotels near {to.label}</h3>
       <div>{CHAINS.filter((c) => nearOf(airport, c.id)).map((c) => <button type="button" key={c.id} class={c.id === chain ? "on" : ""} aria-label={`${c.name}, ${count(nearOf(airport, c.id), "hotel")}`} onClick={() => open(c.id)}><Swatch chain={c.id} />{shortChain(c.id)} <span>{nearOf(airport, c.id).toLocaleString("en-US")}</span></button>)}</div>
-      <button type="button" class="solid" onClick={() => open(picked)}>See {picked ? `${chainName(picked)} ` : ""}hotels {near.where}</button>
+      <button type="button" class="solid" onClick={() => open(picked)}>See {picked ? hotelsOf(chainName(picked)) : "hotels"} {near.where}</button>
       <p class="fine">Counts are hotels within {HOTEL} miles of the airport.</p>
     </section>
   );

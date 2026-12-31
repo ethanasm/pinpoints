@@ -2,7 +2,7 @@
 import type { ChainId } from "../../../shared/chains.ts";
 import { FLIGHT_STILLS, pixelOn, STILL } from "../../../shared/featured.ts";
 import { areaId, boxAround } from "../../../shared/geo.ts";
-import { aChain, shortChain } from "../filter.ts";
+import { aChain, ofChain } from "../filter.ts";
 import { arc } from "../side/arcs.ts";
 import { colored, type Dot, type Place, type Scene } from "../side/scene.ts";
 import { bestNear, nearOf, sharedCity, type Airline, type Airport, type Destination, type Leg, type Net, type OneStop, type Spot } from "./net.ts";
@@ -88,7 +88,7 @@ export function airportPage(net: Net, from: Spot, { airline: code, chain, by }: 
 /** The row of one destination. */
 export const placeWords = (d: Destination, chain: ChainId | "", airline: string) => ({
   name: d.to.label, tag: d.to.code, sub: airline ? (d.n ? "" : UNCOUNTED) : d.n ? names(d.legs) : `${names(d.legs)}. ${UNCOUNTED.toLowerCase()}`,
-  ...(chain ? { right: `${nearOf(d.to, chain)} ${shortChain(chain)}`, under: aWeek(d.n), strong: true } : { right: aWeek(d.n) }),
+  ...(chain ? { right: ofChain(nearOf(d.to, chain), chain), under: aWeek(d.n), strong: true } : { right: aWeek(d.n) }),
 });
 
 export interface RoutePage extends Page {
@@ -173,7 +173,7 @@ export function airlinePage(net: Net, code: string, { chain }: View): AirlinePag
 
 const leaving = (places: number) => (places ? count(places, "destination") : "Arrivals only");
 export const airportWords = ({ airport, places }: AirlinePage["list"][number], chain: ChainId | "") => ({
-  name: airport.label, tag: airport.code, ...(chain ? { right: `${nearOf(airport, chain)} ${shortChain(chain)}`, under: leaving(places), strong: true } : { right: leaving(places) }),
+  name: airport.label, tag: airport.code, ...(chain ? { right: ofChain(nearOf(airport, chain), chain), under: leaving(places), strong: true } : { right: leaving(places) }),
 });
 
 /** The hotels where a route ends: near which airport, and the place on the hotel side that has them. */

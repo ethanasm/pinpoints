@@ -29,13 +29,13 @@ export default function About() {
       <View style={s.bar}><Round icon="chevron.left" label="Back" onPress={() => router.back()} /></View>
       <Text accessibilityRole="header" style={[T.head, s.title]}>About Pinpoints</Text>
       {PAY && <Button quiet onPress={() => router.push("/account")}>Subscription and account</Button>}
-      <Text style={T.text}>A map of the hotels that belong to nine chains, of where airlines fly and of where trains go. All of it is on your phone and refreshes about once a week. {data instanceof Data ? `The hotels are from ${day(data.built)}. ` : ""}The list can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</Text>
+      <Text style={T.text}>A map of the hotels that belong to ten chains, of where airlines fly and of where trains go. All of it is on your phone and refreshes about once a week. {data instanceof Data ? `The hotels are from ${day(data.built)}. ` : ""}The list can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</Text>
       <Text style={T.text}>Pinpoints is not affiliated with, sponsored by or endorsed by any hotel company, airline or railway. Their names belong to their owners and are used only to say which hotels, flights and trains are shown.</Text>
       <Text style={T.text}>“Hotels near me” works out the distances on your phone, and Pinpoints never receives where you are. The map around you comes from OpenFreeMap, like the map of any place you open.</Text>
       <Head>Where the hotels come from</Head>
       <Text style={T.text}><Out to="https://www.alltheplaces.xyz/">All The Places</Out> (CC0)</Text>
       <Text style={T.text}><Out to="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</Out>, places (CDLA Permissive 2.0). Includes Foursquare data: Copyright 2024 Foursquare Labs, Inc. All rights reserved. (Apache 2.0)</Text>
-      <Text style={T.text}>Four Seasons, Rosewood and Auberge Collection were checked by hand.</Text>
+      <Text style={T.text}>Four Seasons, Rosewood, Auberge Collection and 1 Hotels were checked by hand.</Text>
       <Head>Where the places come from</Head>
       <Text style={T.text}><Out to="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</Out>, <Out to="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</Out> (<Out to="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</Out>)</Text>
       <Text style={T.text}>geoBoundaries, Esri Community Maps contributors and Land Information New Zealand (CC BY 4.0)</Text>

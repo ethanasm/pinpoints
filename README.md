@@ -21,7 +21,7 @@ sides. From far away the map is a globe. It has light and dark colors, and works
 **Hotels: everything in Tuscany, by chain**
 
 The chains are Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood, Auberge
-Collection and Wyndham.
+Collection, Wyndham and 1 Hotels.
 
 <p>
   <img src="docs/hotels-desktop.webp" height="380" alt="The Hotels side on a computer: a panel with 38 hotels in Tuscany by chain, over a map with their pins.">
@@ -70,8 +70,8 @@ npm run tracks      # find the railways that new trains run on
 
 `npm run data` merges several weekly [All The Places](https://www.alltheplaces.xyz/)
 runs, because single runs have gaps, and fills in the Marriott brands they skip
-from [Overture Maps](https://overturemaps.org/). Four Seasons, Rosewood
-and Auberge Collection are checked by hand. Each hotel keeps the date a source last listed it.
+from [Overture Maps](https://overturemaps.org/). Four Seasons, Rosewood,
+Auberge Collection and 1 Hotels are checked by hand. Each hotel keeps the date a source last listed it.
 
 A workflow does this every Monday and commits the result to `main`. If any
 chain loses more than 10% of its hotels it fails and the last good data stays.

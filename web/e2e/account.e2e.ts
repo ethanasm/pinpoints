@@ -351,7 +351,7 @@ test("the note under the paid map links to the account, and isn't called free", 
   await page.goto(`${SITE}/`);
   await expect(page.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/account");
   await page.getByRole("button", { name: "About and credits" }).click();
-  await expect(page.getByText("A map of the hotels that belong to nine chains")).toBeVisible();
+  await expect(page.getByText("A map of the hotels that belong to ten chains")).toBeVisible();
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^Find hotels by loyalty program,(?!.*free)/);
 });
 

@@ -239,6 +239,7 @@
 {"id":"ajyad-sa-02","name":"Ajyad","where":"Makkah, Saudi Arabia","kind":"area","alias":["أجياد"],"pop":0},
 {"id":"akaigawa-jp-01","name":"Akaigawa","where":"Hokkaido, Japan","kind":"city","alias":["赤井川村"],"pop":1165},
 {"id":"akasaka-1-jp-13","name":"Akasaka 1","where":"Minato, Tokyo, Japan","kind":"area","alias":["赤坂一丁目"],"pop":0},
+{"id":"akasaka-2-jp-13","name":"Akasaka 2","where":"Minato, Tokyo, Japan","kind":"area","alias":["赤坂二丁目"],"pop":0},
 {"id":"akasaka-9-jp-13","name":"Akasaka 9","where":"Minato, Tokyo, Japan","kind":"area","alias":["赤坂九丁目"],"pop":0},
 {"id":"akcaabat-tr-61","name":"Akçaabat","where":"Trabzon, Turkey","kind":"county","alias":[],"pop":128348},
 {"id":"akdeniz-mahallesi-tr-35","name":"Akdeniz Mahallesi","where":"Izmir, Turkey","kind":"area","alias":[],"pop":0},

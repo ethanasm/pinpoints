@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { chainOf } from "../../shared/data.ts";
 import { BLANK, recolor } from "./basemap.ts";
 import type { Hotel, Place } from "./data.ts";
-import { brandChoices, byChain, chainChoices, matches, toggleBrand, toggleChain, type Filters } from "./filter.ts";
+import { aChain, brandChoices, byChain, chainChoices, hotelsOf, matches, ofChain, toggleBrand, toggleChain, type Filters } from "./filter.ts";
 import { areaBox, areaId, boundsOf, boxAround, holds, km, overlap } from "../../shared/geo.ts";
 import { buildIndex, mark, search } from "./search.ts";
 import { brandAndChain, confirmed, googleMaps, inside, missingBrand, placeLine, shortName, website } from "./text.ts";
@@ -69,7 +69,7 @@ test("chain and brand filters work together", () => {
 });
 
 test("menus count what's there and keep a ticked brand that has none", () => {
-  expect(chainChoices(HOTELS, none).map((c) => c.count)).toEqual([0, 2, 2, 0, 0, 0, 1, 0, 0]);
+  expect(chainChoices(HOTELS, none).map((c) => c.count)).toEqual([0, 2, 2, 0, 0, 0, 1, 0, 0, 0]);
   expect(brandChoices(HOTELS, none).map((g) => g.choices.map((c) => c.name))).toEqual([["Conrad", "Other Hilton"], ["Andaz", "Park Hyatt"], ["Rosewood"]]);
   const gone = brandChoices(HOTELS, { chains: new Set(), brands: new Set(["ihg/Regent"]) }).find((g) => g.chain === "ihg")!;
   expect(gone.choices).toEqual([{ key: "ihg/Regent", name: "Regent", count: 0, on: true }]);
@@ -150,4 +150,10 @@ test("recolouring leaves unknown layers alone", () => {
   const style = recolor({ ...BLANK, layers });
   expect(style.layers).toHaveLength(2);
   expect(style.layers[1]).toBe(layers[1]);
+});
+
+test("a program whose name starts with a number or ends in Hotels still reads right", () => {
+  expect([aChain("hyatt"), aChain("ihg"), aChain("onehotels")]).toEqual(["a Hyatt", "an IHG", "a 1 Hotel"]);
+  expect([ofChain(3, "hyatt"), ofChain(3, "onehotels")]).toEqual(["3 Hyatt", "1 Hotels: 3"]);
+  expect([hotelsOf("Hyatt"), hotelsOf("1 Hotels")]).toEqual(["Hyatt hotels", "1 Hotels"]);
 });

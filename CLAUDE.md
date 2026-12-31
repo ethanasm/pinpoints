@@ -1,7 +1,7 @@
 # Pinpoints
 
 A map for finding hotels by region and loyalty program: Marriott Bonvoy,
-Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood, Auberge Collection and Wyndham. A site behind sign-in,
+Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood, Auberge Collection, Wyndham and 1 Hotels. A site behind sign-in,
 served by `worker/`, with free data that refreshes weekly. GitHub Pages keeps a spare copy. Two more sides show which airline flies where, nonstop, and where long-distance trains go.
 
 ## Layout
@@ -59,7 +59,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, `faults.ts` checks the file before it is written, all pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
   `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
-  generated: never edit them. `four-seasons.json`, `rosewood.json`, `auberge.json`,
+  generated: never edit them. `four-seasons.json`, `rosewood.json`, `auberge.json`, `one-hotels.json`,
   `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand.
   `flights.json`, `airports.json`, `trains/` (one file a source) and `stations.json` (the town of each
   station) and `tracks.json` (the railways, for the map) are generated too. `airlines.json` is kept by hand: airline names, which ones are

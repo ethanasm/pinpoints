@@ -16,6 +16,9 @@ const PEEK = 132;
 /** What the start screen says on a phone reaches down to here. */
 const WORDS = 384;
 
+/** The same rule as `narrow` in store.ts, for the page that never starts the store. */
+export const isPhone = ({ width, height }: Pick<Size, "width" | "height">) => width < 480 || (width < 760 && height > 500);
+
 /** The tabs along the bottom of a phone. */
 export const navHeight = ({ safe }: Size) => 60 + Math.max(14, safe.bottom);
 
@@ -38,11 +41,12 @@ export function coverOf(size: Size, phone: boolean, sheet: Sheet, card: boolean)
 }
 
 /** The globe on the start screen: beside the words on a wide screen, and rising from the bottom of a phone. */
-export function startGlobe({ width, height }: Size, phone: boolean): { cover: Cover; radius: number } {
+export function startGlobe({ width, height }: Size, phone: boolean, words = WORDS): { cover: Cover; radius: number } {
   if (phone) {
-    const radius = width * 0.72;
+    // A little smaller where the words leave less room, but never narrower than the phone.
+    const radius = Math.max(width * 0.56, Math.min(width * 0.72, height - words));
     // Its middle is halfway between the cover and the bottom. On a low phone it sinks, to stay below the words.
-    return { cover: { top: Math.min(height, Math.max(height * 0.8, 2 * (WORDS + radius) - height)), right: 0, bottom: 0, left: 0 }, radius };
+    return { cover: { top: Math.min(height, Math.max(height * 0.8, 2 * (words + radius) - height)), right: 0, bottom: 0, left: 0 }, radius };
   }
   return { cover: { top: height * 0.04, right: 0, bottom: 0, left: width * 0.47 }, radius: Math.min(height * 0.52, width * 0.34) };
 }

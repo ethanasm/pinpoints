@@ -47,6 +47,8 @@ export interface Stage {
   fit(box: Box, room: Parameters<typeof viewOf>[3], closest: number, how?: { ms?: number; jump?: boolean }): void;
   /** The whole globe from above a point, this many pixels from middle to edge. */
   globe(lon: number, lat: number, radius: number, how?: { ms?: number; jump?: boolean; spin?: boolean }): void;
+  /** Stops the turning globe. */
+  halt(): void;
   /** Lays something over the background. Calling what it returns takes it off. */
   lay(overlay: Overlay, laid?: () => void): () => void;
   /** The credit for the data on top. */
@@ -198,7 +200,7 @@ export function openStage(container: HTMLElement, first: { ground: Ground; cover
   void load();
   let credits: AttributionControl | undefined;
   return {
-    map, go, fit, open,
+    map, go, fit, open, halt,
     ground(next) {
       if (next === ground) return;
       ground = next;

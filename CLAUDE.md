@@ -63,7 +63,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
-- `scripts/` `setup-repo.sh` applies and prints the GitHub settings, `test-site-keys.sh` asks the maintainer for the test site's keys
+- `scripts/` `setup-repo.sh` applies and prints the GitHub settings; `ios-flows.sh` runs the app's simulator tests on GitHub, and once more if the simulator hangs, `test-site-keys.sh` asks the maintainer for the test site's keys
 
 ## Design and plan
 
@@ -83,7 +83,7 @@ there, not into this repo.
 - **The paid site stays off until the maintainer says so.** That is two switches: `PINPOINTS_PAID=1` when building and
   `BILLING_MODE` (`off`, `test`, `live`) on the Worker. The live Worker runs with both on, for invited people only: `OPEN_TO_EVERYONE` lets
   everyone sign in, and turning it on takes the maintainer's own yes. The invited and the people who never pay are secrets (`TEST_PEOPLE`, `FREE_PEOPLE`): never write their addresses in the repo, a PR or a log. Never write a price in the code: the page and the checkout read
-  it from Stripe. The website sells in the US, EU and UK only (`worker/src/billing/places.ts`). Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
+  it from Stripe. The website sells in the US only: `SELL_IN_EUROPE` on the Worker adds the EU and UK, and stays off until the maintainer says so (`worker/src/billing/places.ts`). Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
 - **In the app, paying comes first and signing in is only offered after,** because Apple doesn't let an app insist on an account.
   Its prices come from the App Store, and it never links to paying on the website. RevenueCat's package stays on version 11: 12 needs
   Swift Package Manager, and the app uses CocoaPods.

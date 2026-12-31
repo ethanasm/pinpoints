@@ -4,12 +4,12 @@ import { bearer, cookie, json, readText, reason, redirect, routeName, SESSION, s
 import type { Log } from "../axiom.ts";
 import type { AccountDeps } from "../accounts/routes.ts";
 import { AccountStore } from "../accounts/store.ts";
-import { Billing, CHECKOUT_SECONDS } from "./access.ts";
+import { Billing, CHECKOUT_SECONDS, mayStillRenew } from "./access.ts";
 import { type BillingEnv, billingConfig, type Plan, PRODUCTS } from "./config.ts";
 import { countryOf, currencyFor, type Currency, needsMail, sellsIn } from "./places.ts";
 import { webhookCustomers } from "./revenuecat.ts";
 import type { Saved } from "./store.ts";
-import type { Price } from "./stripe.ts";
+import { isOpen, type Price } from "./stripe.ts";
 import { noteActivity } from "../usage.ts";
 
 const MAX_BODY = 65_536;
@@ -23,7 +23,8 @@ export interface BillingDeps {
   now: () => number;
   /** Milliseconds, to tell which of two answers is newer. */
   clock: () => number;
-  /** Takes no email, name or customer id, or anything else about a person, but the account id of a sale that somebody has to look at. */
+  wait?: (ms: number) => Promise<void>;
+  /** Takes no email, name or customer id, or anything else about a person. */
   log: Log;
   /** What Stripe last said its prices are. */
   prices: Map<Currency, { at: number; value: Record<Plan, Price> }>;
@@ -38,38 +39,27 @@ const fail = (log: Log, event: string, path: string, err: unknown) => {
 
 const planOf = (productId: string) => (Object.keys(PRODUCTS) as Plan[]).find((p) => PRODUCTS[p] === productId) ?? null;
 
-const describeOne = (s: Saved) => ({
-  store: s.store, plan: planOf(s.productId), trial: s.isTrial, expiresAt: s.expiresAt, graceUntil: s.graceUntil, willRenew: s.willRenew, paymentProblem: s.problemSince !== null,
+/** With `paymentProblem`, `willRenew` says that the store is still trying to take the payment. */
+const describeOne = (s: Saved, now: number) => ({
+  store: s.store, plan: planOf(s.productId), trial: s.isTrial, expiresAt: s.expiresAt, willRenew: s.problemSince === null ? s.willRenew : mayStillRenew(s, now), paymentProblem: s.problemSince !== null,
 });
 
 /** What the account routes need to know about payment. */
-export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = {}): Pick<AccountDeps, "inUse" | "afterJoin" | "describe" | "beforeDelete"> {
+export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = {}): Pick<AccountDeps, "describe" | "beforeDelete" | "afterDelete"> {
   const deps = { ...defaults, ...overrides };
   const billing = () => {
     const accounts = accountsConfig(env);
     if (!accounts) throw new Error("switched off");
     return new Billing(accounts, billingConfig(env, accounts), deps);
   };
-  /** Turns at opening a payment page, held while two accounts are joined. */
-  const held: { billing: Billing; userId: string; at: number }[] = [];
   return {
-    async inUse(userId) {
-      const b = billing();
-      const at = deps.now();
-      if (!(await b.store.takeTurn(userId, "checkout_at", CHECKOUT_SECONDS, at))) throw new Error("a payment page is opening");
-      held.push({ billing: b, userId, at });
-      return b.inUse(userId, at);
-    },
-    async afterJoin() {
-      // A turn that can't be handed back runs out by itself, so the join still counts.
-      await Promise.allSettled(held.splice(0).map((h) => h.billing.store.endTurn(h.userId, "checkout_at", h.at)));
-    },
     beforeDelete: (userId) => billing().close(userId, deps.now()),
+    afterDelete: (userId) => billing().forget(userId),
     async describe(userId) {
       const b = billing();
       const { until, free, subscriptions } = await b.access(userId, deps.now());
       if (until !== null) await noteActivity(accountsConfig(env)!.db, userId, deps.now(), deps.log);
-      return { access: until !== null, free, subscriptions: subscriptions.map(describeOne), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null };
+      return { access: until !== null, free, subscriptions: subscriptions.map((s) => describeOne(s, deps.now())), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null };
     },
   };
 }
@@ -89,7 +79,7 @@ export async function handleBilling(request: Request, env: BillingEnv, overrides
 
 /** Why nobody can subscribe from there now, or null when they can. */
 function notSold(country: string, mode: AccountsConfig["mode"], billing: Billing, log: Log): Response | null {
-  if (!sellsIn(country, mode)) return json({ error: "not sold there" }, 403);
+  if (!sellsIn(country, mode, billing.config.europe)) return json({ error: "not sold there" }, 403);
   if (billing.stripe && (billing.config.mail || !needsMail(country))) return null;
   if (billing.stripe) log(JSON.stringify({ event: "email_misconfigured" }));
   return json({ error: "not for sale here" }, 503);
@@ -186,7 +176,7 @@ async function signedIn(path: string, body: Record<string, unknown>, userId: str
   }
 }
 
-/** Holds the turn at opening a payment page, so that nothing is bought or joined meanwhile. */
+/** Holds the turn at opening a payment page, so that nothing is bought meanwhile. */
 async function withdraw(userId: string, billing: Billing, now: number): Promise<Response> {
   if (!(await billing.store.takeTurn(userId, "checkout_at", CHECKOUT_SECONDS, now))) return json({ error: "already working on it" }, 429);
   try {
@@ -203,8 +193,10 @@ async function checkout(userId: string, price: Price, promised: boolean, billing
   await billing.finishUnended(userId, now);
   // Asked fresh, so a purchase made on iPhone a moment ago isn't paid for twice.
   await billing.refresh(userId, now);
-  const taken = async () => (await billing.access(userId, now)).until !== null;
-  if (await taken()) return json({ error: "already subscribed" }, 409);
+  const { until, subscriptions } = await billing.access(userId, now);
+  if (until !== null) return json({ error: "already subscribed" }, 409);
+  // The store is still trying to take that payment, and would go on beside a new subscription.
+  if (subscriptions.some((s) => s.problemSince !== null && mayStillRenew(s, now))) return json({ error: "payment failed" }, 409);
 
   const known = await billing.store.stripeCustomer(userId);
   let customer = known;
@@ -213,23 +205,26 @@ async function checkout(userId: string, price: Price, promised: boolean, billing
     await billing.store.keepStripeCustomer(userId, customer);
   } else {
     await stripe.expireOpenSessions(customer);
-    for (const s of await stripe.subscriptions(customer)) {
-      if (s.status === "active" || s.status === "trialing") {
-        // Paid for, but the news never reached us.
-        await billing.complete({ id: "", url: null, status: "complete", app: undefined, server: undefined, userId, subscription: s.id }, now);
-        if (await taken()) return json({ error: "already subscribed" }, 409);
-        throw new Error("Stripe has a subscription that RevenueCat doesn't");
-      }
-      // One whose payment failed for good would otherwise still be charged beside the new one.
-      await stripe.cancel(s.id);
+    const running = await stripe.subscriptions(customer);
+    // One whose payment was given back opens nothing, and ends below if Stripe couldn't end it before.
+    const refunded = await billing.store.refunds(userId);
+    const paid = running.find((s) => isOpen(s) && !refunded.has(s.id));
+    if (paid) {
+      // The news never reached us.
+      await billing.follow(userId, paid.id, now);
+      if ((await billing.access(userId, now)).until !== null) return json({ error: "already subscribed" }, 409);
+      throw new Error("Stripe has a subscription that RevenueCat doesn't");
     }
+    if (running.some((s) => s.status === "past_due" && !s.ends)) return json({ error: "payment failed" }, 409);
+    // They cancelled it, Stripe has stopped trying, or its first payment never went through. It could still be paid beside the new one.
+    for (const s of running) await stripe.cancel(s.id);
   }
   const trial = !(await billing.store.trialUsed(userId));
   // Used since the page was drawn, perhaps on an iPhone: nobody who was told "free" gets a page that charges today.
   if (promised && !trial) return json({ error: "trial already used" }, 409);
   const page = await stripe.checkout({ userId, customer, price, trial });
   if (!(await billing.store.exists(userId))) {
-    // Deleted or joined to another account while this was opening: nobody could use what it sells.
+    // Deleted while this was opening: nobody could use what it sells.
     await stripe.expireOpenSessions(customer);
     return json({ error: "signed out" }, 401);
   }
@@ -243,7 +238,7 @@ async function checkoutReturn(url: URL, userId: string | null, billing: Billing,
     const id = url.searchParams.get("session_id") ?? "";
     if (billing.stripe && userId && /^cs_\w{1,250}$/.test(id)) {
       const session = await billing.stripe.session(id);
-      if (billing.stripe.ours(session) && session.userId === userId) await billing.complete(session, now);
+      if (billing.stripe.ours(session) && session.userId === userId && session.status === "complete" && session.subscription) await billing.follow(userId, session.subscription, now);
     }
   } catch (err) {
     fail(log, "checkout_return_failed", url.pathname, err);
@@ -256,16 +251,22 @@ async function checkoutReturn(url: URL, userId: string | null, billing: Billing,
 async function stripeWebhook(request: Request, billing: Billing, mode: AccountsConfig["mode"], log: Log, now: number): Promise<Response> {
   if (!billing.stripe) return json({ error: "not set up" }, 503);
   const body = await readText(request, MAX_WEBHOOK);
-  const session = body === null ? null : await billing.stripe.webhookSession(request, body, now);
-  if (!session) return json({ error: "not from Stripe" }, 400);
+  const news = body === null ? null : await billing.stripe.webhookNews(request, body, now);
+  if (!news) return json({ error: "not from Stripe" }, 400);
   // Anything that fails is a 503, and Stripe sends it again.
-  if (session !== "other") {
-    await billing.complete(session, now);
-    // A VPN gets past the check before the sale. What they bought stays, and somebody has to look at it
-    // before the first charge. Only here, as the return page would say it twice.
-    const elsewhere = session.country && !sellsIn(session.country, mode);
+  if (news !== "other" && "refundedTo" in news) await billing.refundedTo(news.refundedTo, now);
+  else if (news !== "other") {
+    await billing.follow(news.userId, news.subscription, now);
     // Gone when the account was deleted meanwhile, which undoes the sale.
-    if (elsewhere && session.userId && await billing.store.exists(session.userId)) log(JSON.stringify({ event: "sold_elsewhere", account: session.userId, country: session.country }));
+    if (news.bought && await billing.store.exists(news.userId)) {
+      // A VPN gets past the check before the sale. What they bought stays, and somebody has to look at it
+      // before the first charge. Only here, as the return page would say it twice.
+      const sold = await billing.stripe.soldTo(news.subscription);
+      if (!sold) throw new Error("Stripe doesn't say yet where a buyer lives");
+      // The log says only the country. Whose sale it is stands in our own database.
+      await billing.store.keepCountry(news.userId, news.subscription, sold);
+      if (!sellsIn(sold, mode, billing.config.europe)) log(JSON.stringify({ event: "sold_elsewhere", country: sold }));
+    }
   }
   return json({ received: true });
 }

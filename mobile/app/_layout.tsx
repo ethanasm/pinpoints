@@ -9,7 +9,7 @@ import { Programs } from "../src/programs.tsx";
 import { hotelSource, useMine, useStore } from "../src/store.ts";
 import "../src/flights/store.ts";
 import "../src/trains/store.ts";
-import { Paywall, Welcome } from "../src/pay/paywall.tsx";
+import { Paywall, Thanks, Welcome } from "../src/pay/paywall.tsx";
 import { pay, useAccess } from "../src/pay/store.ts";
 import { refresh } from "../src/source.ts";
 
@@ -17,7 +17,7 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function Root() {
   const { data } = useStore();
-  const { status, welcome } = useAccess();
+  const { status, thanks } = useAccess();
   const asked = useMine() !== null;
   useEffect(() => {
     void hotelSource.load().then(refresh);
@@ -32,5 +32,5 @@ export default function Root() {
   const ready = data !== "loading" && status !== "starting";
   useEffect(() => { if (ready) SplashScreen.hide(); }, [ready]);
   if (status === "starting") return null;
-  return <><StatusBar style="dark" />{status === "shut" ? <Paywall /> : welcome ? <Welcome /> : !asked ? <Programs first /> : <Stack screenOptions={{ headerShown: false }}><Stack.Screen name="account" options={{ presentation: "fullScreenModal" }} /><Stack.Screen name="programs" options={{ presentation: "fullScreenModal" }} /></Stack>}</>;
+  return <><StatusBar style="dark" />{status === "shut" ? <Paywall /> : thanks === "offer" ? <Welcome /> : !asked ? <Programs first /> : <Stack screenOptions={{ headerShown: false }}><Stack.Screen name="account" options={{ presentation: "fullScreenModal" }} /><Stack.Screen name="programs" options={{ presentation: "fullScreenModal" }} /></Stack>}{status === "open" && thanks === "done" && <Thanks />}</>;
 }

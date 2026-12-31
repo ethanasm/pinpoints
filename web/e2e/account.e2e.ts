@@ -8,7 +8,7 @@ const now = () => Math.floor(Date.now() / 1000);
 const USD = { currency: "usd", taxIncluded: false, monthly: 199, yearly: 1999 };
 const EUR = { currency: "eur", taxIncluded: true, monthly: 249, yearly: 2299 };
 const PERSON = { signedIn: true, providers: ["google", "apple"], identities: [{ provider: "google", email: "sam@example.com" }], access: false, free: false, subscriptions: [] as object[], trialUsed: false, canSubscribe: true };
-const PAID = (over: object = {}) => ({ ...PERSON, access: true, trialUsed: true, subscriptions: [{ store: "stripe", plan: "monthly", trial: true, expiresAt: now() + 9 * DAY, graceUntil: null, willRenew: true, paymentProblem: false, ...over }] });
+const PAID = (over: object = {}) => ({ ...PERSON, access: true, trialUsed: true, subscriptions: [{ store: "stripe", plan: "monthly", trial: true, expiresAt: now() + 9 * DAY, willRenew: true, paymentProblem: false, ...over }] });
 
 /** Plays the server. `account` is read at each request, so a test can change it. */
 async function server(page: Page, o: { account: object | (() => object); prices?: object; more?: Record<string, (body: Record<string, unknown>) => { status?: number; json: object }> }) {
@@ -84,6 +84,73 @@ test("after paying it waits for the purchase and says so", async ({ page }) => {
   expect(new URL(page.url()).search).toBe("");
 });
 
+/** As if they had pressed Subscribe here a while ago. */
+const wentToPay = (page: Page) => page.addInitScript((at) => { if (!sessionStorage.getItem("went")) { localStorage.setItem("pinpoints-subscribing", String(at)); sessionStorage.setItem("went", "1"); } }, Date.now());
+
+test("someone back from paying is thanked once, and goes on to the place they came for", async ({ page }) => {
+  let access = false;
+  await server(page, { account: () => (access ? PAID() : PERSON), more: {
+    "POST /api/billing/checkout": () => ({ json: { url: "/account?subscribe=done" } }),
+    "POST /api/billing/refresh": () => { access = true; return { json: { access } }; },
+  } });
+  await page.goto(`${SITE}/account?in=maui-us-hi`);
+  await page.getByRole("button", { name: /Start free trial/ }).click();
+  const thanks = page.getByRole("dialog", { name: "Thank you for subscribing" });
+  await expect(thanks.getByText(/^Your free trial has started\. Your first payment is on .+, unless you cancel before then\.$/)).toBeVisible();
+  await expect(page.getByText("You're subscribed. Thank you!")).toHaveCount(0);
+  await expect(thanks.getByRole("link", { name: "Open Pinpoints" })).toHaveAttribute("href", "/?in=maui-us-hi");
+  await thanks.getByRole("button", { name: "See my account" }).click();
+  await expect(thanks).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+  await expect(thanks).toHaveCount(0);
+});
+
+test("someone who opens the map by themselves after paying is thanked there, once", async ({ page }) => {
+  await server(page, { account: PAID({ trial: false }) });
+  await wentToPay(page);
+  await page.goto(`${SITE}/`);
+  const thanks = page.getByRole("dialog", { name: "Thank you for subscribing" });
+  await expect(thanks.getByText(/^Your subscription is running and renews on /)).toBeVisible();
+  await thanks.getByRole("button", { name: "Done" }).click();
+  await expect(thanks).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(thanks).toHaveCount(0);
+});
+
+test("nobody is thanked for what they didn't buy here just now", async ({ page }) => {
+  let account: object = PAID({ store: "app_store" });
+  await server(page, { account: () => account });
+  await wentToPay(page);
+  const nobody = async () => {
+    await page.goto(`${SITE}/account`);
+    await expect(page.getByRole("heading", { name: "Subscription", exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  };
+  await nobody();
+  account = PAID();
+  await page.evaluate((at) => localStorage.setItem("pinpoints-subscribing", String(at)), Date.now() - 49 * 3_600_000);
+  await nobody();
+  await page.evaluate(() => localStorage.removeItem("pinpoints-subscribing"));
+  await nobody();
+});
+
+test("a failed payment shows how to fix it, and sells nothing beside it", async ({ page }) => {
+  let store = "stripe";
+  await server(page, { account: () => ({ ...PAID({ store, trial: false, expiresAt: now() - DAY, paymentProblem: true }), access: false }) });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByRole("heading", { name: "Your payment didn't go through" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Fix the payment" })).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(0);
+  store = "app_store";
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Fix the payment with Apple" })).toBeVisible();
+  await expect(page.getByRole("radio")).toHaveCount(0);
+});
+
 test("the address alone never says that someone paid", async ({ page }) => {
   await server(page, { account: { signedIn: false, providers: ["google"], open: true }, more: { "POST /api/billing/refresh": () => ({ status: 401, json: {} }) } });
   await page.goto(`${SITE}/account?subscribe=done`);
@@ -135,10 +202,15 @@ test("deleting the account asks first, and a failure says so", async ({ page }) 
   expect(asked.filter((a) => a.method === "DELETE")).toHaveLength(2);
 });
 
-test("someone whose address Apple hides is asked about Google", async ({ page }) => {
-  await server(page, { account: { ...PERSON, identities: [{ provider: "apple", email: "x1@privaterelay.appleid.com" }] } });
+test("nobody is asked to connect sign-ins, only to use the first one", async ({ page }) => {
+  let account: object = { ...PERSON, identities: [{ provider: "apple", email: "x1@privaterelay.appleid.com" }] };
+  await server(page, { account: () => account });
   await page.goto(`${SITE}/account`);
-  await expect(page.getByRole("link", { name: "Add Google sign-in" })).toHaveAttribute("href", "/api/auth/google?return=%2Faccount&connect=1");
+  await expect(page.getByText("If you signed in another way the first time, sign out and use that one.")).toBeVisible();
+  account = PAID();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeVisible();
+  await expect(page.locator('a[href*="/api/auth/"]')).toHaveCount(0);
 });
 
 test("the paid map links to the account, and isn't called free", async ({ page }) => {

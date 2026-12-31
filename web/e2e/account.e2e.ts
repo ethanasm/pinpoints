@@ -54,7 +54,7 @@ test("the front page is the start screen, with signing in where the search is an
   await page.goto(`${SITE}/?in=maui-us-hi`);
   // The globe and the words don't wait for the server.
   await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
-  await expect(page.getByText("Find hotels in your loyalty programs, see which airlines fly there nonstop, and follow the long-distance trains, all on one map.")).toBeVisible();
+  await expect(page.getByText("Find hotels by loyalty program, see which airlines fly there nonstop, and follow the long-distance trains, all on one map.")).toBeVisible();
   await expect(page.getByRole("region", { name: "The world, with a light wherever there are hotels" })).toBeVisible();
   answer();
   await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveAttribute("href", "/api/auth/google?return=%2F%3Fin%3Dmaui-us-hi");
@@ -63,7 +63,10 @@ test("the front page is the start screen, with signing in where the search is an
   await expect(page.getByText(/^Not affiliated with, or endorsed by/).filter({ visible: true })).toHaveCount(1);
   await expect(page.getByRole("searchbox")).toHaveCount(0);
   await expect(page.getByRole("combobox")).toHaveCount(0);
-  await expect.poll(() => got.filter((path) => path.startsWith("/data/")).map((path) => path.split("/").at(-1))).toEqual(["lights.json"]);
+  // Out to every edge.
+  expect(await page.locator(".shell").evaluate((shell) => { const { x, y, width, height } = shell.getBoundingClientRect(); return [x, y, width - innerWidth, height - innerHeight]; })).toEqual([0, 0, 0, 0]);
+  await page.waitForLoadState("networkidle");
+  expect(got.filter((path) => path.startsWith("/data/")).map((path) => path.split("/").at(-1))).toEqual(["lights.json"]);
 });
 
 test("the front page scrolls in a window too low for it", async ({ page }) => {
@@ -75,6 +78,20 @@ test("the front page scrolls in a window too low for it", async ({ page }) => {
     await expect(page.getByRole("link", { name })).toBeInViewport({ ratio: 1 });
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("a window that is wide but low says what Pinpoints does, and scrolls from anywhere", async ({ page, browserName, isMobile }) => {
+  test.skip(isMobile && browserName === "webkit", "It has no mouse wheel.");
+  await page.setViewportSize({ width: 844, height: 330 });
+  await server(page, { account: { signedIn: false, providers: ["google", "apple"], open: true } });
+  await page.goto(`${SITE}/account?signin=failed`);
+  await expect(page.getByText("Find hotels by loyalty program, see which airlines fly there nonstop")).toBeVisible();
+  await expect(page.getByRole("status")).not.toBeEmpty();
+  await expect(page.getByRole("link", { name: "Continue with Apple" })).toBeVisible();
+  await page.mouse.move(700, 150);
+  await page.mouse.wheel(0, 900);
+  await expect(page.getByRole("link", { name: "Support" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("link", { name: "OpenStreetMap" }).filter({ visible: true })).toHaveCount(1);
 });
 
 test("the front page is whole without WebGL or prices", async ({ page }) => {
@@ -335,7 +352,7 @@ test("the note under the paid map links to the account, and isn't called free", 
   await expect(page.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/account");
   await page.getByRole("button", { name: "About and credits" }).click();
   await expect(page.getByText("A map of the hotels that belong to seven chains")).toBeVisible();
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^A map/);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /^Find hotels by loyalty program,(?!.*free)/);
 });
 
 for (const [side, start, open] of [["Hotels", "/", "/?in=tuscany-it"], ["Flights", "/?fly", "/?fly=SFO"], ["Trains", "/?train", "/?train=paris-fr"]] as const) test(`${side} leads to the account and signs out, from its start and from the map`, async ({ page }) => {

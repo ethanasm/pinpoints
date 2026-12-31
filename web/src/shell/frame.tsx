@@ -60,7 +60,7 @@ export function Globe({ over: [lon, lat], spin = false, look, words, children }:
   const { cover, radius } = startGlobe(size, phone, words);
   const first = useRef(true);
   // A phone sees only the top of the globe.
-  useEffect(() => withStage((stage) => { stage.globe(lon, lat - (phone ? 24 : 0), radius, { spin, jump: first.current && stage.map.getZoom() === 1.5 }); first.current = false; }), [lon, lat, phone, words, size.width, size.height]);
+  useEffect(() => withStage((stage) => { stage.globe(lon, lat - (phone ? 24 : 0), radius, { spin, jump: first.current && stage.map.getZoom() === 1.5 }); first.current = false; return stage.halt; }), [lon, lat, phone, words, size.width, size.height]);
   return (
     <Frame size={size} cover={cover} look={{ ...look, ground: "night" }} start>
       <div class="halo" aria-hidden="true" style={{ "--r": `${Math.round(radius)}px`, "--x": `${Math.round((size.width + cover.left) / 2)}px`, "--y": `${Math.round((size.height + cover.top) / 2)}px` }} />

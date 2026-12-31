@@ -28,7 +28,7 @@ main :is(.solid, .quiet) { min-height: 50px; padding: 4px 22px; }
 .plans span { margin-left: auto; }
 .terms { font-size: 16px; }
 .terms p { margin: 0 0 8px; }
-main .wide { width: 100%; min-height: 56px; margin: 8px 0 12px; font-size: 18px; }
+main .solid.wide { width: 100%; min-height: 56px; margin: 8px 0 12px; font-size: 18px; }
 .plain { min-height: 44px; color: var(--deep); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 main .acts { flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 12px 0 0; }
 main .acts > * { flex: none; }
@@ -56,6 +56,9 @@ body:has(.front) > :is(header, footer) { display: none; }
 .front .way.apple { color: #000; }
 .front .links a { display: inline-block; margin-right: 10px; padding: 6px 0; }
 .phone .front .links a { margin: 0 6px; }
+/* The words take the pointer from the globe only when they need it to scroll. Then the map's credits stand under them. */
+.start.scrolls { pointer-events: auto; }
+.shell:has(.scrolls) .map .maplibregl-ctrl-bottom-right { display: none; }
 .shell:has(.low) :is(.map, .halo) { opacity: 0.25; }
 .phone .front > .word { margin: calc(18px + var(--safe-top)) 0 0 20px; }
 .phone .front > .hero { width: auto; margin: 0 20px; padding: 24px 0 16px; }
@@ -65,6 +68,7 @@ body:has(.front) > :is(header, footer) { display: none; }
   .wide .front > .word { margin-top: 14px; }
   .wide .front > .hero { width: min(540px, 52%); padding: 10px 0; }
   .wide .front h1 { margin-bottom: 8px; }
+  .wide .front .hero .lead { display: block; margin: 0 0 8px; font-size: 16px; line-height: 1.45; }
   .wide .front .hero > p { max-width: 44vw; margin-bottom: 8px; }
   .wide .front .ways { margin-top: 12px; }
   .wide .front > .foots { margin-bottom: 6px; }

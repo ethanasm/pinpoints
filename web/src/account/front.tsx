@@ -24,6 +24,12 @@ export function Front({ said, status, prices, notSold, children }: { said: strin
   /** No room for a globe under the words, so it is only a hint behind them. */
   const low = phone && words > size.height - startGlobe(size, phone, words).radius;
   useLayoutEffect(() => { if (phone && hero.current) setWords(hero.current.offsetTop + hero.current.offsetHeight); });
+  const page = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useLayoutEffect(() => { if (page.current) setScrolls(page.current.scrollHeight > page.current.clientHeight + 1); });
+  // A screen reader says only what changes in a status that is already there.
+  const [told, setTold] = useState("");
+  useEffect(() => setTold(said), [said]);
   useLayoutEffect(() => {
     document.documentElement.classList.add("night");
     return () => document.documentElement.classList.remove("night");
@@ -36,12 +42,12 @@ export function Front({ said, status, prices, notSold, children }: { said: strin
   }), []);
   return (
     <Globe over={[-46, 33]} spin words={words} look={{ credit: HOTELS, label: "The world, with a light wherever there are hotels" }}>
-      <div class={`start front${low ? " low" : ""}`}>
+      <div class={`start front${low ? " low" : ""}${scrolls ? " scrolls" : ""}`} ref={page}>
         <p class="word"><Mark size={phone ? 34 : 42} />Pinpoints</p>
         <div class="hero" ref={hero}>
           <h1 tabIndex={-1}>Where are you headed?</h1>
-          <p class="lead">Find hotels in your loyalty programs, see which airlines fly there nonstop, and follow the long-distance trains, all on one map.</p>
-          <p class="said" role="status" ref={status}>{said}</p>
+          <p class="lead">Find hotels by loyalty program, see which airlines fly there nonstop, and follow the long-distance trains, all on one map.</p>
+          <p class="said" role="status" ref={status}>{told}</p>
           {prices && <p>Try it free for {TRIAL_DAYS} days. After that it's {priceOf(prices, "monthly")} or {priceOf(prices, "yearly")}{prices.taxIncluded ? ", VAT included" : ", plus tax where it applies"}. One subscription works on the website and on iPhone.</p>}
           {notSold && <p><b>{notSold}</b></p>}
           {children}
@@ -49,7 +55,7 @@ export function Front({ said, status, prices, notSold, children }: { said: strin
         <div class="foots">
           <p>Not affiliated with, or endorsed by, any hotel company, airline or railway.</p>
           <p class="links"><a href="/terms">Terms</a> <a href="/privacy">Privacy policy</a> <a href="/support">Support</a></p>
-          {phone && <><p>{HOTELS}</p><MapCredit /></>}
+          {(phone || scrolls) && <><p>{HOTELS}</p><MapCredit /></>}
         </div>
       </div>
     </Globe>

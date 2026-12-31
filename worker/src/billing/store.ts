@@ -100,11 +100,12 @@ export class BillingStore {
       .filter((s) => !(this.mode === "live" && s.sandbox && s.store === "stripe"));
   }
 
-  /** How many other accounts have a test purchase that began later and hasn't ended by `since`. */
-  async newerTests(userId: string, startedAt: number, since: number): Promise<number> {
+  /** How many other accounts are open through a test purchase that began later, but not after `latest`. One that renews stays open for `renewal` seconds more, as in `openUntil`. */
+  async newerTests(userId: string, startedAt: number, now: number, latest: number, renewal: number): Promise<number> {
     return (await this.db.prepare(
-      `SELECT COUNT(DISTINCT user_id) AS n FROM subscriptions WHERE sandbox = 1 AND store = 'app_store' AND expires_at > ?
-       AND (period_started_at > ? OR (period_started_at = ? AND user_id > ?))`).bind(since, startedAt, startedAt, userId).first<number>("n")) ?? 0;
+      `SELECT COUNT(*) AS n FROM subscriptions WHERE sandbox = 1 AND store = 'app_store' AND user_id <> ?1
+       AND expires_at + (CASE WHEN will_renew = 1 AND problem_since IS NULL THEN ?2 ELSE 0 END) > ?3
+       AND period_started_at <= ?4 AND (period_started_at > ?5 OR (period_started_at = ?5 AND user_id > ?1))`).bind(userId, renewal, now, latest, startedAt).first<number>("n")) ?? 0;
   }
 
   /**

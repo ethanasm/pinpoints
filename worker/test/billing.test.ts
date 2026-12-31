@@ -362,7 +362,7 @@ describe("what RevenueCat says", () => {
     };
     const test = () => paid({ store: "app_store", purchase_date: iso(now - 60) });
     const live = () => { env.BILLING_MODE = "live"; env.STRIPE_SECRET_KEY = "rk_live_1"; };
-    it("and the newest stay, so a reviewer always gets in", async () => {
+    it("and the newest stay, so a reviewer gets in when they buy", async () => {
       live();
       others(30, now - DAY);
       expect(await see(test())).toBe(true);
@@ -378,11 +378,33 @@ describe("what RevenueCat says", () => {
       expect((await account()).canSubscribe).toBe(true);
       expect(vi.mocked(console.error).mock.calls.flat()).toContain(JSON.stringify({ event: "test_purchases_full" }));
     });
-    it("and one that ended makes room", async () => {
+    it("and one that ended makes room, at once unless a renewal is on its way", async () => {
       live();
       others(10, now);
-      d1.sqlite.exec(`UPDATE subscriptions SET expires_at = ${now - 30 * DAY} WHERE user_id = 'tester 1 0'`);
+      const change = (set: string) => d1.sqlite.exec(`UPDATE subscriptions SET expires_at = ${now - 60}, ${set} WHERE user_id = 'tester 1 0'`);
+      change("will_renew = 1");
+      expect(await see(test())).toBe(false);
+      change("will_renew = 0");
       expect(await see(test())).toBe(true);
+      change(`will_renew = 1, problem_since = ${now - 60}`);
+      expect(await see(test())).toBe(true);
+    });
+    it("and a renewal moves someone to the front", async () => {
+      live();
+      others(10, now - 30);
+      expect(await see(test())).toBe(false);
+      expect(await see(paid({ store: "app_store", purchase_date: iso(now) }))).toBe(true);
+    });
+    it("and one that starts later than now neither opens nor counts", async () => {
+      live();
+      others(10, now + DAY);
+      expect(await see(test())).toBe(true);
+      expect(await see(paid({ store: "app_store", purchase_date: iso(now + DAY), expires_date: iso(now + 30 * DAY) }))).toBe(false);
+    });
+    it("and one whose payment failed doesn't stand in the way of a real one", async () => {
+      live();
+      expect(await see(paid({ store: "app_store", billing_issues_detected_at: iso(now - 60), expires_date: iso(now - 60) }))).toBe(false);
+      expect(await account()).toMatchObject({ canSubscribe: true, subscriptions: [] });
     });
     it("and real purchases neither count nor give way", async () => {
       live();

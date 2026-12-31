@@ -4,6 +4,7 @@ import { useDeferredValue, useMemo, useState, type ReactElement, type ReactNode 
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "./icons.tsx";
+import { BRAND, RADIUS } from "../../shared/look.ts";
 import { C, T } from "./theme.ts";
 import { Say } from "./ui.tsx";
 
@@ -41,7 +42,7 @@ export function Finder<H>({ hint, label, find, keyOf, row, onPick, advice, befor
           <Icon name="magnifyingglass" />
           <TextInput autoFocus testID="query" value={query} onChangeText={setQuery} placeholder={hint} placeholderTextColor={C.soft} accessibilityLabel={label} autoCorrect={false} autoCapitalize="words" returnKeyType="search" clearButtonMode="while-editing" enablesReturnKeyAutomatically onSubmitEditing={first} style={[T.text, s.input]} />
         </View>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.back()} style={s.cancel}><Text style={[T.bold, { color: C.teal }]}>Cancel</Text></Pressable>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={() => router.back()} style={s.cancel}><Text style={[T.bold, { color: C.deep }]}>Cancel</Text></Pressable>
       </View>
       {picked}
       <FlatList data={found} keyExtractor={keyOf} renderItem={({ item }) => row(item, asked, found)} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
@@ -53,7 +54,7 @@ export function Finder<H>({ hint, label, find, keyOf, row, onPick, advice, befor
 
 /** One thing found: its name, what it is, and a count. */
 export const FoundRow = ({ name, sub, right, label, onPress }: { name: ReactNode; sub: string; right: string; label: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={[label, sub, right].filter(Boolean).join(", ")} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.ground }]}>
+  <Pressable accessibilityRole="button" accessibilityLabel={[label, sub, right].filter(Boolean).join(", ")} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.hover }]}>
     <View style={s.words}><Text style={T.text}>{name}</Text>{!!sub && <Text style={T.sub}>{sub}</Text>}</View>
     <Text style={T.sub}>{right}</Text>
   </Pressable>
@@ -67,11 +68,11 @@ export const Chips = ({ children }: { children: ReactNode }) => <View style={s.c
 
 const s = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingVertical: 6 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, maxWidth: "85%", paddingHorizontal: 14, borderRadius: 20, backgroundColor: C.tint },
+  chip: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, maxWidth: "85%", paddingHorizontal: 14, borderRadius: RADIUS.chip, backgroundColor: C.tint },
   chipText: { flexShrink: 1, fontSize: 15 },
-  page: { flex: 1, backgroundColor: C.white },
+  page: { flex: 1, backgroundColor: C.panel },
   bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingBottom: 8 },
-  field: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 16, borderRadius: 26, borderWidth: 1.5, borderColor: C.teal },
+  field: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingHorizontal: 16, borderRadius: RADIUS.field, borderWidth: 2, borderColor: BRAND.coral },
   input: { flex: 1, fontSize: 17, lineHeight: undefined, paddingVertical: 12 },
   cancel: { minHeight: 44, justifyContent: "center" },
   before: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 4 },

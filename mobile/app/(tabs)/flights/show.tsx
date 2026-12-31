@@ -172,7 +172,7 @@ function Showing({ net, view }: { net: Net; view: Shown }) {
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: C.white },
+  page: { flex: 1, backgroundColor: C.panel },
   pad: { paddingHorizontal: 20, paddingVertical: 6 },
   foot: { paddingHorizontal: 20, paddingTop: 14 },
 });

@@ -1,4 +1,4 @@
-# The Saved tab, run the same way as launch.yaml. Kept short, because all of these share one time limit.
+# The Saved tab, run the same way as launch.yaml.
 appId: me.ethanasm.pinpoints
 name: saved
 ---

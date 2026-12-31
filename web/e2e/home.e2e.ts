@@ -760,7 +760,7 @@ test("too much of the world asks for a closer look, and an empty area says so", 
   test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
   await page.goto("/?in=@-40,20,-39,21&chain=hilton");
   await expect(title(page)).toHaveText(/^0 hotels/);
-  await expect(page.getByText("None of the seven chains has a hotel in the map area.")).toBeVisible();
+  await expect(page.getByText("None of the nine chains has a hotel in the map area.")).toBeVisible();
   const far = page.getByText("Zoom in to list hotels");
   for (let i = 0; i < 14 && !(await far.isVisible()); i++) await zoomOut(page);
   await expect(far).toBeVisible();

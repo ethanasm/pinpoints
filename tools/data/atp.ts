@@ -10,6 +10,7 @@ export const SPIDERS: Record<Scraped, string> = {
   hyatt: "hyatt",
   ihg: "ihg_hotels",
   accor: "accor",
+  wyndham: "wyndham",
 };
 
 const HISTORY = "https://data.alltheplaces.xyz/runs/history.json";
@@ -50,11 +51,14 @@ export function parseFeatures(text: string): Feature[] {
 
 // Test records, hotels that have not opened, cruise ships, and hotels IHG lists while they leave
 // the group ("Independent (SPHC)"), which are not part of any IHG brand.
-export const NOT_A_HOTEL = /\btest hotel\b|don'?t reserve|hotel de test|\btest for\b|\(\s*(?:re-?)?opening\b|\bopening (?:soon|(?:in )?(?:quarter|q[1-4]|january|february|march|april|may|june|july|august|september|october|november|december|20\d\d)\b)|\((?:january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d\)|^explora [ivx]+$|^independent \(sphc\)/i;
+export const NOT_A_HOTEL = /\btest hotel\b|don'?t reserve|hotel de test|\btest for\b|\(\s*(?:re-?)?opening\b|\bopening (?:soon|(?:in )?(?:early|mid|late|spring|summer|fall|winter|quarter|q[1-4]|january|february|march|april|may|june|july|august|september|october|november|december|20\d\d)\b)|\((?:january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d\)|^explora [ivx]+$|^independent \(sphc\)/i;
 
 const raw = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
-/** The scraper sometimes saves IHG's page template before it is filled in: "${hotelInfo.address.city}". */
-const text = (value: unknown) => (raw(value).includes("${") ? "" : raw(value));
+/**
+ * The scraper sometimes saves IHG's page template before it is filled in: "${hotelInfo.address.city}".
+ * Wyndham has a few hotels with somebody's email address typed in as the street or the city.
+ */
+const text = (value: unknown) => (/\$\{|\S@\S+\.\w/.test(raw(value)) ? "" : raw(value));
 
 export function codeOf(chain: Scraped, ref: string): string | null {
   const code = chain === "ihg" ? ref.match(/\/([a-z0-9]{5})\/hoteldetail/i)?.[1] : ref;
@@ -67,10 +71,14 @@ function cityFrom(address: string): string {
   return city && city === city.toUpperCase() ? titleCase(city) : city;
 }
 
+/** Some runs have each hotel's page in its own country's language. These two chains have the same page in English. */
+export const inEnglish = (web: string) =>
+  web.replace(/^(https:\/\/www\.hilton\.com\/)[a-z]{2}(?:-[a-z0-9]+)*(?=\/hotels\/)/i, "$1en").replace(/^(https:\/\/www\.marriott\.com\/)[a-z]{2}(?:-[a-z0-9]+)*\/(?=[a-z0-9]{5}\/?$)/i, "$1");
+
 export function normalise(chain: Scraped, feature: Feature, date: string): Sighting | null {
   const p = feature.properties;
   const code = codeOf(chain, text(p.ref));
-  const web = text(p.website);
+  const web = inEnglish(text(p.website));
   let name = cleanName(raw(p.name));
   if (!code || !name || NOT_A_HOTEL.test(name) || !web.startsWith("https://")) return null;
   if (name.includes("${")) {
@@ -108,7 +116,7 @@ export async function runsSince(since: string): Promise<string[]> {
 
 /** Every non-empty run for each chain, from that chain's own first day. */
 export async function readRuns(since: Record<Scraped, string>): Promise<Record<Scraped, Run[]>> {
-  const runs: Record<Scraped, Run[]> = { marriott: [], hilton: [], hyatt: [], ihg: [], accor: [] };
+  const runs: Record<Scraped, Run[]> = { marriott: [], hilton: [], hyatt: [], ihg: [], accor: [], wyndham: [] };
   for (const id of await runsSince(Object.values(since).sort()[0]!)) {
     const stats = await getText(`${RUNS}/${id}/stats/_results.json`).catch(() => null);
     if (!stats) {

@@ -1,29 +1,22 @@
 name: iOS
 
-# Builds the iPhone app and opens it in a simulator. The build takes a while, so pull requests run
-# it only when something the app is made of changes. The hotels are left out of that list: the
-# weekly refresh changes them, and ci.yml tests that the app can read them.
+# Opens the iPhone app in a simulator. A pull request that changes the app gets one look at each tab, one that
+# changes these tests gets every flow, and any other gets nothing: tools/ship/pull.ts decides. Every flow also runs
+# before each TestFlight upload, which testflight.yml asks for.
+#
+# Macs are scarce: GitHub gives a free account five at once. So the app is compiled only when its native parts
+# change. Otherwise the one compiled last gets the new code and data on Linux (scripts/ios-refresh.sh). A run of
+# every flow for a release always compiles, with the Xcode that the release is built with.
 on:
   pull_request:
-    paths:
-      - "mobile/**"
-      - "shared/**"
-      - "tools/site/**"
-      - "web/src/*.ts"
-      - "web/src/account/words.ts"
-      - "web/src/flights/*.ts"
-      - "web/src/side/*.ts"
-      - "web/src/trains/*.ts"
-      - "web/public/places/**"
-      - ".github/workflows/ios.yml"
-      - "scripts/ios-flows.sh"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 defaults:
@@ -31,11 +24,82 @@ defaults:
     shell: bash
 
 jobs:
-  app:
-    name: Build and open the iPhone app
+  plan:
+    name: Decide what to test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request's commit and main's, to compare.
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        run: node tools/ship/pull.ts
+
+  refresh:
+    name: Put the new code in the app
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      key: ${{ steps.native.outputs.key }}
+      done: ${{ steps.new.outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --prefer-offline
+        working-directory: mobile
+      # Expo's own account of what the native app is made of, with every package's exact version and how it is built. It
+      # leaves out the version and the plugins written in app.config.ts, so that file counts too.
+      - name: Fingerprint the native parts
+        id: native
+        working-directory: mobile
+        env:
+          REST: ${{ hashFiles('mobile/app.config.ts', 'mobile/package.json', 'mobile/package-lock.json', '.github/workflows/ios.yml') }}
+        run: |
+          print=$(npx fingerprint fingerprint:generate --platform ios | jq -er .hash)
+          echo "key=ios-app-$print-$REST" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: app
+        if: github.event_name == 'pull_request'
+        with:
+          path: compiled/app.tgz
+          key: ${{ steps.native.outputs.key }}
+      # When this fails, the app is compiled instead.
+      - id: new
+        if: steps.app.outputs.cache-hit == 'true'
+        continue-on-error: true
+        run: |
+          tar -xzf compiled/app.tgz -C "$RUNNER_TEMP"
+          scripts/ios-refresh.sh "$RUNNER_TEMP/Pinpoints.app"
+          tar -czf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP" Pinpoints.app
+      - if: steps.new.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-app
+          path: ${{ runner.temp }}/app.tgz
+          retention-days: 3
+
+  build:
+    name: Build the iPhone app
+    needs: refresh
+    if: needs.refresh.outputs.done != 'true'
     # The macos-26 image stops at Xcode 26. Standard runners are free for public repositories.
     runs-on: xcode-27
-    timeout-minutes: 150
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,6 +120,8 @@ jobs:
           npm run data
           npx expo prebuild --platform ios --no-install
           cd ios && pod install
+          # What CocoaPods knows of licenses, to compare with mobile/assets/licenses.json.
+          cp "Pods/Target Support Files/Pods-Pinpoints/Pods-Pinpoints-acknowledgements.markdown" "$RUNNER_TEMP/pods.md"
       - name: Build
         working-directory: mobile/ios
         run: |
@@ -68,6 +134,68 @@ jobs:
               tail -60 "$RUNNER_TEMP/xcodebuild.log"
               exit 1
             }
+          # As one file, since an artifact forgets which files can be run.
+          tar -czf "$RUNNER_TEMP/app.tgz" -C build/Build/Products/Release-iphonesimulator Pinpoints.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-app
+          path: |
+            ${{ runner.temp }}/app.tgz
+            ${{ runner.temp }}/pods.md
+          retention-days: 3
+
+  # For the next run whose native parts are the same. One saved on main serves every pull request. Without it
+  # that run only takes longer, so nothing fails here.
+  keep:
+    name: Keep the compiled app
+    needs: [refresh, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: ios-app
+          path: compiled
+      - uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: compiled/app.tgz
+          key: ${{ needs.refresh.outputs.key }}
+
+  # The flows, shared out over machines that work at the same time. A simulator takes about seven minutes to
+  # start, so there are five parts at most and not one for each flow.
+  open:
+    name: Open the iPhone app (${{ matrix.part }})
+    needs: [plan, refresh, build]
+    # The build is skipped when the app could be refreshed.
+    if: ${{ !cancelled() && needs.refresh.result == 'success' && (needs.build.result == 'success' || needs.refresh.outputs.done == 'true') }}
+    runs-on: xcode-27
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Start a simulator
+        timeout-minutes: 5
+        run: |
+          # The newest iOS 27 on the image, and its first numbered iPhone.
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            .devices | to_entries | map(select((.key | test("iOS-27-[0-9]+$")) and (.value | any(.name | test("^iPhone [0-9]")))))
+            | sort_by(.key | split("-") | map(tonumber? // 0)) | (last | .value // [])
+            | map(select(.name | test("^iPhone [0-9]"))) | first | .udid // empty')
+          test -n "$udid" || { echo "::error::No iPhone simulator with iOS 27"; exit 1; }
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          # It goes on starting during the next steps.
+          xcrun simctl boot "$udid"
+      - uses: actions/download-artifact@v8
+        with:
+          name: ios-app
+          path: ${{ runner.temp }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -78,49 +206,46 @@ jobs:
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      - name: Open it in a simulator
-        timeout-minutes: 110
-        env:
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+      - name: Unpack the app
+        run: tar -xzf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP"
+      # The same app, asking people to subscribe, with the pretend store in mobile/src/pay/demo.ts.
+      # Only its settings differ (mobile/app.config.ts), so there is nothing to build again.
+      - name: Ask people to subscribe
+        if: matrix.part == 'subscribing'
         run: |
-          # The newest iOS 27 on the image, and its first numbered iPhone.
-          udid=$(xcrun simctl list devices available -j | jq -r '
-            .devices | to_entries | map(select((.key | test("iOS-27-[0-9]+$")) and (.value | any(.name | test("^iPhone [0-9]")))))
-            | sort_by(.key | split("-") | map(tonumber? // 0)) | (last | .value // [])
-            | map(select(.name | test("^iPhone [0-9]"))) | first | .udid // empty')
-          test -n "$udid" || { echo "::error::No iPhone simulator with iOS 27"; exit 1; }
-          xcrun simctl bootstatus "$udid" -b
-          xcrun simctl install "$udid" mobile/ios/build/Build/Products/Release-iphonesimulator/Pinpoints.app
-          mkdir -p "$RUNNER_TEMP/shots"
-          scripts/ios-flows.sh "$udid" mobile/e2e/ 25 "$RUNNER_TEMP"
-          # The same app once more, asking people to subscribe, with the pretend store in mobile/src/pay/demo.ts.
-          # Only its settings differ (mobile/app.config.ts), so there is nothing to build again.
-          app=mobile/ios/build/Build/Products/Release-iphonesimulator/Pinpoints.app
-          settings=$(find "$app" -name app.config)
+          settings=$(find "$RUNNER_TEMP/Pinpoints.app" -name app.config)
           test -f "$settings" || { echo "::error::The app's settings aren't where they were: $settings"; exit 1; }
           jq '.extra.pay = {mode: "demo", key: "", site: "https://pinpoints.ethanasm.me"}' "$settings" > "$RUNNER_TEMP/app.config"
           cp "$RUNNER_TEMP/app.config" "$settings"
-          xcrun simctl uninstall "$udid" me.ethanasm.pinpoints
-          xcrun simctl install "$udid" "$app"
-          # Maestro can see an empty screen when an app was put on again, until the simulator restarts.
-          xcrun simctl shutdown "$udid"
-          xcrun simctl bootstatus "$udid" -b
-          scripts/ios-flows.sh "$udid" mobile/e2e/paid/ 15 "$RUNNER_TEMP"
+      - name: Wait for the simulator
+        timeout-minutes: 15
+        run: |
+          xcrun simctl bootstatus "$UDID"
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/Pinpoints.app"
+      - name: Run the flows
+        timeout-minutes: 65
+        env:
+          # Less than the quiet that ios-flows.sh allows. Three minutes were too few once.
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "330000"
+          SET: ${{ matrix.set }}
+          FLOWS: ${{ matrix.flows }}
+        run: |
+          read -ra flows <<< "$FLOWS"
+          flows=("${flows[@]/#/mobile/e2e/}")
+          scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results" "${flows[@]/%/.yaml}"
       - name: Look for crash reports
         if: always()
         run: |
-          mkdir -p "$RUNNER_TEMP/shots"
+          mkdir -p "$RUNNER_TEMP/results/shots"
           for report in ~/Library/Logs/DiagnosticReports/Pinpoints*; do
             [ -e "$report" ] || exit 0
-            cp "$report" "$RUNNER_TEMP/shots/"
+            cp "$report" "$RUNNER_TEMP/results/shots/"
             head -c 6000 "$report"
             exit 1
           done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ios-screenshots
-          path: |
-            ${{ runner.temp }}/shots
-            ${{ runner.temp }}/maestro
+          name: ios-screenshots (${{ matrix.part }})
+          path: ${{ runner.temp }}/results
           retention-days: 14

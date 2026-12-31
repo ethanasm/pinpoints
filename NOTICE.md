@@ -10,8 +10,8 @@ itself is what counts. Third-party materials, datasets and trademarks keep their
 
 ## Trademarks
 
-Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood and their
-brand names are trademarks of their owners. They are used here only to say
+Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood, Auberge
+Collection, Wyndham and their brand names are trademarks of their owners. They are used here only to say
 which hotels are shown. Airline names are used the same way, to say who flies a
 route, and railway names to say who runs a train. This project is not affiliated
 with, sponsored by or endorsed by any hotel company, airline or railway. No hotel,
@@ -24,11 +24,12 @@ Each other file keeps the terms of the sources it is made from.
 
 | Source | Used for | License | Credit |
 |:--|:--|:--|:--|
-| [All The Places](https://www.alltheplaces.xyz/) | Marriott, Hilton, Hyatt, IHG and Accor hotels (`data/hotels.json`, `"src": "atp"`) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
-| [Overture Maps](https://docs.overturemaps.org/attribution/), places | Marriott brands All The Places skips, and a few missing positions (`data/hotels.json`, `"src": "overture"`, and positions in `data/extra.json`, `data/four-seasons.json` and `data/rosewood.json`) | [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/); places from Foursquare are [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Overture Maps Foundation, overturemaps.org. Copyright 2024 Foursquare Labs, Inc. All rights reserved. |
+| [All The Places](https://www.alltheplaces.xyz/) | Marriott, Hilton, Hyatt, IHG, Accor and Wyndham hotels (`data/hotels.json`, `"src": "atp"`) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
+| [Overture Maps](https://docs.overturemaps.org/attribution/), places | Marriott brands All The Places skips, and a few missing positions (`data/hotels.json`, `"src": "overture"`, and positions in `data/extra.json`, `data/four-seasons.json`, `data/rosewood.json` and `data/auberge.json`) | [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/); places from Foursquare are [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Overture Maps Foundation, overturemaps.org. Copyright 2024 Foursquare Labs, Inc. All rights reserved. |
 | [Overture Maps](https://docs.overturemaps.org/attribution/), divisions | Names of places and which hotels are in each (`data/regions.json`, `data/hotel-regions.json`, `data/region-ids.json`) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | © OpenStreetMap contributors, Overture Maps Foundation. Also geoBoundaries, Esri Community Maps contributors and Land Information New Zealand (each [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and © Microsoft - Maps Entity Variant Names (ODbL). |
 | [Wikidata](https://www.wikidata.org/wiki/Q2696772) | The position of one island hotel, Four Seasons Voavah (`data/four-seasons.json`) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
 | The chains' own hotel lists | `data/four-seasons.json`, `data/rosewood.json` and `data/extra.json`, checked by hand | Facts only: names, addresses, positions. No text or pictures copied. | None |
+| [Chem Chem Safaris fact sheet](https://wetu.com/Resources//134372/fact_sheet_-_chem_chem_safaris.pdf), [American Express Travel](https://www.americanexpress.com/de-at/travel/discover/brand/auberge-resorts) and [MilePro](https://milepro.com/auberge-resorts-list/) | Which hotels are in Auberge Collection, and the positions of a few safari lodges (`data/auberge.json`), checked by hand | Facts only: names, addresses, positions. No text or pictures copied. | None |
 | Drawn for this project | `data/travel-regions.json` | The same as the code | None |
 
 `data/regions.json`, `data/hotel-regions.json` and `data/region-ids.json` are databases derived from
@@ -120,8 +121,9 @@ renamed, merged and rounded.
 | [OpenMapTiles](https://openmaptiles.org/) | The layout of the tiles and the style | [BSD 3-Clause and CC BY 4.0](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) | © OpenMapTiles |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | The map data | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | © OpenStreetMap contributors |
 
-The pictures in `web/public/places/` are drawn from the same tiles by
-`npm run thumbs`, with the colours changed, and carry the same credits.
+The pictures in `web/public/places/` and the globes in `mobile/assets/globes/` are drawn from
+the same tiles by `npm run thumbs` and `npm run globes`, with the colours changed, and carry
+the same credits.
 
 ### Ratings and photos
 

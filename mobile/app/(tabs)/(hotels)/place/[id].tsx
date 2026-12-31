@@ -47,4 +47,4 @@ function PlaceView({ id, open }: { id: string; open: string | undefined }) {
   );
 }
 
-const s = StyleSheet.create({ page: { flex: 1, backgroundColor: C.white } });
+const s = StyleSheet.create({ page: { flex: 1, backgroundColor: C.panel } });

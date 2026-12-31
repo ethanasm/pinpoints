@@ -26,7 +26,7 @@ export function HotelStart() {
     };
   }), []);
   return (
-    <Start title="Where are you headed?" lead="35,000 hotels from seven loyalty programs, plus where the airlines and long-distance trains go." over={[-46, 33]} spin
+    <Start title="Where are you headed?" lead="43,000 hotels from nine loyalty programs, plus where the airlines and long-distance trains go." over={[-46, 33]} spin
       look={{ credit: "Hotels: All The Places, Overture Maps", label: "The world, with a light wherever there are hotels" }}
       tries={FEATURED.map((f) => ({ name: f.name, note: hotels(f.count), go: () => addPlace(f.id) }))}
       {...(lost && { lost: "That place isn't on the map any more. Try searching for it." })} />

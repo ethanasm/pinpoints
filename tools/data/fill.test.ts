@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { fillPositions, marriottLink, missingMarriotts } from "./fill.ts";
+import { fillPositions, marriottLink, missingMarriotts, strays } from "./fill.ts";
+import type { Hotel } from "../../shared/data.ts";
 import type { Place } from "./overture.ts";
 
 const place = (name: string, url: string, more: Partial<Place> = {}): Place => ({ id: name, name, brand: null, lat: 1, lon: 2, confidence: 0.95, websites: [url], street: "1 Main St", city: "Town", region: null, country: "US", lodging: true, closed: false, ...more });
@@ -38,4 +39,14 @@ test("positions an IHG hotel from the place that links to its page, and drops on
   const got = fillPositions([{ ...base, id: "ihg:abcde", name: "avid A" }, { ...base, id: "ihg:zzzzz", name: "avid Z" }], [place("avid A", "https://www.ihg.com/avidhotels/hotels/us/en/a/abcde/hoteldetail")]);
   expect(got).toHaveLength(1);
   expect(got[0]).toMatchObject({ id: "ihg:abcde", lat: 1, lon: 2, country: "US", city: "Town" });
+});
+
+test("points out a new or moved hotel that is far from every town of its city's name", () => {
+  const hotel = (id: string, city: string, lat: number, lon: number): Hotel => ({ id, chain: "wyndham", brand: "Ramada", name: id, street: "", city, region: "", country: "CN", lat, lon, web: "https://www.wyndhamhotels.com/", seen: "2026-12-26", src: "atp" });
+  const towns = [{ city: "xiamen", country: "CN", lat: 24.48, lon: 118.09 }, { city: "suzhou", country: "CN", lat: 31.3, lon: 120.6 }, { city: "suzhou", country: "CN", lat: 33.63, lon: 116.98 }, { city: "bohe", country: "VN", lat: 21, lon: 105 }];
+  const wrong = hotel("wrong digit", "Xiamen", 26.6142, 118.0978);
+  const list = [wrong, hotel("right", "Xiamen", 24.6142, 118.0978), hotel("the other Suzhou", "Suzhou", 33.6, 117), hotel("no such town", "Bohe", 40, 100)];
+  expect(strays(list, towns, [])).toEqual(["wrong digit wrong digit: 237 km from Xiamen"]);
+  expect(strays(list, towns, [wrong])).toEqual([]);
+  expect(strays(list, towns, [hotel("wrong digit", "Xiamen", 24.6142, 118.0978)])).toHaveLength(1);
 });

@@ -1,13 +1,15 @@
 {
-  "built": "2026-12-30",
+  "built": "2026-12-31",
   "overture": "2026-12-16.0",
   "counts": {
-    "accor": 5854,
+    "accor": 5937,
+    "auberge": 34,
     "fourseasons": 140,
-    "hilton": 10000,
-    "hyatt": 1650,
-    "ihg": 7219,
-    "marriott": 10060,
-    "rosewood": 42
+    "hilton": 10022,
+    "hyatt": 1668,
+    "ihg": 7225,
+    "marriott": 10068,
+    "rosewood": 42,
+    "wyndham": 8471
   }
 }

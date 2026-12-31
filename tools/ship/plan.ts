@@ -33,11 +33,3 @@ export function plan({ written, released, subjects, byHand }: { written: string;
   if (!subjects.length && !byHand) return null;
   return { version: newer(written, released) ? written : next(released, subjects) };
 }
-
-const IMPORT = /(?:^|[\s;])(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?["'](\.[^"']+)["']|(?:import|require)\(\s*["'](\.[^"']+)["']\s*\)/g;
-
-/** The files a file loads, as they are written. Types are left out, as they don't reach the app. */
-export const imports = (code: string): string[] => [...code.matchAll(IMPORT)].map((m) => (m[1] ?? m[2])!);
-
-/** Files of mobile/ that never reach a phone. */
-export const aside = (file: string): boolean => /^mobile\/e2e\/|\.test\.ts$|\.md$/.test(file);

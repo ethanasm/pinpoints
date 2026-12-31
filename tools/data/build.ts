@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { CHAINS, type ChainId } from "../../shared/chains.ts";
 import type { Hotel } from "../../shared/data.ts";
 import { NOT_A_HOTEL, readRuns, type Sighting } from "./atp.ts";
-import { fillPositions, missingMarriotts, suspects } from "./fill.ts";
+import { fillPositions, missingMarriotts, strays, suspects } from "./fill.ts";
 import { locate } from "./geo.ts";
 import { countByChain, daysBetween, dedupe, drops, mergeRuns, metres } from "./merge.ts";
 import { chainPlaces, latestRelease, loadPlaces, open } from "./overture.ts";
@@ -42,7 +42,7 @@ const previous: Hotel[] = existsSync(join(DATA, "hotels.json")) ? read<{ hotels:
 const regionIds = existsSync(join(DATA, "region-ids.json")) ? read<Record<string, string[]>>("region-ids.json") : {};
 const daysAgo = (days: number) => new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
 const recent = previous.length ? daysAgo(WINDOW_DAYS) : FIRST_RUN;
-const since = { marriott: recent, hilton: [FIRST_RUN, daysAgo(HILTON_DAYS)].sort().at(-1)!, hyatt: recent, ihg: recent, accor: recent };
+const since = { marriott: recent, hilton: [FIRST_RUN, daysAgo(HILTON_DAYS)].sort().at(-1)!, hyatt: recent, ihg: recent, accor: recent, wyndham: recent };
 
 step(`All The Places runs since ${recent}, and Hilton's since ${since.hilton}`);
 const runs = await readRuns(since);
@@ -67,7 +67,7 @@ const fresh = new Set(filled.map((h) => h.id));
 filled.push(...previous.filter((h) => h.src === "overture" && !fresh.has(h.id) && !codes.has(h.id) && daysBetween(h.seen, today) <= OVERTURE_DAYS));
 
 const hand: Hotel[] = [];
-for (const [chain, file] of [["fourseasons", "four-seasons.json"], ["rosewood", "rosewood.json"]] as const) {
+for (const [chain, file] of [["fourseasons", "four-seasons.json"], ["rosewood", "rosewood.json"], ["auberge", "auberge.json"]] as const) {
   const list = read<Curated>(file);
   hand.push(...list.hotels.map((h) => ({ ...h, id: `${chain}:${h.id}`, chain, brand: list.brand, seen: list.checked, src: "hand" as const })));
 }
@@ -81,7 +81,9 @@ const candidates = dedupe([...coded, ...hand].filter((h) => !skip.has(h.id)).map
 const doubts = suspects(candidates.filter((h) => h.src === "overture"), candidates.filter((h) => h.src !== "overture"));
 if (doubts.length) console.log(`Worth checking, and correcting in data/extra.json:\n  ${doubts.join("\n  ")}`);
 
-const { hits, divisions, countries } = await locate(db, release, candidates);
+const { hits, divisions, countries, towns } = await locate(db, release, candidates);
+const far = strays(candidates, towns, previous);
+if (far.length) console.log(`New or moved, and far from the city in the address. Worth checking, and correcting in data/extra.json:\n  ${far.join("\n  ")}`);
 const settled = candidates.map((h) => ({ ...h, country: extra.fixes[h.id]?.country ?? countries.get(h.id) ?? h.country }));
 const moved = settled.filter((h, i) => candidates[i]!.country && h.country !== candidates[i]!.country);
 if (moved.length) console.log(`Country from the map, not the address:\n  ${moved.map((h) => `${h.id} ${h.name}: ${h.country}`).join("\n  ")}`);

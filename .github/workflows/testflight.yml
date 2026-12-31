@@ -15,6 +15,8 @@ name: TestFlight
 # can't wait for the upload: GitHub refuses the workflow's own token a tag on a commit once a workflow file has
 # changed on main since. A tag made with that token starts no workflow.
 #
+# Nothing is uploaded before every flow has passed in a simulator (ios.yml).
+#
 # Building and signing are two jobs, so that the packages the app is built with never run beside the App Store Connect key.
 # The first builds the app unsigned, with no secrets. The second only signs and uploads it, with the
 # team's certificate, which stays with Apple.
@@ -129,6 +131,16 @@ jobs:
           fi
           echo "::notice::main has moved on to $tip, whose own run sends these changes too."
 
+  # Every flow in a simulator, with this same commit. A pull request may merge before its own run is over, so
+  # this is what keeps a broken app from being uploaded.
+  test:
+    name: Test
+    needs: [plan, claim]
+    if: >-
+      !cancelled() && !inputs.dry_run && github.run_attempt == '1' && needs.plan.outputs.version != '' &&
+      (needs.claim.result == 'skipped' || needs.claim.outputs.made == 'true')
+    uses: ./.github/workflows/ios.yml
+
   build:
     name: Build
     needs: [plan, claim]
@@ -201,9 +213,10 @@ jobs:
 
   upload:
     name: ${{ inputs.dry_run && 'Sign, without uploading' || 'Sign and upload' }}
-    needs: [plan, build]
-    # Said out loud, because the tag's job can be skipped, and that would skip this one too.
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    needs: [plan, test, build]
+    # Said out loud, because the tag's job can be skipped, and that would skip this one too. Only a dry run,
+    # which uploads nothing, goes on without the tests.
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.test.result == 'success' || inputs.dry_run) }}
     runs-on: xcode-27
     timeout-minutes: 30
     environment: testflight
@@ -276,7 +289,7 @@ jobs:
 
   unclaim:
     name: Take the tag back
-    needs: [plan, claim, build, upload]
+    needs: [plan, claim, test, build, upload]
     # Never in a rerun, which could be of a run that did send its build.
     if: always() && github.run_attempt == '1' && needs.claim.outputs.made == 'true' && needs.upload.result != 'success'
     runs-on: ubuntu-latest

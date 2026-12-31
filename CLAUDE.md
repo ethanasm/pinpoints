@@ -1,7 +1,7 @@
 # Pinpoints
 
 A map for finding hotels by region and loyalty program: Marriott Bonvoy,
-Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood. A site behind sign-in,
+Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood, Auberge Collection and Wyndham. A site behind sign-in,
 served by `worker/`, with free data that refreshes weekly. GitHub Pages keeps a spare copy. Two more sides show which airline flies where, nonstop, and where long-distance trains go.
 
 ## Layout
@@ -35,12 +35,15 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
   `web/src/side/` is what those two share: the lines and dots on the map (`lines.ts`, `onmap.tsx`), the menus that pick one thing, and rows
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build, and
-  `lights.ts` the hotels into lights; `thumbs.ts` draws the still maps of the app's start screens
+  `lights.ts` the hotels into lights; `globes.ts` draws the globes behind the app's start screens. `thumbs.ts` drew the still maps from before them, which nothing shows any more
 - `tools/site/paid.ts` everything that differs in the paid build (`PINPOINTS_PAID=1`), which is off
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
   on the phone and fetches newer copies, `src/source.ts` hands each kind to its screens, `src/map.tsx` is the hotel map, and `src/side/`
   is what Flights and Trains share. `src/keep.ts` keeps what someone saved and `src/heart.tsx` is the button. `src/cluster.ts`, `src/fresh.ts`, `src/near.ts`, `src/position.ts` (when to ask where the phone is), `src/mine.ts` (the programs someone uses) and `src/side/frame.ts` are pure functions with tests
+- `mobile/licenses/` license texts that no npm package brings along, such as MapLibre Native's. `tools/site/licenses.ts` puts them with
+  the packages' own into `mobile/assets/licenses.json`, which the app shows. CI fails when it is out of date: run `npm run licenses` in `mobile/`.
+  It can't see what CocoaPods adds from outside npm, so after adding or updating a native package compare it with `pods.md` in the `ios-app` artifact of `ios.yml`
 - `mobile/src/pay/` subscribing through Apple, off unless the app is built with `PINPOINTS_PAID` (`mobile/app.config.ts`).
   `pay.ts` decides everything and `pass.ts` who gets in, both with tests; `shop.ts` is RevenueCat, `login.ts` Google and Apple,
   `demo.ts` a pretend store for the simulator. It talks to `worker/` as `worker/test/iphone.test.ts` checks
@@ -54,17 +57,18 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   border, `gates.ts` holds back a bad file, `known.ts` has routes to check against, `private.ts` fetches the two
   that need a login, `build.ts` runs it all. `tracks.ts` finds the railway between every two stops for the lines on the
   map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, `faults.ts` checks the file before it is written, all pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
-- `tools/ship/` whether a commit has something new for the iPhone app and as which version, for `testflight.yml`
+- `tools/ship/` which files the iPhone app is made of (`parts.ts`), and so which simulator run a commit needs (`pull.ts`) and whether main has a
+  new version for TestFlight (`plan.ts`, `ship.ts`)
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
   `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
-  generated: never edit them. `four-seasons.json`, `rosewood.json`,
+  generated: never edit them. `four-seasons.json`, `rosewood.json`, `auberge.json`,
   `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand.
   `flights.json`, `airports.json`, `trains/` (one file a source) and `stations.json` (the town of each
   station) and `tracks.json` (the railways, for the map) are generated too. `airlines.json` is kept by hand: airline names, which ones are
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
-- `scripts/` `setup-repo.sh` applies and prints the GitHub settings; `ios-flows.sh` runs the app's simulator tests on GitHub, and once more if the simulator hangs, `worker-keys.sh` asks the maintainer for the server's keys
+- `scripts/` `setup-repo.sh` applies and prints the GitHub settings; `ios-flows.sh` runs the app's simulator tests on GitHub, and again if the simulator hangs; `worker-keys.sh` asks the maintainer for the server's keys
 
 ## Design and plan
 
@@ -84,7 +88,7 @@ there, not into this repo.
 - **The paid site stays off until the maintainer says so.** That is two switches: `PINPOINTS_PAID=1` when building and
   `BILLING_MODE` (`off`, `test`, `live`) on the Worker. The live Worker runs with both on, for invited people only: `OPEN_TO_EVERYONE` lets
   everyone sign in, and `OPEN_TO_APP` everyone in the iPhone app alone, for Apple's review. Turning either on takes the maintainer's own yes. The invited and the people who never pay are secrets (`TEST_PEOPLE`, `FREE_PEOPLE`): never write their addresses in the repo, a PR or a log. Never write a price in the code: the page and the checkout read
-  it from Stripe. The website sells in the US only: `SELL_IN_EUROPE` on the Worker adds the EU and UK, and stays off until the maintainer says so (`worker/src/billing/places.ts`). Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
+  it from Stripe. The website sells in the US only: `SELL_IN_EUROPE` on the Worker adds the EU and UK, and stays off until the maintainer says so (`worker/src/billing/places.ts`). Never put a secret key in the repo, a PR or a log. The public ones that every copy of the app or page contains are in the workflows and `worker/*.jsonc`. The shared rules for the four apps are in the maintainer's notes.
 - **In the app, paying comes first and signing in is only offered after,** because Apple doesn't let an app insist on an account.
   Its prices come from the App Store, and it never links to paying on the website. RevenueCat's package stays on version 11: 12 needs
   Swift Package Manager, and the app uses CocoaPods.
@@ -122,7 +126,8 @@ there, not into this repo.
   the flight one stops on a code in no list, look the airline up and add it to
   `data/airlines.json`.
 - **Deploys go through CI.** `.github/workflows/deploy.yml` publishes to Pages
-  after CI passes on `main`.
+  after CI passes on `main`. A commit that passed goes live even while newer ones are still being checked, and
+  never on top of a newer one (`scripts/deploy-turn.sh`).
 - **Secrets stay away from pull requests.** The repo is public, so anyone can
   open a PR from a fork. Never check out or run PR code under
   `pull_request_target`, and keep each workflow's `permissions` minimal.
@@ -167,6 +172,8 @@ Conventional Commits, everywhere: commit subjects and PR titles.
   Addressed with the fix commit or Rejected with a reason. A rejected P0 or
   P1 blocks the merge until Ethan agrees. Send revisions and any disputed
   findings back to the independent reviewer. Repeat until approved.
+- **The iPhone's simulator run may still be going when a PR merges,** as the maintainer decided on 2026-12-30, once every
+  other check has passed. One that has already failed still blocks. Every flow has to pass before each TestFlight upload.
 - Recheck the exact head and CI before merging. Any new push, including a
   CI fix, needs another review and response. When authorized to merge,
   use an admin squash merge of the approved head through the PR after
@@ -186,7 +193,7 @@ npm run typecheck
 npm test            # Vitest
 npm run e2e         # Playwright, against the built site: Chromium, WebKit (Safari) and Firefox
 npm run build       # web/dist
-npm run thumbs      # redraw the still maps of the app (needs the network)
+npm run globes      # redraw the globes of the app's start screens, after a build (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
 npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
 npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only de,fr for some of it)
@@ -198,10 +205,10 @@ npm run dev:worker  # the paid site with its server at http://localhost:8787 (ke
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 
-`.github/workflows/ios.yml` builds the app and opens it in a simulator on PRs that change it, and keeps screenshots.
-`testflight.yml` sends a build to TestFlight, to the internal group only, whenever a merge to `main` changes the app and CI has passed. It
+`.github/workflows/ios.yml` opens the app in a simulator and keeps screenshots. A PR that changes the app gets one look at each tab, and one that changes the tests every flow. The flows (`mobile/e2e/`) are shared out over five simulators, as many as GitHub gives a free account: a new one needs a part in `tools/ship/parts.ts`. The app is compiled only when its native parts change; otherwise `scripts/ios-refresh.sh` puts the new code in the last one.
+`testflight.yml` sends a build to TestFlight, to the internal group only, whenever a merge to `main` changes the app, CI has passed and so has every simulator flow. It
 raises the version from the commit subjects, and its `mobile-v*` tag is the record of it. `tools/ship/` decides. Set a version by hand, such as 1.0.0,
-in `mobile/package.json`. It can still be started from the Actions tab, and only there with subscriptions on.
+in `mobile/package.json`. It can still be started from the Actions tab, and only there with subscriptions on. `dry_run` signs without uploading.
 
 CI (`.github/workflows/ci.yml`) runs typecheck and tests, the build, the
 Playwright tests and actionlint on every PR and on pushes to `main`. Node 26

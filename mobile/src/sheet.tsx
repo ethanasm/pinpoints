@@ -1,6 +1,8 @@
 // The panel over the map. Drag its top, or tap the handle, to show more of the list or more of the map.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, PanResponder, Pressable, StyleSheet, View, useAnimatedValue } from "react-native";
+import { RADIUS } from "../../shared/look.ts";
+import { still } from "./motion.ts";
 import { C, T } from "./theme.ts";
 
 interface Props {
@@ -22,6 +24,7 @@ export function Sheet({ stops, at, onStop, height, head, children }: Props) {
   const now = useRef({ stops, at, onStop });
   now.current = { stops, at, onStop };
   const settle = (stop: number) => {
+    if (still()) { top.setValue(now.current.stops[stop]!); setMoving(false); return; }
     setMoving(true);
     Animated.spring(top, { toValue: now.current.stops[stop]!, useNativeDriver: false, bounciness: 0, speed: 18 }).start(({ finished }) => { if (finished) setMoving(false); });
   };
@@ -54,7 +57,7 @@ export function Sheet({ stops, at, onStop, height, head, children }: Props) {
 }
 
 const s = StyleSheet.create({
-  sheet: { position: "absolute", left: 0, right: 0, borderTopLeftRadius: 28, borderTopRightRadius: 28, backgroundColor: C.white },
+  sheet: { position: "absolute", left: 0, right: 0, borderTopLeftRadius: RADIUS.panel, borderTopRightRadius: RADIUS.panel, backgroundColor: C.panel },
   grip: { alignSelf: "center", paddingHorizontal: 40, paddingTop: 8, paddingBottom: 6 },
   handle: { width: 38, height: 5, borderRadius: 3, backgroundColor: C.edge, opacity: 0.55 },
   body: { flex: 1 },

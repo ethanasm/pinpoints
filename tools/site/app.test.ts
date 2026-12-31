@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
-import { openPack, writePack, type AppIndex, type Kind } from "../../shared/pack.ts";
+import { FORMAT, openPack, writePack, type AppIndex, type Kind } from "../../shared/pack.ts";
 import { Data } from "../../web/src/data.ts";
 import type { LinesFile, TownsFile } from "../../shared/packed.ts";
 import { Net } from "../../web/src/flights/net.ts";
@@ -27,8 +27,8 @@ test("each file comes back out as it went in", () => {
 test("a file that isn't a pack, or is of a later format, is refused", () => {
   expect(() => reader(new TextEncoder().encode("<!doctype html><html></html>"))).toThrow();
   expect(() => reader(new Uint8Array())).toThrow();
-  const later = new TextDecoder().decode(writePack("abc", "2026-12-29", new Map())).replace('"format":1', '"format":2');
-  expect(() => reader(new TextEncoder().encode(later))).toThrow("format 2");
+  const later = new TextDecoder().decode(writePack("abc", "2026-12-29", new Map())).replace(`"format":${FORMAT}`, `"format":${FORMAT + 1}`);
+  expect(() => reader(new TextEncoder().encode(later))).toThrow(`format ${FORMAT + 1}`);
 });
 
 const { sets, served, index } = (() => {

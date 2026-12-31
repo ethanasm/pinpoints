@@ -23,3 +23,5 @@
 .hotels > div span:last-child { font-weight: 500; opacity: 0.8; }
 .hotels .solid { width: 100%; margin: 14px 0 10px; }
 .phone .hotels > div button { min-height: 44px; }
+.onward .quiet { width: 100%; margin: 10px 0; }
+.onward .fine + .fine { margin-top: 8px; }

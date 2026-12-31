@@ -269,7 +269,7 @@ function Showing({ net, view, lost }: { net: Net; view: Shown; lost: Lost | unde
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: C.white },
+  page: { flex: 1, backgroundColor: C.panel },
   foot: { paddingHorizontal: 20, paddingTop: 14 },
   pick: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingVertical: 8 },
   which: { flex: 1, textAlign: "center" },

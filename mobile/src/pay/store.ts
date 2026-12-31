@@ -17,9 +17,9 @@ export const pay: Pay | null = PAY && makePay({
 });
 
 /** Free builds are always open. */
-const FREE = { status: "open", welcome: false } as const;
+const FREE = { status: "open", thanks: null } as const;
 const nothing = () => () => {};
-export const useAccess = (): Pick<PayState, "status" | "welcome"> => useSyncExternalStore<Pick<PayState, "status" | "welcome">>(pay?.subscribe ?? nothing, pay?.get ?? (() => FREE));
+export const useAccess = (): Pick<PayState, "status" | "thanks"> => useSyncExternalStore<Pick<PayState, "status" | "thanks">>(pay?.subscribe ?? nothing, pay?.get ?? (() => FREE));
 
 /** Only for the screens that exist when paying is on. */
 export function usePay(): PayState & { pay: Pay } {

@@ -26,8 +26,9 @@ export const REMIND_TRIAL_DAYS = 10;
 export interface BillingEnv extends AccountsEnv {
   /**
    * A restricted key for this app: rk_test_… or rk_live_…, matching BILLING_MODE. It can write
-   * Checkout Sessions, Customers, Customer portal, Subscriptions and Refunds, and read Products,
-   * Prices, Invoices, Invoice Payments, Payment Intents and Charges. Without the last four nobody can withdraw.
+   * Checkout Sessions, Customers, Customer portal and Subscriptions, and read Products, Prices, Invoices,
+   * Payment Intents and Charges. Without the last three a refund doesn't end access. Withdrawing needs Charges
+   * to be written too, as that covers refunds.
    */
   STRIPE_SECRET_KEY?: string;
   /**
@@ -38,6 +39,11 @@ export interface BillingEnv extends AccountsEnv {
    * request, because `wrangler dev` gives every machine the public site's address there.
    */
   BILLING_SERVER?: string;
+  /**
+   * Of an endpoint at /api/billing/webhooks/stripe that gets customer.subscription.created, .updated and .deleted,
+   * invoice.paid and charge.refunded. Never checkout.session.completed, which makes the buyer wait for us, or
+   * invoice.created, which holds up the renewals of all four apps when one of them is down.
+   */
   STRIPE_WEBHOOK_SECRET?: string;
   /** The customer portal's settings for this app (bpc_…). */
   STRIPE_PORTAL_CONFIGURATION?: string;
@@ -45,6 +51,11 @@ export interface BillingEnv extends AccountsEnv {
   REVENUECAT_STRIPE_PUBLIC_KEY?: string;
   REVENUECAT_WEBHOOK_AUTH?: string;
   REVENUECAT_WEBHOOK_SIGNING_SECRET?: string;
+  /**
+   * "on" to sell in the EU and UK too, with withdrawal and the emails that the law wants there. Off at launch: it
+   * needs representatives there, an address to show, RESEND_API_KEY and a Stripe key that can write Charges.
+   */
+  SELL_IN_EUROPE?: string;
   /** For the emails that the law in the EU and UK asks for. It can only send. */
   RESEND_API_KEY?: string;
 }
@@ -72,6 +83,8 @@ export interface BillingConfig {
   stripe: StripeConfig | null;
   /** Null until email is set up. What should be sent waits, and the hourly run says so. */
   mail: MailConfig | null;
+  /** Whether the website sells in the EU and UK too. */
+  europe: boolean;
 }
 
 export function billingConfig(env: BillingEnv, accounts: AccountsConfig): BillingConfig {
@@ -86,5 +99,5 @@ export function billingConfig(env: BillingEnv, accounts: AccountsConfig): Billin
   const stripe = revenueCat && key && server && env.STRIPE_WEBHOOK_SECRET && env.STRIPE_PORTAL_CONFIGURATION && env.REVENUECAT_STRIPE_PUBLIC_KEY
     ? { secretKey: key, webhookSecret: env.STRIPE_WEBHOOK_SECRET, portal: env.STRIPE_PORTAL_CONFIGURATION, server, revenueCatKey: env.REVENUECAT_STRIPE_PUBLIC_KEY }
     : null;
-  return { revenueCat, stripe, mail: env.RESEND_API_KEY ? { key: env.RESEND_API_KEY } : null };
+  return { revenueCat, stripe, mail: env.RESEND_API_KEY ? { key: env.RESEND_API_KEY } : null, europe: env.SELL_IN_EUROPE === "on" };
 }

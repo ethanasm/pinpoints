@@ -14,7 +14,7 @@ export const Head = ({ children }: { children: string }) => <Text accessibilityR
 // Not the support page: it links to the site's start, which sells, and an app may not lead there.
 export const Legal = () => <Text style={T.sub}><Out to={`${PAY!.site}/terms`}>Terms</Out>{"  ·  "}<Out to={`${PAY!.site}/privacy`}>Privacy policy</Out>{"  ·  "}<Out to="mailto:pinpoints@ethanasm.me">pinpoints@ethanasm.me</Out></Text>;
 
-const WORKING: Record<Doing, string> = { buying: "Waiting for the App Store…", restoring: "Looking for your subscription…", "signing in": "Signing in…", "signing out": "Signing out…", deleting: "Deleting your account…" };
+const WORKING: Record<Doing, string> = { buying: "Waiting for the App Store…", checking: "Checking your payment…", restoring: "Looking for your subscription…", "signing in": "Signing in…", "signing out": "Signing out…", deleting: "Deleting your account…" };
 
 /** A page that says what is going on, and takes no taps meanwhile. */
 export function Page({ children, top }: { children: ReactNode; top?: ReactNode }) {

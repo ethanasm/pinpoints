@@ -1,0 +1,7 @@
+.thanks { width: min(420px, calc(100vw - 32px)); margin: auto; padding: 28px 24px 24px; border-radius: 28px; font-size: 17px; line-height: 1.5; }
+.thanks::backdrop { --dim: rgb(42 43 54 / 0.45); }
+.thanks h2 { margin: 0 0 12px; font-size: 26px; line-height: 1.2; }
+.thanks h2:focus { outline: none; }
+.thanks p { margin: 0 0 12px; }
+.thanks .answers { display: grid; gap: 10px; margin-top: 20px; }
+.thanks .answers > * { min-height: 50px; font-size: 17px; }

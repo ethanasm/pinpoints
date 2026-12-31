@@ -137,5 +137,4 @@ The repo's settings (ruleset, merge options, Pages, deploy key) are applied by
 
 The code is public to read, use, change and share under the
 [PolyForm Shield License](LICENSE), but not to build a product that competes with
-Pinpoints. Versions published before this license was added stay under the MIT
-License. The data keeps its sources' terms, listed in [NOTICE.md](NOTICE.md).
+Pinpoints. The data keeps its sources' terms, listed in [NOTICE.md](NOTICE.md).

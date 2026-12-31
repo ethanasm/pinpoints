@@ -114,19 +114,33 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci --prefer-offline
         working-directory: mobile
-      - name: Cache CocoaPods
+      - name: Check Xcode version
+        id: xcode
+        run: |
+          xcodebuild -version
+          version=$(xcodebuild -version | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Cache CocoaPods and React Native
         uses: actions/cache@v6
         with:
-          path: ~/Library/Caches/CocoaPods
-          key: cocoapods-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json') }}
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/Library/Caches/ReactNative
+          key: pods-rn-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json') }}
           restore-keys: |
-            cocoapods-${{ runner.os }}-
+            pods-rn-${{ runner.os }}-
+      - name: Cache Xcode compilation cache
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/xcode-cas
+          key: xcode-cas-sim-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('mobile/package-lock.json') }}
+          restore-keys: |
+            xcode-cas-sim-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
       - name: Generate the Xcode project
         working-directory: mobile
         env:
           CI: "1"
         run: |
-          xcodebuild -version
           npm run data
           npx expo prebuild --platform ios --no-install
           cd ios && pod install
@@ -144,15 +158,22 @@ jobs:
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             GCC_OPTIMIZATION_LEVEL=0 \
             SWIFT_OPTIMIZATION_LEVEL=-Onone \
-            SWIFT_COMPILATION_MODE=singlefile \
+            SWIFT_COMPILATION_MODE=wholemodule \
             DEBUG_INFORMATION_FORMAT=dwarf \
             COMPILER_INDEX_STORE_ENABLE=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_CAS_PATH="$HOME/Library/Caches/xcode-cas" \
+            COMPILATION_CACHE_LIMIT_SIZE=1G \
             > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
               grep -nE 'error:|BUILD FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" | head -40
               tail -60 "$RUNNER_TEMP/xcodebuild.log"
               exit 1
             }
           awk '/Build Timing Summary/,0' "$RUNNER_TEMP/xcodebuild.log" | head -40
+          hits=$(grep -c 'Cache hit' "$RUNNER_TEMP/xcodebuild.log" || true)
+          misses=$(grep -c 'Cache miss' "$RUNNER_TEMP/xcodebuild.log" || true)
+          echo "Xcode compilation cache: $hits hits, $misses misses ($(du -sh "$HOME/Library/Caches/xcode-cas" 2>/dev/null | cut -f1 || echo 0))"
+          grep -iE 'caching is not supported|compiler caching requires|incompatible option.*fcas' "$RUNNER_TEMP/xcodebuild.log" | head -10 || true
           # As one file, since an artifact forgets which files can be run.
           GZIP=-1 tar -czf "$RUNNER_TEMP/app.tgz" -C build/Build/Products/Release-iphonesimulator Pinpoints.app
       - uses: actions/upload-artifact@v7

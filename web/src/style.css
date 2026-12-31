@@ -360,7 +360,7 @@ a.option { text-decoration: none; }
   .wide .title h1 { font-size: 20px; }
   .wide .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 8px; }
   .wide .chips button { flex: none; }
-  /* Between the list and a card there is only room for the pin and the credits. The account is under the list too. */
+  /* Between the list and a card there is only room for the pin and the credits. Shutting the card brings the account button back. */
   .wide:has(.card) .tools { display: none; }
   .wide .word { top: 14px; }
   .wide .start > .you { top: 8px; }

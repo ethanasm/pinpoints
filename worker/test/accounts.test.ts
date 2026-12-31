@@ -297,6 +297,15 @@ describe("the list of people who may sign in", () => {
     const phone = stranger();
     phone.state.nonce = await sha256("v");
     expect((await phone.send("/api/auth/app/apple", { method: "POST", body: JSON.stringify({ code: "c", verifier: "v" }) })).status).toBe(200);
+    // Nor does the app's session, put in a browser as the website's cookie. No iPhone is needed to get one.
+    const code = new URL((await stranger().signIn("google", app))!, ORIGIN).searchParams.get("code");
+    const got = await stranger().send("/api/auth/app/google", { method: "POST", body: JSON.stringify({ code, verifier: "v".repeat(43) }) });
+    const { token } = (await got.json()) as { token: string };
+    expect(await (await stranger().send("/api/account", { headers: { authorization: `Bearer ${token}` } })).json()).toMatchObject({ signedIn: true });
+    const copied = stranger();
+    copied.jar.set("__Host-pp-session", { value: token, sameSite: "Lax" });
+    expect((await copied.account()).signedIn).toBe(false);
+    expect((await copied.send("/api/account", { method: "DELETE", headers: { origin: ORIGIN } })).status).toBe(401);
     // Having an account from the app doesn't open the website either.
     expect(await stranger().signIn("google")).toBe("/?signin=not-open");
   });

@@ -1,4 +1,5 @@
 // The iPhone app's own code against the real server, so that the two can't drift apart.
+import { generateKeyPairSync } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
 import { applePurchases } from "../../mobile/src/pay/pass.ts";
 import { makeServer } from "../../mobile/src/pay/server.ts";
@@ -34,6 +35,21 @@ it("signs in, reads the account, signs out and deletes, as the app does it", asy
   const again = (await server().trade("google", await code(), "v")) as string;
   await server().remove(again);
   expect(await server().account(again)).toBeNull();
+});
+
+it("tells the app when someone isn't invited yet", async () => {
+  const key = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  Object.assign(env, { TEST_PEOPLE: "a@example.com", APPLE_TEAM_ID: "T", APPLE_KEY_ID: "K", APPLE_PRIVATE_KEY: key, APPLE_WEB_CLIENT_ID: "me.example.web" });
+  const nonce = await sha256("v");
+  const as = (email: string) => makeServer(SITE, (async (url: string, init: RequestInit) => handleAccounts(new Request(url, init), env, {
+    now: () => NOW,
+    fetch: (async (_: string, { body }: RequestInit) => {
+      const claims = { iss: "https://appleid.apple.com", aud: new URLSearchParams(String(body)).get("client_id"), exp: NOW + 600, nonce, sub: email, email, email_verified: true };
+      return Response.json({ id_token: `x.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.y`, refresh_token: "r" });
+    }) as unknown as typeof fetch,
+  })) as unknown as typeof fetch, () => NOW);
+  expect(await as("b@example.com").trade("apple", "c", "v")).toBe(false);
+  expect(await as("a@example.com").trade("apple", "c", "v")).toEqual(expect.any(String));
 });
 
 it("lists a subscription the way the app's own list has it", async () => {

@@ -89,8 +89,9 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
     paint: { "text-color": C.ink, "text-halo-color": C.white, "text-halo-width": 1.8 },
   });
   return (
-    // Its dots can't be read out one by one, and the list has them all.
-    <View style={StyleSheet.absoluteFill} accessible accessibilityRole="image" accessibilityLabel="Map of what the list shows">
+    // Its dots can't be read out one by one, and the list has them all. A double tap with VoiceOver would land on
+    // whatever is in the middle, so it does nothing.
+    <View style={StyleSheet.absoluteFill} accessible accessibilityRole="image" accessibilityLabel="Map of what the list shows" onAccessibilityTap={() => {}}>
       <GlMap style={StyleSheet.absoluteFill} mapStyle={style} touchRotate={false} touchPitch={false} compass={false} logo={false} attribution={false}>
         <Camera ref={camera} maxZoom={MAX_ZOOM} initialViewState={initial} />
         <GeoJSONSource id="routes" data={lines}>

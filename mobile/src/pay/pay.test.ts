@@ -3,6 +3,7 @@ import type { Subscription } from "../../../web/src/account/words.ts";
 import type { AccountAnswer, AppleAnswer } from "./pass.ts";
 import { type Keep, type Login, makePay, type Shop } from "./pay.ts";
 import { makeServer, type Server } from "./server.ts";
+import { NOT_OPEN } from "./words.ts";
 
 const DAY = 86_400;
 let now: number;
@@ -119,6 +120,19 @@ test("signing in after paying moves the purchase to the account and tells the we
   expect(world.calls).toEqual(["buy monthly as null", "recheck"]);
   expect(world.kept.token).toBe("t");
   expect(pay.get()).toMatchObject({ status: "open", thanks: null, memory: { account: { id: "a", access: true }, moving: false } });
+});
+
+test("someone who isn't invited yet is told so, whichever way they sign in", async () => {
+  const pay = world.open();
+  await pay.start();
+  world.loginSays = "not-open";
+  await pay.signIn("google");
+  expect(pay.get().said).toBe(NOT_OPEN);
+  world.loginSays = { code: "c", verifier: "v" };
+  world.server.trade = async () => false;
+  await pay.signIn("apple");
+  expect(pay.get().said).toBe(NOT_OPEN);
+  expect(world.kept.token).toBeNull();
 });
 
 test("an account that already had a purchase merged in gets this one moved to it", async () => {
@@ -551,6 +565,8 @@ test("the server is asked with the session, and only a real answer counts", asyn
   // Not on the list of those who may sign in before the launch.
   answer = [403, { error: "not on the test list" }];
   expect(await server.trade("apple", "c", "v")).toBe(false);
+  answer = [403, { error: "something else" }];
+  await expect(server.trade("apple", "c", "v")).rejects.toThrow("403");
   await expect(server.signOut("t")).rejects.toThrow();
   // Switched off, or broken: neither may sign anyone out.
   for (const bad of [[404, {}], [503, {}], [200, {}]] as [number, object][]) {

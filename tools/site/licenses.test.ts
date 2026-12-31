@@ -7,11 +7,13 @@ test("packages are found by where their code is, also inside one another", () =>
     "/home/me/pinpoints/mobile/node_modules/@turf/meta/dist/index.js",
     "../../mobile/node_modules/expo/node_modules/@expo/cli/build/require.js",
     "../../../../mobile/src/ui.tsx",
+    "/node_modules/expo-router/build/index.js",
     "__prelude__",
   ])]).toEqual([
     ["react", "node_modules/react"],
     ["@turf/meta", "node_modules/@turf/meta"],
     ["@expo/cli", "node_modules/expo/node_modules/@expo/cli"],
+    ["expo-router", "node_modules/expo-router"],
   ]);
 });
 

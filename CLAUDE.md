@@ -42,7 +42,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   on the phone and fetches newer copies, `src/source.ts` hands each kind to its screens, `src/map.tsx` is the hotel map, and `src/side/`
   is what Flights and Trains share. `src/keep.ts` keeps what someone saved and `src/heart.tsx` is the button. `src/cluster.ts`, `src/fresh.ts`, `src/near.ts`, `src/position.ts` (when to ask where the phone is), `src/mine.ts` (the programs someone uses) and `src/side/frame.ts` are pure functions with tests
 - `mobile/licenses/` license texts that no npm package brings along, such as MapLibre Native's. `tools/site/licenses.ts` puts them with
-  the packages' own into `mobile/assets/licenses.json`, which the app shows. CI fails when it is out of date: run `npm run licenses` in `mobile/`
+  the packages' own into `mobile/assets/licenses.json`, which the app shows. CI fails when it is out of date: run `npm run licenses` in `mobile/`.
+  It can't see what CocoaPods adds from outside npm, so after adding or updating a native package compare it with `pods.md` in the `ios-app` artifact of `ios.yml`
 - `mobile/src/pay/` subscribing through Apple, off unless the app is built with `PINPOINTS_PAID` (`mobile/app.config.ts`).
   `pay.ts` decides everything and `pass.ts` who gets in, both with tests; `shop.ts` is RevenueCat, `login.ts` Google and Apple,
   `demo.ts` a pretend store for the simulator. It talks to `worker/` as `worker/test/iphone.test.ts` checks

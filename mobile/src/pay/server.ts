@@ -14,6 +14,8 @@ export interface Server {
 }
 
 const TIMEOUT = 20_000;
+/** What the server says to someone who may not sign in before the launch (worker/src/accounts/routes.ts). */
+const NOT_INVITED = "not on the test list";
 
 export function makeServer(site: string, fetcher: typeof fetch, clock: () => number): Server {
   /** Statuses that are an answer. 403 is only one to someone signing in. */
@@ -38,7 +40,8 @@ export function makeServer(site: string, fetcher: typeof fetch, clock: () => num
     async trade(provider, code, verifier) {
       const { status, data } = await ask(`/api/auth/app/${provider}`, "POST", null, { code, verifier });
       if (status === 401) return null;
-      if (status === 403) return false;
+      if (data["error"] === NOT_INVITED) return false;
+      if (status !== 200) throw new Error(`Signing in: HTTP ${status}`);
       if (typeof data["token"] !== "string") throw new Error("No session in the answer");
       return data["token"];
     },

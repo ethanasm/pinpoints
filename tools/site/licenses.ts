@@ -17,7 +17,8 @@ const SAME: [RegExp, string][] = [
 export function packagesIn(sources: string[]): Map<string, string> {
   const found = new Map<string, string>();
   for (const source of sources) {
-    const path = /(?:^|\/)mobile\/(node_modules\/.+)/.exec(source)?.[1];
+    // The map's paths start at mobile/, or at the repository when node_modules is a link.
+    const path = /(?:^|\/)(node_modules\/.+)/.exec(source)?.[1];
     const inside = path && /^.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(path);
     if (inside) found.set(inside[1]!, inside[0]);
   }
@@ -42,6 +43,8 @@ if (import.meta.main) {
   const maps = readdirSync(js).filter((name) => name.endsWith(".map"));
   if (!maps.length) throw new Error("No source map in mobile/dist. Run this through npm run licenses");
   const packages = packagesIn(maps.flatMap((name) => (JSON.parse(readFileSync(join(js, name), "utf8")) as { sources: string[] }).sources));
+  // A map with other paths would look like an app without packages.
+  if (!packages.has("react")) throw new Error("React isn't in the source map, so its paths have changed. See packagesIn");
   // Not in the bundle, but their Swift and C++ is in the app.
   const { dependencies } = JSON.parse(readFileSync(join(mobile, "package.json"), "utf8")) as { dependencies: Record<string, string> };
   const all = Object.keys(dependencies).map((name): [string, string] => [name, `node_modules/${name}`]);

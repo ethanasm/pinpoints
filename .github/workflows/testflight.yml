@@ -1,8 +1,23 @@
 name: TestFlight
 
-# Builds the iPhone app and sends it to TestFlight. Run by hand from the Actions tab.
+# Builds the iPhone app and sends it to TestFlight, whenever a merge to main changes the app and CI has
+# passed. It can also be started by hand from the Actions tab. The builds go to the internal group in
+# App Store Connect and to nobody else, and one that starts by itself never asks anyone to subscribe.
 #
-# Two jobs, so that the packages the app is built with never run beside the App Store Connect key.
+# "Decide" compares the commit with the last release's `mobile-v*` tag (tools/ship/). What counts is what the
+# app is made of, without data/, which the app fetches by itself. So the weekly data and changes to the site
+# alone send nothing. A `feat` raises the middle number and anything else the last one. A higher version in
+# mobile/package.json is used as it is.
+#
+# The tag is the only record of a version. Nothing is committed to main, so no key has to get past its
+# rules, no second release starts, and a deploy of the site isn't overtaken by a commit that CI never sees. The
+# tag is made before the build and taken back if nothing was uploaded, so the next run sends its changes too. It
+# can't wait for the upload: GitHub refuses the workflow's own token a tag on a commit once a workflow file has
+# changed on main since. A tag made with that token starts no workflow.
+#
+# Nothing is uploaded before every flow has passed in a simulator (ios.yml).
+#
+# Building and signing are two jobs, so that the packages the app is built with never run beside the App Store Connect key.
 # The first builds the app unsigned, with no secrets. The second only signs and uploads it, with the
 # team's certificate, which stays with Apple.
 #
@@ -16,10 +31,17 @@ name: TestFlight
 # sign-in and the site's address among its entitlements. An unsigned archive carries none, so the first
 # job writes them into it, and the second checks that they are still there before anything is uploaded.
 #
-# The version is in mobile/app.config.ts. The build number is this workflow's run number, so it only
-# goes up. To send another build, start a new run: a rerun would use the same number, which App
-# Store Connect refuses.
+# The build number is this workflow's run number, so it only
+# goes up. To send another build, or after a run that failed, start a new run. A rerun would use the
+# same number, which App Store Connect refuses, and its tag is gone, so it stops at once.
+#
+# A run started by hand holds its tag while it builds. If a merge's own run decides in that time and the
+# first one then fails, the changes go out with the next merge, or with another run by hand.
 on:
+  workflow_run:
+    workflows: [Pinpoints CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -35,8 +57,12 @@ on:
 permissions:
   contents: read
 
+# Runs that start by themselves go one at a time. A newer one takes the place of one that is waiting, and
+# sends its changes too. Any other run can't do that, so each has a group of its own.
 concurrency:
-  group: testflight
+  group: >-
+    testflight-${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_sha == github.sha && 'release' || github.run_id }}
   cancel-in-progress: false
 
 defaults:
@@ -44,18 +70,98 @@ defaults:
     shell: bash
 
 jobs:
+  plan:
+    name: Decide
+    # The same checks as deploy.yml: a pull request from a fork must never get here. Every job uses the commit
+    # that was the newest on main when CI finished, never one that the event names. If that isn't the one CI
+    # passed, its own CI run comes here later.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_sha == github.sha &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      # A run that nobody started has no inputs, and that has to mean off.
+      subscribe: ${{ inputs.subscribe || 'off' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Every commit and tag, to compare with the last release.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        env:
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+        run: node tools/ship/ship.ts
+
+  claim:
+    name: Tag the version
+    needs: plan
+    # Not for a build that asks people to subscribe, or the ordinary one with the same changes would never go out.
+    if: github.run_attempt == '1' && needs.plan.outputs.version != '' && !inputs.dry_run && needs.plan.outputs.subscribe == 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      made: ${{ steps.tag.outputs.made }}
+    # This job and the last one are the only ones that may write to the repository. They run nothing from it.
+    permissions:
+      contents: write
+    steps:
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: mobile-v${{ needs.plan.outputs.version }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" > /dev/null; then
+            echo "made=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "::error::GitHub refused the tag $TAG."
+            exit 1
+          fi
+          echo "::notice::main has moved on to $tip, whose own run sends these changes too."
+
+  # Every flow in a simulator, with this same commit. A pull request may merge before its own run is over, so
+  # this is what keeps a broken app from being uploaded.
+  test:
+    name: Test
+    needs: [plan, claim]
+    if: >-
+      !cancelled() && !inputs.dry_run && github.run_attempt == '1' && needs.plan.outputs.version != '' &&
+      (needs.claim.result == 'skipped' || needs.claim.outputs.made == 'true')
+    uses: ./.github/workflows/ios.yml
+
   build:
     name: Build
-    if: github.ref == 'refs/heads/main'
+    needs: [plan, claim]
+    if: >-
+      !cancelled() && needs.plan.outputs.version != '' &&
+      (needs.claim.result == 'skipped' || needs.claim.outputs.made == 'true')
     runs-on: xcode-27
     timeout-minutes: 60
     env:
       # See mobile/app.config.ts.
-      PINPOINTS_PAID: ${{ inputs.subscribe != 'off' && '1' || '' }}
-      PINPOINTS_SITE: ${{ inputs.subscribe != 'off' && format('https://{0}', inputs.subscribe) || 'https://pinpoints.ethanasm.me' }}
+      PINPOINTS_PAID: ${{ needs.plan.outputs.subscribe != 'off' && '1' || '' }}
+      PINPOINTS_SITE: ${{ needs.plan.outputs.subscribe != 'off' && format('https://{0}', needs.plan.outputs.subscribe) || 'https://pinpoints.ethanasm.me' }}
+      APP_VERSION: ${{ needs.plan.outputs.version }}
       # Public: every copy of the app contains it.
       REVENUECAT_IOS_PUBLIC_KEY: appl_UlzColFpvWSnGCeTbgFEBDVStIf
     steps:
+      - name: Stop a rerun
+        if: github.run_attempt != '1'
+        run: |
+          echo "::error::Start a new run instead. See the top of testflight.yml."
+          exit 1
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -86,9 +192,10 @@ jobs:
               tail -60 "$RUNNER_TEMP/xcodebuild.log"
               exit 1
             }
-          got=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleVersion' "$RUNNER_TEMP/Pinpoints.xcarchive/Info.plist")
-          if [ "$got" != "$BUILD_NUMBER" ]; then
-            echo "::error::The archive is build $got, expected $BUILD_NUMBER."
+          is() { /usr/libexec/PlistBuddy -c "Print :ApplicationProperties:$1" "$RUNNER_TEMP/Pinpoints.xcarchive/Info.plist"; }
+          got="$(is CFBundleShortVersionString) ($(is CFBundleVersion))"
+          if [ "$got" != "$APP_VERSION ($BUILD_NUMBER)" ]; then
+            echo "::error::The archive is $got, expected $APP_VERSION ($BUILD_NUMBER)."
             exit 1
           fi
           # The export signs with what the archive asks for, which it reads from a signature. This one is
@@ -106,11 +213,19 @@ jobs:
 
   upload:
     name: ${{ inputs.dry_run && 'Sign, without uploading' || 'Sign and upload' }}
-    needs: build
+    needs: [plan, test, build]
+    # Said out loud, because the tag's job can be skipped, and that would skip this one too. Only a dry run,
+    # which uploads nothing, goes on without the tests.
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.test.result == 'success' || inputs.dry_run) }}
     runs-on: xcode-27
     timeout-minutes: 30
     environment: testflight
     steps:
+      - name: Stop a rerun
+        if: github.run_attempt != '1'
+        run: |
+          echo "::error::Start a new run instead. See the top of testflight.yml."
+          exit 1
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -126,7 +241,7 @@ jobs:
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
           DRY_RUN: ${{ inputs.dry_run }}
-          SITE: ${{ inputs.subscribe }}
+          SITE: ${{ needs.plan.outputs.subscribe }}
         run: |
           for name in ASC_API_KEY_P8 ASC_API_KEY_ID ASC_API_KEY_ISSUER_ID; do
             [ -n "${!name}" ] || { echo "::error::$name is not set in the testflight environment. See the top of testflight.yml."; exit 1; }
@@ -171,3 +286,30 @@ jobs:
       - name: Delete the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
+
+  unclaim:
+    name: Take the tag back
+    needs: [plan, claim, test, build, upload]
+    # Never in a rerun, which could be of a run that did send its build.
+    if: always() && github.run_attempt == '1' && needs.claim.outputs.made == 'true' && needs.upload.result != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: mobile-v${{ needs.plan.outputs.version }}
+        run: |
+          for wait in 2 5 15 30 0; do
+            # Only this run's own: another one may have taken the version since.
+            at=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha") || at=unknown
+            if [ "$at" != unknown ] && [ "$at" != "$GITHUB_SHA" ]; then
+              echo "The upload didn't finish, so $TAG is gone and the next run sends its changes." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$at" = "$GITHUB_SHA" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" || true; fi
+            sleep "$wait"
+          done
+          echo "::error::Couldn't delete the tag $TAG. Delete it by hand, or its changes wait for the next change to the app."
+          exit 1

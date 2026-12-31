@@ -1,8 +1,8 @@
 # Pinpoints
 
-A map for finding hotels by region and loyalty program. Pick a place,
-filter by chain or brand, and see what's there. It covers Marriott Bonvoy,
-Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood.
+Find hotels in your loyalty programs, see which airlines fly there nonstop, and follow
+the long-distance trains, all on one map. Pick a place, filter by program or brand, and
+see what's there.
 
 It has two more sides. Flights: search an airline for its route map, an airport for
 everywhere it goes nonstop, or a route for who flies it and about how often. Trains:

@@ -40,7 +40,7 @@ apply() {
     -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
     -F allow_auto_merge=true -F allow_update_branch=true -F delete_branch_on_merge=true \
     -F has_wiki=false -f homepage="https://$DOMAIN" \
-    -f description="Find hotels in your loyalty programs, see which airlines fly there nonstop, and follow long-distance train routes, all on one map." \
+    -f description="Find hotels in your loyalty programs, see which airlines fly there nonstop, and follow the long-distance trains, all on one map." \
     >/dev/null
 
   step "Topics"

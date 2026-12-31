@@ -121,8 +121,9 @@ renamed, merged and rounded.
 | [OpenMapTiles](https://openmaptiles.org/) | The layout of the tiles and the style | [BSD 3-Clause and CC BY 4.0](https://github.com/openmaptiles/openmaptiles/blob/master/LICENSE.md) | © OpenMapTiles |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | The map data | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | © OpenStreetMap contributors |
 
-The pictures in `web/public/places/` are drawn from the same tiles by
-`npm run thumbs`, with the colours changed, and carry the same credits.
+The pictures in `web/public/places/` and the globes in `mobile/assets/globes/` are drawn from
+the same tiles by `npm run thumbs` and `npm run globes`, with the colours changed, and carry
+the same credits.
 
 ### Ratings and photos
 

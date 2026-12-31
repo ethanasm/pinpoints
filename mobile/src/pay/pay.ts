@@ -2,7 +2,7 @@
 import { type Plan, type Provider, SIGN_IN_RESULT } from "../../../web/src/account/words.ts";
 import { type AppleAnswer, appleOpen, isOpen, type Memory, NOTHING, readMemory, retrying, unpaid } from "./pass.ts";
 import type { Server } from "./server.ts";
-import type { Offer } from "./words.ts";
+import { NOT_OPEN, type Offer } from "./words.ts";
 
 /** The App Store, through RevenueCat. */
 export interface Shop {
@@ -25,7 +25,7 @@ export interface Shop {
 }
 
 /** Google's or Apple's own sign-in. */
-export type Login = (provider: Provider) => Promise<{ code: string; verifier: string } | "cancelled" | "expired" | "failed">;
+export type Login = (provider: Provider) => Promise<{ code: string; verifier: string } | "cancelled" | "expired" | "failed" | "not-open">;
 
 export interface Keep {
   token(): Promise<string | null>;
@@ -256,7 +256,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
         await settle();
       }
       const answer = await shop.buy(plan);
-      if (answer === "cancelled") return "You haven't been charged.";
+      // Apple also says this when it ended the purchase itself.
+      if (answer === "cancelled") return "The purchase was cancelled, so you haven't been charged. If you didn't cancel it, try again in a few minutes.";
       ordered = true;
       if (answer === "pending") return "Your purchase is waiting for approval. Pinpoints opens once it's approved.";
       remember({ apple: answer });
@@ -290,8 +291,9 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     }),
     signIn: (provider) => act("signing in", "Sign-in didn't work. Check your connection and try again.", async () => {
       const answer = await login(provider);
-      if (typeof answer === "string") return SIGN_IN_RESULT[answer]!;
+      if (typeof answer === "string") return answer === "not-open" ? NOT_OPEN : SIGN_IN_RESULT[answer]!;
       const token = await server.trade(provider, answer.code, answer.verifier);
+      if (token === false) return NOT_OPEN;
       if (!token) return SIGN_IN_RESULT["expired"]!;
       if (!(await readAccount(token))) throw new Error("Signed in to nothing");
       await keep.setToken(token);

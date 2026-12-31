@@ -1,0 +1,86 @@
+# A look at the screens as the phone is set, for .github/workflows/ios.yml, which runs it in dark mode and again at
+# the largest text size. What is tapped is scrolled to, since large text pushes it down.
+appId: me.ethanasm.pinpoints
+name: look
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Which programs do you use.*"
+    timeout: 90000
+- waitForAnimationToEnd
+- takeScreenshot: 80-programs
+- scrollUntilVisible:
+    element: "Show every program"
+    direction: DOWN
+- tapOn: "Show every program"
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 81-start
+- scrollUntilVisible:
+    element: "Maui, [0-9]+ hotels"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 82-start-below
+- tapOn: "Maui, [0-9]+ hotels"
+- extendedWaitUntil:
+    visible: "Save Maui"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 83-place
+- tapOn: "Save Maui"
+- extendedWaitUntil:
+    visible: "Remove Maui from Saved"
+    timeout: 20000
+# At the largest text size the first hotel starts out under the tabs.
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- tapOn:
+    id: "row"
+    index: 0
+- scrollUntilVisible:
+    element: "Directions"
+    direction: DOWN
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 84-hotel
+- tapOn: "Flights"
+- extendedWaitUntil:
+    visible: "Where can you fly.*"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 85-flights
+- scrollUntilVisible:
+    element: "United.*, [0-9,]+ routes"
+    direction: DOWN
+    centerElement: true
+- tapOn: "United.*, [0-9,]+ routes"
+- extendedWaitUntil:
+    visible: "Save United.*"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 86-united
+- tapOn: "Trains"
+- extendedWaitUntil:
+    visible: "Where can you go.*"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 87-trains
+- scrollUntilVisible:
+    element: "Paris, [0-9]+ places"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Paris, [0-9]+ places"
+- extendedWaitUntil:
+    visible: "Save Paris.*"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 88-paris
+- tapOn: "Saved"
+- waitForAnimationToEnd
+- takeScreenshot: 89-saved

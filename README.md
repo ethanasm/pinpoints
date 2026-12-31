@@ -1,6 +1,6 @@
 # Pinpoints
 
-Find hotels in your loyalty programs, see which airlines fly there nonstop, and follow
+Find hotels by loyalty program, see which airlines fly there nonstop, and follow
 the long-distance trains, all on one map. Pick a place, filter by program or brand, and
 see what's there.
 

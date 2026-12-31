@@ -255,10 +255,10 @@ export interface RoutePage extends Page {
 
 /** With fewer direct trains a week than this, the ways with a change are shown too. */
 const RARE = 14;
-/** The ways with a change that are worth showing beside direct trains: none that only gets off a direct train and onto the next one, or that takes twice as long. */
-function besides(found: Change[], rides: Ride[]): Change[] {
+/** The ways with a change that are worth showing beside the day's direct trains: none that one of those beats, that only gets off a direct train and onto the next one, or that takes twice as long. */
+function besides(found: Change[], rides: Ride[], trips: Trip[]): Change[] {
   const own = new Set(rides.filter((r) => isNamed(r.line)).map((r) => r.line.kind));
-  return found.filter((w) => w.total <= 2 * fastest(rides) && ![w.first, w.then].every((t) => own.has(t.line.kind)));
+  return found.filter((w) => w.total <= 2 * fastest(rides) && ![w.first, w.then].every((t) => own.has(t.line.kind)) && !trips.some((t) => t.leaves >= w.first.leaves && t.arrives <= w.then.arrives));
 }
 const waysOf = (net: Net, from: Spot, to: Spot, day: number, company: string) => net.oneChange(from, to, day, company);
 
@@ -293,7 +293,7 @@ export function routePage(net: Net, from: Spot, to: Spot, view: View, day: numbe
     const counted = net.covered.has(from.town.cc) && net.covered.has(to.town.cc) && !net.near(from, to);
     const n = weekly(rides);
     const trips = net.tripsOn(rides, day);
-    const changes = n < RARE ? besides(ways(net, from, to, day, view.company), rides) : [];
+    const changes = n < RARE ? besides(ways(net, from, to, day, view.company), rides, trips) : [];
     const feeds = feedsOf([...rides, ...changes.flatMap((w): Ride[] => [w.first, w.then])]);
     const opened = trips.find((t) => keyOf(t) === open);
     // By pair of stations, then by company and kind.

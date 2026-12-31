@@ -14,8 +14,7 @@ const OTHER = 50;
 const SAME = 12;
 /** Airports whose nearest town with trains is over the water. */
 const ISLAND = new Set(["ISP"]);
-/** How many trains are listed that go straight there, and how many ways with a change. */
-const MOST = 4;
+/** How many ways with a change are listed. */
 const CHANGES = 2;
 /** Flights shorter than this, in kilometres, are ones a train could take the place of. */
 const SHORT = 1000;
@@ -91,7 +90,7 @@ export function trainsThere(net: Net, from: Airports, to: Airports, day: number)
   for (let n = 1; n < 7 && !rides.length && !quick(page).length; n++) page = routePage(net, start, end, go, (on = (day + n) % 7), "");
 
   const ends = [a!.near && `from ${start.label}`, b!.near && `to ${end.label}`].filter(Boolean).join(" ");
-  const direct = [...grouped(rides, (r) => trainName(r.line))].map(([name, own]) => ({ name, own, n: weekly(own) })).sort((x, y) => y.n - x.n).slice(0, MOST).map(({ name, own, n }): TrainRow => {
+  const direct = [...grouped(rides, (r) => trainName(r.line))].map(([name, own]) => ({ name, own, n: weekly(own) })).sort((x, y) => y.n - x.n).map(({ name, own, n }): TrainRow => {
     const { company } = own[0]!.line;
     const how = ["direct", ends].filter(Boolean).join(" ");
     return { key: name, name, sub: company.name === name ? how.replace("d", "D") : `${company.name}, ${how}`, right: page.whole ? often(n) : "", under: `from ${long(fastest(own))}`, go };

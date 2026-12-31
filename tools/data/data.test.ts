@@ -26,7 +26,7 @@ test("every hotel is complete, unique and somewhere", () => {
 });
 
 test("Hilton's and Marriott's links lead to pages in English", () => {
-  expect(hotels.map((h) => h.web).filter((web) => /(?:hilton|marriott)\.com\/(?!en\/)[a-z]{2}(?:-[a-z]+)?\//i.test(web))).toEqual([]);
+  expect(hotels.map((h) => h.web).filter((web) => /(?:hilton|marriott)\.com\/(?!en\/)[a-z]{2}(?:-[a-z0-9]+)*\//i.test(web))).toEqual([]);
 });
 
 test("every region id is on record, so it is never given to another place", () => {
@@ -37,7 +37,7 @@ test("every region id is on record, so it is never given to another place", () =
 test("every chain is there, and not a fragment of itself", () => {
   // Low on purpose. The build is what stops a 10% fall, and it can be told to accept one.
   const counts = countByChain(hotels);
-  const least = { marriott: 7000, hilton: 6000, hyatt: 1000, ihg: 5000, accor: 4000, fourseasons: 100, rosewood: 30, auberge: 25 };
+  const least = { marriott: 7000, hilton: 6000, hyatt: 1000, ihg: 5000, accor: 4000, fourseasons: 100, rosewood: 30, auberge: 25, wyndham: 6000 };
   for (const [chain, n] of Object.entries(least)) expect(counts[chain as keyof typeof least], chain).toBeGreaterThan(n);
 });
 

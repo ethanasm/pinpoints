@@ -1,7 +1,7 @@
 # Pinpoints
 
 A map for finding hotels by region and loyalty program: Marriott Bonvoy,
-Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood and Auberge Collection. A site behind sign-in,
+Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood, Auberge Collection and Wyndham. A site behind sign-in,
 served by `worker/`, with free data that refreshes weekly. GitHub Pages keeps a spare copy. Two more sides show which airline flies where, nonstop, and where long-distance trains go.
 
 ## Layout

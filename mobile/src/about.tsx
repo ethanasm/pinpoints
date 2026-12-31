@@ -29,7 +29,7 @@ export default function About() {
       <View style={s.bar}><Round icon="chevron.left" label="Back" onPress={() => router.back()} /></View>
       <Text accessibilityRole="header" style={[T.head, s.title]}>About Pinpoints</Text>
       {PAY && <Button quiet onPress={() => router.push("/account")}>Subscription and account</Button>}
-      <Text style={T.text}>A map of the hotels that belong to eight chains, of where airlines fly and of where trains go. All of it is on your phone and refreshes about once a week. {data instanceof Data ? `The hotels are from ${day(data.built)}. ` : ""}The list can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</Text>
+      <Text style={T.text}>A map of the hotels that belong to nine chains, of where airlines fly and of where trains go. All of it is on your phone and refreshes about once a week. {data instanceof Data ? `The hotels are from ${day(data.built)}. ` : ""}The list can still miss a hotel, or show one that has closed or changed hands, so check with the hotel before you book.</Text>
       <Text style={T.text}>Pinpoints is not affiliated with, sponsored by or endorsed by any hotel company, airline or railway. Their names belong to their owners and are used only to say which hotels, flights and trains are shown.</Text>
       <Text style={T.text}>“Hotels near me” works out the distances on your phone, and Pinpoints never receives where you are. The map around you comes from OpenFreeMap, like the map of any place you open.</Text>
       <Head>Where the hotels come from</Head>

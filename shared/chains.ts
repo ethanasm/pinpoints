@@ -1,4 +1,4 @@
-// The eight chains, in the order the site lists them. `id` is what the data files and URLs use.
+// The nine chains, in the order the site lists them. `id` is what the data files and URLs use.
 // `color` marks a chain's pins. They were picked together, so that any two can be told apart
 // on the map, with the common kinds of colour blindness too. They are not the chains' own colours.
 // Add a new chain at the end, since the counts near airports and stations go by this order, and raise FORMAT in pack.ts.
@@ -11,6 +11,7 @@ export const CHAINS = [
   { id: "fourseasons", name: "Four Seasons", color: "#2a2b36" },
   { id: "rosewood", name: "Rosewood", color: "#bc7ace" },
   { id: "auberge", name: "Auberge Collection", color: "#849c84" },
+  { id: "wyndham", name: "Wyndham", color: "#c818c8" },
 ] as const;
 
 export type ChainId = (typeof CHAINS)[number]["id"];

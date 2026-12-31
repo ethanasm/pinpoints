@@ -20,10 +20,11 @@ sides. From far away the map is a globe. It has light and dark colors, and works
 
 **Hotels: everything in Tuscany, by chain**
 
-The chains are Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood and Auberge Collection.
+The chains are Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood, Auberge
+Collection and Wyndham.
 
 <p>
-  <img src="docs/hotels-desktop.webp" height="380" alt="The Hotels side on a computer: a panel with 36 hotels in Tuscany by chain, over a map with their pins.">
+  <img src="docs/hotels-desktop.webp" height="380" alt="The Hotels side on a computer: a panel with 38 hotels in Tuscany by chain, over a map with their pins.">
   <img src="docs/hotels-phone.webp" height="380" alt="The same on a phone in dark colors, with the list on a sheet over the map.">
 </p>
 

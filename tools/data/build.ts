@@ -42,7 +42,7 @@ const previous: Hotel[] = existsSync(join(DATA, "hotels.json")) ? read<{ hotels:
 const regionIds = existsSync(join(DATA, "region-ids.json")) ? read<Record<string, string[]>>("region-ids.json") : {};
 const daysAgo = (days: number) => new Date(Date.parse(today) - days * 86_400_000).toISOString().slice(0, 10);
 const recent = previous.length ? daysAgo(WINDOW_DAYS) : FIRST_RUN;
-const since = { marriott: recent, hilton: [FIRST_RUN, daysAgo(HILTON_DAYS)].sort().at(-1)!, hyatt: recent, ihg: recent, accor: recent };
+const since = { marriott: recent, hilton: [FIRST_RUN, daysAgo(HILTON_DAYS)].sort().at(-1)!, hyatt: recent, ihg: recent, accor: recent, wyndham: recent };
 
 step(`All The Places runs since ${recent}, and Hilton's since ${since.hilton}`);
 const runs = await readRuns(since);

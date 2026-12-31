@@ -5,8 +5,8 @@
 // The first 10 bytes are the length of the header, padded with spaces. Then the header, as JSON, and
 // then the files one after another.
 
-/** Raised when the app of an older version could no longer read the file. 2: Auberge Collection, a chain that older apps can't show. */
-export const FORMAT = 2;
+/** Raised when the app of an older version could no longer read the file. 2: Auberge Collection, a chain that older apps can't show. 3: Wyndham, the same. */
+export const FORMAT = 3;
 const LENGTH = 10;
 
 export interface PackHeader {

@@ -78,7 +78,7 @@ function Empty({ whole }: { whole: number }) {
   const picked = filters.brands.size ? [...filters.brands].map(brandName) : [...filters.chains].map(chainName);
   const elsewhere = places.filter((id) => id !== active && countIn(id));
   // Only a searched part of the map can have none at all.
-  if (!whole) return <div class="empty"><p role="status">None of the eight chains has a hotel in {inside(name)}. Move the map to look elsewhere.</p></div>;
+  if (!whole) return <div class="empty"><p role="status">None of the nine chains has a hotel in {inside(name)}. Move the map to look elsewhere.</p></div>;
   return (
     <div class="empty">
       <p role="status">{picked.length === 1 ? `No ${picked[0]!.replace(/ Hotels$/, "")} hotels in ${inside(name)}.` : `None of the ${filters.brands.size ? "brands" : "chains"} you picked are in ${inside(name)}.`}</p>

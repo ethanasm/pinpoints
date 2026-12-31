@@ -956,15 +956,40 @@ test("opening a hotel keeps the place's list", async ({ page }) => {
   await expect(title(page)).toHaveText("36 hotels in Tuscany");
 });
 
-test("light and dark follow the computer, and can be switched", async ({ page }) => {
+test("light and dark follow the computer, can be switched, and persist across reloads", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/?in=tuscany-it");
   const theme = page.locator("html");
   await expect(theme).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator(".shell")).toHaveAttribute("data-ground", "dark");
   await expect(page.locator(".pin").first()).toBeVisible();
   await page.getByRole("button", { name: "Light colors" }).click();
   await expect(theme).toHaveAttribute("data-theme", "light");
+  await expect(page.locator(".shell")).toHaveAttribute("data-ground", "light");
+  await expect(page.getByRole("button", { name: "Dark colors" })).toBeVisible();
   await expect(page.locator(".pin").first()).toBeVisible();
+  // Reloading keeps light mode (and applies data-theme before the app bundle executes).
+  await page.reload();
+  await expect(theme).toHaveAttribute("data-theme", "light");
+  await expect(page.locator(".shell")).toHaveAttribute("data-ground", "light");
+  await expect(page.getByRole("button", { name: "Dark colors" })).toBeVisible();
+  // Opening another map URL directly also stays in light mode.
+  await page.goto("/?in=maui-us-hi");
+  await expect(theme).toHaveAttribute("data-theme", "light");
+  await expect(page.locator(".shell")).toHaveAttribute("data-ground", "light");
+  // Pre-first-paint head script sets data-theme even before the JS bundle loads.
+  await page.route(/\/assets\/index-[^/]*\.js$/, (route) => route.abort());
+  await page.goto("/?in=tuscany-it");
+  await expect(theme).toHaveAttribute("data-theme", "light");
+  await page.unroute(/\/assets\/index-[^/]*\.js$/);
+  // Switching back to dark persists across reload too.
+  await page.goto("/?in=tuscany-it");
+  await page.getByRole("button", { name: "Dark colors" }).click();
+  await expect(theme).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(theme).toHaveAttribute("data-theme", "dark");
+  await expect(page.locator(".shell")).toHaveAttribute("data-ground", "dark");
+  await expect(page.getByRole("button", { name: "Light colors" })).toBeVisible();
 });
 
 /** Stands in for Google's code: notes what is asked for, and answers as told. */

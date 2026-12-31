@@ -61,13 +61,22 @@ export interface State {
 /** Phones upright, and windows as narrow as one. A phone on its side has the panel beside the map, like a computer. */
 const narrow = window.matchMedia("(max-width: 479px), (max-width: 759px) and (min-height: 501px)");
 const night = window.matchMedia("(prefers-color-scheme: dark)");
+const THEME = "pinpoints-theme";
+function savedTheme(): Theme | null {
+  try {
+    const saved = localStorage.getItem(THEME);
+    return saved === "light" || saved === "dark" ? saved : null;
+  } catch {
+    return null;
+  }
+}
 const NOTHING_OPEN = { hotel: "", group: null, back: null } as const;
 const SEARCH_SHUT = { finding: false, query: "", row: -1, adding: false } as const;
 const AT_PLACE = { followed: false, was: "", far: false, stuck: null } as const;
 
 let state: State = {
   phone: narrow.matches, side: "hotels", data: "loading", places: [], active: "", hotels: {}, filters: { chains: new Set(), brands: new Set() },
-  ...NOTHING_OPEN, menu: "", about: false, ...SEARCH_SHUT, sheet: "half", theme: night.matches ? "dark" : "light", mapProblem: "", ...AT_PLACE, lost: false,
+  ...NOTHING_OPEN, menu: "", about: false, ...SEARCH_SHUT, sheet: "half", theme: savedTheme() ?? (night.matches ? "dark" : "light"), mapProblem: "", ...AT_PLACE, lost: false,
 };
 let draw = () => {};
 let index: Index = [];
@@ -121,7 +130,8 @@ function readAddress(back: boolean): void {
 export function start(render: () => void): void {
   draw = render;
   narrow.addEventListener("change", () => set({ phone: narrow.matches }));
-  night.addEventListener("change", () => set({ theme: night.matches ? "dark" : "light" }));
+  night.addEventListener("change", () => { if (!savedTheme()) set({ theme: night.matches ? "dark" : "light" }); });
+  window.addEventListener("storage", (event) => { if (event.key === THEME || event.key === null) set({ theme: savedTheme() ?? (night.matches ? "dark" : "light") }); });
   window.addEventListener("popstate", () => readAddress(true));
   readAddress(false);
   loadPlaces();
@@ -270,7 +280,10 @@ export function placeOf(id: string): Place | undefined {
   return nth > 0 ? { ...place, name: `${place.name} ${nth + 1}` } : place;
 }
 
-export const setTheme = (theme: Theme) => set({ theme });
+export function setTheme(theme: Theme): void {
+  try { localStorage.setItem(THEME, theme); } catch { /* Keeps it for this visit only. */ }
+  set({ theme });
+}
 
 /** The places that match what's typed, or the featured ones not picked yet. */
 export function suggestions(query: string): Place[] {

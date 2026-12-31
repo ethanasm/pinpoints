@@ -37,6 +37,7 @@ beforeEach(async () => {
   vi.stubGlobal("__FLIGHTS__", "");
   vi.stubGlobal("__TRAINS__", "");
   vi.stubGlobal("window", { matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener: (name: string, work: () => void) => { page.events[name] = work; } });
+  vi.stubGlobal("localStorage", { getItem: () => null, setItem() {} });
   vi.stubGlobal("location", { get search() { return page.search; } });
   vi.stubGlobal("history", { pushState: go, replaceState: go });
   vi.stubGlobal("fetch", async (url: string) => { await held; return { ok: true, json: async () => FILES[url.split("/").at(-1)!] }; });
@@ -120,4 +121,48 @@ test("a place picked in the search takes the place of the one on show, or goes b
   store.addPlace("tuscany");
   await settled();
   expect(store.getState()).toMatchObject({ places: ["maui", "tuscany"], active: "tuscany", adding: false });
+});
+
+test("the chosen color theme persists across reloads and survives storage errors", async () => {
+  const saved = new Map<string, string>();
+  const storage = { getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v) };
+  let dark = true;
+  let onDark = () => {};
+  const stubDark = () => {
+    vi.stubGlobal("localStorage", storage);
+    vi.stubGlobal("window", {
+      matchMedia: (q: string) => ({ get matches() { return q.includes("dark") ? dark : false; }, addEventListener: (_: string, fn: () => void) => { if (q.includes("dark")) onDark = fn; } }),
+      addEventListener: (name: string, work: () => void) => { page.events[name] = work; },
+    });
+  };
+
+  // Without a saved choice (or with an invalid one), the theme follows the computer.
+  saved.set("pinpoints-theme", "sepia");
+  vi.resetModules();
+  stubDark();
+  store = await import("./store.ts");
+  store.start(() => {});
+  expect(store.getState().theme).toBe("dark");
+  dark = false;
+  onDark();
+  expect(store.getState().theme).toBe("light");
+
+  // Switching saves the choice and keeps it on reload even when the computer is dark.
+  dark = true;
+  store.setTheme("light");
+  expect(saved.get("pinpoints-theme")).toBe("light");
+  vi.resetModules();
+  stubDark();
+  store = await import("./store.ts");
+  store.start(() => {});
+  expect(store.getState().theme).toBe("light");
+  // OS changes do not override an explicit choice.
+  dark = true;
+  onDark();
+  expect(store.getState().theme).toBe("light");
+
+  // Blocked storage falls back without throwing.
+  vi.stubGlobal("localStorage", { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } });
+  expect(() => store.setTheme("dark")).not.toThrow();
+  expect(store.getState().theme).toBe("dark");
 });

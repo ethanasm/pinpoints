@@ -54,6 +54,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   border, `gates.ts` holds back a bad file, `known.ts` has routes to check against, `private.ts` fetches the two
   that need a login, `build.ts` runs it all. `tracks.ts` finds the railway between every two stops for the lines on the
   map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, `faults.ts` checks the file before it is written, all pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
+- `tools/ship/` whether a commit has something new for the iPhone app and as which version, for `testflight.yml`
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
   `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
   generated: never edit them. `four-seasons.json`, `rosewood.json`,
@@ -198,7 +199,9 @@ scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh l
 ```
 
 `.github/workflows/ios.yml` builds the app and opens it in a simulator on PRs that change it, and keeps screenshots.
-`testflight.yml` sends a build to TestFlight, by hand from the Actions tab.
+`testflight.yml` sends a build to TestFlight, to the internal group only, whenever a merge to `main` changes the app and CI has passed. It
+raises the version from the commit subjects, and its `mobile-v*` tag is the record of it. `tools/ship/` decides. Set a version by hand, such as 1.0.0,
+in `mobile/package.json`. It can still be started from the Actions tab, and only there with subscriptions on.
 
 CI (`.github/workflows/ci.yml`) runs typecheck and tests, the build, the
 Playwright tests and actionlint on every PR and on pushes to `main`. Node 26

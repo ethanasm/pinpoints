@@ -28,8 +28,8 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Check that nothing newer went first
+  deploy:
+    name: Deploy to pinpoints
     # The same checks as deploy.yml: a fork's pull request must never reach the token.
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -38,37 +38,14 @@ jobs:
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      statuses: write # scripts/deploy-turn.sh writes down whose turn it is
-    outputs:
-      deploy: ${{ steps.turn.outputs.deploy }}
-    steps:
-      # Always the default branch, never a ref named by the event.
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      # CI runs can finish out of order, and an old run can be started again.
-      - id: turn
-        run: scripts/deploy-turn.sh worker claim
-        env:
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          GH_TOKEN: ${{ github.token }}
-
-  deploy:
-    name: Deploy to pinpoints
-    needs: check
-    if: needs.check.outputs.deploy == 'true'
-    runs-on: ubuntu-latest
     timeout-minutes: 10
-    # On the job and not the workflow, so that a run that skips itself never takes the place of a waiting one.
+    # One at a time, and everyone waits their turn: without `queue`, an older commit could take a newer one's place in the line.
     concurrency:
       group: deploy-worker
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
-      statuses: read
+      statuses: write # scripts/deploy-turn.sh writes down what was published
     # Only main can use it (scripts/setup-repo.sh).
     environment: cloudflare
     env:
@@ -79,7 +56,7 @@ jobs:
         with:
           fetch-depth: 100
           persist-credentials: false
-      # Again, because a newer one may have come while this waited, and "Re-run failed jobs" starts here.
+      # CI runs can finish out of order, and an old run can be started again.
       - id: turn
         run: scripts/deploy-turn.sh worker
         env:
@@ -93,6 +70,7 @@ jobs:
           if [ -n "$TOKEN" ]; then
             # Only main's own commits were fetched, so this can't be anything else.
             git merge-base --is-ancestor "$SHA" HEAD
+            cp scripts/deploy-turn.sh "$RUNNER_TEMP/"
             git checkout --quiet --detach "$SHA"
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
@@ -110,6 +88,11 @@ jobs:
         run: npm run build
         env:
           PINPOINTS_PAID: "1"
+      # Only now, so that a commit that doesn't build never keeps an older one from being published.
+      - if: steps.go.outputs.deploy == 'true'
+        run: '"$RUNNER_TEMP/deploy-turn.sh" worker claim'
+        env:
+          GH_TOKEN: ${{ github.token }}
       - if: steps.go.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

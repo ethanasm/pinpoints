@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 
 const script = join(import.meta.dirname, "../scripts/deploy-turn.sh");
 
-/** Runs the script with a made-up `gh`: main's commits, newest first, and the ones that have had their turn. */
-function turn(sha: string, main: string[], had: string[], args = ["worker", "claim"]) {
+/** Runs the script with a made-up `gh`: main's commits, newest first, and the ones that have had their turn. `down` fails the requests it matches. */
+function turn(sha: string, main: string[], had: string[], args = ["worker", "claim"], down = "") {
   const dir = mkdtempSync(join(tmpdir(), "turn-"));
   const [out, calls] = [join(dir, "out"), join(dir, "calls")];
   writeFileSync(out, "");
@@ -15,9 +15,10 @@ function turn(sha: string, main: string[], had: string[], args = ["worker", "cla
   writeFileSync(join(dir, "gh"), `#!/usr/bin/env bash
 echo "$*" >> "${calls}"
 case "$*" in
+  ${down ? `*${down}*) exit 1 ;;` : ""}
   *commits?sha=main*) printf '%s\\n' ${main.join(" ")} ;;
   *-X\\ POST*) echo "{}" ;;
-  ${had.map((s) => `*commits/${s}/status*) echo other; echo deploy-worker ;;`).join("\n  ")}
+  ${had.map((s) => `*commits/${s}/status*) echo other; echo deploy-turn-worker ;;`).join("\n  ")}
   *) ;;
 esac
 `);
@@ -31,7 +32,7 @@ describe("whose turn it is to be published", () => {
     expect(turn("b", ["d", "c", "b", "a"], ["a"])).toEqual({ deploy: "deploy=true", claimed: true });
   });
   it("never publishes over a newer one", () => {
-    expect(turn("b", ["d", "c", "b", "a"], ["c"])).toEqual({ deploy: "deploy=false", claimed: true });
+    expect(turn("b", ["d", "c", "b", "a"], ["c"])).toEqual({ deploy: "deploy=false", claimed: false });
   });
   it("publishes the same commit again", () => {
     expect(turn("b", ["b", "a"], ["b", "a"]).deploy).toBe("deploy=true");
@@ -41,6 +42,9 @@ describe("whose turn it is to be published", () => {
   });
   it("only answers when it isn't asked to claim", () => {
     expect(turn("b", ["c", "b"], [], ["worker"])).toEqual({ deploy: "deploy=true", claimed: false });
+  });
+  it.each(["commits?sha", "/status?", "statuses/"])("publishes nothing when GitHub doesn't answer %s", (down) => {
+    expect(() => turn("b", ["c", "b"], [], ["worker", "claim"], down)).toThrow();
   });
   it("leaves out a commit that isn't on main", () => {
     expect(turn("x", ["b", "a"], [])).toEqual({ deploy: "deploy=false", claimed: false });

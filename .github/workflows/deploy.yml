@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      statuses: write # scripts/deploy-turn.sh writes down whose turn it is
+      statuses: read
     outputs:
       deploy: ${{ steps.turn.outputs.deploy }}
     env:
@@ -42,7 +42,7 @@ jobs:
           persist-credentials: false
       # CI runs can finish out of order, and an old run can be started again.
       - id: turn
-        run: scripts/deploy-turn.sh pages claim
+        run: scripts/deploy-turn.sh pages
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Go to the commit that passed
@@ -71,14 +71,13 @@ jobs:
     if: needs.build.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # One deploy at a time. This is on the job, not the workflow, so that a run that skips itself
-    # never takes the place of a waiting one that has something to deploy.
+    # One at a time, and everyone waits their turn: without `queue`, an older commit could take a newer one's place in the line.
     concurrency:
       group: pages
-      cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
-      statuses: read
+      statuses: write # scripts/deploy-turn.sh writes down what was published
       pages: write
       id-token: write
     environment:
@@ -90,7 +89,7 @@ jobs:
           persist-credentials: false
       # Again, because a newer one may have come while this was built, and "Re-run failed jobs" starts here.
       - id: turn
-        run: scripts/deploy-turn.sh pages
+        run: scripts/deploy-turn.sh pages claim
         env:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           GH_TOKEN: ${{ github.token }}

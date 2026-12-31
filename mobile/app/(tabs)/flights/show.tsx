@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CHAINS, type ChainId } from "../../../../shared/chains.ts";
-import { aChain, chainName, shortChain } from "../../../../web/src/filter.ts";
+import { aChain, chainName, hotelsOf, shortChain } from "../../../../web/src/filter.ts";
 import { nearOf, overlap, type Airport, type Net, type Spot } from "../../../../web/src/flights/net.ts";
 import { airlinePage, airportPage, airportWords, HOTEL, hotelsAt, legWords, placeWords, routePage, stopWords, type Page } from "../../../../web/src/flights/page.ts";
 import { START, type View as Shown } from "../../../../web/src/flights/view.ts";
@@ -100,7 +100,7 @@ function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, hotels 
         {!page.pairs.length && <Empty text={page.why}>{page.others && <Button onPress={() => tweak({ airline: "" })}>See airlines that fly nonstop</Button>}</Empty>}
       </>
     ),
-    after: near && <Nearby title={`Hotels near ${to.label}`} near={near.airport.near} chain={picked} button={`See ${picked ? `${chainName(picked)} ` : ""}hotels ${near.where}`} foot={`Counts are hotels within ${HOTEL} miles of the airport.`} onOpen={open} />,
+    after: near && <Nearby title={`Hotels near ${to.label}`} near={near.airport.near} chain={picked} button={`See ${picked ? hotelsOf(chainName(picked)) : "hotels"} ${near.where}`} foot={`Counts are hotels within ${HOTEL} miles of the airport.`} onOpen={open} />,
   };
 }
 
@@ -111,7 +111,7 @@ function whole(net: Net, code: string, view: Shown, { go, tweak }: Ways): Body {
   return {
     page,
     onPick: show,
-    sections: page.list.length ? [{ key: "airports", title: chain ? `Most ${shortChain(chain)} hotels first` : "Most destinations first", data: page.list.map((a) => ({ key: a.airport.code, ...airportWords(a, chain), onPress: () => show(a.airport.code) })) }] : [],
+    sections: page.list.length ? [{ key: "airports", title: chain ? `Most ${hotelsOf(shortChain(chain))} first` : "Most destinations first", data: page.list.map((a) => ({ key: a.airport.code, ...airportWords(a, chain), onPress: () => show(a.airport.code) })) }] : [],
     before: !page.list.length && <Empty text="None of them."><Button onPress={() => tweak({ chain: "" })}>{`Show all ${count(page.total, "airport")}`}</Button></Empty>,
   };
 }

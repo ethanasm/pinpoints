@@ -1,0 +1,22 @@
+{
+  "brand": "1 Hotels",
+  "checked": "2026-12-31",
+  "source": "Overture Maps places",
+  "note": "Don't read 1hotels.com or starwoodhotels.com with scripts or copy from them: Starwood's terms bar both. Names, addresses and positions are Overture's, checked against OpenStreetMap; Hanalei Bay's is the record of the hotel it was before, at the same address. Overture also has Melbourne a second time, in the wrong suburb. That each is open was checked in Hospitality Net's brand page and the news. Left out: Haitang Bay in Sanya, which left the brand in 2026 although Overture still lists it, and those not open yet: San Miguel de Allende (2027), Hudson Valley (2028), Cabo San Lucas, Paris, Elounda Hills in Crete and Riyadh. Other hotels named 1 Hotel or One Hotel, as in Malaysia, are not part of it, and neither are Starwood's Baccarat and Treehouse.",
+  "hotels": [
+    {"id": "south-beach", "name": "1 Hotel South Beach", "street": "2341 Collins Ave", "city": "Miami Beach", "region": "FL", "country": "US", "lat": 25.79926, "lon": -80.12723, "web": "https://www.1hotels.com/south-beach"},
+    {"id": "central-park", "name": "1 Hotel Central Park", "street": "1414 6th Ave", "city": "New York", "region": "NY", "country": "US", "lat": 40.76479, "lon": -73.97659, "web": "https://www.1hotels.com/central-park"},
+    {"id": "brooklyn-bridge", "name": "1 Hotel Brooklyn Bridge", "street": "60 Furman St", "city": "Brooklyn", "region": "NY", "country": "US", "lat": 40.70244, "lon": -73.99545, "web": "https://www.1hotels.com/brooklyn-bridge"},
+    {"id": "west-hollywood", "name": "1 Hotel West Hollywood", "street": "8490 W Sunset Blvd", "city": "West Hollywood", "region": "CA", "country": "US", "lat": 34.09434, "lon": -118.37549, "web": "https://www.1hotels.com/west-hollywood"},
+    {"id": "san-francisco", "name": "1 Hotel San Francisco", "street": "8 Mission St", "city": "San Francisco", "region": "CA", "country": "US", "lat": 37.79358, "lon": -122.39308, "web": "https://www.1hotels.com/san-francisco"},
+    {"id": "seattle", "name": "1 Hotel Seattle", "street": "2125 Terry Ave", "city": "Seattle", "region": "WA", "country": "US", "lat": 47.61825, "lon": -122.3374, "web": "https://www.1hotels.com/seattle"},
+    {"id": "nashville", "name": "1 Hotel Nashville", "street": "710 Demonbreun St", "city": "Nashville", "region": "TN", "country": "US", "lat": 36.15714, "lon": -86.78071, "web": "https://www.1hotels.com/nashville"},
+    {"id": "austin", "name": "1 Hotel Austin", "street": "98 Red River St", "city": "Austin", "region": "TX", "country": "US", "lat": 30.26124, "lon": -97.73932, "web": "https://www.1hotels.com/austin"},
+    {"id": "hanalei-bay", "name": "1 Hotel Hanalei Bay", "street": "5520 Ka Haku Rd", "city": "Princeville", "region": "HI", "country": "US", "lat": 22.22022, "lon": -159.4971, "web": "https://www.1hotels.com/hanalei-bay"},
+    {"id": "toronto", "name": "1 Hotel Toronto", "street": "550 Wellington St W", "city": "Toronto", "region": "ON", "country": "CA", "lat": 43.64304, "lon": -79.40162, "web": "https://www.1hotels.com/toronto"},
+    {"id": "mayfair", "name": "1 Hotel Mayfair", "street": "3 Berkeley St", "city": "London", "region": "", "country": "GB", "lat": 51.50763, "lon": -0.14217, "web": "https://www.1hotels.com/mayfair"},
+    {"id": "copenhagen", "name": "1 Hotel Copenhagen", "street": "Krystalgade 22", "city": "Copenhagen", "region": "", "country": "DK", "lat": 55.68062, "lon": 12.57187, "web": "https://www.1hotels.com/copenhagen"},
+    {"id": "melbourne", "name": "1 Hotel Melbourne", "street": "9 Maritime Place", "city": "Melbourne", "region": "VIC", "country": "AU", "lat": -37.82294, "lon": 144.95023, "web": "https://www.1hotels.com/melbourne"},
+    {"id": "tokyo", "name": "1 Hotel Tokyo", "street": "2-17-22 Akasaka", "city": "Tokyo", "region": "", "country": "JP", "lat": 35.67006, "lon": 139.7405, "web": "https://www.1hotels.com/tokyo"}
+  ]
+}

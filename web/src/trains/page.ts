@@ -3,7 +3,7 @@ import type { ChainId } from "../../../shared/chains.ts";
 import { pixelOn, STILL, TRAIN_STILLS } from "../../../shared/featured.ts";
 import { areaId, boxAround } from "../../../shared/geo.ts";
 import { BRITISH_WHOLE } from "../../../shared/trains.ts";
-import { aChain, shortChain } from "../filter.ts";
+import { aChain, ofChain } from "../filter.ts";
 import { colored, type Dot, type Place, type Scene } from "../side/scene.ts";
 import { countryName, fastest, minutes, nearOf, nearTown, stopsBetween, stretches, weekly, type Change, type Company, type Destination, type Feed, type Net, type Ride, type Spot, type Station, type Town, type Trip } from "./net.ts";
 import { isNamed, isWhole, serviceOf, servicesAt, servicesOf, whole as end, type Service } from "./service.ts";
@@ -113,7 +113,7 @@ export function stopsOf({ line, i, j, leaves }: Trip, chain: View["chain"]): Sto
     const at = start + (n ? line.arrives[i + n]! : line.leaves[i]!);
     const end = !n || n === j - i;
     const only = end ? "" : line.use[i + n] === "1" ? "Get on only" : line.use[i + n] === "2" ? "Get off only" : "";
-    return { key: `${n} ${s.id}`, time: clock(at, s.ahead), label: s.label, town: s.town.id, end, sub: [dayLater(at, s.ahead), only, chain && nearOf(s, chain) ? `${nearOf(s, chain)} ${shortChain(chain)} nearby` : ""].filter(Boolean).join(", ") };
+    return { key: `${n} ${s.id}`, time: clock(at, s.ahead), label: s.label, town: s.town.id, end, sub: [dayLater(at, s.ahead), only, chain && nearOf(s, chain) ? `${ofChain(nearOf(s, chain), chain)} nearby` : ""].filter(Boolean).join(", ") };
   });
 }
 
@@ -225,7 +225,7 @@ export function placePage(net: Net, from: Spot, view: View, all = net.destinatio
 
 /** The row of one place that a train goes to from `from`. */
 export const placeWords = (net: Net, from: Spot, d: Destination, chain: View["chain"]) => ({
-  name: d.town.name, sub: carriers(d), right: chain ? `${nearTown(d, chain)} ${shortChain(chain)}` : long(d.best), strong: true,
+  name: d.town.name, sub: carriers(d), right: chain ? ofChain(nearTown(d, chain), chain) : long(d.best), strong: true,
   under: chain ? long(d.best) : net.covered.has(from.town.cc) && net.covered.has(d.town.cc) && !net.near(from, net.spot(d.town.id)!) ? often(d.n) : "",
 });
 export const stationWords = ({ station, to }: PlacePage["own"][number]) => ({
@@ -381,7 +381,7 @@ export function companyPage(net: Net, id: string, { chain, by }: View): CompanyP
   };
 }
 export const townWords = ({ town, places }: CompanyPage["picked"][number], chain: View["chain"]) => ({
-  name: town.name, ...(chain ? { right: `${nearest(town, chain)} ${shortChain(chain)}`, under: count(places, "place"), strong: true } : { right: count(places, "place") }),
+  name: town.name, ...(chain ? { right: ofChain(nearest(town, chain), chain), under: count(places, "place"), strong: true } : { right: count(places, "place") }),
 });
 
 // --- One route of a company ---

@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { chainColor, type ChainId } from "../../shared/chains.ts";
 import { km } from "../../shared/geo.ts";
 import type { Hotel } from "./data.ts";
-import { brandChoices, byChain, chainChoices, chainName, isFiltered, shortChain, toggleBrand, toggleChain } from "./filter.ts";
+import { brandChoices, byChain, chainChoices, chainName, isFiltered, noneOf, shortChain, toggleBrand, toggleChain } from "./filter.ts";
 import { GooglePanel, HAS_GOOGLE, photosOpen } from "./google.tsx";
 import { BackIcon, CloseIcon, NextIcon, PlusIcon } from "./icons.tsx";
 import { Logo, Swatch } from "./logo.tsx";
@@ -78,10 +78,10 @@ function Empty({ whole }: { whole: number }) {
   const picked = filters.brands.size ? [...filters.brands].map(brandName) : [...filters.chains].map(chainName);
   const elsewhere = places.filter((id) => id !== active && countIn(id));
   // Only a searched part of the map can have none at all.
-  if (!whole) return <div class="empty"><p role="status">None of the nine chains has a hotel in {inside(name)}. Move the map to look elsewhere.</p></div>;
+  if (!whole) return <div class="empty"><p role="status">None of the ten chains has a hotel in {inside(name)}. Move the map to look elsewhere.</p></div>;
   return (
     <div class="empty">
-      <p role="status">{picked.length === 1 ? `No ${picked[0]!.replace(/ Hotels$/, "")} hotels in ${inside(name)}.` : `None of the ${filters.brands.size ? "brands" : "chains"} you picked are in ${inside(name)}.`}</p>
+      <p role="status">{picked.length === 1 ? `${noneOf(picked[0]!)} in ${inside(name)}.` : `None of the ${filters.brands.size ? "brands" : "chains"} you picked are in ${inside(name)}.`}</p>
       <div>
         {elsewhere.map((id) => <button type="button" class="quiet" key={id} onClick={() => showPlace(id)}>See {countIn(id)} in {inside(placeOf(id)!.name)}</button>)}
         <button type="button" class="solid" onClick={clearFilters}>Show all {hotels(whole)}</button>

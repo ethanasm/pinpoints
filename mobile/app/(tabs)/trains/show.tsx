@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CHAINS, type ChainId } from "../../../../shared/chains.ts";
 import { Data } from "../../../../web/src/data.ts";
-import { aChain, chainName, shortChain } from "../../../../web/src/filter.ts";
+import { aChain, chainName, hotelsOf, shortChain } from "../../../../web/src/filter.ts";
 import { nearOf, nearTown, weekly, type Company, type Net, type Ride, type Spot } from "../../../../web/src/trains/net.ts";
 import { companyPage, footOf, hotelsAt, keyOf, lostOf, lostPage, markOf, placePage, placeWords, routePage, servicePage, serviceWords, stationWords, throughWords, townWords, tripLabel, viewOfService, type Lost, type Page } from "../../../../web/src/trains/page.ts";
 import { trainItem } from "../../../../web/src/saved.ts";
@@ -70,7 +70,7 @@ const Hotels = ({ stations, chain, router }: { stations: Parameters<typeof hotel
   if (!near) return null;
   const { station, area } = near;
   const picked = chain && nearOf(station, chain) ? chain : "";
-  return <Nearby title={`Hotels within a mile of ${station.label}`} near={station.near} chain={picked} button={`See ${picked ? `${chainName(picked)} ` : ""}hotels near the station`} onOpen={(chain) => openHotels(router, area, chain)} />;
+  return <Nearby title={`Hotels within a mile of ${station.label}`} near={station.near} chain={picked} button={`See ${picked ? hotelsOf(chainName(picked)) : "hotels"} near the station`} onOpen={(chain) => openHotels(router, area, chain)} />;
 };
 
 function place(net: Net, from: Spot, view: Shown, { go, tweak }: Ways): Body {
@@ -139,7 +139,7 @@ function wholeCompany(net: Net, view: Shown, lost: boolean, { go, tweak }: Ways)
     page,
     sections: listed === "route"
       ? [{ key: "routes", title: "Busiest first", right: services.some(isWhole) ? "Each way" : "", data: services.map((x) => ({ key: x.id, ...serviceWords(x), right: isWhole(x) ? often(x.n) : "", onPress: () => go(viewOfService(x, chain)) })) }]
-      : picked.length ? [{ key: "places", title: chain ? `Most ${shortChain(chain)} hotels first` : "Best connected", right: chain ? "" : "Direct to", data: picked.map((t) => ({ key: t.town.id, ...townWords(t, chain), onPress: () => go({ from: t.town.id, by: "" }) })) }] : [],
+      : picked.length ? [{ key: "places", title: chain ? `Most ${hotelsOf(shortChain(chain))} first` : "Best connected", right: chain ? "" : "Direct to", data: picked.map((t) => ({ key: t.town.id, ...townWords(t, chain), onPress: () => go({ from: t.town.id, by: "" }) })) }] : [],
     before: (
       <>
         {lost && <Note title="That route isn't in this timetable." text={`It may have changed. These are all of ${company.name}'s.`} />}

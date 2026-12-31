@@ -15,4 +15,5 @@ export const LOGOS: Record<ChainId, boolean> = {
   rosewood: false,
   auberge: false,
   wyndham: false,
+  onehotels: false,
 };

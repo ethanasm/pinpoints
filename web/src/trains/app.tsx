@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CHAINS, type ChainId } from "../../../shared/chains.ts";
 import { TRAIN_STILLS } from "../../../shared/featured.ts";
-import { aChain, chainName, shortChain } from "../filter.ts";
+import { aChain, chainName, hotelsOf, shortChain } from "../filter.ts";
 import { FootNote } from "../about.tsx";
 import { DownIcon, PlaneIcon, SwapIcon, TrainIcon, WarnIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
@@ -183,7 +183,7 @@ function Hotels({ stations }: { stations: Station[] }) {
     <section class="by">
       <h3>Hotels within a mile of {station.label}</h3>
       <div>{CHAINS.filter((c) => nearOf(station, c.id)).map((c) => <button type="button" key={c.id} class={c.id === chain ? "on" : ""} aria-label={`${c.name}, ${count(nearOf(station, c.id), "hotel")}`} onClick={() => open(c.id)}><Swatch chain={c.id} />{shortChain(c.id)} {nearOf(station, c.id)}</button>)}</div>
-      <button type="button" class="solid" onClick={() => open(picked)}>See {picked ? `${chainName(picked)} ` : ""}hotels near the station</button>
+      <button type="button" class="solid" onClick={() => open(picked)}>See {picked ? hotelsOf(chainName(picked)) : "hotels"} near the station</button>
     </section>
   );
 }
@@ -277,7 +277,7 @@ function CompanyList({ page, lost }: { page: CompanyPage; lost: boolean }) {
       {lost && <Note title="That route isn't in this timetable." text={`It may have changed. These are all of ${company.name}'s.`} />}
       <Remarks all={page.remarks} />
       {listed === "route" && <>{routes(known, others.length ? "Trains with a name" : "Busiest first")}{routes(others, known.length ? "Other routes" : "Busiest first")}</>}
-      {listed === "place" && <Head text={chain ? `Most ${shortChain(chain)} hotels first` : "Best connected"} right={chain ? "" : "Direct to"} />}
+      {listed === "place" && <Head text={chain ? `Most ${hotelsOf(shortChain(chain))} first` : "Best connected"} right={chain ? "" : "Direct to"} />}
       {!picked.length && <div class="empty"><p role="status">None of them.</p><div><button type="button" class="solid" onClick={() => tweak({ chain: "" })}>Show all {page.places}</button></div></div>}
       {listed === "place" && picked.map((t) => <Row key={t.town.id} id={t.town.id} {...townWords(t, chain)} onClick={() => go({ from: t.town.id, by: "" })} />)}
       <Fine page={page} />

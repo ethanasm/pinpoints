@@ -5,7 +5,7 @@ import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sheet } from "./sheet.tsx";
 import { TOUCH, TYPE } from "../../shared/look.ts";
-import { C, FONT, GROW, T } from "./theme.ts";
+import { BIG, C, FONT, GROW, T } from "./theme.ts";
 import { FieldButton, Round } from "./ui.tsx";
 
 const openOsm = () => void Linking.openURL("https://www.openstreetmap.org/copyright");
@@ -60,11 +60,11 @@ interface Props {
 export function Stage({ name, hint, action, onFind, pills, at, onStop, map, credit = "", onCredit = openOsm, head, children }: Props) {
   const router = useRouter();
   const covered = useCovered();
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const under = insets.top + 8 + 52;
-  // In large text the filters take a second row.
-  const [filters, setFilters] = useState<number>(TOUCH);
+  // In large text the filters take a second row. The map sets its first view before they are measured, so it starts from a guess.
+  const [filters, setFilters] = useState<number>(fontScale > BIG ? 2 * TOUCH + 8 : TOUCH);
   const stops: [number, number, number] = [under + 12, Math.round(height * 0.47), height - insets.bottom - TABS - 104];
   return (
     <View style={s.page}>

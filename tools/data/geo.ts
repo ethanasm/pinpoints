@@ -26,6 +26,14 @@ export interface Hit {
   how: "land" | "sea" | "mail";
 }
 
+/** Anywhere with the name of a city in a hotel's address, folded. */
+export interface Town {
+  city: string;
+  country: string;
+  lat: number;
+  lon: number;
+}
+
 // Overture's own codes for places without one country. The rest of them (disputed borders and
 // islands) leave the address to say.
 const ISO: Record<string, string> = { XW: "PS", XG: "PS", XE: "BQ", XS: "BQ" };
@@ -34,7 +42,7 @@ export const iso = (code: string): string | undefined => ISO[code] ?? (code.star
 /** How far from a city's centre its name still counts in a hotel's address. */
 const MAIL_KM = 40;
 
-export async function locate(c: DuckDBConnection, release: string, hotels: Hotel[]): Promise<{ hits: Hit[]; divisions: Division[]; countries: Map<string, string> }> {
+export async function locate(c: DuckDBConnection, release: string, hotels: Hotel[]): Promise<{ hits: Hit[]; divisions: Division[]; countries: Map<string, string>; towns: Town[] }> {
   const points = join(CACHE, "points.json");
   writeFileSync(points, hotels.map((h) => JSON.stringify({ id: h.id, lat: h.lat, lon: h.lon, country: h.country, city: fold(h.city) })).join("\n"));
   await c.run(`create or replace table hotels as select *, st_point(lon, lat) p from read_json('${points}', columns = {id: 'varchar', lat: 'double', lon: 'double', country: 'varchar', city: 'varchar'})`);
@@ -71,6 +79,8 @@ export async function locate(c: DuckDBConnection, release: string, hotels: Hotel
       and abs(c.lat - h.lat) < ${MAIL_KM / 111} and abs(c.lon - h.lon) * cos(radians(h.lat)) < ${MAIL_KM / 111}
     where h.city <> '' group by h.id`);
 
+  const towns = await rows<Town>(c, `select distinct h.city, d.country, d.lat, d.lon from hotels h
+    join (select country, lat, lon, unnest(list_distinct([folded(name), folded(coalesce(en, name))])) city from divisions) d on d.city = h.city and d.country = h.country where h.city <> ''`);
   const hits = await rows<Hit>(c, `select hotel, division, how from inside semi join hotels on hotels.id = inside.hotel
     union all select hotel, division, 'mail' how from mail where not exists (select 1 from inside i where i.hotel = mail.hotel and i.division = mail.division)
     order by all`);
@@ -79,5 +89,5 @@ export async function locate(c: DuckDBConnection, release: string, hotels: Hotel
     select id, subtype, name, en, country, region, population, path from divisions
     where id in (select id from used) or id in (select unnest(path) from divisions where id in (select id from used)) or subtype in ('country', 'dependency') order by country like 'X%' desc, country, id`);
   const countries = new Map((await rows<{ id: string; country: string }>(c, "select id, country from countries where country is not null")).flatMap((r) => { const code = iso(r.country); return code ? [[r.id, code] as const] : []; }));
-  return { hits, countries, divisions: divisions.map((d) => ({ ...d, population: d.population === null ? null : Number(d.population), country: iso(d.country) ?? d.country })) };
+  return { hits, countries, towns, divisions: divisions.map((d) => ({ ...d, population: d.population === null ? null : Number(d.population), country: iso(d.country) ?? d.country })) };
 }

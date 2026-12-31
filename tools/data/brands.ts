@@ -57,6 +57,18 @@ const RENAME: Record<Scraped, Record<string, string>> = {
     "Mondrian Hotel": "Mondrian",
     "21c Museum Hotels": "21c Museum Hotel",
   },
+  wyndham: {
+    "La Quinta Inn": "La Quinta",
+    "Trademark Collection": "Trademark",
+    "Hawthorn Suites": "Hawthorn",
+    "Wyndham": "Wyndham Hotels & Resorts",
+    "Wyndham Vacation Clubs": "Wyndham vacation clubs",
+    "Dolce Hotels and Resorts": "Dolce",
+    "Esplendor by Wyndham": "Esplendor",
+    "waterwalk": "WaterWalk",
+    "sports-illustrated": "Sports Illustrated Resorts",
+    "Caesars Rewards": "Caesars",
+  },
 };
 
 /** Tried in order against the hotel's name when the source gives no brand. */
@@ -114,6 +126,7 @@ const FROM_NAME: Record<Scraped, [RegExp, string][]> = {
     [/\bpark royal\b/i, "Park Royal"],
     [/^club regina\b/i, "Club Regina"],
   ],
+  wyndham: [],
 };
 
 const IHG_PATH: Record<string, string> = {
@@ -129,6 +142,7 @@ const OTHER: Record<Scraped, string> = {
   hyatt: "Other Hyatt partners",
   ihg: "Other IHG",
   accor: "Other Accor",
+  wyndham: "Other Wyndham",
 };
 
 export function brandFromName(chain: Scraped, name: string): string | undefined {

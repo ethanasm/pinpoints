@@ -19,14 +19,14 @@ test("every hotel is complete, unique and somewhere", () => {
   const chains = new Set<string>(CHAINS.map((c) => c.id));
   const bad = hotels.filter((h) => !chains.has(h.chain) || !h.id.startsWith(`${h.chain}:`) || !h.name || !h.brand || !/^[A-Z]{2}$/.test(h.country) || Math.abs(h.lat) > 90 || Math.abs(h.lon) > 180 || !h.web.startsWith("https://") || !/^\d{4}-\d\d-\d\d$/.test(h.seen) || !places.get(h.id)?.length);
   expect(bad.map((h) => h.id)).toEqual([]);
-  expect(hotels.filter((h) => JSON.stringify(h).includes("${") || /\(opening/i.test(h.name)).map((h) => h.id)).toEqual([]);
+  expect(hotels.filter((h) => JSON.stringify(h).includes("${") || [h.name, h.street, h.city, h.region].some((v) => /\S@\S+\.\w/.test(v)) || /\(opening/i.test(h.name)).map((h) => h.id)).toEqual([]);
   expect(new Set(hotels.map((h) => h.id)).size).toBe(hotels.length);
   // Real codes, not Overture's own. XK is what everyone uses for Kosovo.
   expect(hotels.filter((h) => /^(X[^K]|UK|ZZ)$/.test(h.country)).map((h) => h.id)).toEqual([]);
 });
 
 test("Hilton's and Marriott's links lead to pages in English", () => {
-  expect(hotels.map((h) => h.web).filter((web) => /(?:hilton|marriott)\.com\/(?!en\/)[a-z]{2}(?:-[a-z]+)?\//i.test(web))).toEqual([]);
+  expect(hotels.map((h) => h.web).filter((web) => /(?:hilton|marriott)\.com\/(?!en\/)[a-z]{2}(?:-[a-z0-9]+)*\//i.test(web))).toEqual([]);
 });
 
 test("every region id is on record, so it is never given to another place", () => {
@@ -37,7 +37,7 @@ test("every region id is on record, so it is never given to another place", () =
 test("every chain is there, and not a fragment of itself", () => {
   // Low on purpose. The build is what stops a 10% fall, and it can be told to accept one.
   const counts = countByChain(hotels);
-  const least = { marriott: 7000, hilton: 6000, hyatt: 1000, ihg: 5000, accor: 4000, fourseasons: 100, rosewood: 30, auberge: 25 };
+  const least = { marriott: 7000, hilton: 6000, hyatt: 1000, ihg: 5000, accor: 4000, fourseasons: 100, rosewood: 30, auberge: 25, wyndham: 6000 };
   for (const [chain, n] of Object.entries(least)) expect(counts[chain as keyof typeof least], chain).toBeGreaterThan(n);
 });
 

@@ -11,7 +11,7 @@ itself is what counts. Third-party materials, datasets and trademarks keep their
 ## Trademarks
 
 Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood, Auberge
-Collection and their brand names are trademarks of their owners. They are used here only to say
+Collection, Wyndham and their brand names are trademarks of their owners. They are used here only to say
 which hotels are shown. Airline names are used the same way, to say who flies a
 route, and railway names to say who runs a train. This project is not affiliated
 with, sponsored by or endorsed by any hotel company, airline or railway. No hotel,
@@ -24,7 +24,7 @@ Each other file keeps the terms of the sources it is made from.
 
 | Source | Used for | License | Credit |
 |:--|:--|:--|:--|
-| [All The Places](https://www.alltheplaces.xyz/) | Marriott, Hilton, Hyatt, IHG and Accor hotels (`data/hotels.json`, `"src": "atp"`) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
+| [All The Places](https://www.alltheplaces.xyz/) | Marriott, Hilton, Hyatt, IHG, Accor and Wyndham hotels (`data/hotels.json`, `"src": "atp"`) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |
 | [Overture Maps](https://docs.overturemaps.org/attribution/), places | Marriott brands All The Places skips, and a few missing positions (`data/hotels.json`, `"src": "overture"`, and positions in `data/extra.json`, `data/four-seasons.json`, `data/rosewood.json` and `data/auberge.json`) | [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/); places from Foursquare are [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Overture Maps Foundation, overturemaps.org. Copyright 2024 Foursquare Labs, Inc. All rights reserved. |
 | [Overture Maps](https://docs.overturemaps.org/attribution/), divisions | Names of places and which hotels are in each (`data/regions.json`, `data/hotel-regions.json`, `data/region-ids.json`) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) | © OpenStreetMap contributors, Overture Maps Foundation. Also geoBoundaries, Esri Community Maps contributors and Land Information New Zealand (each [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), and © Microsoft - Maps Entity Variant Names (ODbL). |
 | [Wikidata](https://www.wikidata.org/wiki/Q2696772) | The position of one island hotel, Four Seasons Voavah (`data/four-seasons.json`) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | None required. Credited anyway. |

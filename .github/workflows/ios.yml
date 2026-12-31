@@ -1,28 +1,21 @@
 name: iOS
 
-# Builds the iPhone app and opens it in a simulator. The build takes a while, so pull requests run
-# it only when something the app is made of changes. The hotels are left out of that list: the
-# weekly refresh changes them, and ci.yml tests that the app can read them.
+# Opens the iPhone app in a simulator. A pull request that changes the app gets one look at each tab, one that
+# changes these tests gets every flow, and any other gets nothing: tools/ship/pull.ts decides. Every flow also runs
+# before each TestFlight upload, which testflight.yml asks for.
+#
+# Macs are scarce: GitHub gives a free account five at once. So the app is compiled only when its native parts
+# change. Otherwise the one compiled last gets the new code and data on Linux (scripts/ios-refresh.sh).
 on:
   pull_request:
-    paths:
-      - "mobile/**"
-      - "shared/**"
-      - "tools/site/**"
-      - "web/src/*.ts"
-      - "web/src/account/words.ts"
-      - "web/src/flights/*.ts"
-      - "web/src/side/*.ts"
-      - "web/src/trains/*.ts"
-      - ".github/workflows/ios.yml"
-      - "scripts/ios-flows.sh"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 defaults:
@@ -30,8 +23,74 @@ defaults:
     shell: bash
 
 jobs:
+  plan:
+    name: Decide what to test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # A pull request's commit and main's, to compare.
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: plan
+        run: node tools/ship/pull.ts
+
+  refresh:
+    name: Put the new code in the app
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      key: ${{ steps.native.outputs.key }}
+      done: ${{ steps.app.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --prefer-offline
+        working-directory: mobile
+      # Expo's own account of what the native app is made of, with every package's exact version and how it is built.
+      - name: Fingerprint the native parts
+        id: native
+        working-directory: mobile
+        env:
+          REST: ${{ hashFiles('mobile/package-lock.json', '.github/workflows/ios.yml') }}
+        run: |
+          print=$(npx fingerprint fingerprint:generate --platform ios | jq -er .hash)
+          echo "key=ios-app-$print-$REST" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: app
+        with:
+          path: compiled/app.tgz
+          key: ${{ steps.native.outputs.key }}
+      - if: steps.app.outputs.cache-hit == 'true'
+        run: |
+          tar -xzf compiled/app.tgz -C "$RUNNER_TEMP"
+          scripts/ios-refresh.sh "$RUNNER_TEMP/Pinpoints.app"
+          tar -czf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP" Pinpoints.app
+      - if: steps.app.outputs.cache-hit == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-app
+          path: ${{ runner.temp }}/app.tgz
+          retention-days: 3
+
   build:
     name: Build the iPhone app
+    needs: refresh
+    if: needs.refresh.outputs.done != 'true'
     # The macos-26 image stops at Xcode 26. Standard runners are free for public repositories.
     runs-on: xcode-27
     timeout-minutes: 45
@@ -79,29 +138,35 @@ jobs:
             ${{ runner.temp }}/pods.md
           retention-days: 3
 
-  # The flows, shared out over machines that work at the same time. GitHub gives a free account five Macs
-  # at once, and a simulator takes about seven minutes to start, so there are five parts and not one for each flow.
+  # For the next run whose native parts are the same. One saved on main serves every pull request.
+  keep:
+    name: Keep the compiled app
+    needs: [refresh, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ios-app
+          path: compiled
+      - uses: actions/cache/save@v6
+        with:
+          path: compiled/app.tgz
+          key: ${{ needs.refresh.outputs.key }}
+
+  # The flows, shared out over machines that work at the same time. A simulator takes about seven minutes to
+  # start, so there are five parts at most and not one for each flow.
   open:
     name: Open the iPhone app (${{ matrix.part }})
-    needs: build
+    needs: [plan, refresh, build]
+    # The build is skipped when the app could be refreshed.
+    if: ${{ !cancelled() && needs.refresh.result == 'success' && (needs.build.result == 'success' || needs.refresh.outputs.done == 'true') }}
     runs-on: xcode-27
     timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - part: hotels
-            flows: launch near saved
-          - part: flights and trains
-            flows: flights trains
-          - part: subscribing
-            flows: paid/pay
-          - part: dark mode
-            flows: look/look
-            set: appearance dark
-          - part: largest text
-            flows: look/look
-            set: content_size accessibility-extra-extra-extra-large
+        include: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
       - uses: actions/checkout@v7
         with:

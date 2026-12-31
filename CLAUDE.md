@@ -57,6 +57,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   border, `gates.ts` holds back a bad file, `known.ts` has routes to check against, `private.ts` fetches the two
   that need a login, `build.ts` runs it all. `tracks.ts` finds the railway between every two stops for the lines on the
   map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, `faults.ts` checks the file before it is written, all pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
+- `tools/ship/` which files the iPhone app is made of, and so which simulator run a commit needs
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
   `region-ids.json` (every region id ever given, so links keep working) and `meta.json` are
   generated: never edit them. `four-seasons.json`, `rosewood.json`, `auberge.json`,
@@ -170,6 +171,8 @@ Conventional Commits, everywhere: commit subjects and PR titles.
   Addressed with the fix commit or Rejected with a reason. A rejected P0 or
   P1 blocks the merge until Ethan agrees. Send revisions and any disputed
   findings back to the independent reviewer. Repeat until approved.
+- **The iPhone's simulator run may still be going when a PR merges,** as the maintainer decided on 2026-12-30, once every
+  other check has passed. One that has already failed still blocks. Every flow has to pass before each TestFlight upload.
 - Recheck the exact head and CI before merging. Any new push, including a
   CI fix, needs another review and response. When authorized to merge,
   use an admin squash merge of the approved head through the PR after
@@ -201,7 +204,7 @@ npm run dev:worker  # the paid site with its server at http://localhost:8787 (ke
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```
 
-`.github/workflows/ios.yml` builds the app and opens it in a simulator on PRs that change it, and keeps screenshots. Its flows (`mobile/e2e/`) are shared out over five simulators, as many as GitHub gives a free account, that run at the same time: a new flow needs a part there.
+`.github/workflows/ios.yml` opens the app in a simulator and keeps screenshots. A PR that changes the app gets one look at each tab, and one that changes the tests every flow. The flows (`mobile/e2e/`) are shared out over five simulators, as many as GitHub gives a free account: a new one needs a part in `tools/ship/parts.ts`. The app is compiled only when its native parts change; otherwise `scripts/ios-refresh.sh` puts the new code in the last one.
 `testflight.yml` sends a build to TestFlight, by hand from the Actions tab. Its `subscribe` choice makes the app ask people to subscribe, and `dry_run` signs without uploading.
 
 CI (`.github/workflows/ci.yml`) runs typecheck and tests, the build, the

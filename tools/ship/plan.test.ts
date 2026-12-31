@@ -30,7 +30,7 @@ test("a version is sent when the app changed", () => {
   expect(plan(base)).toEqual({ version: "0.2.5" });
   expect(plan({ ...base, written: "1.0.0" })).toEqual({ version: "1.0.0" });
   expect(plan({ ...base, subjects: [] })).toBeNull();
-  expect(plan({ ...base, subjects: [], byHand: true })).toEqual({ version: "0.2.4" });
+  expect(plan({ ...base, subjects: [], byHand: true })).toEqual({ version: "0.2.5" });
 });
 
 test("what a file loads is found, and its types are not", () => {

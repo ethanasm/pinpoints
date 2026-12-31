@@ -10,9 +10,10 @@ name: TestFlight
 # mobile/package.json is used as it is.
 #
 # The tag is the only record of a version. Nothing is committed to main, so no key has to get past its
-# rules, no second release starts, and a deploy of the site isn't overtaken by a commit that CI never sees. The tag
-# comes after the upload: if a run fails, the next one sends its changes too. A tag made with the
-# workflow's own token starts no workflow.
+# rules, no second release starts, and a deploy of the site isn't overtaken by a commit that CI never sees. The
+# tag is made before the build and taken back if nothing was uploaded, so the next run sends its changes too. It
+# can't wait for the upload: GitHub refuses the workflow's own token a tag on a commit once a workflow file has
+# changed on main since. A tag made with that token starts no workflow.
 #
 # Building and signing are two jobs, so that the packages the app is built with never run beside the App Store Connect key.
 # The first builds the app unsigned, with no secrets. The second only signs and uploads it, with the
@@ -52,11 +53,11 @@ permissions:
   contents: read
 
 # Runs that start by themselves go one at a time. A newer one takes the place of one that is waiting, and
-# sends its changes too. A commit that failed CI, or a run started by hand, can't do that, so each has a group of its own.
+# sends its changes too. Any other run can't do that, so each has a group of its own.
 concurrency:
   group: >-
     testflight-${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
-      && 'release' || github.run_id }}
+      && github.event.workflow_run.head_sha == github.sha && 'release' || github.run_id }}
   cancel-in-progress: false
 
 defaults:
@@ -66,24 +67,25 @@ defaults:
 jobs:
   plan:
     name: Decide
-    # The same checks as deploy.yml: a pull request from a fork must never get here.
+    # The same checks as deploy.yml: a pull request from a fork must never get here. Every job uses the commit
+    # that was the newest on main when CI finished, never one that the event names. If that isn't the one CI
+    # passed, its own CI run comes here later.
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_sha == github.sha &&
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       version: ${{ steps.plan.outputs.version }}
-      sha: ${{ steps.plan.outputs.sha }}
       # A run that nobody started has no inputs, and that has to mean off.
       subscribe: ${{ inputs.subscribe || 'off' }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           # Every commit and tag, to compare with the last release.
           fetch-depth: 0
           persist-credentials: false
@@ -93,14 +95,43 @@ jobs:
       - id: plan
         env:
           BY_HAND: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+        run: node tools/ship/ship.ts
+
+  claim:
+    name: Tag the version
+    needs: plan
+    # Not for a build that asks people to subscribe, or the ordinary one with the same changes would never go out.
+    if: needs.plan.outputs.version != '' && !inputs.dry_run && needs.plan.outputs.subscribe == 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      made: ${{ steps.tag.outputs.made }}
+    # This job and the last one are the only ones that may write to the repository. They run nothing from it.
+    permissions:
+      contents: write
+    steps:
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: mobile-v${{ needs.plan.outputs.version }}
         run: |
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          node tools/ship/ship.ts
+          if gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" > /dev/null; then
+            echo "made=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$tip" = "$GITHUB_SHA" ]; then
+            echo "::error::GitHub refused the tag $TAG."
+            exit 1
+          fi
+          echo "::notice::main has moved on to $tip, whose own run sends these changes too."
 
   build:
     name: Build
-    needs: plan
-    if: needs.plan.outputs.version != ''
+    needs: [plan, claim]
+    if: >-
+      !cancelled() && needs.plan.outputs.version != '' &&
+      (needs.claim.result == 'skipped' || needs.claim.outputs.made == 'true')
     runs-on: xcode-27
     timeout-minutes: 60
     env:
@@ -113,7 +144,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -164,13 +194,14 @@ jobs:
   upload:
     name: ${{ inputs.dry_run && 'Sign, without uploading' || 'Sign and upload' }}
     needs: [plan, build]
+    # Said out loud, because the tag's job can be skipped, and that would skip this one too.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: xcode-27
     timeout-minutes: 30
     environment: testflight
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.plan.outputs.sha }}
           persist-credentials: false
           sparse-checkout: mobile/ExportOptions.plist
           sparse-checkout-cone-mode: false
@@ -230,25 +261,18 @@ jobs:
         if: always()
         run: rm -rf "$RUNNER_TEMP/asc"
 
-  tag:
-    name: Tag the version
-    needs: [plan, upload]
-    if: ${{ !inputs.dry_run }}
+  unclaim:
+    name: Take the tag back
+    needs: [plan, claim, build, upload]
+    if: always() && needs.claim.outputs.made == 'true' && needs.upload.result != 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # The only job that may write to the repository. It runs nothing from it.
     permissions:
       contents: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
           TAG: mobile-v${{ needs.plan.outputs.version }}
-          SHA: ${{ needs.plan.outputs.sha }}
         run: |
-          # A build of the last release again, started by hand, has its tag already.
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" > /dev/null 2>&1; then
-            echo "$TAG is there already."
-          else
-            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$SHA" > /dev/null
-          fi
-          echo "TestFlight has $TAG, build $GITHUB_RUN_NUMBER." >> "$GITHUB_STEP_SUMMARY"
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG"
+          echo "Nothing reached TestFlight, so $TAG is gone and the next run sends its changes." >> "$GITHUB_STEP_SUMMARY"

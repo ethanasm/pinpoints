@@ -27,7 +27,7 @@ export function parts(): string[] {
 if (import.meta.main) {
   const released = last(git("tag", "-l", "mobile-v*"));
   // Files that are gone have to count as well, and mobile/ covers its own.
-  const files = [...parts().filter((file) => !file.startsWith("mobile/")), "mobile", ":!mobile/e2e", ":!mobile/**/*.test.ts", ":!mobile/**/*.md"];
+  const files = [...parts().filter((file) => !file.startsWith("mobile/")), "mobile", ":!mobile/e2e", ":!mobile/*.test.ts", ":!mobile/*.md"];
   // Two dots leave out what the last release had already, also when this commit is older than that one.
   const subjects = released ? git("log", "--format=%s", `mobile-v${released}..HEAD`, "--", ...files) : [];
   const { version: written } = JSON.parse(readFileSync(join(root, "mobile/package.json"), "utf8")) as { version: string };

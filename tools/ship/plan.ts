@@ -26,12 +26,11 @@ export const last = (tags: string[]): string | null =>
 
 /**
  * `written` is the version in mobile/package.json. It counts when it is higher than the last release,
- * which is how somebody sets one by hand. With nothing new, only a run started by hand sends a build,
- * and it keeps its version: TestFlight tells builds apart by their number.
+ * which is how somebody sets one by hand. With nothing new, only a run started by hand sends a build.
  */
 export function plan({ written, released, subjects, byHand }: { written: string; released: string | null; subjects: string[]; byHand: boolean }): { version: string } | null {
   if (!released) return { version: written };
-  if (!subjects.length) return byHand ? { version: released } : null;
+  if (!subjects.length && !byHand) return null;
   return { version: newer(written, released) ? written : next(released, subjects) };
 }
 

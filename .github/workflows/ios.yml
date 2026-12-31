@@ -158,10 +158,6 @@ jobs:
         run: |
           read -ra flows <<< "$FLOWS"
           flows=("${flows[@]/#/mobile/e2e/}")
-          if [ -n "$SET" ]; then
-            read -ra set <<< "$SET"
-            xcrun simctl ui "$UDID" "${set[@]}"
-          fi
           scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results" "${flows[@]/%/.yaml}"
       - name: Look for crash reports
         if: always()

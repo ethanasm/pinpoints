@@ -6,13 +6,15 @@
 #
 #   scripts/ios-flows.sh <simulator udid> <folder for results> <flow>...
 #
+# SET, when given, is what `simctl ui` sets before every try, such as "appearance dark".
 # A flow's `name:` has to be the name of its file. The simulator has to be running, with the app on it.
 set -euo pipefail
 
 udid=$1 out=$2
+read -ra look <<< "${SET:-}"
 shift 2
 # Minutes without news, minutes a try may take in all, how many tries, and the minute after which no other begins.
-QUIET=7 MOST=15 TRIES=3 LAST=30
+QUIET=7 MOST=17 TRIES=3 LAST=30
 
 # macOS has no `timeout`. The alarm outlives exec, and ends the command that takes perl's place.
 limit() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
@@ -51,6 +53,10 @@ try() {
   shift
   mkdir -p "$out/shots/try-$number"
   touch "$log"
+  # Each time, as a restart may lose it. Without it the flows would pass and show the wrong thing.
+  if [ "${#look[@]}" -gt 0 ]; then
+    limit 60 xcrun simctl ui "$udid" "${look[@]}" || { echo "::warning::Couldn't set ${look[*]}."; return 1; }
+  fi
   maestro --device "$udid" test --debug-output "$out/maestro/try-$number" --test-output-dir "$out/shots/try-$number" "$@" > "$log" 2>&1 &
   pid=$!
   # A Mac rounds the age of a file up to the next minute, so one more is asked for.
@@ -88,5 +94,5 @@ until try "$number" "${left[@]}"; do
   if [ "$number" -eq "$TRIES" ] || [ "$SECONDS" -gt $((LAST * 60)) ]; then exit 1; fi
   number=$((number + 1))
   echo "::warning::Restarting the simulator for try $number: ${left[*]}"
-  restart
+  restart || echo "::warning::The simulator didn't restart properly."
 done

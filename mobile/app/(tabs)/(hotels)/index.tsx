@@ -21,7 +21,7 @@ export default function Start() {
   useFocusEffect(useCallback(hotelSource.takeNewer, []));
   const places = data instanceof Data ? FEATURED.flatMap(({ id }) => data.place(id) ?? []) : [];
   return (
-    <NightPage globe={require("../../../assets/globes/hotels.webp") as number} title="Where are you headed?" text="Hotels from seven loyalty programs, on one map." hint="Region, island or city" onFind={() => go("/find")} onAbout={() => router.push("/about")}
+    <NightPage globe={require("../../../assets/globes/hotels.webp") as number} title="Where are you headed?" text="See the hotels in your loyalty programs, on one map." hint="Region, island or city" onFind={() => go("/find")} onAbout={() => router.push("/about")}
       say={data === "failed" ? <Say title="We couldn't read the list of hotels."><Button quiet onPress={() => void hotelSource.load()}>Try again</Button></Say> : undefined}
       foot="Not affiliated with, or endorsed by, any hotel company, airline or railway.">
       <NightRow icon="location.fill" name="Hotels near me" label="Hotels near me" onPress={() => go({ pathname: "/place/[id]", params: { id: NEAR } })} />

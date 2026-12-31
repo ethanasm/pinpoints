@@ -44,7 +44,7 @@ export const EVERY = [
 ];
 
 /** How the app is tested in a simulator. */
-const TESTS = /^mobile\/e2e\/|^scripts\/ios-(?:flows|refresh)\.sh$|^\.github\/workflows\/ios\.yml$|^tools\/ship\/(?:parts|pull)\.ts$/;
+const TESTS = /^mobile\/e2e\/|^scripts\/ios-(?:flows|refresh|sim-prep)\.sh$|^scripts\/ios-slim-services\.txt$|^\.github\/workflows\/ios\.yml$|^tools\/ship\/(?:parts|pull)\.ts$/;
 
 /** The simulator run a pull request needs: every flow when the tests themselves changed, a look at each tab when the app did. */
 export function needs(changed: string[], app: string[]): "every flow" | "each tab" | null {

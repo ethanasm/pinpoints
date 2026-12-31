@@ -64,14 +64,16 @@ jobs:
         working-directory: mobile
       # Expo's own account of what the native app is made of, with every package's exact version and how it is built. It
       # leaves out the version and the plugins written in app.config.ts, so that file counts too.
+      # Do not hash ios.yml itself here so edits to simulator steps never force a native rebuild;
+      # bump the v2 prefix only when changing how `build` compiles the native binary.
       - name: Fingerprint the native parts
         id: native
         working-directory: mobile
         env:
-          REST: ${{ hashFiles('mobile/app.config.ts', 'mobile/package.json', 'mobile/package-lock.json', '.github/workflows/ios.yml') }}
+          REST: ${{ hashFiles('mobile/app.config.ts', 'mobile/package.json', 'mobile/package-lock.json') }}
         run: |
           print=$(npx fingerprint fingerprint:generate --platform ios | jq -er .hash)
-          echo "key=ios-app-$print-$REST" >> "$GITHUB_OUTPUT"
+          echo "key=ios-app-v2-$print-$REST" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
         id: app
         if: github.event_name == 'pull_request'
@@ -85,12 +87,13 @@ jobs:
         run: |
           tar -xzf compiled/app.tgz -C "$RUNNER_TEMP"
           scripts/ios-refresh.sh "$RUNNER_TEMP/Pinpoints.app"
-          tar -czf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP" Pinpoints.app
+          tar -cf - -C "$RUNNER_TEMP" Pinpoints.app | gzip -1 > "$RUNNER_TEMP/app.tgz"
       - if: steps.new.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: ios-app
           path: ${{ runner.temp }}/app.tgz
+          compression-level: 0
           retention-days: 3
 
   build:
@@ -111,12 +114,31 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci --prefer-offline
         working-directory: mobile
+      - name: Check Xcode version
+        id: xcode
+        run: |
+          xcodebuild -version
+          version=$(xcodebuild -version | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Cache CocoaPods and React Native
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/Library/Caches/ReactNative
+          key: pods-rn-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json') }}
+      - name: Cache Xcode compilation cache
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/xcode-cas
+          key: xcode-cas-sim-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('mobile/package-lock.json') }}
+          restore-keys: |
+            xcode-cas-sim-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
       - name: Generate the Xcode project
         working-directory: mobile
         env:
           CI: "1"
         run: |
-          xcodebuild -version
           npm run data
           npx expo prebuild --platform ios --no-install
           cd ios && pod install
@@ -125,23 +147,40 @@ jobs:
       - name: Build
         working-directory: mobile/ios
         run: |
+          # Simulator tests run Hermes bytecode (bundled by Release), while native Pods only need a fast
+          # unoptimized arm64 compile without dSYMs or IDE indexing. testflight.yml archives with full Release.
           xcodebuild -workspace Pinpoints.xcworkspace -scheme Pinpoints \
             -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            -derivedDataPath build -showBuildTimingSummary \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            GCC_OPTIMIZATION_LEVEL=0 \
+            SWIFT_OPTIMIZATION_LEVEL=-Onone \
+            SWIFT_COMPILATION_MODE=wholemodule \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_CAS_PATH="$HOME/Library/Caches/xcode-cas" \
+            COMPILATION_CACHE_LIMIT_SIZE=2G \
             > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
-              grep -nE 'error:|BUILD FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" | head -40
+              grep -nEm 40 'error:|BUILD FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" || true
               tail -60 "$RUNNER_TEMP/xcodebuild.log"
               exit 1
             }
+          awk '/Build Timing Summary/{f=1} f && ++n<=40' "$RUNNER_TEMP/xcodebuild.log"
+          hits=$(grep -c 'Cache hit' "$RUNNER_TEMP/xcodebuild.log" || true)
+          misses=$(grep -c 'Cache miss' "$RUNNER_TEMP/xcodebuild.log" || true)
+          echo "Xcode compilation cache: $hits hits, $misses misses ($(du -sh "$HOME/Library/Caches/xcode-cas" 2>/dev/null | cut -f1 || echo 0))"
+          grep -iEm 10 'caching is not supported|compiler caching requires|incompatible option.*fcas' "$RUNNER_TEMP/xcodebuild.log" || true
           # As one file, since an artifact forgets which files can be run.
-          tar -czf "$RUNNER_TEMP/app.tgz" -C build/Build/Products/Release-iphonesimulator Pinpoints.app
+          tar -cf - -C build/Build/Products/Release-iphonesimulator Pinpoints.app | gzip -1 > "$RUNNER_TEMP/app.tgz"
       - uses: actions/upload-artifact@v7
         with:
           name: ios-app
           path: |
             ${{ runner.temp }}/app.tgz
             ${{ runner.temp }}/pods.md
+          compression-level: 0
           retention-days: 3
 
   # For the next run whose native parts are the same. One saved on main serves every pull request. Without it
@@ -163,8 +202,8 @@ jobs:
           path: compiled/app.tgz
           key: ${{ needs.refresh.outputs.key }}
 
-  # The flows, shared out over machines that work at the same time. A simulator takes about seven minutes to
-  # start, so there are six parts and not one for each flow.
+  # The flows, shared out over machines that work at the same time. GitHub gives a free account five Macs
+  # at once, and starting a simulator takes a minute or two, so there are six parts and not one for each flow.
   open:
     name: Open the iPhone app (${{ matrix.part }})
     needs: [plan, refresh, build]
@@ -172,6 +211,8 @@ jobs:
     if: ${{ !cancelled() && needs.refresh.result == 'success' && (needs.build.result == 'success' || needs.refresh.outputs.done == 'true') }}
     runs-on: xcode-27
     timeout-minutes: 100
+    env:
+      MAESTRO_VERSION: "2.14.0"
     strategy:
       fail-fast: false
       matrix:
@@ -180,32 +221,52 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Start a simulator
-        timeout-minutes: 5
-        run: |
-          # The newest iOS 27 on the image, and its first numbered iPhone.
-          udid=$(xcrun simctl list devices available -j | jq -r '
-            .devices | to_entries | map(select((.key | test("iOS-27-[0-9]+$")) and (.value | any(.name | test("^iPhone [0-9]")))))
-            | sort_by(.key | split("-") | map(tonumber? // 0)) | (last | .value // [])
-            | map(select(.name | test("^iPhone [0-9]"))) | first | .udid // empty')
-          test -n "$udid" || { echo "::error::No iPhone simulator with iOS 27"; exit 1; }
-          echo "UDID=$udid" >> "$GITHUB_ENV"
-          # It goes on starting during the next steps.
-          xcrun simctl boot "$udid"
+      # Download, unpack and prepare Maestro while the runner is idle; booting the simulator first
+      # starves network and CPU for minutes.
       - uses: actions/download-artifact@v8
         with:
           name: ios-app
           path: ${{ runner.temp }}
-      - uses: actions/setup-java@v6
+      - name: Restore Maestro
+        id: maestro-cache
+        uses: actions/cache/restore@v6
         with:
-          distribution: temurin
-          java-version: 17
+          path: ~/.maestro
+          key: maestro-${{ env.MAESTRO_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Install Maestro
         env:
-          MAESTRO_VERSION: 2.14.0
+          CACHE_HIT: ${{ steps.maestro-cache.outputs.cache-hit }}
         run: |
-          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          if [ "$CACHE_HIT" != "true" ]; then
+            curl -fsSL "https://get.maestro.mobile.dev" | bash
+          fi
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          # xcode-27 preinstalls Java 17 (JAVA_HOME_17_arm64), avoiding a 1-2 minute JDK download.
+          # Fall back to Java 21 or /usr/libexec/java_home if the image variable changes, and fail fast if missing.
+          java_home=""
+          for candidate in "${JAVA_HOME_17_arm64:-}" "${JAVA_HOME_21_arm64:-}" "$(/usr/libexec/java_home -v 17+ 2>/dev/null || true)"; do
+            if [ -n "$candidate" ] && [ -x "$candidate/bin/java" ]; then
+              java_home="$candidate"
+              break
+            fi
+          done
+          if [ -n "$java_home" ]; then
+            echo "JAVA_HOME=$java_home" >> "$GITHUB_ENV"
+            echo "$java_home/bin" >> "$GITHUB_PATH"
+            "$java_home/bin/java" -version
+          elif command -v java > /dev/null; then
+            java -version
+          else
+            echo "::error::No Java 17+ runtime found on runner for Maestro."
+            exit 1
+          fi
+      - name: Save Maestro
+        if: steps.maestro-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        continue-on-error: true
+        with:
+          path: ~/.maestro
+          key: maestro-${{ env.MAESTRO_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Unpack the app
         run: tar -xzf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP"
       # The same app, asking people to subscribe, with the pretend store in mobile/src/pay/demo.ts.
@@ -217,16 +278,27 @@ jobs:
           test -f "$settings" || { echo "::error::The app's settings aren't where they were: $settings"; exit 1; }
           jq '.extra.pay = {mode: "demo", key: "", site: "https://pinpoints.ethanasm.me"}' "$settings" > "$RUNNER_TEMP/app.config"
           cp "$RUNNER_TEMP/app.config" "$settings"
-      - name: Wait for the simulator
+      - name: Start a simulator
         timeout-minutes: 15
         run: |
-          xcrun simctl bootstatus "$UDID"
-          xcrun simctl install "$UDID" "$RUNNER_TEMP/Pinpoints.app"
+          # The newest iOS 27 on the image, and its first numbered iPhone.
+          udid=$(xcrun simctl list devices available -j | jq -r '
+            .devices | to_entries | map(select((.key | test("iOS-27-[0-9]+$")) and (.value | any(.name | test("^iPhone [0-9]")))))
+            | sort_by(.key | split("-") | map(tonumber? // 0)) | (last | .value // [])
+            | map(select(.name | test("^iPhone [0-9]"))) | first | .udid // empty')
+          test -n "$udid" || { echo "::error::No iPhone simulator with iOS 27"; exit 1; }
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          # Disable unused background daemons and turn on Reduce Motion before first boot.
+          scripts/ios-sim-prep.sh "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$RUNNER_TEMP/Pinpoints.app"
       - name: Run the flows
         timeout-minutes: 65
         env:
           # Less than the quiet that ios-flows.sh allows. Three minutes were too few once.
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "330000"
+          MAESTRO_CLI_NO_ANALYTICS: "1"
+          MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
           SET: ${{ matrix.set }}
           FLOWS: ${{ matrix.flows }}
         run: |

@@ -61,11 +61,11 @@ jobs:
       - run: npm run bundle
         working-directory: mobile
 
-  # One machine per project in web/playwright.config.ts. A unit test checks that none is missing.
+  # One machine per project in web/playwright.config.ts, with the two slower WebKit ones split in two.
+  # A unit test checks that none is missing.
   e2e:
-    name: E2E (${{ matrix.project }})
+    name: E2E (${{ matrix.project }}${{ matrix.shard && format(' {0}/{1}', matrix.shard, matrix.shards) || '' }})
     runs-on: ubuntu-latest
-    # The slowest, webkit-desktop, usually takes 6 to 9 and has needed more than 10.
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -73,8 +73,10 @@ jobs:
         include:
           - { project: phone, browser: chromium }
           - { project: desktop, browser: chromium }
-          - { project: webkit-phone, browser: webkit }
-          - { project: webkit-desktop, browser: webkit }
+          - { project: webkit-phone, browser: webkit, shard: 1, shards: 2 }
+          - { project: webkit-phone, browser: webkit, shard: 2, shards: 2 }
+          - { project: webkit-desktop, browser: webkit, shard: 1, shards: 2 }
+          - { project: webkit-desktop, browser: webkit, shard: 2, shards: 2 }
           - { project: firefox-desktop, browser: firefox }
     steps:
       - uses: actions/checkout@v7
@@ -108,13 +110,18 @@ jobs:
           sudo timeout 120 apt-get install --fix-broken -y || true
           install 240
       # Firefox needs a screen and software drawing for the map.
-      - run: xvfb-run --auto-servernum npm run e2e -- --project=${{ matrix.project }}
-        env:
+      - env:
           LIBGL_ALWAYS_SOFTWARE: "1"
+          PROJECT: ${{ matrix.project }}
+          SHARD: ${{ matrix.shard && format('--shard={0}/{1}', matrix.shard, matrix.shards) || '' }}
+        run: |
+          args=(--project="$PROJECT")
+          if [ -n "$SHARD" ]; then args+=("$SHARD"); fi
+          xvfb-run --auto-servernum npm run e2e -- "${args[@]}"
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-results-${{ matrix.project }}
+          name: playwright-results-${{ matrix.project }}${{ matrix.shard && format('-{0}of{1}', matrix.shard, matrix.shards) || '' }}
           path: |
             test-results/
             playwright-report/

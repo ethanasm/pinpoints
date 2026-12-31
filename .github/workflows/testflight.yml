@@ -168,8 +168,30 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - run: npm ci
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --prefer-offline
         working-directory: mobile
+      - name: Check Xcode version
+        id: xcode
+        run: |
+          xcodebuild -version
+          version=$(xcodebuild -version | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^-//;s/-$//')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Cache CocoaPods and React Native
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ~/Library/Caches/ReactNative
+          key: pods-rn-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json') }}
+      - name: Cache Xcode compilation cache
+        uses: actions/cache@v6
+        with:
+          path: ~/Library/Caches/xcode-cas
+          key: xcode-cas-ios-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('mobile/package-lock.json') }}
+          restore-keys: |
+            xcode-cas-ios-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
       - name: Generate the Xcode project
         working-directory: mobile
         env:
@@ -187,11 +209,17 @@ jobs:
           xcodebuild archive -workspace Pinpoints.xcworkspace -scheme Pinpoints \
             -configuration Release -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Pinpoints.xcarchive" CODE_SIGNING_ALLOWED=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
+            COMPILATION_CACHE_CAS_PATH="$HOME/Library/Caches/xcode-cas" \
+            COMPILATION_CACHE_LIMIT_SIZE=2G \
             > "$RUNNER_TEMP/xcodebuild.log" 2>&1 || {
-              grep -nE 'error:|ARCHIVE FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" | head -40
+              grep -nEm 40 'error:|ARCHIVE FAILED|fatal' "$RUNNER_TEMP/xcodebuild.log" || true
               tail -60 "$RUNNER_TEMP/xcodebuild.log"
               exit 1
             }
+          hits=$(grep -c 'Cache hit' "$RUNNER_TEMP/xcodebuild.log" || true)
+          misses=$(grep -c 'Cache miss' "$RUNNER_TEMP/xcodebuild.log" || true)
+          echo "Xcode compilation cache: $hits hits, $misses misses ($(du -sh "$HOME/Library/Caches/xcode-cas" 2>/dev/null | cut -f1 || echo 0))"
           is() { /usr/libexec/PlistBuddy -c "Print :ApplicationProperties:$1" "$RUNNER_TEMP/Pinpoints.xcarchive/Info.plist"; }
           got="$(is CFBundleShortVersionString) ($(is CFBundleVersion))"
           if [ "$got" != "$APP_VERSION ($BUILD_NUMBER)" ]; then

@@ -8,9 +8,9 @@ on:
 permissions:
   contents: read
 
-# Cancel superseded PR runs; let every push to main finish.
+# Cancel superseded PR runs. Every push to main gets a group of its own, so that they don't wait for each other.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -65,7 +65,8 @@ jobs:
   e2e:
     name: E2E (${{ matrix.project }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The slowest, webkit-desktop, usually takes 6 to 9 and has needed more than 10.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -91,7 +92,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ matrix.browser }}-${{ runner.os }}-${{ steps.pw.outputs.version }}
       # It needs up to 190 Ubuntu packages, in about 30 seconds. Now and then a machine gets them from
-      # GitHub's usual mirror at a crawl, and would spend its 10 minutes on it, so then it asks Ubuntu's own.
+      # GitHub's usual mirror at a crawl, and would spend most of its time on it, so then it asks Ubuntu's own.
       - name: Install the browser
         env:
           BROWSER: ${{ matrix.browser }}

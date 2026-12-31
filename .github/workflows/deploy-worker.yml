@@ -1,7 +1,7 @@
 name: Deploy the Worker
 
-# Deploys the live site's Worker, `pinpoints`, with the paid build once CI has passed on a push to main. Only
-# invited people can sign in to it. Visitors get it only while Cloudflare has the route
+# Deploys the live site's Worker, `pinpoints`, with the paid build once CI has passed on a push to main,
+# unless a newer commit went first (scripts/deploy-turn.sh). Only invited people can sign in to it. Visitors get it only while Cloudflare has the route
 # `pinpoints.ethanasm.me/*`, and what deploy.yml publishes otherwise (worker/wrangler.jsonc). Until the
 # cloudflare environment has its token, this does nothing.
 #
@@ -29,7 +29,7 @@ permissions:
 
 jobs:
   check:
-    name: Check this is the tip of main
+    name: Check that nothing newer went first
     # The same checks as deploy.yml: a fork's pull request must never reach the token.
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -39,22 +39,22 @@ jobs:
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write # scripts/deploy-turn.sh writes down whose turn it is
     outputs:
-      deploy: ${{ steps.tip.outputs.deploy }}
+      deploy: ${{ steps.turn.outputs.deploy }}
     steps:
+      # Always the default branch, never a ref named by the event.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       # CI runs can finish out of order, and an old run can be started again.
-      - id: tip
+      - id: turn
+        run: scripts/deploy-turn.sh worker claim
         env:
           SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          if [ "$tip" = "$SHA" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Skipping $SHA: main is now at $tip, which deploys on its own."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          fi
 
   deploy:
     name: Deploy to pinpoints
@@ -66,30 +66,38 @@ jobs:
     concurrency:
       group: deploy-worker
       cancel-in-progress: false
+    permissions:
+      contents: read
+      statuses: read
     # Only main can use it (scripts/setup-repo.sh).
     environment: cloudflare
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      - name: Check that there is a token and this is still the tip of main
+      # The default branch, never a ref named by the event.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 100
+          persist-credentials: false
+      # Again, because a newer one may have come while this waited, and "Re-run failed jobs" starts here.
+      - id: turn
+        run: scripts/deploy-turn.sh worker
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Check that there is a token, and go to the commit that passed
         id: go
+        if: steps.turn.outputs.deploy == 'true'
         env:
           TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-          GH_TOKEN: ${{ github.token }}
         run: |
-          # "Re-run failed jobs" on an old run starts here, with the first job's old answer.
-          tip=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
-          if [ "$tip" != "$SHA" ]; then
-            echo "::notice::Skipping $SHA: main is now at $tip, which deploys on its own."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          elif [ -n "$TOKEN" ]; then
+          if [ -n "$TOKEN" ]; then
+            # Only main's own commits were fetched, so this can't be anything else.
+            git merge-base --is-ancestor "$SHA" HEAD
+            git checkout --quiet --detach "$SHA"
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::The cloudflare environment has no CLOUDFLARE_API_TOKEN yet, so nothing was deployed."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
           fi
-      # Always the default branch, never a ref named by the event.
-      - if: steps.go.outputs.deploy == 'true'
-        uses: actions/checkout@v7
       - if: steps.go.outputs.deploy == 'true'
         uses: actions/setup-node@v7
         with:

@@ -2,6 +2,7 @@ name: Deploy
 
 # Publishes the site to https://pinpoints.ethanasm.me (GitHub Pages) once CI has passed on a push
 # to main. The weekly data commit is a push to main too, so it goes through CI and lands here.
+# A commit that passed is published unless a newer one went first (scripts/deploy-turn.sh).
 on:
   workflow_run:
     workflows: [Pinpoints CI]
@@ -26,35 +27,40 @@ jobs:
        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      statuses: write # scripts/deploy-turn.sh writes down whose turn it is
     outputs:
-      deploy: ${{ steps.tip.outputs.deploy }}
+      deploy: ${{ steps.turn.outputs.deploy }}
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       # Always the default branch, never a ref named by the event.
       - uses: actions/checkout@v7
-      # CI runs can finish out of order: only deploy when the commit CI passed is the one checked
-      # out and still the tip of main.
-      - name: Check this is the tip of main
-        id: tip
+        with:
+          fetch-depth: 100
+          persist-credentials: false
+      # CI runs can finish out of order, and an old run can be started again.
+      - id: turn
+        run: scripts/deploy-turn.sh pages claim
         env:
-          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Go to the commit that passed
+        if: steps.turn.outputs.deploy == 'true'
         run: |
-          tip=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$tip" = "$SHA" ] && [ "$(git rev-parse HEAD)" = "$SHA" ]; then
-            echo "deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Skipping $SHA: main is now at $tip, which deploys on its own."
-            echo "deploy=false" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.tip.outputs.deploy == 'true'
+          # Only main's own commits were fetched, so this can't be anything else.
+          git merge-base --is-ancestor "$SHA" HEAD
+          git checkout --quiet --detach "$SHA"
+      - if: steps.turn.outputs.deploy == 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - if: steps.tip.outputs.deploy == 'true'
+      - if: steps.turn.outputs.deploy == 'true'
         run: npm ci
-      - if: steps.tip.outputs.deploy == 'true'
+      - if: steps.turn.outputs.deploy == 'true'
         run: npm run build
-      - if: steps.tip.outputs.deploy == 'true'
+      - if: steps.turn.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
           path: web/dist
@@ -71,11 +77,23 @@ jobs:
       group: pages
       cancel-in-progress: false
     permissions:
+      contents: read
+      statuses: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - id: deployment
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Again, because a newer one may have come while this was built, and "Re-run failed jobs" starts here.
+      - id: turn
+        run: scripts/deploy-turn.sh pages
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.turn.outputs.deploy == 'true'
+        id: deployment
         uses: actions/deploy-pages@v5

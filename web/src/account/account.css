@@ -7,6 +7,8 @@ main .note b { display: inline; }
 .note p:last-child { margin: 0; }
 main .lead { color: var(--soft); font-size: 19px; line-height: 1.5; }
 .soft { color: var(--soft); }
+.beside { margin: 14px 0; }
+.beside:empty { margin: 0; }
 main :is(.solid, .quiet) { min-height: 50px; padding: 4px 22px; }
 .ways { display: flex; flex-direction: column; gap: 10px; max-width: 380px; margin: 18px 0; }
 /* Google's and Apple's own buttons, in the colours they ask for. */

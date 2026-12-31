@@ -99,6 +99,8 @@ function place(net: Net, from: Spot, view: Shown, { go, tweak }: Ways): Body {
   };
 }
 
+const TWO_TICKETS = "You may need two tickets, so leave time in case the first train is late.";
+
 function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, open, setOpen, router }: Ways): Body {
   const day = view.day < 0 ? weekday() : view.day;
   const page = routePage(net, from, to, view, day, open);
@@ -115,10 +117,14 @@ function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, open, s
         data: [days, ...trips.map((trip): Entry => { const key = keyOf(trip); return { key, draw: () => <TripRow trip={trip} open={key === open} many={pairs.length > 1} chain={chain} onOpen={() => setOpen(key === open ? "" : key)} onStop={toStop} /> }; }),
           ...(trips.length ? [] : [{ key: "none", draw: () => <Empty text={`${whole ? "None" : "None that we have"} on a ${dayName}. Pick another day.`} /> }])],
       },
+      ...(ways.length ? [{
+        key: "changes", title: `One change, on a ${dayName}`,
+        data: [...ways.map((way): Entry => ({ key: keyOf(way.first), draw: () => <Itinerary way={way} /> })), { key: "tip", draw: () => <Tip>{TWO_TICKETS}</Tip> }],
+      }] : []),
     ] : [{
       key: "changes", title: `One change, on a ${dayName}`,
       data: [days, ...ways.map((way): Entry => ({ key: keyOf(way.first), draw: () => <Itinerary way={way} /> })),
-        { key: "tip", draw: () => (ways.length ? <Tip>You may need two tickets, so leave time in case the first train is late.</Tip> : <Empty text={`We didn't find a way there with one change on a ${dayName} either. It may take two, or a night on the way.`} />) }],
+        { key: "tip", draw: () => (ways.length ? <Tip>{TWO_TICKETS}</Tip> : <Empty text={`We didn't find a way there with one change on a ${dayName} either. It may take two, or a night on the way.`} />) }],
     }],
     before: (
       <>

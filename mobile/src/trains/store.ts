@@ -1,4 +1,4 @@
-// The trains, read from the phone when their tab is first opened.
+// The trains, read from the phone when they are first needed: their tab, or a flight route.
 import type { useRouter } from "expo-router";
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { Net } from "../../../web/src/trains/net.ts";

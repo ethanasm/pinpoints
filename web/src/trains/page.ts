@@ -60,10 +60,12 @@ function together(services: Service[], which: "track" | "fast"): Scene["routes"]
 
 /** Britain's file leaves out most companies' slow trains, so a count of theirs would mislead. */
 const tellable = (company: Company, cc: string) => cc !== "GB" || BRITISH_WHOLE.has(company.name);
+/** What to call a train: its own name, or else whose it is. */
+export const trainName = (line: Ride["line"]) => (isNamed(line) ? line.kind : line.company.name);
 /** Who goes there: the trains by name where they have one, and otherwise the companies. */
-export function carriers(d: { rides: Ride[] }): string {
+function carriers(d: Destination): string {
   const n = new Map<string, number>();
-  for (const { line } of d.rides) { const name = isNamed(line) ? line.kind : line.company.name; n.set(name, (n.get(name) ?? 0) + line.runs.length); }
+  for (const { line } of d.rides) { const name = trainName(line); n.set(name, (n.get(name) ?? 0) + line.runs.length); }
   return names([...n].sort((x, y) => y[1] - x[1]).map(([name]) => ({ name })));
 }
 /** Which places say most about a station: many trains, and not just the next town. */
@@ -243,7 +245,7 @@ export interface RoutePage extends Page {
   trips: Trip[];
   /** Whether what is here is all there is. */
   whole: boolean;
-  /** Ways there with one change, when there is no direct train. */
+  /** Ways there with one change, when there is no direct train or hardly any. */
   ways: Change[];
   /** Whether other companies than the one picked go there without a change. */
   others: boolean;
@@ -251,6 +253,13 @@ export interface RoutePage extends Page {
   ends: Station[];
 }
 
+/** With fewer direct trains a week than this, the ways with a change are shown too. */
+const RARE = 14;
+/** The ways with a change that are worth showing beside the day's direct trains: none that one of those beats, that only gets off a direct train and onto the next one, or that takes twice as long. */
+function besides(found: Change[], rides: Ride[], trips: Trip[]): Change[] {
+  const own = new Set(rides.filter((r) => isNamed(r.line)).map((r) => r.line.kind));
+  return found.filter((w) => w.total <= 2 * fastest(rides) && ![w.first, w.then].every((t) => own.has(t.line.kind)) && !trips.some((t) => t.leaves >= w.first.leaves && t.arrives <= w.then.arrives));
+}
 const waysOf = (net: Net, from: Spot, to: Spot, day: number, company: string) => net.oneChange(from, to, day, company);
 
 /** `day` is the weekday to show, and `open` the train whose stops are listed. */
@@ -284,6 +293,8 @@ export function routePage(net: Net, from: Spot, to: Spot, view: View, day: numbe
     const counted = net.covered.has(from.town.cc) && net.covered.has(to.town.cc) && !net.near(from, to);
     const n = weekly(rides);
     const trips = net.tripsOn(rides, day);
+    const changes = n < RARE ? besides(ways(net, from, to, day, view.company), rides, trips) : [];
+    const feeds = feedsOf([...rides, ...changes.flatMap((w): Ride[] => [w.first, w.then])]);
     const opened = trips.find((t) => keyOf(t) === open);
     // By pair of stations, then by company and kind.
     const pairs = new Map<string, Ride[]>();
@@ -301,14 +312,14 @@ export function routePage(net: Net, from: Spot, to: Spot, view: View, day: numbe
     return {
       title: company ? `${company.name} runs direct trains from ${from.label} to ${to.label}` : !whole ? `Some of the direct trains from ${from.label} to ${to.label}` : `${count(firms, "company runs", "companies run")} direct trains from ${from.label} to ${to.label}`,
       brief: whole ? `${n % 7 && n < 14 ? count(n, "direct train") + " a week" : `${often(n).replace(" a day", "").replace("about", "About")} direct train${n === 7 ? "" : "s"} a day`}` : "Direct trains",
-      tab, feeds: feedsOf(rides), remarks: remarks(net, spots, feedsOf(rides)),
+      tab, feeds, remarks: remarks(net, spots, feeds),
       follow: () => undefined,
       scene: {
         key: `${from.id}~${to.id} ${view.company} ${opened ? open : ""}`, bold: !!opened, routes: linesOf(opened ? [opened] : rides),
         dots: [...between.filter((s) => s.town !== from.town && s.town !== to.town).map((s) => ({ place: placeAt(s.town, s), weight: 0.3 })), ...ends.map((s, i) => ({ place: { ...placeAt(s.town, s), label: spots[i]!.town.name }, weight: 1, main: true }))],
       },
       compare: { right: whole ? often(n) : "Direct", under: `from ${long(fastest(rides))}` },
-      dayName, trips, whole, ways: [], others: false, ends: sorted.map(({ own }) => own[0]!.line.stops[own[0]!.j]!),
+      dayName, trips, whole, ways: changes, others: false, ends: sorted.map(({ own }) => own[0]!.line.stops[own[0]!.j]!),
       pairs: sorted.map(({ own, n }) => {
         const [x, y] = [own[0]!.line.stops[own[0]!.i]!, own[0]!.line.stops[own[0]!.j]!];
         const rows = kinds(own);

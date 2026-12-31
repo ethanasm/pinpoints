@@ -11,7 +11,7 @@ import type { MapLook } from "../shell/frame.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
 import type { Scene } from "../side/scene.ts";
 import { getState, visitHotels } from "../store.ts";
-import { ByTrain, TrainsFrom, useTrainsThere } from "./bytrain.tsx";
+import { ByTrain, TrainsFoot, useTrainsThere } from "./bytrain.tsx";
 import { ChainDrop, Drop, Menu, pickAirline } from "./menu.tsx";
 import { nearOf, Net, type Airport, type Leg, type Spot } from "./net.ts";
 import { airlinePage, airportPage, airportWords, chipsOf, HOTEL, hotelsAt, legWords, opened, placeWords, routePage, stopWords, type AirlinePage, type AirportPage, type RoutePage } from "./page.ts";
@@ -212,7 +212,7 @@ function RouteCard({ net, from, to, page, order }: { net: Net; from: Spot; to: S
       <ByTrain trains={trains} />
       <div class="acts"><button type="button" class="quiet" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap direction</button></div>
       <Hotels to={to} />
-      <TrainsFrom trains={trains} />
+      <TrainsFoot trains={trains} />
     </Card>
   );
 }

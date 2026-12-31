@@ -3,6 +3,7 @@ import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { packCommittedTrains } from "../../../tools/site/trains.ts";
 import { namedAt, namedServices, servicesAt, servicesOf } from "./service.ts";
 import { Net, overnight, stretches, weekly, type Spot } from "./net.ts";
+import { routePage } from "./page.ts";
 import { buildTrainIndex, searchTrains } from "./search.ts";
 import { readTrains, START, writeTrains } from "./view.ts";
 import { clock, credit, dayLater, long, often, remarks } from "./words.ts";
@@ -55,6 +56,21 @@ test("each weekday has its own trains, by the clock where they leave", () => {
   expect(on(6)).toEqual(["8:00 AM", "11:30 PM"]);
   const night = net.tripsOn(rides, 6)[1]!;
   expect([clock(night.arrives, 60), dayLater(night.arrives, 60)]).toEqual(["6:30 AM", "next day"]);
+});
+
+test("beside direct trains that hardly run, a route has the ways with a change that none of them beats", () => {
+  // Alpha to Gamma without a change, `long` minutes after Beta, beside changing at Beta: 8:00 to 12:40.
+  const ways = (runs: LinesFile["trains"][number][4], long: number) => {
+    const all = new Net(towns, [file([["Rail", "Through", [0, 2, 1], [60, 5, long], runs, ""], ["Rail", "Fast", [0, 2], [60], [[420, EVERY, "1"]], ""], ["Rail", "Fast", [2, 1], [200], [[500, EVERY, "21"]], ""]])], "2026-12-30");
+    const page = routePage(all, all.spot("alpha-fr")!, all.spot("gamma-at")!, START, 1, "");
+    expect(page.pairs).toHaveLength(1);
+    return page.ways.map((w) => clock(w.first.leaves, 60));
+  };
+  expect(ways([[300, EVERY, "7"]], 400)).toEqual(["8:00 AM"]);
+  // Leaves later and gets there sooner.
+  expect(ways([[430, EVERY, "7"]], 195)).toEqual([]);
+  // Two a day are enough by themselves.
+  expect(ways([[300, EVERY, "7"], [310, EVERY, "9"]], 400)).toEqual([]);
 });
 
 test("one change leaves time to change, and skips what gets there no sooner", () => {

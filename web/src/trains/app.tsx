@@ -255,9 +255,10 @@ function RouteCard({ from, to, page, firms }: { from: Spot; to: Spot; page: Rout
       <DayPicker />
       {trips.map((t) => <TripRow key={keyOf(t)} trip={t} open={keyOf(t) === open} many={pairs.length > 1} />)}
       {!!pairs.length && !trips.length && <div class="empty"><p role="status">{whole ? "None" : "None that we have"} on a {dayName}. Pick another day.</p></div>}
+      {!!pairs.length && !!ways.length && <h3 class="split"><span>One change, on a {dayName}</span></h3>}
       {ways.map((way) => <Itinerary key={keyOf(way.first)} way={way} />)}
-      {!pairs.length && (ways.length ? <p class="tip">You may need two tickets, so leave time in case the first train is late.</p>
-        : <div class="empty"><p role="status">We didn't find a way there with one change on a {dayName} either. It may take two, or a night on the way.</p></div>)}
+      {ways.length ? <p class="tip">You may need two tickets, so leave time in case the first train is late.</p>
+        : !pairs.length && <div class="empty"><p role="status">We didn't find a way there with one change on a {dayName} either. It may take two, or a night on the way.</p></div>}
       <Hotels stations={page.ends} />
       <Fine page={page} />
     </Card>

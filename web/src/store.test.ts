@@ -161,7 +161,13 @@ test("the chosen color theme persists across reloads and survives storage errors
   onDark();
   expect(store.getState().theme).toBe("light");
 
+  // A choice made in another tab is taken over here.
+  saved.set("pinpoints-theme", "dark");
+  (page.events.storage as unknown as (event: { key: string }) => void)({ key: "pinpoints-theme" });
+  expect(store.getState().theme).toBe("dark");
+
   // Blocked storage falls back without throwing.
+  store.setTheme("light");
   vi.stubGlobal("localStorage", { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } });
   expect(() => store.setTheme("dark")).not.toThrow();
   expect(store.getState().theme).toBe("dark");

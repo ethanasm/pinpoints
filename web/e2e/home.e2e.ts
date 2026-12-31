@@ -942,6 +942,18 @@ test("floating map controls never overlap the attribution box at narrow desktop 
   await page.goto("/?fly=SFO~TYO");
   await expect(page.locator(".card")).toBeVisible();
   await apart("a flight route");
+  // A phone on its side has the credit open from the start, behind the card.
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto("/?in=tuscany-it");
+  await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
+  await expect(page.getByRole("region", { name: "AC Hotel Firenze" })).toBeVisible();
+  await expect(page.locator(".maplibregl-ctrl-attrib.maplibregl-compact-show")).toBeVisible();
+  expect(await page.evaluate(() => {
+    const card = document.querySelector(".card")!.getBoundingClientRect();
+    const credit = document.querySelector(".maplibregl-ctrl-attrib")!.getBoundingClientRect();
+    const [x, y] = [Math.max(card.left, credit.left) + 6, Math.min(card.bottom, credit.bottom) - 6];
+    return credit.top < card.bottom && !!document.elementFromPoint(x, y)?.closest(".card");
+  })).toBe(true);
 });
 
 test("pins carry their chain's color, and the list is the key", async ({ page }) => {

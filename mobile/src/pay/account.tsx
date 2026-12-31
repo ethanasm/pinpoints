@@ -71,6 +71,6 @@ export default function Account() {
 
 const s = StyleSheet.create({
   bar: { flexDirection: "row", justifyContent: "flex-end" },
-  note: { gap: 12, padding: 16, borderRadius: 16, backgroundColor: C.ground },
+  note: { gap: 12, padding: 16, borderRadius: 16, backgroundColor: C.hover },
   acts: { gap: 10 },
 });

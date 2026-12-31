@@ -2,7 +2,8 @@
 import { AppleAuthenticationButton, AppleAuthenticationButtonStyle, AppleAuthenticationButtonType } from "expo-apple-authentication";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { C, T } from "../theme.ts";
+import { RADIUS } from "../../../shared/look.ts";
+import { C, T, useDark } from "../theme.ts";
 import { HAS_GOOGLE } from "./login.ts";
 import { usePay } from "./store.ts";
 
@@ -17,9 +18,10 @@ const Google = () => (
 
 export function Ways() {
   const { pay } = usePay();
+  const dark = useDark();
   return (
     <View style={s.ways}>
-      <AppleAuthenticationButton buttonType={AppleAuthenticationButtonType.CONTINUE} buttonStyle={AppleAuthenticationButtonStyle.BLACK} cornerRadius={24} style={s.apple} onPress={() => void pay.signIn("apple")} />
+      <AppleAuthenticationButton buttonType={AppleAuthenticationButtonType.CONTINUE} buttonStyle={dark ? AppleAuthenticationButtonStyle.WHITE : AppleAuthenticationButtonStyle.BLACK} cornerRadius={RADIUS.button} style={s.apple} onPress={() => void pay.signIn("apple")} />
       {HAS_GOOGLE && (
         <Pressable accessibilityRole="button" onPress={() => void pay.signIn("google")} style={({ pressed }) => [s.google, pressed && { opacity: 0.6 }]}>
           <Google /><Text style={T.bold}>Continue with Google</Text>
@@ -32,5 +34,5 @@ export function Ways() {
 const s = StyleSheet.create({
   ways: { gap: 10 },
   apple: { height: 48 },
-  google: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: 24, borderWidth: 1.5, borderColor: C.edge, backgroundColor: C.white },
+  google: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 48, borderRadius: RADIUS.button, borderWidth: 1.5, borderColor: C.edge, backgroundColor: C.panel },
 });

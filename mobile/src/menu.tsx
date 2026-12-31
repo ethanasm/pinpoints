@@ -5,6 +5,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { ChainId } from "../../shared/chains.ts";
 import { fold } from "../../shared/text.ts";
 import { Icon } from "./icons.tsx";
+import { RADIUS, TYPE } from "../../shared/look.ts";
 import { C, T } from "./theme.ts";
 import { Button, Swatch } from "./ui.tsx";
 
@@ -13,7 +14,7 @@ export const MenuPage = ({ open, title, done, other, onClose, children }: { open
     <SafeAreaProvider>
       <SafeAreaView edges={["bottom"]} style={s.page}>
         <View style={s.head}><Text accessibilityRole="header" style={[T.head, s.title]}>{title}</Text>
-          {(other || !done) && <Pressable accessibilityRole="button" hitSlop={12} onPress={other?.onPress ?? onClose}><Text style={[T.bold, { color: C.teal }]}>{other?.text ?? "Close"}</Text></Pressable>}</View>
+          {(other || !done) && <Pressable accessibilityRole="button" hitSlop={12} onPress={other?.onPress ?? onClose}><Text style={[T.bold, { color: C.deep }]}>{other?.text ?? "Close"}</Text></Pressable>}</View>
         {children}
         {!!done && <Button onPress={onClose} style={s.done}>{done}</Button>}
       </SafeAreaView>
@@ -62,7 +63,7 @@ export function PickMenu({ menu: open, onClose }: { menu: Picking | undefined; o
           const on = menu!.now === c.key;
           const off = !!c.off && !on;
           return (
-            <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled: off }} accessibilityLabel={c.count === undefined ? c.name : `${c.name}, ${c.count.toLocaleString("en-US")}`} disabled={off} onPress={() => { menu!.onPick(c.key); close(); }} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.ground }, off && { opacity: 0.45 }]}>
+            <Pressable accessibilityRole="radio" accessibilityState={{ checked: on, disabled: off }} accessibilityLabel={c.count === undefined ? c.name : `${c.name}, ${c.count.toLocaleString("en-US")}`} disabled={off} onPress={() => { menu!.onPick(c.key); close(); }} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.hover }, off && { opacity: 0.45 }]}>
               <View style={s.tick}>{on && <Icon name="checkmark" size={16} />}</View>
               {c.chain && <Swatch chain={c.chain} />}
               <Text style={[c.key ? T.text : T.bold, s.name]}>{c.name}</Text>
@@ -75,11 +76,11 @@ export function PickMenu({ menu: open, onClose }: { menu: Picking | undefined; o
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: C.white },
+  page: { flex: 1, backgroundColor: C.panel },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 20, paddingTop: 24, paddingBottom: 10 },
-  title: { fontSize: 25, flexShrink: 1 },
+  title: { fontSize: TYPE.title, flexShrink: 1 },
   done: { marginHorizontal: 20, marginVertical: 10 },
-  find: { minHeight: 48, marginHorizontal: 20, paddingHorizontal: 16, borderRadius: 24, borderWidth: 1.5, borderColor: C.edge, lineHeight: undefined },
+  find: { minHeight: 48, marginHorizontal: 20, paddingHorizontal: 16, borderRadius: RADIUS.field, backgroundColor: C.tint, lineHeight: undefined },
   unit: { paddingHorizontal: 20, paddingVertical: 8 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 20, paddingVertical: 8 },
   tick: { width: 18 },

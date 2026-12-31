@@ -3,7 +3,7 @@ import { basename, resolve } from "node:path";
 import { expect, test } from "vitest";
 
 const root = resolve(import.meta.dirname, "../..");
-const flows = ["", "paid/"].flatMap((folder) => readdirSync(`${root}/mobile/e2e/${folder}`).filter((file) => file.endsWith(".yaml")).map((file) => folder + file.replace(".yaml", ""))).sort();
+const flows = ["", "look/", "paid/"].flatMap((folder) => readdirSync(`${root}/mobile/e2e/${folder}`).filter((file) => file.endsWith(".yaml")).map((file) => folder + file.replace(".yaml", ""))).sort();
 
 test("every simulator flow runs in one part of ios.yml", () => {
   const parts = [...readFileSync(`${root}/.github/workflows/ios.yml`, "utf8").matchAll(/^ +flows: (.+)$/gm)].flatMap(([, names]) => names!.split(" "));

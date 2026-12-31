@@ -7,8 +7,10 @@ import { arc } from "../../../web/src/side/arcs.ts";
 import { distance } from "../../../web/src/side/globe.ts";
 import type { Dot, Place, Scene } from "../../../web/src/side/scene.ts";
 import { useMapStyle } from "../map.tsx";
+import { BRAND, DARK, GROUND, LIGHT, MARKS, NIGHT } from "../../../shared/look.ts";
+import type { Ground } from "../../../web/src/basemap.ts";
 import { glide } from "../motion.ts";
-import { C } from "../theme.ts";
+import { useDark } from "../theme.ts";
 import { frame, runsOff, type Frame } from "./frame.ts";
 
 const MAX_ZOOM = 12;
@@ -41,6 +43,12 @@ function dotsOf({ dots }: Scene, at: Frame | null, width: number): FeatureCollec
   return { type: "FeatureCollection", features: sorted.map(feature) };
 }
 
+const PAINT: Record<Ground, { line: string; dot: string; name: string }> = {
+  light: { line: MARKS.rail.light, dot: LIGHT.deep, name: LIGHT.ink },
+  dark: { line: MARKS.rail.dark, dot: DARK.deep, name: DARK.ink },
+  night: { line: MARKS.route.color, dot: MARKS.route.end, name: NIGHT.ink },
+};
+
 interface Props {
   scene: Scene;
   /** Whether the lines curve over the globe, and how near to look when there is little to show. */
@@ -53,7 +61,11 @@ interface Props {
 }
 
 export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) {
-  const base = useMapStyle();
+  const dark = useDark();
+  // Flights are over the globe at night, whatever the phone is set to.
+  const ground: Ground = curved ? "night" : dark ? "dark" : "light";
+  const paint = PAINT[ground];
+  const base = useMapStyle(ground);
   const style = useMemo(() => quiet(base), [base]);
   const camera = useRef<CameraRef>(null);
   const { width, height } = useWindowDimensions();
@@ -86,7 +98,7 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
       "text-variable-anchor": left ? ["right" as const] : ["left" as const, "right" as const, "bottom" as const, "top" as const], "text-radial-offset": 0.8, "text-justify": "auto" as const,
       "symbol-sort-key": ["-", ["get", "weight"]] as ["-", ["get", string]],
     },
-    paint: { "text-color": C.ink, "text-halo-color": C.white, "text-halo-width": 1.8 },
+    paint: { "text-color": paint.name, "text-halo-color": GROUND[ground].halo, "text-halo-width": 1.8 },
   });
   return (
     // Its dots can't be read out one by one, and the list has them all. A double tap with VoiceOver would land on
@@ -96,14 +108,14 @@ export function LineMap({ scene, curved, closest, top, bottom, onPick }: Props) 
         <Camera ref={camera} maxZoom={MAX_ZOOM} initialViewState={initial} />
         <GeoJSONSource id="routes" data={lines}>
           <Layer id="routes" type="line" layout={{ "line-cap": "round", "line-join": "round" }} paint={{
-            "line-color": C.teal, "line-opacity": scene.bold ? 1 : scene.lines ? 0.75 : many ? 0.28 : 0.42,
+            "line-color": scene.bold ? MARKS.route.picked : paint.line, "line-opacity": scene.bold ? 1 : scene.lines ? 0.75 : many ? 0.28 : 0.42,
             "line-width": scene.bold ? 3 : scene.lines ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 5, 2.4] : ["interpolate", ["linear"], ["zoom"], 1, many ? 0.6 : 1, 5, many ? 1.2 : 1.8],
           }} />
         </GeoJSONSource>
         <GeoJSONSource id="dots" data={dots} hitbox={HITBOX} onPress={press}>
           <Layer id="dots" type="circle" layout={{ "circle-sort-key": ["+", ["get", "weight"], ["case", ["get", "main"], 10, 0]] }} paint={{
-            "circle-color": ["case", ["get", "main"], C.ink, ["!=", ["get", "color"], ""], ["to-color", ["get", "color"], C.teal], scene.color ?? C.teal],
-            "circle-stroke-color": C.white, "circle-stroke-width": scene.lines ? 0.6 : 1.2,
+            "circle-color": ["case", ["get", "main"], BRAND.coral, ["!=", ["get", "color"], ""], ["to-color", ["get", "color"], paint.dot], scene.color ?? paint.dot],
+            "circle-stroke-color": LIGHT.panel, "circle-stroke-width": scene.lines ? 0.6 : 1.2,
             "circle-radius": scene.lines
               ? ["interpolate", ["linear"], ["zoom"], 1, 1.2, 3, ["+", 1.4, ["*", 1.6, ["get", "weight"]]], 6, ["+", 3, ["*", 3, ["get", "weight"]]]]
               : ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 5.5, ["+", many ? 1.6 : 2.4, ["*", many ? 3 : 2.4, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 4, ["*", 4, ["get", "weight"]]]]],

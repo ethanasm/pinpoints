@@ -3,43 +3,52 @@ import { Camera, Map as GlMap, Marker, type CameraRef, type MapRef, type StyleSp
 import { File, Paths } from "expo-file-system";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View, useWindowDimensions, type NativeSyntheticEvent } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle } from "react-native-svg";
 import { CHAINS, chainColor } from "../../shared/chains.ts";
 import type { Box, Point } from "../../shared/geo.ts";
-import { BLANK, recolor, STYLE_URL } from "../../web/src/basemap.ts";
+import { blank, recolor, STYLE_URL, type Ground } from "../../web/src/basemap.ts";
 import type { Hotel } from "../../web/src/data.ts";
 import { hotels as count } from "../../web/src/text.ts";
 import { levelOf, MAX_ZOOM, Pins, viewOf, type Mix, type Pin } from "./cluster.ts";
+import { BRAND, MARKS } from "../../shared/look.ts";
 import { glide } from "./motion.ts";
-import { C, FONT } from "./theme.ts";
+import { FONT, T, useDark } from "./theme.ts";
 
 /** The style from the last time there was a connection, so that places seen before still show without one. */
 const saved = new File(Paths.cache, "map-style.json");
-/** As it was downloaded, so that new colours in the app reach it too. */
-let text = "";
-let known: StyleSpecification | undefined;
+/** As it was downloaded, so that new colours in the app reach it too. Undefined until it is looked for, "" without one. */
+let text: string | undefined;
 /** It is asked for once each time the app starts, in case it has changed. */
 let asked = false;
+const painted = new Map<Ground, StyleSpecification>();
 
-const styled = (body: string) => recolor(JSON.parse(body) as Parameters<typeof recolor>[0]) as StyleSpecification;
-
-function readSaved(): StyleSpecification | undefined {
-  try {
-    if (!saved.exists) return undefined;
-    text = saved.textSync();
-    return styled(text);
-  } catch {
-    text = "";
-    return undefined;
+function styleOf(ground: Ground): StyleSpecification {
+  if (text === undefined) {
+    try {
+      text = saved.exists ? saved.textSync() : "";
+    } catch {
+      text = "";
+    }
   }
+  try {
+    if (text && !painted.has(ground)) painted.set(ground, recolor(JSON.parse(text) as Parameters<typeof recolor>[0], ground) as StyleSpecification);
+  } catch {
+    // Damaged. The next download replaces it.
+    text = "";
+  }
+  return painted.get(ground) ?? (blank(ground) as StyleSpecification);
 }
 
-export function useMapStyle(): StyleSpecification {
-  const [style, setStyle] = useState<StyleSpecification>(() => (known ??= readSaved()) ?? (BLANK as StyleSpecification));
+export function useMapStyle(ground: Ground): StyleSpecification {
+  // Goes up when another one arrives.
+  const [turn, setTurn] = useState(0);
+  const style = useMemo(() => styleOf(ground), [ground, turn]);
   useEffect(() => {
-    // It may have arrived for another map, since this one was drawn.
-    if (known) setStyle(known);
-    if (asked) return;
+    if (asked) {
+      // It may have arrived for another map, since this one was drawn.
+      setTurn((n) => n + 1);
+      return;
+    }
     let gone = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const get = async () => {
@@ -48,8 +57,10 @@ export function useMapStyle(): StyleSpecification {
         if (!response.ok) throw new Error(String(response.status));
         const body = await response.text();
         if (body !== text) {
-          known = styled(body);
+          // Throws for something that isn't a style, such as the page of a hotel's Wi-Fi.
+          recolor(JSON.parse(body) as Parameters<typeof recolor>[0]);
           text = body;
+          painted.clear();
           try {
             saved.write(body);
           } catch (error) {
@@ -57,7 +68,7 @@ export function useMapStyle(): StyleSpecification {
           }
         }
         asked = true;
-        if (!gone && known) setStyle(known);
+        if (!gone) setTurn((n) => n + 1);
       } catch (error) {
         console.warn(error);
         if (!gone) timer = setTimeout(get, 15_000);
@@ -69,25 +80,26 @@ export function useMapStyle(): StyleSpecification {
   return style;
 }
 
-/** One hotel. Its point is at the bottom, on the spot. */
-const Drop = ({ color, big }: { color: string; big: boolean }) => (
-  <Svg width={big ? 38 : 26} height={big ? 48 : 33} viewBox="-11 -26 22 28"><Path d="M0 0c-6-7.5-9-11-9-15.5a9 9 0 1 1 18 0C9-11 6-7.5 0 0z" fill={color} stroke={C.white} strokeWidth={1.6} /><Circle cy={-15.5} r={3.1} fill={C.white} /></Svg>
+/** One hotel, with room around it for a finger. */
+const Dot = ({ color, big }: { color: string; big: boolean }) => (
+  <View style={s.reach}><View style={[s.dot, { backgroundColor: color }, big && s.open]}>{big && <View style={s.middle} />}</View></View>
 );
 
-const R = 15;
+const { size: SMALL, wide: WIDE, ring: RING, face: FACE, ink: INK } = MARKS.cluster;
+const R = SMALL / 2 - 1 - RING / 2;
 const LENGTH = 2 * Math.PI * R;
 /** Several hotels, ringed by each chain's share of them. */
 function Ring({ mix, total, on }: { mix: Mix; total: number; on: boolean }) {
   let from = 0;
-  const size = total > 999 ? 50 : 42;
+  const size = total > 999 ? WIDE : SMALL;
   return (
     <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-      <Svg width={size} height={size} viewBox="-20 -20 40 40" style={StyleSheet.absoluteFill}>
-        <Circle r={19} fill={on ? C.tint : C.white} />
+      <Svg width={size} height={size} viewBox={`${-SMALL / 2} ${-SMALL / 2} ${SMALL} ${SMALL}`} style={StyleSheet.absoluteFill}>
+        <Circle r={SMALL / 2} fill={on ? BRAND.coral : FACE} /><Circle r={R} fill={FACE} />
         {CHAINS.flatMap(({ id, color }) => {
           if (!mix[id]) return [];
           const part = (LENGTH * mix[id]) / total;
-          const arc = <Circle key={id} r={R} fill="none" stroke={color} strokeWidth={4.5} strokeDasharray={[part, LENGTH]} strokeDashoffset={-from} />;
+          const arc = <Circle key={id} r={R} fill="none" stroke={color} strokeWidth={RING} strokeDasharray={[part, LENGTH]} strokeDashoffset={-from} />;
           from += part;
           return [arc];
         })}
@@ -98,9 +110,9 @@ function Ring({ mix, total, on }: { mix: Mix; total: number; on: boolean }) {
 }
 
 const PinMarker = memo(({ pin, on, onPress }: { pin: Pin; on: boolean; onPress: (pin: Pin) => void }) => (
-  <Marker id={pin.key} lngLat={[pin.lon, pin.lat]} anchor={pin.hotel ? "bottom" : "center"} onPress={() => onPress(pin)}>
+  <Marker id={pin.key} lngLat={[pin.lon, pin.lat]} anchor="center" onPress={() => onPress(pin)}>
     <View testID={pin.hotel ? "pin" : "pins"} accessible accessibilityRole="button" accessibilityLabel={pin.hotel ? pin.hotel.name : `${count(pin.count)} here`} collapsable={false}>
-      {pin.hotel ? <Drop color={chainColor(pin.hotel.chain)} big={on} /> : <Ring mix={pin.mix!} total={pin.count} on={on} />}
+      {pin.hotel ? <Dot color={chainColor(pin.hotel.chain)} big={on} /> : <Ring mix={pin.mix!} total={pin.count} on={on} />}
     </View>
   </Marker>
 ));
@@ -122,7 +134,7 @@ interface Props {
 }
 
 export function HotelMap({ hotels, whole, turn = 0, me, picked, top, bottom, onHotel, onGroup }: Props) {
-  const style = useMapStyle();
+  const style = useMapStyle(useDark() ? "dark" : "light");
   const camera = useRef<CameraRef>(null);
   const map = useRef<MapRef>(null);
   const zoom = useRef(4);
@@ -176,7 +188,11 @@ export function HotelMap({ hotels, whole, turn = 0, me, picked, top, bottom, onH
 }
 
 const s = StyleSheet.create({
-  number: { fontFamily: FONT.bold, fontSize: 14, color: C.ink },
+  number: { fontFamily: FONT.bold, fontSize: 13, color: INK },
+  reach: { width: 34, height: 34, alignItems: "center", justifyContent: "center" },
+  dot: { width: MARKS.pin.size, height: MARKS.pin.size, borderRadius: MARKS.pin.open, borderWidth: MARKS.pin.rim, borderColor: FACE, alignItems: "center", justifyContent: "center", ...T.shadow, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.35 },
+  open: { width: MARKS.pin.open + 4, height: MARKS.pin.open + 4 },
+  middle: { width: 8, height: 8, borderRadius: 4, backgroundColor: FACE },
   halo: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(31,122,224,0.18)" },
-  me: { width: 18, height: 18, borderRadius: 9, borderWidth: 3, borderColor: C.white, backgroundColor: "#1f7ae0" },
+  me: { width: 18, height: 18, borderRadius: 9, borderWidth: 3, borderColor: FACE, backgroundColor: "#1f7ae0" },
 });

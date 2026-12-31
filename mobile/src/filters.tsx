@@ -14,8 +14,8 @@ import { Swatch } from "./ui.tsx";
 export type Menu = "" | "chain" | "brand";
 
 const Tick = ({ choice, chain, onPress }: { choice: Choice; chain?: ChainId; onPress: () => void }) => (
-  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: choice.on }} accessibilityLabel={`${choice.name}, ${count(choice.count)}`} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.ground }]}>
-    <View style={[s.box, choice.on && s.boxOn]}>{choice.on && <Icon name="checkmark" size={13} color={C.white} />}</View>
+  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: choice.on }} accessibilityLabel={`${choice.name}, ${count(choice.count)}`} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.hover }]}>
+    <View style={[s.box, choice.on && s.boxOn]}>{choice.on && <Icon name="checkmark" size={13} color={C.on} />}</View>
     {chain && <Swatch chain={chain} />}
     <Text style={[T.text, s.name]}>{choice.name}</Text>
     <Text style={T.sub}>{choice.count.toLocaleString("en-US")}</Text>
@@ -36,7 +36,7 @@ export function FilterMenu({ menu, all, filters, shown, unit, onClose }: { menu:
         {menu === "chain" && chainChoices(all, filters).map((c) => <Tick key={c.key} choice={c} chain={c.key as ChainId} onPress={() => setFilters(toggleChain(filters, c.key as ChainId))} />)}
         {brand && brandChoices(all, filters).map(({ chain, choices }) => (
           <View key={chain}>
-            <Text accessibilityRole="header" style={[T.head, s.chain]}>{chainName(chain)}</Text>
+            <Text accessibilityRole="header" style={[T.part, s.chain]}>{chainName(chain)}</Text>
             {choices.map((c) => <Tick key={c.key} choice={c} onPress={() => setFilters(toggleBrand(filters, c.key))} />)}
           </View>
         ))}
@@ -46,10 +46,10 @@ export function FilterMenu({ menu, all, filters, shown, unit, onClose }: { menu:
 }
 
 const s = StyleSheet.create({
-  chain: { color: C.teal, fontSize: 17, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 },
+  chain: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 20, paddingVertical: 8 },
   unit: { paddingHorizontal: 20, paddingBottom: 6 },
   name: { flex: 1 },
   box: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderColor: C.edge, alignItems: "center", justifyContent: "center" },
-  boxOn: { borderColor: C.teal, backgroundColor: C.teal },
+  boxOn: { borderColor: C.deep, backgroundColor: C.deep },
 });

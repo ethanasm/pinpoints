@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sheet } from "./sheet.tsx";
+import { TYPE } from "../../shared/look.ts";
 import { C, FONT, T } from "./theme.ts";
 import { FieldButton, Round } from "./ui.tsx";
 
@@ -99,7 +100,7 @@ export const SheetHead = ({ title, sub, children }: { title: string; sub?: strin
 );
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: "#F3F1ED" },
+  page: { flex: 1, backgroundColor: C.tint },
   top: { position: "absolute", left: 16, right: 16, gap: 10 },
   bar: { flexDirection: "row", alignItems: "center", gap: 10 },
   field: { flex: 1 },
@@ -110,5 +111,5 @@ const s = StyleSheet.create({
   creditText: { fontFamily: FONT.text, fontSize: 11, lineHeight: 16, color: C.soft, textAlign: "right" },
   title: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingBottom: 10 },
   words: { flex: 1, gap: 3 },
-  big: { fontSize: 23, lineHeight: 28 },
+  big: { fontSize: TYPE.titlePhone, lineHeight: 27 },
 });

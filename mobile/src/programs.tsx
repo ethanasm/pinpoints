@@ -29,7 +29,7 @@ export function Programs({ first, onDone }: { first?: boolean; onDone?: () => vo
           const on = ticked.has(id);
           return (
             <Pressable key={id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={name} onPress={() => toggle(id)} style={({ pressed }) => [s.program, on && s.on, pressed && { opacity: 0.6 }]}>
-              <Swatch chain={id} /><Text style={[T.bold, s.name]}>{name}</Text><Icon name={on ? "checkmark.circle.fill" : "circle"} size={24} color={on ? C.teal : C.edge} />
+              <Swatch chain={id} /><Text style={[T.bold, s.name]}>{name}</Text><Icon name={on ? "checkmark.circle.fill" : "circle"} size={24} color={on ? C.deep : C.edge} />
             </Pressable>
           );
         })}
@@ -43,13 +43,13 @@ export function Programs({ first, onDone }: { first?: boolean; onDone?: () => vo
 }
 
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: C.white },
+  page: { flex: 1, backgroundColor: C.panel },
   inside: { paddingHorizontal: 20, paddingBottom: 20, gap: 9 },
   bar: { flexDirection: "row", justifyContent: "flex-end" },
   title: { fontSize: 31, lineHeight: 36 },
   sub: { color: C.soft, marginBottom: 8 },
   program: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 58, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5, borderColor: C.edge },
-  on: { borderColor: C.teal, backgroundColor: C.tint },
+  on: { borderColor: C.deep, backgroundColor: C.tint },
   name: { flex: 1 },
-  foot: { paddingHorizontal: 20, paddingTop: 10, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.rule },
+  foot: { paddingHorizontal: 20, paddingTop: 10, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
 });

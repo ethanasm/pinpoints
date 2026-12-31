@@ -39,8 +39,7 @@ const config: ExpoConfig = {
   orientation: "portrait",
   scheme: "pinpoints",
   icon: "./assets/icon.png",
-  // Dark mode comes in a later step.
-  userInterfaceStyle: "light",
+  userInterfaceStyle: "automatic",
   ios: {
     bundleIdentifier: "me.ethanasm.pinpoints",
     // testflight.yml sets the real one.
@@ -62,10 +61,10 @@ const config: ExpoConfig = {
       locationFullAccuracyPermission: false,
       motionUsagePermission: false,
     }],
-    ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 96, backgroundColor: "#ffffff" }],
+    ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 96, backgroundColor: "#0b3f45" }],
     ["expo-font", {
       fonts: [
-        "node_modules/@expo-google-fonts/figtree/400Regular/Figtree_400Regular.ttf",
+        "node_modules/@expo-google-fonts/figtree/500Medium/Figtree_500Medium.ttf",
         "node_modules/@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf",
         "node_modules/@expo-google-fonts/gabarito/600SemiBold/Gabarito_600SemiBold.ttf",
       ],

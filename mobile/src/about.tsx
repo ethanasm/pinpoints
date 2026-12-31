@@ -25,7 +25,7 @@ export default function About() {
   useEffect(() => { trainCredits().then(setCredits, (error: unknown) => { console.warn(error); setCredits("failed"); }); }, []);
   const { top, bottom } = useSafeAreaInsets();
   return (
-    <ScrollView style={{ backgroundColor: C.white }} contentContainerStyle={{ paddingTop: top + 8, paddingBottom: bottom + 84, paddingHorizontal: 20, gap: 10 }}>
+    <ScrollView style={{ backgroundColor: C.panel }} contentContainerStyle={{ paddingTop: top + 8, paddingBottom: bottom + 84, paddingHorizontal: 20, gap: 10 }}>
       <View style={s.bar}><Round icon="chevron.left" label="Back" onPress={() => router.back()} /></View>
       <Text accessibilityRole="header" style={[T.head, s.title]}>About Pinpoints</Text>
       {PAY && <Button quiet onPress={() => router.push("/account")}>Subscription and account</Button>}
@@ -63,5 +63,5 @@ const s = StyleSheet.create({
   bar: { flexDirection: "row" },
   title: { fontSize: 29, marginTop: 8 },
   head: { fontSize: 19, marginTop: 12 },
-  link: { color: C.teal, textDecorationLine: "underline" },
+  link: { color: C.deep, textDecorationLine: "underline" },
 });

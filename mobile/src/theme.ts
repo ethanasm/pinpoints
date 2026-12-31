@@ -1,16 +1,48 @@
-// The site's colours and type (web/src/style.css).
-import { StyleSheet } from "react-native";
+// The app's colours and type, from the values it shares with the site (shared/look.ts).
+import { DynamicColorIOS, StyleSheet, useColorScheme, type ColorValue } from "react-native";
+import { BRAND, DARK, LIGHT, NIGHT, RADIUS, SHADOW, TYPE, type Colors } from "../../shared/look.ts";
 
-/** Coral is only for a heart that is filled. */
-export const C = { ink: "#2a2b36", soft: "#5a5b69", teal: "#0e6470", tint: "#e1f0f1", edge: "#8b8c9a", rule: "#e3e3ea", ground: "#f3f4f6", glass: "rgba(255,255,255,0.94)", white: "#ffffff", coral: "#ff6b4a" };
+/** One that iOS changes by itself when the phone goes dark. */
+const both = (light: string, dark: string): ColorValue => DynamicColorIOS({ light, dark });
+const of = (name: keyof Colors) => both(LIGHT[name], DARK[name]);
+
+export const C = {
+  panel: of("panel"), ink: of("ink"), soft: of("soft"), line: of("line"), edge: of("edge"),
+  /** Filled buttons, what is picked, and words that can be pressed. `on` is what stands on it. */
+  deep: of("deep"), on: of("on"),
+  tint: of("tint"), hover: of("hover"),
+  /** Only for a heart that is filled. */
+  coral: BRAND.coral,
+  glass: both("rgba(255,255,255,0.95)", "rgba(15,52,58,0.95)"),
+  /** Around the dot of a chain, as one is almost black. */
+  rim: both("rgba(255,255,255,0)", "rgba(255,255,255,0.4)"),
+  shade: both("rgba(6,35,42,0.45)", "rgba(0,0,0,0.6)"),
+  busy: both("rgba(255,255,255,0.6)", "rgba(15,52,58,0.6)"),
+  warn: both("#fdf3dc", "#3f3720"), warnIcon: both("#8a5a00", "#f2c879"),
+};
+
+/** For the map, which can't take a colour that changes by itself. */
+export const useDark = () => useColorScheme() === "dark";
 
 /** iOS knows an embedded font by the name inside the file, not by the file's own name. */
-export const FONT = { head: "Gabarito-SemiBold", text: "Figtree-Regular", bold: "Figtree-SemiBold" };
+export const FONT = { head: "Gabarito-SemiBold", text: "Figtree-Medium", bold: "Figtree-SemiBold" };
 
 export const T = StyleSheet.create({
   head: { fontFamily: FONT.head, color: C.ink },
-  text: { fontFamily: FONT.text, color: C.ink, fontSize: 16, lineHeight: 22 },
-  bold: { fontFamily: FONT.bold, color: C.ink, fontSize: 16, lineHeight: 21 },
-  sub: { fontFamily: FONT.text, color: C.soft, fontSize: 15, lineHeight: 20 },
-  shadow: { shadowColor: "#2a2b36", shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
+  text: { fontFamily: FONT.text, color: C.ink, fontSize: TYPE.text, lineHeight: 21 },
+  bold: { fontFamily: FONT.bold, color: C.ink, fontSize: TYPE.text, lineHeight: 20 },
+  sub: { fontFamily: FONT.text, color: C.soft, fontSize: TYPE.small, lineHeight: 19 },
+  /** Over a part of a list. */
+  part: { fontFamily: FONT.bold, color: C.soft, fontSize: TYPE.small, lineHeight: 19 },
+  shadow: { shadowColor: SHADOW.color, shadowOpacity: SHADOW.opacity, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
+});
+
+/** The start screens, which are always dark teal. */
+export const N = StyleSheet.create({
+  page: { flex: 1, backgroundColor: NIGHT.ground },
+  title: { fontFamily: FONT.head, color: NIGHT.ink, fontSize: 42, lineHeight: 44 },
+  text: { fontFamily: FONT.text, color: NIGHT.soft, fontSize: TYPE.text, lineHeight: 21 },
+  bold: { fontFamily: FONT.bold, color: NIGHT.ink, fontSize: TYPE.text, lineHeight: 20 },
+  fine: { fontFamily: FONT.text, color: NIGHT.faint, fontSize: TYPE.fine, lineHeight: 18 },
+  chip: { backgroundColor: NIGHT.chip, borderRadius: RADIUS.chip },
 });

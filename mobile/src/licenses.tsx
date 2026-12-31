@@ -28,7 +28,7 @@ export default function Licenses() {
   });
   return (
     <FlatList
-      style={{ backgroundColor: C.white }}
+      style={{ backgroundColor: C.panel }}
       contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + 24, paddingHorizontal: 20 }}
       data={rows}
       keyExtractor={(row) => row.key}
@@ -53,6 +53,6 @@ const s = StyleSheet.create({
   start: { gap: 10, paddingBottom: 10 },
   bar: { flexDirection: "row", justifyContent: "flex-end" },
   title: { fontSize: 29 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 10, borderTopWidth: 1, borderColor: C.ground },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 10, borderTopWidth: 1, borderColor: C.hover },
   text: { paddingBottom: 14 },
 });

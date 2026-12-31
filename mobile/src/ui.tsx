@@ -4,9 +4,10 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { chainColor, type ChainId } from "../../shared/chains.ts";
 import { Icon } from "./icons.tsx";
+import { BRAND, NIGHT, RADIUS, TOUCH } from "../../shared/look.ts";
 import { C, T } from "./theme.ts";
 
-export const Swatch = ({ chain }: { chain: ChainId }) => <View style={[s.swatch, { backgroundColor: chainColor(chain) }]} />;
+export const Swatch = ({ chain, night }: { chain: ChainId; /** On the dark ground of a start screen. */ night?: boolean }) => <View style={[s.swatch, night && { borderColor: NIGHT.soft }, { backgroundColor: chainColor(chain) }]} />;
 
 const pressed = ({ pressed: down }: { pressed: boolean }) => down && s.down;
 
@@ -16,12 +17,12 @@ export const Round = ({ icon, label, onPress }: { icon: SFSymbol; label: string;
 
 export const Pill = ({ children, on, onPress }: { children: string; on: boolean; onPress: () => void }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={children} accessibilityState={{ selected: on }} onPress={onPress} style={(state) => [s.pill, on && s.pillOn, pressed(state)]}>
-    <Text style={[T.bold, s.pillText, on && { color: C.teal }]} numberOfLines={1}>{children}</Text><Icon name="chevron.down" size={11} color={on ? C.teal : C.ink} />
+    <Text style={[T.bold, s.pillText, on && { color: C.on }]} numberOfLines={1}>{children}</Text><Icon name="chevron.down" size={11} color={on ? C.on : C.soft} />
   </Pressable>
 );
 
 export const Button = ({ children, icon, quiet, link, onPress, style }: { children: string; icon?: SFSymbol; quiet?: boolean; link?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
-  <Pressable accessibilityRole={link ? "link" : "button"} accessibilityLabel={children} onPress={onPress} style={(state) => [s.button, quiet && s.quiet, pressed(state), style]}>{icon && <Icon name={icon} size={18} color={quiet ? C.teal : C.white} />}<Text style={[T.bold, { flexShrink: 1, color: quiet ? C.ink : C.white, textAlign: "center" }]}>{children}</Text></Pressable>
+  <Pressable accessibilityRole={link ? "link" : "button"} accessibilityLabel={children} onPress={onPress} style={(state) => [s.button, quiet && s.quiet, pressed(state), style]}>{icon && <Icon name={icon} size={18} color={quiet ? C.deep : C.on} />}<Text style={[T.bold, { flexShrink: 1, color: quiet ? C.ink : C.on, textAlign: "center" }]}>{children}</Text></Pressable>
 );
 
 /** A field that opens the search rather than being typed in. */
@@ -29,22 +30,34 @@ export const FieldButton = ({ text, hint, action = "Change", onPress, style }: {
   <Pressable accessibilityRole="search" accessibilityLabel={text ? `${text}. ${hint}` : hint} testID="field" onPress={onPress} style={(state) => [s.field, pressed(state), style]}>
     <Icon name="magnifyingglass" />
     <Text style={[text ? T.bold : T.text, s.fieldText, !text && { color: C.soft }]} numberOfLines={1}>{text || hint}</Text>
-    {!!text && <Text style={[T.bold, { color: C.teal }]}>{action}</Text>}
+    {!!text && <Text style={[T.bold, { color: C.deep }]}>{action}</Text>}
   </Pressable>
+);
+
+/** The search on a start screen, light on the dark ground. */
+export const NightField = ({ hint, onPress }: { hint: string; onPress: () => void }) => (
+  <Pressable accessibilityRole="search" accessibilityLabel={hint} testID="field" onPress={onPress} style={(state) => [s.field, s.nightField, pressed(state)]}>
+    <Icon name="magnifyingglass" color={BRAND.teal} /><Text style={[T.text, s.fieldText, { color: "#4f666a" }]} numberOfLines={1}>{hint}</Text>
+  </Pressable>
+);
+export const NightRound = ({ icon, label, onPress }: { icon: SFSymbol; label: string; onPress: () => void }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={(state) => [s.round, s.nightRound, pressed(state)]}><Icon name={icon} color={NIGHT.ink} /></Pressable>
 );
 
 export const Say = ({ title, children }: { title: string; children?: ReactNode }) => <View style={s.say} accessibilityLiveRegion="polite"><Text style={T.text}>{title}</Text>{children}</View>;
 
 const s = StyleSheet.create({
-  swatch: { width: 11, height: 11, borderRadius: 6 },
+  swatch: { width: 11, height: 11, borderRadius: 6, borderWidth: 1, borderColor: C.rim },
   down: { opacity: 0.6 },
-  round: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.glass, alignItems: "center", justifyContent: "center" },
-  pill: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, maxWidth: 210, paddingHorizontal: 16, borderRadius: 22, borderWidth: 1.5, borderColor: C.edge, backgroundColor: C.white },
-  pillOn: { borderColor: C.teal, backgroundColor: C.tint },
+  round: { width: 48, height: 48, borderRadius: RADIUS.button, backgroundColor: C.glass, alignItems: "center", justifyContent: "center" },
+  pill: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: TOUCH, maxWidth: 210, paddingHorizontal: 14, borderRadius: RADIUS.chip, backgroundColor: C.glass },
+  pillOn: { backgroundColor: C.deep },
   pillText: { fontSize: 15, flexShrink: 1 },
-  button: { flexDirection: "row", gap: 10, minHeight: 48, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 24, borderWidth: 1.5, borderColor: C.teal, backgroundColor: C.teal, alignItems: "center", justifyContent: "center" },
-  quiet: { borderColor: C.edge, backgroundColor: C.white },
-  field: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 18, borderRadius: 26, backgroundColor: C.glass },
+  button: { flexDirection: "row", gap: 10, minHeight: 48, paddingHorizontal: 20, paddingVertical: 10, borderRadius: RADIUS.button, backgroundColor: C.deep, alignItems: "center", justifyContent: "center" },
+  quiet: { backgroundColor: C.tint },
+  field: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 18, borderRadius: RADIUS.field, backgroundColor: C.glass },
   fieldText: { flex: 1, fontSize: 17 },
+  nightField: { minHeight: 58, backgroundColor: NIGHT.field },
+  nightRound: { backgroundColor: NIGHT.chip },
   say: { padding: 20, gap: 14 },
 });

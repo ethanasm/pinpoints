@@ -4,6 +4,7 @@ import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, T
 import type { Plan } from "../../../web/src/account/words.ts";
 import { standing } from "../../../web/src/account/words.ts";
 import { Icon } from "../icons.tsx";
+import { RADIUS } from "../../../shared/look.ts";
 import { C, T } from "../theme.ts";
 import { Button } from "../ui.tsx";
 import { APPLE_SUBSCRIPTIONS, SignedIn } from "./account.tsx";
@@ -31,7 +32,7 @@ function Plans({ offers }: { offers: Offer[] }) {
           const on = o === offer;
           return (
             <Pressable key={o.plan} testID={o.plan} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${NAMES[o.plan]}, ${priceOf(o)}`} onPress={() => setPlan(o.plan)} style={[s.plan, on && s.on]}>
-              <Icon name={on ? "checkmark.circle.fill" : "circle"} color={on ? C.teal : C.edge} />
+              <Icon name={on ? "checkmark.circle.fill" : "circle"} color={on ? C.deep : C.edge} />
               <Text style={[T.bold, { flex: 1 }]}>{NAMES[o.plan]}</Text><Text style={T.text}>{priceOf(o)}</Text>
             </Pressable>
           );
@@ -64,7 +65,7 @@ export function Paywall() {
         </>
       )}
       {!failed.length && <View style={s.gets}>{GETS.map(([icon, text]) => <View key={icon} style={s.get}><Icon name={icon} /><Text style={[T.text, { flex: 1 }]}>{text}</Text></View>)}</View>}
-      {!failed.length && offers === "loading" && <ActivityIndicator color={C.teal} style={{ height: 160 }} />}
+      {!failed.length && offers === "loading" && <ActivityIndicator color={C.deep} style={{ height: 160 }} />}
       {!failed.length && offers === "failed" && <><Text style={T.text}>We couldn't get the plans from the App Store. Check your connection and try again.</Text><Button quiet onPress={() => void pay.loadOffers()}>Try again</Button></>}
       {!failed.length && Array.isArray(offers) && <Plans offers={offers} />}
       <Button quiet onPress={() => void pay.restore()}>Restore purchases</Button>
@@ -116,13 +117,13 @@ export function Welcome() {
 }
 
 const s = StyleSheet.create({
-  shade: { flex: 1, justifyContent: "center", paddingHorizontal: 24, paddingVertical: 64, backgroundColor: "rgba(42,43,54,0.45)" },
+  shade: { flex: 1, justifyContent: "center", paddingHorizontal: 24, paddingVertical: 64, backgroundColor: C.shade },
   inside: { gap: 14, padding: 24 },
-  dialog: { maxHeight: "100%", borderRadius: 24, backgroundColor: C.white },
+  dialog: { maxHeight: "100%", borderRadius: RADIUS.panel, backgroundColor: C.panel },
   thanks: { fontSize: 25, lineHeight: 30 },
   gets: { gap: 10 },
   get: { flexDirection: "row", gap: 12 },
   plans: { gap: 10 },
   plan: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1.5, borderColor: C.edge },
-  on: { borderColor: C.teal, backgroundColor: C.tint },
+  on: { borderColor: C.deep, backgroundColor: C.tint },
 });

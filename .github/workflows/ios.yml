@@ -97,6 +97,8 @@ jobs:
             flows: flights trains
           - part: subscribing
             flows: paid/pay
+          - part: dark mode and large text
+            flows: look/look
     steps:
       - uses: actions/checkout@v7
         with:
@@ -147,11 +149,21 @@ jobs:
         timeout-minutes: 45
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+          PART: ${{ matrix.part }}
           FLOWS: ${{ matrix.flows }}
         run: |
           read -ra flows <<< "$FLOWS"
           flows=("${flows[@]/#/mobile/e2e/}")
-          scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results" "${flows[@]/%/.yaml}"
+          flows=("${flows[@]/%/.yaml}")
+          if [ "$PART" != "dark mode and large text" ]; then
+            scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results" "${flows[@]}"
+            exit
+          fi
+          xcrun simctl ui "$UDID" appearance dark
+          scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results/dark" "${flows[@]}"
+          xcrun simctl ui "$UDID" appearance light
+          xcrun simctl ui "$UDID" content_size accessibility-extra-extra-extra-large
+          scripts/ios-flows.sh "$UDID" "$RUNNER_TEMP/results/large" "${flows[@]}"
       - name: Look for crash reports
         if: always()
         run: |

@@ -5,7 +5,7 @@ export const unstable_settings = { initialRouteName: "index" };
 
 export default function Flights() {
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.white } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.panel } }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="find" options={{ animation: "fade" }} />
       <Stack.Screen name="about" />

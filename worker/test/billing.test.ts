@@ -2038,9 +2038,17 @@ describe("the page", () => {
   });
   it("marks those people in the count of sign-ins", async () => {
     const hooks = () => accountHooks(env, { fetch: fakeFetch, now: () => now });
-    expect(await hooks().isFree(userId)).toBe(false);
+    expect(await hooks().isTester(userId)).toBe(false);
     d1.sqlite.exec("UPDATE users SET free = 1");
-    expect(await hooks().isFree(userId)).toBe(true);
+    expect(await hooks().isTester(userId)).toBe(true);
+  });
+  it("marks someone who was invited too, and still has them pay", async () => {
+    // The address they were let in with, even if Google doesn't vouch that it is still theirs.
+    d1.sqlite.exec("UPDATE identities SET email = 'pal@example.com', trusted_email = NULL");
+    env.TEST_PEOPLE = "someone@example.com, Pal@Example.com";
+    expect(await accountHooks(env, { fetch: fakeFetch, now: () => now }).isTester(userId)).toBe(true);
+    expect(await account()).toMatchObject({ access: false, free: false });
+    expect(await (await open())!.text()).not.toContain("map</html>");
   });
   it("opens the map when the visit can't be counted", async () => {
     d1.sqlite.exec("UPDATE users SET free = 1; DROP TABLE user_activity_days");

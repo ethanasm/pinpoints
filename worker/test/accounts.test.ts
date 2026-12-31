@@ -337,7 +337,7 @@ describe("counting sign-ins", () => {
   });
 
   it("goes on without 'free' when nobody can say", async () => {
-    const b = browser(env, { isFree: async () => { throw new Error("no database"); } });
+    const b = browser(env, { isTester: async () => { throw new Error("no database"); } });
     expect(await b.signIn("google")).toBe("/?signin=new");
     expect(signIns()).toEqual([{ event: "auth.signin", provider: "google", platform: "web" }]);
   });

@@ -4,14 +4,18 @@
 // purpose, and JW Marriott, W and Westin by accident. Marriott's web addresses carry its five
 // letter hotel code, so a place that links to marriott.com says exactly which hotel it is.
 import type { Hotel } from "../../shared/data.ts";
+import { fold } from "../../shared/text.ts";
 import { round, type Sighting } from "./atp.ts";
 import { brandFromName } from "./brands.ts";
 import { byId, metres } from "./merge.ts";
+import type { Town } from "./geo.ts";
 import { cleanName, nameFromSlug } from "./names.ts";
 import type { Place } from "./overture.ts";
 
 const MISSING = new Set(["Autograph Collection", "The Luxury Collection", "Tribute Portfolio", "JW Marriott", "Westin", "W Hotels", "citizenM", "StudioRes", "Series by Marriott", "MGM Collection"]);
 const BY_BRAND_FIELD: Record<string, string> = { "W Hotels Worldwide": "W Hotels", "Westin Hotels & Resorts": "Westin", "The Luxury Collection": "The Luxury Collection" };
+/** Counties in China and Turkey are often further than this from the city they belong to, so this only asks for a look. */
+const STRAY_KM = 40;
 const NOT_CODES = new Set(["hotel", "local", "photo", "event", "about", "deals", "rooms", "meeti", "resta", "search", "loyal", "brand", "maps", "offer"]);
 // A bar, spa or car park inside the hotel, as opposed to the hotel.
 const INSIDE = /\b(restaurants?|bar|grill|lounge|café|cafe|coffee|spa at|pool|parking|gym|fitness|ballroom|salon|bistro|kitchen|suite|golf club|weddings?|events?|starbucks|store|shop|reclutamiento|valet|green room|(?<!(?:&|and|resort) )spa$|recruit\w*|villa rental|condos?|rentals?)\b/i;
@@ -90,6 +94,23 @@ export function suspects(filled: Hotel[], known: Hotel[]): string[] {
     for (const o of all) if (o.id !== h.id && metres(o, h) < 20) out.push(`${h.id} ${h.name}: same spot as ${o.id} ${o.name}`);
   }
   return out;
+}
+
+/**
+ * Hotels far from every town of the name in their address, for a person to check: some chains type
+ * positions by hand, and a wrong digit puts one in another city. Only those that are new or have
+ * moved, so that ones already looked at don't come back every week.
+ */
+export function strays(hotels: Hotel[], towns: Town[], previous: Hotel[]): string[] {
+  const named = new Map<string, Town[]>();
+  for (const t of towns) named.set(`${t.country} ${t.city}`, [...(named.get(`${t.country} ${t.city}`) ?? []), t]);
+  const old = new Map(previous.map((h) => [h.id, h]));
+  return hotels.flatMap((h) => {
+    const was = old.get(h.id);
+    if (was && metres(was, h) < 1_000) return [];
+    const away = Math.min(...(named.get(`${h.country} ${fold(h.city)}`) ?? []).map((t) => metres(t, h)));
+    return Number.isFinite(away) && away > STRAY_KM * 1_000 ? [`${h.id} ${h.name}: ${Math.round(away / 1_000)} km from ${h.city}`] : [];
+  });
 }
 
 /** Positions for IHG hotels whose page had none. */

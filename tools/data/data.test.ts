@@ -19,7 +19,7 @@ test("every hotel is complete, unique and somewhere", () => {
   const chains = new Set<string>(CHAINS.map((c) => c.id));
   const bad = hotels.filter((h) => !chains.has(h.chain) || !h.id.startsWith(`${h.chain}:`) || !h.name || !h.brand || !/^[A-Z]{2}$/.test(h.country) || Math.abs(h.lat) > 90 || Math.abs(h.lon) > 180 || !h.web.startsWith("https://") || !/^\d{4}-\d\d-\d\d$/.test(h.seen) || !places.get(h.id)?.length);
   expect(bad.map((h) => h.id)).toEqual([]);
-  expect(hotels.filter((h) => JSON.stringify(h).includes("${") || /\(opening/i.test(h.name)).map((h) => h.id)).toEqual([]);
+  expect(hotels.filter((h) => /\$\{|\S@\S+\.\w/.test(JSON.stringify(h)) || /\(opening/i.test(h.name)).map((h) => h.id)).toEqual([]);
   expect(new Set(hotels.map((h) => h.id)).size).toBe(hotels.length);
   // Real codes, not Overture's own. XK is what everyone uses for Kosovo.
   expect(hotels.filter((h) => /^(X[^K]|UK|ZZ)$/.test(h.country)).map((h) => h.id)).toEqual([]);

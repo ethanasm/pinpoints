@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { CHAINS, type ChainId } from "../../shared/chains.ts";
 import type { Hotel } from "../../shared/data.ts";
 import { NOT_A_HOTEL, readRuns, type Sighting } from "./atp.ts";
-import { fillPositions, missingMarriotts, suspects } from "./fill.ts";
+import { fillPositions, missingMarriotts, strays, suspects } from "./fill.ts";
 import { locate } from "./geo.ts";
 import { countByChain, daysBetween, dedupe, drops, mergeRuns, metres } from "./merge.ts";
 import { chainPlaces, latestRelease, loadPlaces, open } from "./overture.ts";
@@ -81,7 +81,9 @@ const candidates = dedupe([...coded, ...hand].filter((h) => !skip.has(h.id)).map
 const doubts = suspects(candidates.filter((h) => h.src === "overture"), candidates.filter((h) => h.src !== "overture"));
 if (doubts.length) console.log(`Worth checking, and correcting in data/extra.json:\n  ${doubts.join("\n  ")}`);
 
-const { hits, divisions, countries } = await locate(db, release, candidates);
+const { hits, divisions, countries, towns } = await locate(db, release, candidates);
+const far = strays(candidates, towns, previous);
+if (far.length) console.log(`New or moved, and far from the city in the address. Worth checking, and correcting in data/extra.json:\n  ${far.join("\n  ")}`);
 const settled = candidates.map((h) => ({ ...h, country: extra.fixes[h.id]?.country ?? countries.get(h.id) ?? h.country }));
 const moved = settled.filter((h, i) => candidates[i]!.country && h.country !== candidates[i]!.country);
 if (moved.length) console.log(`Country from the map, not the address:\n  ${moved.map((h) => `${h.id} ${h.name}: ${h.country}`).join("\n  ")}`);

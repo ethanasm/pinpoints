@@ -44,3 +44,9 @@ test("a position of 0,0 or none is no position", () => {
   expect(normalise("marriott", feature(p, [0, 0]), "2026-12-12")?.lat).toBeNull();
   expect(normalise("marriott", feature(p, null), "2026-12-12")?.lat).toBeNull();
 });
+
+test("drops an email address typed in where the street or the city goes", () => {
+  const url = "https://www.wyndhamhotels.com/days-inn/town-china/days-hotel-town";
+  expect(normalise("wyndham", feature({ ref: "64008", website: url, brand: "Days Inn", name: "Days Hotel by Wyndham Town", "addr:street_address": "someone@example.com", "addr:city": "Town" }), "2026-12-26")).toMatchObject({ street: "", city: "Town" });
+  expect(normalise("wyndham", feature({ ref: "58914", website: url, brand: "Days Inn", name: "Days Hotel by Wyndham Town", "addr:street_address": "5 Fun @ Sun Road", "addr:city": "someone@example.com" }), "2026-12-26")).toMatchObject({ street: "5 Fun @ Sun Road", city: "" });
+});

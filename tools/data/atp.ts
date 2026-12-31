@@ -54,8 +54,11 @@ export function parseFeatures(text: string): Feature[] {
 export const NOT_A_HOTEL = /\btest hotel\b|don'?t reserve|hotel de test|\btest for\b|\(\s*(?:re-?)?opening\b|\bopening (?:soon|(?:in )?(?:early|mid|late|spring|summer|fall|winter|quarter|q[1-4]|january|february|march|april|may|june|july|august|september|october|november|december|20\d\d)\b)|\((?:january|february|march|april|may|june|july|august|september|october|november|december) 20\d\d\)|^explora [ivx]+$|^independent \(sphc\)/i;
 
 const raw = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "");
-/** The scraper sometimes saves IHG's page template before it is filled in: "${hotelInfo.address.city}". */
-const text = (value: unknown) => (raw(value).includes("${") ? "" : raw(value));
+/**
+ * The scraper sometimes saves IHG's page template before it is filled in: "${hotelInfo.address.city}".
+ * Wyndham has a few hotels with somebody's email address typed in as the street or the city.
+ */
+const text = (value: unknown) => (/\$\{|\S@\S+\.\w/.test(raw(value)) ? "" : raw(value));
 
 export function codeOf(chain: Scraped, ref: string): string | null {
   const code = chain === "ihg" ? ref.match(/\/([a-z0-9]{5})\/hoteldetail/i)?.[1] : ref;

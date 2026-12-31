@@ -45,7 +45,7 @@ const describeOne = (s: Saved, now: number) => ({
 });
 
 /** What the account routes need to know about payment. */
-export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = {}): Pick<AccountDeps, "describe" | "isFree" | "beforeDelete" | "afterDelete"> {
+export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = {}): Pick<AccountDeps, "describe" | "isTester" | "beforeDelete" | "afterDelete"> {
   const deps = { ...defaults, ...overrides };
   const billing = () => {
     const accounts = accountsConfig(env);
@@ -53,7 +53,7 @@ export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = 
     return new Billing(accounts, billingConfig(env, accounts), deps);
   };
   return {
-    isFree: async (userId) => billing().isFree(userId),
+    isTester: async (userId) => billing().isTester(userId),
     beforeDelete: (userId) => billing().close(userId, deps.now()),
     afterDelete: (userId) => billing().forget(userId),
     async describe(userId) {

@@ -125,7 +125,8 @@ The site with sign-in and payment is a Cloudflare Worker (`worker/wrangler.jsonc
 deployed too, and answers at the live address only while Cloudflare has a route for it. Taking
 that route away brings GitHub Pages back.
 
-Until the site opens, only the people in its `TEST_PEOPLE` secret can sign in. The list is read at sign-in, so
+Until the site opens, only the people in its `TEST_PEOPLE` secret can sign in. Keep it after that, because their
+sign-ins aren't counted. The list is read at sign-in, so
 taking someone off it also means deleting their account, and an address hidden by Apple has to be on
 it as Apple made it. `.github/workflows/deploy-worker.yml` deploys it from `main`, and
 `scripts/worker-keys.sh` asks for its keys, on a Mac, and puts them in place. Google sign-in and

@@ -30,8 +30,11 @@ name: TestFlight
 # job writes them into it, and the second checks that they are still there before anything is uploaded.
 #
 # The build number is this workflow's run number, so it only
-# goes up. To send another build, start a new run: a rerun would use the same number, which App
-# Store Connect refuses.
+# goes up. To send another build, or after a run that failed, start a new run. A rerun would use the
+# same number, which App Store Connect refuses, and its tag is gone, so it stops at once.
+#
+# A run started by hand holds its tag while it builds. If a merge's own run decides in that time and the
+# first one then fails, the changes go out with the next merge, or with another run by hand.
 on:
   workflow_run:
     workflows: [Pinpoints CI]
@@ -142,6 +145,11 @@ jobs:
       # Public: every copy of the app contains it.
       REVENUECAT_IOS_PUBLIC_KEY: appl_UlzColFpvWSnGCeTbgFEBDVStIf
     steps:
+      - name: Stop a rerun
+        if: github.run_attempt != '1'
+        run: |
+          echo "::error::Start a new run instead. See the top of testflight.yml."
+          exit 1
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -200,6 +208,11 @@ jobs:
     timeout-minutes: 30
     environment: testflight
     steps:
+      - name: Stop a rerun
+        if: github.run_attempt != '1'
+        run: |
+          echo "::error::Start a new run instead. See the top of testflight.yml."
+          exit 1
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -274,5 +287,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: mobile-v${{ needs.plan.outputs.version }}
         run: |
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG"
-          echo "Nothing reached TestFlight, so $TAG is gone and the next run sends its changes." >> "$GITHUB_STEP_SUMMARY"
+          for wait in 2 5 15 30 0; do
+            # Only this run's own: another one may have taken the version since.
+            at=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .object.sha") || at=unknown
+            if [ "$at" != unknown ] && [ "$at" != "$GITHUB_SHA" ]; then
+              echo "The upload didn't finish, so $TAG is gone and the next run sends its changes." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$at" = "$GITHUB_SHA" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" || true; fi
+            sleep "$wait"
+          done
+          echo "::error::Couldn't delete the tag $TAG. Delete it by hand, or its changes wait for the next change to the app."
+          exit 1

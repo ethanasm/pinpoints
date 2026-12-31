@@ -97,7 +97,7 @@ const NOT_SOLD = "Pinpoints isn't sold on our website in your country yet.";
 function Pitch({ prices, elsewhere, children }: { prices: Prices | null; elsewhere: boolean; children: ComponentChildren }) {
   return (
     <>
-      <h1>Hotels, flights and trains on one map</h1>
+      <h1 tabIndex={-1}>Hotels, flights and trains on one map</h1>
       <p class="lead">Find the Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood hotels in the place you're going. See which airlines fly there nonstop, and where long-distance trains go.</p>
       {__FEATURED__[0] && <Still place={__FEATURED__[0]} />}
       {prices && <p>Try it free for {TRIAL_DAYS} days. After that it's {priceOf(prices, "monthly")} or {priceOf(prices, "yearly")}{prices.taxIncluded ? ", VAT included" : ", plus tax where it applies"}. One subscription works on the website and on iPhone.</p>}
@@ -182,7 +182,8 @@ function Manage({ of, say, fixed }: { of: Subscription; say: (text: string) => v
         const account = await read<Account>("/api/account");
         if (!over && !(account.signedIn && account.subscriptions.some(owes))) {
           over = true;
-          if (account.signedIn) say(account.subscriptions.some((s) => s.store === "stripe" && !s.paymentProblem) ? "Your payment went through. Thank you!" : "Your subscription is cancelled.");
+          setOpened(0);
+          if (account.signedIn) say(account.subscriptions.some((s) => s.store === "stripe" && !s.paymentProblem && runs(s, now())) ? "Your payment went through. Thank you!" : "Your subscription has ended.");
           fixed(account.signedIn && account.access);
         }
       } catch { /* The next look may work. */ }
@@ -206,9 +207,9 @@ function Manage({ of, say, fixed }: { of: Subscription; say: (text: string) => v
     // Opened by the press itself, or the browser would block it.
     const tab = window.open("", "_blank");
     if (!tab) return location.assign(await url());
-    tab.opener = null;
-    tab.document.body.textContent = "Opening the payment page…";
     try {
+      tab.opener = null;
+      tab.document.body.textContent = "Opening the payment page…";
       const to = await url();
       if (tab.closed) return;
       tab.location.replace(to);

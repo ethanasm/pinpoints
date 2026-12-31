@@ -177,16 +177,20 @@ test("a failed payment is paid in a new tab, and this one opens the map by itsel
 });
 
 test("cancelling or signing out in the other tab is noticed too", async ({ page }) => {
+  test.slow(); // The page looks every 6 seconds, three times over.
   let account: object = OWES();
   await server(page, { account: () => account, more: PORTAL });
   await pay(page);
-  account = OWES({ willRenew: false });
-  await expect(page.getByText("Your subscription is cancelled.")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("heading", { name: "Subscribe to Pinpoints" })).toBeFocused();
-  account = OWES();
-  await pay(page);
+  for (const paymentProblem of [true, false]) {
+    account = OWES({ willRenew: false, paymentProblem });
+    await expect(page.getByText("Your subscription has ended.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Subscribe to Pinpoints" })).toBeFocused();
+    account = OWES();
+    await pay(page);
+  }
   account = { signedIn: false, providers: ["google"], open: true };
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
 
 test("where a new tab is blocked, the payment page opens in this one", async ({ page }) => {

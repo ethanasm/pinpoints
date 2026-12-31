@@ -5,7 +5,6 @@ import { expect, test } from "vitest";
 import { CHAINS } from "../../shared/chains.ts";
 import type { Hotel, Region } from "../../shared/data.ts";
 import { searchKey } from "../../shared/text.ts";
-import { inEnglish } from "./atp.ts";
 import { countByChain, metres } from "./merge.ts";
 
 const read = <T>(name: string) => JSON.parse(readFileSync(join(import.meta.dirname, "../../data", name), "utf8")) as T;
@@ -27,7 +26,7 @@ test("every hotel is complete, unique and somewhere", () => {
 });
 
 test("Hilton's and Marriott's links lead to pages in English", () => {
-  expect(hotels.filter((h) => inEnglish(h.web) !== h.web).map((h) => h.web)).toEqual([]);
+  expect(hotels.map((h) => h.web).filter((web) => /(?:hilton|marriott)\.com\/(?!en\/)[a-z]{2}(?:-[a-z]+)?\//i.test(web))).toEqual([]);
 });
 
 test("every region id is on record, so it is never given to another place", () => {

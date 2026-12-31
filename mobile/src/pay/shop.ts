@@ -42,6 +42,11 @@ export function revenueCat(apiKey: string): Shop {
     restore: async () => read(await Purchases.restorePurchases()),
     move: async () => read((await Purchases.syncPurchasesForResult()).customerInfo),
     purchases: async () => read(await Purchases.getCustomerInfo()),
+    async fresh() {
+      // RevenueCat answers from memory for five minutes, and doesn't hear of a payment that was fixed meanwhile.
+      await Purchases.invalidateCustomerInfoCache();
+      return read(await Purchases.getCustomerInfo());
+    },
     account: async () => ((await Purchases.isAnonymous()) ? null : Purchases.getAppUserID()),
     signIn: async (account) => read((await Purchases.logIn(account)).customerInfo),
     signOut: async () => read(await Purchases.logOut()),

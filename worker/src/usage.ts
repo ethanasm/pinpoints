@@ -21,7 +21,7 @@ export async function noteActivity(db: Database, userId: string, now: number, lo
 export async function logUsage(db: Database, log: Log, now: number): Promise<void> {
   const today = Math.floor(now / DAY);
   await db.prepare("DELETE FROM user_activity_days WHERE day <= ?").bind(today - KEPT_DAYS).run();
-  const running = (trial: 0 | 1) => `(SELECT COUNT(DISTINCT user_id) FROM subscriptions WHERE sandbox = 0 AND is_trial = ${trial} AND MAX(expires_at, COALESCE(grace_until, 0)) > ?2)`;
+  const running = (trial: 0 | 1) => `(SELECT COUNT(DISTINCT user_id) FROM subscriptions WHERE sandbox = 0 AND is_trial = ${trial} AND expires_at > ?2)`;
   const stats = await db.prepare(
     `SELECT (SELECT COUNT(*) FROM users) AS total,
      (SELECT COUNT(*) FROM users WHERE created_at >= ?1 * ${DAY}) AS new_1d,

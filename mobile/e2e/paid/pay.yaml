@@ -50,7 +50,7 @@ name: pay
     direction: DOWN
 - tapOn: "Start free trial, then .* a year"
 - extendedWaitUntil:
-    visible: "You're subscribed. Thank you!"
+    visible: "Thank you for subscribing"
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 62-welcome
@@ -106,3 +106,67 @@ name: pay
     timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: 67-signed-out
+
+# Signed in first and then subscribed: a dialog says thanks.
+- scrollUntilVisible:
+    element: "Continue with Google"
+    direction: DOWN
+- tapOn: "Continue with Google"
+- extendedWaitUntil:
+    visible: "You're signed in, but this account has no subscription.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Start free trial, then .*"
+    direction: UP
+- tapOn: "Start free trial, then .*"
+- extendedWaitUntil:
+    visible: "Thank you for subscribing"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 69-thanks
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "About and credits"
+    timeout: 20000
+- tapOn: "About and credits"
+- extendedWaitUntil:
+    visible: "Subscription and account"
+    timeout: 20000
+- tapOn: "Subscription and account"
+- scrollUntilVisible:
+    element: "Delete my account"
+    direction: DOWN
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Sign out?"
+    timeout: 10000
+- waitForAnimationToEnd
+- tapOn:
+    text: "Sign out"
+    index: 0
+- extendedWaitUntil:
+    visible: "You're signed out."
+    timeout: 20000
+
+# A payment that failed: it is fixed, not bought again.
+- scrollUntilVisible:
+    element: "Restore purchases"
+    direction: DOWN
+- tapOn: "Restore purchases"
+- extendedWaitUntil:
+    visible: "We found your subscription, but.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Your payment didn't go through"
+    direction: UP
+- assertVisible: "Fix the payment with Apple"
+- assertNotVisible: "Start free trial, then .*"
+- waitForAnimationToEnd
+- takeScreenshot: 68-payment-failed
+- scrollUntilVisible:
+    element: "Check again"
+    direction: DOWN
+- tapOn: "Check again"
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 20000

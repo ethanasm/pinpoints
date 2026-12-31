@@ -37,10 +37,10 @@ it("signs in, reads the account, signs out and deletes, as the app does it", asy
 });
 
 it("lists a subscription the way the app's own list has it", async () => {
-  const [apple] = applePurchases([{ store: "APP_STORE", productIdentifier: "pinpoints_yearly", expiresDate: new Date((NOW + 86_400) * 1000).toISOString(), gracePeriodExpiresDate: null, refundedAt: null, billingIssuesDetectedAt: null, periodType: "TRIAL", willRenew: true }], NOW).subscriptions;
+  const [apple] = applePurchases([{ store: "APP_STORE", productIdentifier: "pinpoints_yearly", expiresDate: new Date((NOW + 86_400) * 1000).toISOString(), refundedAt: null, billingIssuesDetectedAt: null, unsubscribeDetectedAt: null, periodType: "TRIAL" }], NOW).subscriptions;
   const { userId } = await new AccountStore(env.ACCOUNTS!).signIn({ provider: "google", subject: "g1", email: null, trustedEmail: null, appleToken: null }, null, NOW);
   vi.spyOn((await import("../src/billing/store.ts")).BillingStore.prototype, "subscriptions").mockResolvedValue([{
-    store: "app_store", productId: "pinpoints_yearly", isTrial: true, expiresAt: NOW + 86_400, graceUntil: null, willRenew: true, problemSince: null, checkedAt: NOW,
+    store: "app_store", productId: "pinpoints_yearly", isTrial: true, expiresAt: NOW + 86_400, willRenew: true, problemSince: null, checkedAt: NOW,
   } as never]);
   const token = await new AccountStore(env.ACCOUNTS!).startSession(userId, NOW);
   const account = await server().account(token);

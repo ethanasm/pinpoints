@@ -1,8 +1,8 @@
 # Pinpoints
 
-A free map for finding hotels by region and loyalty program: Marriott Bonvoy,
-Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood. A static site on GitHub
-Pages, with free data that refreshes weekly. Two more sides show which airline flies where, nonstop, and where long-distance trains go.
+A map for finding hotels by region and loyalty program: Marriott Bonvoy,
+Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood. A site behind sign-in,
+served by `worker/`, with free data that refreshes weekly. GitHub Pages keeps a spare copy. Two more sides show which airline flies where, nonstop, and where long-distance trains go.
 
 ## Layout
 
@@ -11,10 +11,17 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 `projects/`.
 
 - `web/` the site (Vite, Preact): static files in `public/`, Playwright tests in `e2e/`, and in
-  `src/`: `store.ts` holds all state and every change to it, `map.ts` is the MapLibre half (loaded
-  after the page), `search.ts`, `filter.ts`, `url.ts` and `text.ts` are pure functions with tests. `saved.ts` is what can be saved, by its address (only the app offers it so far)
+  `src/`: `store.ts` holds all state and every change to it, `start.tsx` and `results.tsx` are the two screens of Hotels, `map.ts` its pins
+  (loaded after the page, and kept in step by `mapview.tsx`), `lights.ts` the hotels as lights on the start screen's globe, `menu.tsx` the menus that tick several things, and
+  `search.ts`, `filter.ts`, `url.ts` and `text.ts` pure functions with tests. `saved.ts` is what can be saved, by its address (only the app offers it so far)
+- `web/src/shell/` the frame that all three sides stand in: `shell.tsx` has the start screen, the panel (a sheet on a phone), the card and the chips,
+  `find.tsx` and `finds.ts` the one search, and `layout.ts` the sizes, pure
+- `web/src/stage/` the one MapLibre map under everything, a globe from afar and a map close by: `stage.ts` draws it, `view.tsx` lets a
+  screen use it, and `camera.ts` is where it looks. `web/src/basemap.ts` has its light, dark and night colors
+- `shared/look.ts` the colors, type, corners and what is drawn on the maps, for the site and the app. `web/src/style.css` has the same
+  colors as variables, and `page.css` the dark ones again. A test keeps them the same and checks that text on them can be read
 - `web/support.html` the support page the App Store links to. It is plain HTML styled by `src/page.css`, works without
-  JavaScript, and has to stay open to everyone
+  JavaScript, follows the device's light or dark, and has to stay open to everyone
 - `web/privacy.html` and `web/terms.html` the privacy policy and the terms, made the same way. Each is a promise in the maintainer's name: they approve every change to the
   wording, and a change to what is collected changes the policy first
 - `worker/` the server for accounts and the paid site (Cloudflare Worker, D1). `.github/workflows/deploy-test.yml` deploys it twice: as `pinpoints`
@@ -23,13 +30,12 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   in with Google and Apple, `src/billing/` is Stripe, RevenueCat and who has access, `gate.ts` decides who gets the
   map at `/`, `hourly.ts` is the one timer, `migrations/` the database. Ported from tiny-transit's `worker/`, so take a fix there too
 - `web/account.html` and `web/src/account/` the page that sells, signs in and shows the account. Only in the paid build
-- `web/src/flights/` and `web/src/trains/` the other two sides, each loaded only when someone opens it, with the
+- `web/src/flights/` and `web/src/trains/` the other two sides, each loaded when someone opens it or types in the search, with the
   same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions. `page.ts` in each decides what a search shows, for the site and the app.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
-  `web/src/side/` is what those two share: the map of lines, the search box, menus and rows.
-  `web/src/ground.ts` is the map under all three
-- `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build;
-  `thumbs.ts` draws the start screen's still maps
+  `web/src/side/` is what those two share: the lines and dots on the map (`lines.ts`, `onmap.tsx`), the menus that pick one thing, and rows
+- `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build, and
+  `lights.ts` the hotels into lights; `thumbs.ts` draws the still maps of the app's start screens and the account page
 - `tools/site/paid.ts` everything that differs in the paid build (`PINPOINTS_PAID=1`), which is off
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
@@ -57,7 +63,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
-- `scripts/` `setup-repo.sh` applies and prints the GitHub settings, `test-site-keys.sh` asks the maintainer for the test site's keys
+- `scripts/` `setup-repo.sh` applies and prints the GitHub settings; `ios-flows.sh` runs the app's simulator tests on GitHub, and once more if the simulator hangs, `test-site-keys.sh` asks the maintainer for the test site's keys
 
 ## Design and plan
 
@@ -77,7 +83,7 @@ there, not into this repo.
 - **The paid site stays off until the maintainer says so.** That is two switches: `PINPOINTS_PAID=1` when building and
   `BILLING_MODE` (`off`, `test`, `live`) on the Worker. The live Worker runs with both on, for invited people only: `OPEN_TO_EVERYONE` lets
   everyone sign in, and turning it on takes the maintainer's own yes. The invited and the people who never pay are secrets (`TEST_PEOPLE`, `FREE_PEOPLE`): never write their addresses in the repo, a PR or a log. Never write a price in the code: the page and the checkout read
-  it from Stripe. The website sells in the US, EU and UK only (`worker/src/billing/places.ts`). Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
+  it from Stripe. The website sells in the US only: `SELL_IN_EUROPE` on the Worker adds the EU and UK, and stays off until the maintainer says so (`worker/src/billing/places.ts`). Never put a key in the repo, a PR or a log. The shared rules for the four apps are in the maintainer's notes.
 - **In the app, paying comes first and signing in is only offered after,** because Apple doesn't let an app insist on an account.
   Its prices come from the App Store, and it never links to paying on the website. RevenueCat's package stays on version 11: 12 needs
   Swift Package Manager, and the app uses CocoaPods.
@@ -179,7 +185,7 @@ npm run typecheck
 npm test            # Vitest
 npm run e2e         # Playwright, against the built site: Chromium, WebKit (Safari) and Firefox
 npm run build       # web/dist
-npm run thumbs      # redraw the start screen's still maps (needs the network)
+npm run thumbs      # redraw the still maps of the app and the account page (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
 npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
 npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only de,fr for some of it)

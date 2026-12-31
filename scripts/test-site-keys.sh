@@ -168,7 +168,7 @@ if wanted REVENUECAT_WEBHOOK_AUTH; then
 fi
 ask REVENUECAT_WEBHOOK_SIGNING_SECRET "" "$HOOK" \
   "Same page: turn on HMAC signing and copy the secret, which it shows once."
-# Only the EU and UK need it, and the site isn't sold there for now.
+# Only the EU and UK need it, and SELL_IN_EUROPE is off.
 [ -n "$LIVE" ] || [ "$ONLY" = "  " ] || ask RESEND_API_KEY re_ "https://resend.com/api-keys" \
   'Resend: make a key called "Pinpoints test site" with sending access only, and copy it.'
 

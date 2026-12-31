@@ -1,18 +1,18 @@
-// A button that opens a list, and the list: each picks one thing.
+// A chip that opens a list, and the list: each picks one thing. The list hangs from its chip, or comes up from the bottom of a phone.
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { fold } from "../../../shared/text.ts";
 import { Dialog } from "../dialog.tsx";
-import { DownIcon, SearchIcon, TickIcon } from "../icons.tsx";
+import { CloseIcon, DownIcon, SearchIcon, TickIcon } from "../icons.tsx";
 import { getState } from "../store.ts";
 
 export function DropButton({ text, on, open, onClick }: { text: string; on: boolean; open: boolean; onClick: () => void }) {
-  return <button type="button" class={on || open ? "drop on" : "drop"} aria-haspopup="dialog" aria-expanded={open} onClick={onClick}><span>{text}</span><DownIcon /></button>;
+  return <button type="button" class={on || open ? "opens on" : "opens"} aria-haspopup="dialog" aria-expanded={open} onClick={onClick}><span>{text}</span><DownIcon /></button>;
 }
 
 export interface Choice { key: string; name: string; count?: number; before?: ComponentChildren; off?: boolean }
 
-export function PickMenu({ title, any, unit, find, now, choices, right = false, onChoose, onClose }: {
+export function PickMenu({ title, any, unit, find, now, choices, onChoose, onClose }: {
   title: string;
   /** The choice that takes the pick away. */
   any: string;
@@ -22,8 +22,6 @@ export function PickMenu({ title, any, unit, find, now, choices, right = false, 
   find: string;
   now: string;
   choices: Choice[];
-  /** Under the second button, not the first. */
-  right?: boolean;
   onChoose: (key: string) => void;
   onClose: () => void;
 }) {
@@ -37,9 +35,9 @@ export function PickMenu({ title, any, unit, find, now, choices, right = false, 
     </button>
   );
   return (
-    <Dialog label={title} class={`menu at-${right ? "brand" : "chain"}`} onClose={onClose}>
-      {phone && <h2 tabIndex={-1} autofocus>{title}</h2>}
-      {choices.length > 9 && <div class="field small"><SearchIcon /><input type="text" autocomplete="off" spellcheck={false} aria-label={find} placeholder={find} value={query} onInput={(event) => setQuery(event.currentTarget.value)} /></div>}
+    <Dialog label={title} class={phone ? "menu up" : "menu"} hangs={!phone} onClose={onClose}>
+      {phone && <div class="head"><h2 tabIndex={-1} autofocus>{title}</h2><button type="button" class="shut" aria-label="Close" onClick={onClose}><CloseIcon /></button></div>}
+      {choices.length > 9 && <div class="field"><SearchIcon /><input type="text" autocomplete="off" spellcheck={false} aria-label={find} placeholder={find} value={query} onInput={(event) => setQuery(event.currentTarget.value)} /></div>}
       <p class="hint">{unit}</p>
       <div class="options" role="radiogroup" aria-label={title}>
         {!asked && option({ key: "", name: any, count: 0 }, true)}

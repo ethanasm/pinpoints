@@ -12,9 +12,14 @@ import { logUsage } from "./usage.ts";
  * lines, and starts a piece of work only when there is room for most of it.
  */
 const REQUESTS = 40;
-/** A withdrawal takes 9: the payment, refund, cancellation, invoices, RevenueCat twice, Stripe's products and the email. */
+/** A withdrawal takes 10: the payment, refund, cancellation, invoices, RevenueCat twice, Stripe's products twice, its subscriptions and the email. */
 const WITHDRAWALS = 1;
-/** 20 an hour reaches 480 subscribers a day. The rest are asked about when they open Pinpoints. */
+/** Purchases that RevenueCat hasn't heard of. Each takes up to 4: ending a refunded one, and three tries. */
+const UNTOLD = 2;
+/**
+ * At most this many. When nothing else is waiting, someone who pays on the website takes two requests, RevenueCat and Stripe, so a run
+ * reaches 15 of those, or 10 after a withdrawal: at least 240 a day. The rest are asked about when they open Pinpoints.
+ */
 const CHECKS = 20;
 const CHECKS_UNTIL = 26;
 const AT_ONCE = 5;
@@ -24,7 +29,7 @@ const EMAIL_REQUESTS = 5;
 const HOUR = 3_600;
 const DAY = 24 * HOUR;
 
-export async function hourly(env: BillingEnv, deps: { fetch: typeof fetch; now: () => number; clock: () => number; log: Log }): Promise<void> {
+export async function hourly(env: BillingEnv, deps: { fetch: typeof fetch; now: () => number; clock: () => number; wait?: (ms: number) => Promise<void>; log: Log }): Promise<void> {
   try {
     const accounts = accountsConfig(env);
     if (!accounts) return;
@@ -41,6 +46,9 @@ export async function hourly(env: BillingEnv, deps: { fetch: typeof fetch; now: 
       await billing.finish(w, now).catch((err: unknown) => deps.log(JSON.stringify({ event: "withdrawal_failed", error: reason(err) })));
     }
     await billing.store.forgetWithdrawals();
+    if (billing.stripe) for (const u of await billing.store.untold(UNTOLD)) {
+      await billing.tellOf(u.userId, u.subscription).catch((err: unknown) => deps.log(JSON.stringify({ event: "purchase_untold", error: reason(err) })));
+    }
 
     const due = billing.config.revenueCat ? await billing.store.unchecked(now - DAY, now, CHECKS) : [];
     let failed = 0;

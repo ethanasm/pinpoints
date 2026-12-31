@@ -5,9 +5,10 @@ export type Plan = "monthly" | "yearly";
 export type Provider = "google" | "apple";
 
 export interface Prices {
-  currency: "usd" | "eur" | "gbp";
+  /** As Stripe writes it, such as "usd". */
+  currency: string;
   taxIncluded: boolean;
-  /** In cents or pence. */
+  /** In hundredths. */
   monthly: number;
   yearly: number;
 }
@@ -17,8 +18,8 @@ export interface Subscription {
   plan: Plan | null;
   trial: boolean;
   expiresAt: number;
-  graceUntil: number | null;
   willRenew: boolean;
+  /** With `willRenew`, the store is still trying to take the payment. */
   paymentProblem: boolean;
 }
 
@@ -27,7 +28,13 @@ export const DAY = 86_400;
 const EVERY: Record<Plan, string> = { monthly: "month", yearly: "year" };
 
 export const day = (unix: number) => new Date(unix * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
-export const money = (amount: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount / 100);
+/**
+ * `amount` is in hundredths, as Stripe counts every currency we charge. Forints and crowns are written
+ * without them when there are none.
+ */
+export const money = (amount: number, currency: string) => new Intl.NumberFormat("en-US", {
+  style: "currency", currency, ...(amount % 100 === 0 && !["usd", "eur", "gbp"].includes(currency.toLowerCase()) && { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
+}).format(amount / 100);
 export const priceOf = (prices: Prices, plan: Plan) => `${money(prices[plan], prices.currency)} a ${EVERY[plan]}`;
 
 /** The law in the EU and UK wants the button itself to say that it leads to paying. */
@@ -56,14 +63,14 @@ export function terms(prices: Prices, plan: Plan, trial: boolean, now: number): 
 }
 
 /** Whether one still opens Pinpoints. An ended one stays in the list for a while. */
-export const runs = (s: Subscription, now: number) => Math.max(s.expiresAt, s.graceUntil ?? 0) + (s.willRenew && !s.paymentProblem ? DAY : 0) > now;
+export const runs = (s: Subscription, now: number) => s.expiresAt + (s.willRenew && !s.paymentProblem ? DAY : 0) > now;
 
 /** Where a subscription stands. The iPhone app says "the website" where the site says "this". */
 export function standing(s: Subscription, now: number, site = "this website"): string {
   const plan = s.plan === "yearly" ? "Yearly plan" : s.plan === "monthly" ? "Monthly plan" : "Subscription";
   const from = `${plan}, paid ${s.store === "app_store" ? "through Apple" : `on ${site}`}.`;
-  const until = Math.max(s.expiresAt, s.graceUntil ?? 0);
-  if (s.paymentProblem) return `${from} The last payment didn't go through.${until > now ? ` Fix it by ${day(until)} to keep access.` : ""}`;
+  const until = s.expiresAt;
+  if (s.paymentProblem) return `${from} The last payment didn't go through.${until > now ? ` Fix it by ${day(until)} to keep access.` : s.willRenew ? " Pinpoints opens again as soon as it does." : ` It ended on ${day(until)}.`}`;
   // The server keeps them in for a day while the store takes the next payment.
   if (until <= now && s.willRenew && now - until < DAY) return `${from} Renewing now.`;
   if (until <= now) return `${from} It ended on ${day(until)}.`;
@@ -71,16 +78,20 @@ export function standing(s: Subscription, now: number, site = "this website"): s
   return s.trial ? `${from} Your free trial ends on ${day(until)}, and your first payment is on that day.` : `${from} Renews on ${day(until)}.`;
 }
 
+/** The one that was bought on this website and is paid for or in its trial. */
+export const boughtHere = (subscriptions: Subscription[], now: number) => subscriptions.find((s) => s.store === "stripe" && s.willRenew && !s.paymentProblem && s.expiresAt > now);
+
+/** What is said right after subscribing. */
+export const thanks = (s: Subscription): string[] => [
+  s.trial ? `Your free trial has started. Your first payment is on ${day(s.expiresAt)}, unless you cancel before then.` : `Your subscription is running and renews on ${day(s.expiresAt)}.`,
+  "One subscription opens Pinpoints on this website and in the iPhone app. You can see or cancel it any time under Account.",
+];
+
 export const SIGN_IN_RESULT: Record<string, string> = {
   cancelled: "Sign-in was cancelled.",
   expired: "That sign-in took too long. Please try again.",
   failed: "Sign-in didn't work. Please try again.",
-  connected: "Both sign-ins now open this account.",
-  "two-accounts": "That sign-in already has its own subscription, so the two accounts can't be joined.",
 };
-
-/** Apple hides the address of anyone who asks, so it can't be matched with a Google account. */
-export const hidesEmail = (identities: { provider: Provider; email: string | null }[]) => identities.every((i) => i.provider === "apple" && (!i.email || i.email.endsWith("@privaterelay.appleid.com")));
 
 /** Leaves only what the map's address needs. */
 export function mapAddress(search: string): string {

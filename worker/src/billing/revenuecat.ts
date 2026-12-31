@@ -6,8 +6,6 @@ import type { Store, Subscription } from "./store.ts";
 
 const API = "https://api.revenuecat.com/v1";
 const TIMEOUT_MS = 8_000;
-/** How long a failed renewal keeps its access, the same as Apple's longest grace period. */
-const GRACE_SECONDS = 16 * 86_400;
 /** How long after a trial ends its first charge can fail. Later than this, an earlier one went through. */
 const TRIAL_CHARGE_SECONDS = 3 * 86_400;
 const MAX_WEBHOOK_AGE = 300;
@@ -16,7 +14,6 @@ export interface Purchase {
   expires_date?: string | null;
   purchase_date?: string | null;
   original_purchase_date?: string | null;
-  grace_period_expires_date?: string | null;
   billing_issues_detected_at?: string | null;
   unsubscribe_detected_at?: string | null;
   refunded_at?: string | null;
@@ -37,7 +34,10 @@ const seconds = (date: string | null | undefined): number | null => {
 export const counts = (p: Purchase, mode: "test" | "live"): p is Purchase & { store: Store } =>
   p.store === "app_store" || (p.store === "stripe" && !(mode === "live" && p.is_sandbox === true));
 
-/** One purchase of our product as our row. `was` is the row it replaces. */
+/**
+ * One purchase of our product as our row. `was` is the row it replaces. For a Stripe one this is only
+ * what RevenueCat thinks, which is wrong once a payment has failed: `asStripeSays` corrects it.
+ */
 export function toSubscription(product: string, p: Purchase & { store: Store }, was: Subscription | undefined): Subscription | null {
   const { store } = p;
   const sandbox = p.is_sandbox === true;
@@ -45,38 +45,30 @@ export function toSubscription(product: string, p: Purchase & { store: Store }, 
   const periodStartedAt = seconds(p.purchase_date);
   if (expiresAt === null || periodStartedAt === null) return null;
   const problemSince = seconds(p.billing_issues_detected_at);
-  let graceUntil = seconds(p.grace_period_expires_date);
   let isTrial = p.period_type === "trial";
   if (problemSince !== null) {
-    // The first charge after a trial failed: nothing was ever paid, so there is no grace.
+    // Days already paid for are kept, and nothing more. After a trial, nothing was ever paid.
     const unpaid = isTrial || (was?.isTrial === true && problemSince <= was.expiresAt + TRIAL_CHARGE_SECONDS);
     if (unpaid) {
-      // The promised days stay. RevenueCat may have stretched them over Stripe's retries, or moved on
-      // to the period that wasn't paid, so the end comes from the trial itself.
+      // The promised days stay. RevenueCat may have moved on to the period that wasn't paid, so the
+      // end comes from the trial itself.
       expiresAt = Math.min(expiresAt, was?.isTrial ? was.expiresAt : periodStartedAt + TRIAL_DAYS * 86_400);
       isTrial = true;
-      graceUntil = null;
-    } else if (store === "stripe") {
-      // RevenueCat stretches the expiry over Stripe's retries instead of giving a grace date.
-      expiresAt = Math.min(expiresAt, problemSince + GRACE_SECONDS);
     }
   }
   const refundedAt = seconds(p.refunded_at);
-  if (refundedAt !== null) {
-    expiresAt = Math.min(expiresAt, refundedAt);
-    graceUntil = null;
-  }
+  if (refundedAt !== null) expiresAt = Math.min(expiresAt, refundedAt);
   return {
-    store, sandbox, productId: product, isTrial, periodStartedAt, expiresAt, graceUntil, problemSince,
+    store, sandbox, productId: product, isTrial, periodStartedAt, expiresAt, problemSince,
     willRenew: !p.unsubscribe_detected_at && refundedAt === null, refundedAt,
     cancelledAt: seconds(p.unsubscribe_detected_at), startedAt: seconds(p.original_purchase_date),
   };
 }
 
-async function call(path: string, key: string, init: RequestInit, fetchImpl: typeof fetch): Promise<Response> {
+async function call(path: string, key: string, init: RequestInit, fetchImpl: typeof fetch, timeout = TIMEOUT_MS): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set("authorization", `Bearer ${key}`);
-  return fetchImpl(`${API}${path}`, { ...init, headers, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return fetchImpl(`${API}${path}`, { ...init, headers, signal: AbortSignal.timeout(Math.min(timeout, TIMEOUT_MS)) });
 }
 
 /** Everything RevenueCat knows this account has bought. */
@@ -88,14 +80,30 @@ export async function purchasesOf(rc: RevenueCatConfig, userId: string, fetchImp
   return body.subscriber.subscriptions ?? {};
 }
 
+export class RevenueCatError extends Error {
+  constructor(readonly status: number, code: string, readonly retryAfter: number) {
+    super(`RevenueCat refused a Stripe purchase: ${status} ${code}`);
+  }
+  /** It is working on another request about the same purchase. */
+  get busy() {
+    return this.status === 429;
+  }
+  /** Asking again won't help: it doesn't take one whose payment failed, for example. */
+  get final() {
+    return [400, 404, 422].includes(this.status);
+  }
+}
+
 /** Tells RevenueCat about a Stripe subscription. It ignores the ones nobody posts, which keeps the four apps apart. */
-export async function postStripePurchase(stripe: StripeConfig, userId: string, subscriptionId: string, fetchImpl: typeof fetch): Promise<void> {
+export async function postStripePurchase(stripe: StripeConfig, userId: string, subscriptionId: string, fetchImpl: typeof fetch, timeout?: number): Promise<void> {
   const res = await call("/receipts", stripe.revenueCatKey, {
     method: "POST",
     headers: { "content-type": "application/json", "x-platform": "stripe" },
     body: JSON.stringify({ app_user_id: userId, fetch_token: subscriptionId }),
-  }, fetchImpl);
-  if (!res.ok) throw new Error(`RevenueCat refused a Stripe purchase: ${res.status}`);
+  }, fetchImpl, timeout);
+  if (res.ok) return;
+  const answer = (await res.json().catch(() => null)) as { code?: number | string } | null;
+  throw new RevenueCatError(res.status, String(answer?.code ?? "unknown"), Number(res.headers.get("retry-after")) || 0);
 }
 
 export async function deleteCustomer(rc: RevenueCatConfig, userId: string, fetchImpl: typeof fetch): Promise<void> {

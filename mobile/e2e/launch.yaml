@@ -28,6 +28,8 @@ name: launch
 - scrollUntilVisible:
     element: "Boost Software License.*"
     direction: DOWN
+    # It is nearly as tall as the screen, so any part of it will do.
+    visibilityPercentage: 10
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 12-license

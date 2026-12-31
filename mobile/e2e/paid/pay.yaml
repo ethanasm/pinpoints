@@ -93,7 +93,7 @@ name: pay
 # Signing out shuts the app.
 - tapOn: "Sign out"
 - extendedWaitUntil:
-    visible: "Sign out?"
+    visible: "Sign out\\?"
     timeout: 10000
 - waitForAnimationToEnd
 - takeScreenshot: 66-sign-out
@@ -138,7 +138,7 @@ name: pay
     direction: DOWN
 - tapOn: "Sign out"
 - extendedWaitUntil:
-    visible: "Sign out?"
+    visible: "Sign out\\?"
     timeout: 10000
 - waitForAnimationToEnd
 - tapOn:

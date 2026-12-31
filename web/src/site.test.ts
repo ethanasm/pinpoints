@@ -69,7 +69,7 @@ test("chain and brand filters work together", () => {
 });
 
 test("menus count what's there and keep a ticked brand that has none", () => {
-  expect(chainChoices(HOTELS, none).map((c) => c.count)).toEqual([0, 2, 2, 0, 0, 0, 1]);
+  expect(chainChoices(HOTELS, none).map((c) => c.count)).toEqual([0, 2, 2, 0, 0, 0, 1, 0]);
   expect(brandChoices(HOTELS, none).map((g) => g.choices.map((c) => c.name))).toEqual([["Conrad", "Other Hilton"], ["Andaz", "Park Hyatt"], ["Rosewood"]]);
   const gone = brandChoices(HOTELS, { chains: new Set(), brands: new Set(["ihg/Regent"]) }).find((g) => g.chain === "ihg")!;
   expect(gone.choices).toEqual([{ key: "ihg/Regent", name: "Regent", count: 0, on: true }]);

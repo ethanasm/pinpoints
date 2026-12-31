@@ -1,8 +1,8 @@
 # Pinpoints
 
-A map for finding hotels by region and loyalty program. Pick a place,
-filter by chain or brand, and see what's there. It covers Marriott Bonvoy,
-Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood.
+Find hotels by loyalty program, see which airlines fly there nonstop, and follow
+the long-distance trains, all on one map. Pick a place, filter by chain or brand, and see
+what's there.
 
 It has two more sides. Flights: search an airline for its route map, an airport for
 everywhere it goes nonstop, or a route for who flies it and about how often. Trains:
@@ -19,6 +19,8 @@ sides. From far away the map is a globe. It has light and dark colors, and works
 </p>
 
 **Hotels: everything in Tuscany, by chain**
+
+The chains are Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons, Rosewood and Auberge Collection.
 
 <p>
   <img src="docs/hotels-desktop.webp" height="380" alt="The Hotels side on a computer: a panel with 36 hotels in Tuscany by chain, over a map with their pins.">
@@ -67,8 +69,8 @@ npm run tracks      # find the railways that new trains run on
 
 `npm run data` merges several weekly [All The Places](https://www.alltheplaces.xyz/)
 runs, because single runs have gaps, and fills in the Marriott brands they skip
-from [Overture Maps](https://overturemaps.org/). Four Seasons and Rosewood are
-checked by hand. Each hotel keeps the date a source last listed it.
+from [Overture Maps](https://overturemaps.org/). Four Seasons, Rosewood
+and Auberge Collection are checked by hand. Each hotel keeps the date a source last listed it.
 
 A workflow does this every Monday and commits the result to `main`. If any
 chain loses more than 10% of its hotels it fails and the last good data stays.

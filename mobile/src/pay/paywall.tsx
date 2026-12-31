@@ -14,7 +14,7 @@ import { Ways } from "./ways.tsx";
 import { buttonText, NAMES, type Offer, priceOf, started, terms, THANKS } from "./words.ts";
 
 const GETS = [
-  ["bed.double", "Hotels from Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood, in any place you search"],
+  ["bed.double", "Hotels in major loyalty programs, in any place you search"],
   ["airplane", "Which airlines fly nonstop, and where"],
   ["tram", "Where long-distance trains go"],
   ["wifi.slash", "Search all of it on your phone, even with no connection"],

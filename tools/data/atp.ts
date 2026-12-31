@@ -67,10 +67,14 @@ function cityFrom(address: string): string {
   return city && city === city.toUpperCase() ? titleCase(city) : city;
 }
 
+/** Some runs have each hotel's page in its own country's language. These two chains have the same page in English. */
+export const inEnglish = (web: string) =>
+  web.replace(/^(https:\/\/www\.hilton\.com\/)[a-z]{2}(?:-[a-z]+)?(?=\/hotels\/)/i, "$1en").replace(/^(https:\/\/www\.marriott\.com\/)[a-z]{2}(?:-[a-z]+)?\/(?=[a-z0-9]{5}\/?$)/i, "$1");
+
 export function normalise(chain: Scraped, feature: Feature, date: string): Sighting | null {
   const p = feature.properties;
   const code = codeOf(chain, text(p.ref));
-  const web = text(p.website);
+  const web = inEnglish(text(p.website));
   let name = cleanName(raw(p.name));
   if (!code || !name || NOT_A_HOTEL.test(name) || !web.startsWith("https://")) return null;
   if (name.includes("${")) {

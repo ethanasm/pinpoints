@@ -67,7 +67,7 @@ const fresh = new Set(filled.map((h) => h.id));
 filled.push(...previous.filter((h) => h.src === "overture" && !fresh.has(h.id) && !codes.has(h.id) && daysBetween(h.seen, today) <= OVERTURE_DAYS));
 
 const hand: Hotel[] = [];
-for (const [chain, file] of [["fourseasons", "four-seasons.json"], ["rosewood", "rosewood.json"]] as const) {
+for (const [chain, file] of [["fourseasons", "four-seasons.json"], ["rosewood", "rosewood.json"], ["auberge", "auberge.json"]] as const) {
   const list = read<Curated>(file);
   hand.push(...list.hotels.map((h) => ({ ...h, id: `${chain}:${h.id}`, chain, brand: list.brand, seen: list.checked, src: "hand" as const })));
 }

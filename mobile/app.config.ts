@@ -1,12 +1,14 @@
 import type { ExpoConfig } from "expo/config";
 import { withEntitlementsPlist, type ConfigPlugin } from "expo/config-plugins";
+import { version } from "./package.json";
 
 /**
  * Asking people to subscribe, off unless PINPOINTS_PAID is set:
  *  - "1" sells through the App Store. It needs REVENUECAT_IOS_PUBLIC_KEY, which every copy of the app
  *    contains, and takes PINPOINTS_SITE to use the test server.
  *  - "demo" is a pretend store for ios.yml, and never goes to TestFlight.
- * testflight.yml sets both when it is told to, and checks that the signed app kept the two entitlements below.
+ * testflight.yml sets "1" only in a run started by hand that asks for it, and checks that the signed app kept the two
+ * entitlements below.
  */
 function paying() {
   const mode = process.env.PINPOINTS_PAID;
@@ -33,8 +35,9 @@ const withoutAppleSignIn: ConfigPlugin = (config) => withEntitlementsPlist(confi
 const config: ExpoConfig = {
   name: "Pinpoints",
   slug: "pinpoints",
-  // The version people see. Raise it by hand once a version is out.
-  version: "0.1.0",
+  // The version people see. testflight.yml counts up from the last one it sent. To set one by hand, such as
+  // 1.0.0, raise it in package.json.
+  version: process.env.APP_VERSION || version,
   platforms: ["ios"],
   orientation: "portrait",
   scheme: "pinpoints",

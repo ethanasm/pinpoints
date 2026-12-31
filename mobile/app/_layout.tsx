@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { StatusBar } from "expo-status-bar";
+import { setStatusBarStyle, StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 // Each looks for newer data in the order they are here, so the hotels come first. The flights and
@@ -30,6 +30,8 @@ export default function Root() {
     });
     return () => watch.remove();
   }, []);
+  // The pay screen has no stack, and iOS would keep the light clock of a dark screen that was open before it.
+  useEffect(() => { setStatusBarStyle("auto"); }, [status]);
   const bar = useDarkInFront() ? "light" : "auto";
   const ready = data !== "loading" && status !== "starting";
   useEffect(() => { if (ready) SplashScreen.hide(); }, [ready]);

@@ -164,7 +164,7 @@ jobs:
           key: ${{ needs.refresh.outputs.key }}
 
   # The flows, shared out over machines that work at the same time. A simulator takes about seven minutes to
-  # start, so there are five parts at most and not one for each flow.
+  # start, so there are six parts and not one for each flow.
   open:
     name: Open the iPhone app (${{ matrix.part }})
     needs: [plan, refresh, build]
@@ -211,7 +211,7 @@ jobs:
       # The same app, asking people to subscribe, with the pretend store in mobile/src/pay/demo.ts.
       # Only its settings differ (mobile/app.config.ts), so there is nothing to build again.
       - name: Ask people to subscribe
-        if: matrix.part == 'subscribing'
+        if: startsWith(matrix.part, 'subscribing')
         run: |
           settings=$(find "$RUNNER_TEMP/Pinpoints.app" -name app.config)
           test -f "$settings" || { echo "::error::The app's settings aren't where they were: $settings"; exit 1; }

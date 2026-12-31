@@ -57,6 +57,8 @@ try() {
   if [ "${#look[@]}" -gt 0 ]; then
     limit 60 xcrun simctl ui "$udid" "${look[@]}" || { echo "::warning::Couldn't set ${look[*]}."; return 1; }
   fi
+  # As in Apple's own pictures. It says nothing about the app, so nothing fails without it.
+  limit 60 xcrun simctl status_bar "$udid" override --time 9:41 --dataNetwork wifi --wifiBars 3 --cellularBars 4 --batteryState discharging --batteryLevel 100 || true
   maestro --device "$udid" test --debug-output "$out/maestro/try-$number" --test-output-dir "$out/shots/try-$number" "$@" > "$log" 2>&1 &
   pid=$!
   # A Mac rounds the age of a file up to the next minute, so one more is asked for.

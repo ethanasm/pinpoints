@@ -31,6 +31,14 @@ name: look
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 83-place
+- tapOn: "Program"
+- extendedWaitUntil:
+    visible: "Show [0-9]+ hotels"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 90-filter
+- tapOn: "Show [0-9]+ hotels"
+- waitForAnimationToEnd
 - tapOn: "Save Maui"
 - extendedWaitUntil:
     visible: "Remove Maui from Saved"
@@ -81,6 +89,24 @@ name: look
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 88-paris
+# The start screen stays where it was scrolled to, so in large text its title is out of sight.
+- tapOn: "Back"
+- extendedWaitUntil:
+    notVisible: "Save Paris.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Train, Coast Starlight"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Train, Coast Starlight"
+- extendedWaitUntil:
+    visible: "Save Coast Starlight.*"
+    timeout: 30000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 91-stops
 - tapOn: "Saved"
 - waitForAnimationToEnd
 - takeScreenshot: 89-saved

@@ -1,0 +1,67 @@
+# The paying screens at the largest text size, with the pretend store in src/pay/demo.ts. Run on a simulator of its
+# own by .github/workflows/ios.yml. What each button does is in pay.yaml: this one is for its pictures, and for
+# whether everything can still be reached.
+appId: me.ethanasm.pinpoints
+name: large
+---
+- launchApp:
+    clearState: true
+# Opened once more when Maestro sees nothing of it, as in pay.yaml.
+- extendedWaitUntil:
+    visible: "Try Pinpoints free for 14 days"
+    timeout: 45000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Try Pinpoints free for 14 days"
+    commands:
+      - launchApp:
+          clearState: true
+- extendedWaitUntil:
+    visible: "Try Pinpoints free for 14 days"
+    timeout: 90000
+- waitForAnimationToEnd
+- takeScreenshot: 70-large-pay
+- scrollUntilVisible:
+    element:
+      id: "yearly"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 71-large-plans
+- scrollUntilVisible:
+    element: "Start free trial, then .* a month"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: 72-large-trial
+- tapOn: "Start free trial, then .* a month"
+- extendedWaitUntil:
+    visible: "Thank you for subscribing"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 73-large-welcome
+- scrollUntilVisible:
+    element: "Not now"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Not now"
+- extendedWaitUntil:
+    visible: "Which programs do you use.*"
+    timeout: 60000
+- tapOn: "Show every program"
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 60000
+- tapOn: "About and credits"
+- scrollUntilVisible:
+    element: "Subscription and account"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Subscription and account"
+- extendedWaitUntil:
+    visible: "Monthly plan, paid through Apple.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 74-large-account
+- scrollUntilVisible:
+    element: "Manage subscription"
+    direction: DOWN

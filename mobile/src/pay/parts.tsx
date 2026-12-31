@@ -3,13 +3,13 @@ import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { AccessibilityInfo, ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { C, T } from "../theme.ts";
+import { C, GROW, T } from "../theme.ts";
 import type { Doing } from "./pay.ts";
 import { usePay } from "./store.ts";
 import { PAY } from "./switch.ts";
 
 export const Out = ({ to, children }: { to: string; children: string }) => <Text accessibilityRole="link" style={s.link} onPress={() => void Linking.openURL(to)}>{children}</Text>;
-export const Title = ({ children }: { children: string }) => <Text accessibilityRole="header" style={[T.head, s.title]}>{children}</Text>;
+export const Title = ({ children }: { children: string }) => <Text accessibilityRole="header" maxFontSizeMultiplier={GROW} style={[T.head, s.title]}>{children}</Text>;
 export const Head = ({ children }: { children: string }) => <Text accessibilityRole="header" style={[T.head, s.head]}>{children}</Text>;
 // Not the support page: it links to the site's start, which sells, and an app may not lead there.
 export const Legal = () => <Text style={T.sub}><Out to={`${PAY!.site}/terms`}>Terms</Out>{"  ·  "}<Out to={`${PAY!.site}/privacy`}>Privacy policy</Out>{"  ·  "}<Out to="mailto:pinpoints@ethanasm.me">pinpoints@ethanasm.me</Out></Text>;

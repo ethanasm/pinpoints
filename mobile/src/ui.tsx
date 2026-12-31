@@ -2,11 +2,11 @@
 import type { SFSymbol } from "expo-symbols";
 import { useIsFocused } from "expo-router";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { chainColor, type ChainId } from "../../shared/chains.ts";
 import { Icon } from "./icons.tsx";
 import { BRAND, NIGHT, RADIUS, TOUCH } from "../../shared/look.ts";
-import { C, T } from "./theme.ts";
+import { BIG, C, GROW, T } from "./theme.ts";
 
 export const Swatch = ({ chain, night }: { chain: ChainId; /** On the dark ground of a start screen. */ night?: boolean }) => <View style={[s.swatch, night && { borderColor: NIGHT.soft }, { backgroundColor: chainColor(chain) }]} />;
 
@@ -32,29 +32,31 @@ export const Round = ({ icon, label, onPress }: { icon: SFSymbol; label: string;
   <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={(state) => [s.round, T.shadow, pressed(state)]}><Icon name={icon} /></Pressable>
 );
 
-export const Pill = ({ children, on, onPress }: { children: string; on: boolean; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={children} accessibilityState={{ selected: on }} onPress={onPress} style={(state) => [s.pill, on && s.pillOn, pressed(state)]}>
-    <Text style={[T.bold, s.pillText, on && { color: C.on }]} numberOfLines={1}>{children}</Text><Icon name="chevron.down" size={11} color={on ? C.on : C.soft} />
-  </Pressable>
-);
+export const Pill = ({ children, on, onPress }: { children: string; on: boolean; onPress: () => void }) => {
+  const big = useWindowDimensions().fontScale > BIG;
+  return <Pressable accessibilityRole="button" accessibilityLabel={children} accessibilityState={{ selected: on }} onPress={onPress} style={(state) => [s.pill, big && { maxWidth: "100%" }, on && s.pillOn, pressed(state)]}>
+    <Text maxFontSizeMultiplier={GROW} style={[T.bold, s.pillText, on && { color: C.on }]} numberOfLines={1}>{children}</Text><Icon name="chevron.down" size={11} color={on ? C.on : C.soft} />
+  </Pressable>;
+};
 
 export const Button = ({ children, icon, quiet, link, onPress, style }: { children: string; icon?: SFSymbol; quiet?: boolean; link?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
   <Pressable accessibilityRole={link ? "link" : "button"} accessibilityLabel={children} onPress={onPress} style={(state) => [s.button, quiet && s.quiet, pressed(state), style]}>{icon && <Icon name={icon} size={18} color={quiet ? C.deep : C.on} />}<Text style={[T.bold, { flexShrink: 1, color: quiet ? C.ink : C.on, textAlign: "center" }]}>{children}</Text></Pressable>
 );
 
-/** A field that opens the search rather than being typed in. */
-export const FieldButton = ({ text, hint, action = "Change", onPress, style }: { text?: string; hint: string; action?: string; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
-  <Pressable accessibilityRole="search" accessibilityLabel={text ? `${text}. ${hint}` : hint} testID="field" onPress={onPress} style={(state) => [s.field, pressed(state), style]}>
+/** A field that opens the search rather than being typed in. In large text the name gets the room of the word at its end. */
+export const FieldButton = ({ text, hint, action = "Change", onPress, style }: { text?: string; hint: string; action?: string; onPress: () => void; style?: StyleProp<ViewStyle> }) => {
+  const big = useWindowDimensions().fontScale > BIG;
+  return <Pressable accessibilityRole="search" accessibilityLabel={text ? `${text}. ${hint}` : hint} testID="field" onPress={onPress} style={(state) => [s.field, pressed(state), style]}>
     <Icon name="magnifyingglass" />
-    <Text style={[text ? T.bold : T.text, s.fieldText, !text && { color: C.soft }]} numberOfLines={1}>{text || hint}</Text>
-    {!!text && <Text style={[T.bold, { color: C.deep }]}>{action}</Text>}
-  </Pressable>
-);
+    <Text maxFontSizeMultiplier={GROW} style={[text ? T.bold : T.text, s.fieldText, !text && { color: C.soft }]} numberOfLines={1}>{text || hint}</Text>
+    {!!text && !big && <Text style={[T.bold, { color: C.deep }]}>{action}</Text>}
+  </Pressable>;
+};
 
 /** The search on a start screen, light on the dark ground. */
 export const NightField = ({ hint, onPress }: { hint: string; onPress: () => void }) => (
   <Pressable accessibilityRole="search" accessibilityLabel={hint} testID="field" onPress={onPress} style={(state) => [s.field, s.nightField, pressed(state)]}>
-    <Icon name="magnifyingglass" color={BRAND.teal} /><Text style={[T.text, s.fieldText, { color: "#4f666a" }]} numberOfLines={1}>{hint}</Text>
+    <Icon name="magnifyingglass" color={BRAND.teal} /><Text maxFontSizeMultiplier={GROW} style={[T.text, s.fieldText, { color: "#4f666a" }]} numberOfLines={1}>{hint}</Text>
   </Pressable>
 );
 export const NightRound = ({ icon, label, onPress }: { icon: SFSymbol; label: string; onPress: () => void }) => (

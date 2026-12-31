@@ -40,7 +40,7 @@ apply() {
     -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
     -F allow_auto_merge=true -F allow_update_branch=true -F delete_branch_on_merge=true \
     -F has_wiki=false -f homepage="https://$DOMAIN" \
-    -f description="A free map for finding hotels by region and loyalty program, seeing which airlines fly where nonstop, and where long-distance trains go. Covers Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood." \
+    -f description="A map for finding hotels by region and loyalty program, seeing which airlines fly where nonstop, and where long-distance trains go. Covers Marriott Bonvoy, Hilton, Hyatt, IHG, Accor, Four Seasons and Rosewood." \
     >/dev/null
 
   step "Topics"

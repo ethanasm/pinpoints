@@ -1,83 +1,62 @@
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+// Keeps the pins in step with the page.
+import { useLayoutEffect, useRef } from "preact/hooks";
 import type { Hotel } from "./data.ts";
-import type { MapHandle } from "./map.ts";
-import type { Box } from "../../shared/geo.ts";
-import { SearchIcon } from "./icons.tsx";
-import { getState, openGroup, openHotel, searchHere, set } from "./store.ts";
+import type { Pins } from "./map.ts";
+import type { Stage } from "./stage/stage.ts";
+import { useOnStage } from "./stage/view.tsx";
+import { putOut } from "./start.tsx";
+import { cameNear, followMap, getState, openGroup, openHotel, placeHotels, placeOf, selected, shownHotels } from "./store.ts";
 
-let handle: MapHandle | null = null;
-/** Marks a hotel's pin while the list row is hovered. Not state: nothing else on the page changes. */
+let handle: Pins | null = null;
+/** Marks a hotel's pin while its row is pointed at. Not state: nothing else on the page changes. */
 export const hoverPin = (hotel: Hotel | undefined) => handle?.hover(hotel);
+/** And the row, while its pin is. */
+function hoverRow(hotel: Hotel | undefined): void {
+  document.querySelector(".row.hot")?.classList.remove("hot");
+  if (hotel) document.querySelector(`[data-hotel="${CSS.escape(hotel.id)}"]`)?.classList.add("hot");
+}
 
-/** Set by a tap on a pin, so that choosing a hotel on the map doesn't also move the map. */
+/** Set by a tap on a pin, so that choosing a hotel on the map doesn't also zoom the map. */
 let fromMap = false;
-/** Set by "Search here", which is about what the map already shows. */
-let stay = false;
+/** Where the map stands before anything has moved it. */
+const FIRST = 1.5;
 
-export function MapView({ place, box: area, name, whole, shown, hotel, group }: { place: string; box: Box | undefined; name: string; whole: Hotel[]; shown: Hotel[]; hotel: Hotel | undefined; group: Hotel[] | null }) {
-  const box = useRef<HTMLDivElement>(null);
-  const now = useRef({ area, whole, shown, hotel, group });
-  now.current = { area, whole, shown, hotel, group };
-  const { away, mapProblem, phone } = getState();
-
-  const open = () => {
-    let gone = false;
-    import("./map.ts").then(
-      ({ createMap }) => {
-        if (gone || !box.current) return;
-        handle = createMap(box.current, () => getState().phone, {
-          pick: (h) => { fromMap = h.id !== getState().hotel; openHotel(h); },
-          group: openGroup,
-          problem: (mapProblem) => set({ mapProblem }),
-          away: (away) => set({ away }),
-        });
-        const { area, whole, shown, hotel, group } = now.current;
-        handle.setHotels(shown);
-        if (area) handle.show(area);
-        else handle.fit(whole);
-        handle.select(hotel, group, true);
-        if (getState().mapProblem === "map") set({ mapProblem: "" });
-      },
-      // No WebGL, or the file didn't arrive. The list carries on without it.
-    ).catch((error: unknown) => {
-      console.warn(error);
-      if (!gone) set({ mapProblem: "map" });
-    });
-    return () => {
-      gone = true;
-      handle?.destroy();
-      handle = null;
-    };
-  };
-  useEffect(open, []);
-
-  useLayoutEffect(() => handle?.setHotels(shown), [shown]);
-  // A new place, or its hotels arriving. Filters leave the map where the person put it.
-  // A searched area is its own view, whatever is in it.
-  useLayoutEffect(() => {
-    if (stay) stay = false;
-    else if (area) handle?.show(area);
-    else handle?.fit(whole);
-  }, [place, area ? null : whole]);
-  useLayoutEffect(() => {
-    handle?.select(hotel, group, !fromMap);
+export function useHotelPins(): void {
+  /** What the pins were last told. */
+  const last = useRef<{ place: string; far: boolean; shown: Hotel[]; hotel: Hotel | undefined; group: Hotel[] | null } | null>(null);
+  /** Nothing has been shown yet, so there is nothing to fly from. */
+  const jump = useRef(false);
+  const map = useRef<Stage["map"]>(null);
+  const tell = (pins: Pins) => {
+    const { active, followed, far, group } = getState();
+    const [whole, shown, hotel] = [placeHotels(), shownHotels(), selected()];
+    const was = last.current;
+    if (was?.shown !== shown) pins.setHotels(shown);
+    // The hotels of a new place are still on their way.
+    if (!Array.isArray(whole)) { last.current = { place: "", far: false, shown, hotel: undefined, group: null }; return; }
+    const how = { jump: jump.current };
+    const goes = !followed && (was?.place !== active || (was.far && !far));
+    if (goes) pins.show(placeOf(active)?.box ?? whole, how);
+    // The start screen's lights go once the map is there, however far out that is.
+    if (goes) { if (map.current?.isMoving()) void map.current.once("moveend", putOut); else putOut(); }
+    if (goes ? hotel || group : was?.hotel !== hotel || was?.group !== group) pins.select(hotel, group, !fromMap, how);
+    else if (goes) pins.select(undefined, null, false);
     fromMap = false;
-  }, [hotel, group, shown, whole]);
-
-  return (
-    <section class="map" aria-label={`Map of hotels in ${name}`}>
-      <div class="ground" ref={box} />
-      {mapProblem && (
-        <div class="trouble" role="status">
-          <p><b>{mapProblem === "tiles" ? "The map background isn't loading." : "The map isn't loading."}</b> {phone ? "The list still works." : "The list on the left still works."}</p>
-          <button type="button" class="quiet" onClick={() => { set({ mapProblem: "" }); if (handle) handle.retry(); else open(); }}>Try again</button>
-        </div>
-      )}
-      {away && (
-        <button type="button" class="here" disabled={away === "far"} onClick={() => { if (handle) { stay = true; searchHere(handle.here()); } }}>
-          {away === "far" ? "Zoom in to search here" : <><SearchIcon />Search here</>}
-        </button>
-      )}
-    </section>
-  );
+    jump.current = false;
+    last.current = { place: active, far, shown, hotel, group };
+  };
+  const pins = useOnStage(() => import("./map.ts").then(({ createPins }) => (stage) => {
+    map.current = stage.map;
+    jump.current = stage.map.getZoom() === FIRST;
+    const own = createPins(stage, {
+      pick: (h) => { fromMap = h.id !== getState().hotel; openHotel(h); },
+      group: openGroup,
+      hover: hoverRow,
+      moved: (box) => { if (getState().side === "hotels") followMap(box); },
+      // Told to the pins first, so that they don't take it for a place to show.
+      near: () => { if (last.current) last.current.far = false; cameNear(); },
+    });
+    return { ...own, destroy() { if (handle?.show === own.show) handle = null; own.destroy(); } };
+  }), (made) => { handle = made; last.current = null; tell(made); });
+  useLayoutEffect(() => { if (pins.current) tell(pins.current); });
 }

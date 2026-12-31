@@ -6,6 +6,7 @@ import type { BillingEnv } from "./billing/config.ts";
 import { accountHooks, handleBilling } from "./billing/routes.ts";
 import { handlePage } from "./gate.ts";
 import { hourly } from "./hourly.ts";
+import { secured } from "./https.ts";
 
 interface Env extends BillingEnv, AxiomEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -24,6 +25,8 @@ const deps = (env: Env, context: Context) => ({
 
 export default {
   async fetch(request: Request, env: Env, context: Context): Promise<Response> {
+    const https = secured(request.url);
+    if (https) return new Response(null, { status: 308, headers: { location: https } });
     const own = deps(env, context);
     return (await handleAccounts(request, env, { fetch: own.fetch, log: own.log, ...accountHooks(env, { log: own.log }) }))
       ?? (await handleBilling(request, env, { log: own.log }))

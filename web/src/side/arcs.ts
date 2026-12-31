@@ -23,3 +23,15 @@ export function arc(a: Point, b: Point): [number, number][] {
   }
   return out;
 }
+
+/** The map's own tiles end here. */
+const EDGE = 85;
+/** The same way without the bit by a pole that the map can't draw, where it would run along the edge instead. */
+export function drawable(points: [number, number][]): [number, number][][] {
+  const pieces: [number, number][][] = [[]];
+  for (const point of points) {
+    if (Math.abs(point[1]) < EDGE) pieces.at(-1)!.push(point);
+    else if (pieces.at(-1)!.length) pieces.push([]);
+  }
+  return pieces.filter((piece) => piece.length > 1);
+}

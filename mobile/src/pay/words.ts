@@ -1,6 +1,6 @@
 // What the app says about price and time. The prices come from the App Store, already written out in
 // the person's own currency.
-import type { Plan } from "../../../web/src/account/words.ts";
+import { day, type Plan, type Subscription } from "../../../web/src/account/words.ts";
 
 export interface Offer {
   plan: Plan;
@@ -25,6 +25,11 @@ export function terms(o: Offer): string[] {
     ? [`Free for ${o.trialDays} days, then ${priceOf(o)}. ${renews}`, `${how} the trial ends and you pay nothing.`]
     : [`You pay ${o.price} today. ${renews}`, `${how} it renews. You keep Pinpoints until the time you paid for ends.`];
 }
+
+/** Said once, right after subscribing. */
+export const THANKS = "Thank you for subscribing";
+export const started = (s: Subscription) =>
+  s.trial ? `Your free trial has started. It ends on ${day(s.expiresAt)}, and then the first charge is made. To pay nothing, cancel at least a day before.` : `Your subscription is running and renews on ${day(s.expiresAt)}.`;
 
 const DAYS: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
 

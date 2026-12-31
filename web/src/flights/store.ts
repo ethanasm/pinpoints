@@ -1,9 +1,10 @@
-// The Flights side's state. Like the hotel side's in ../store.ts, and drawn by it.
+// The Flights side's state. Like the hotel side's in ../store.ts, and drawn by it. What all sides share, such as the search, is kept there.
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
-import { redraw, set as setPage, visit, whenAddress, type MapProblem } from "../store.ts";
-import { Net, overlap, type Destination, type Spot } from "./net.ts";
-import { buildFlightIndex, offersFor, type FlightIndex, type Hit } from "./search.ts";
+import { answer } from "../shell/finds.ts";
+import { focusSoon, getState, redraw, visit, whenAddress } from "../store.ts";
 import { sideOf } from "../url.ts";
+import { Net, overlap, type Destination, type Spot } from "./net.ts";
+import { buildFlightIndex, offersFor, type FlightIndex } from "./search.ts";
 import { readFlights, START, writeFlights, type View } from "./view.ts";
 
 declare const __FLIGHTS__: string;
@@ -11,17 +12,11 @@ declare const __FLIGHTS__: string;
 export interface FlightState {
   net: Net | "loading" | "failed";
   view: View;
-  finding: boolean;
-  query: string;
-  row: number;
   menu: "" | "airline" | "from" | "chain";
-  /** On a phone, whether the list covers the map. */
-  tall: boolean;
-  mapProblem: MapProblem;
 }
 
-const SHUT = { finding: false, query: "", row: -1, menu: "" } as const;
-let state: FlightState = { net: "loading", view: readFlights(location.search), ...SHUT, tall: false, mapProblem: "" };
+const here = () => sideOf(location.search) === "flights";
+let state: FlightState = { net: "loading", view: here() ? readFlights(location.search) : START, menu: "" };
 let index: FlightIndex = [];
 
 /** A city and one of its own airports are no route, so only the first is kept, in the address too. */
@@ -52,7 +47,7 @@ export function loadFlights(): void {
       const net = new Net(routes, airports, near);
       index = buildFlightIndex(net);
       // Someone may have gone back to the hotels while this was loading, and that address isn't ours to change.
-      setFlights({ net, view: sideOf(location.search) === "flights" ? settle(net, state.view) : state.view });
+      setFlights({ net, view: here() ? settle(net, state.view) : state.view });
     },
   ).catch((error: unknown) => {
     console.warn(error);
@@ -60,21 +55,19 @@ export function loadFlights(): void {
   });
 }
 
-whenAddress("flights", () => { state = { ...state, ...SHUT, view: settle(state.net, readFlights(location.search)), tall: false }; });
+whenAddress("flights", () => { state = { ...state, menu: "", view: settle(state.net, readFlights(location.search)) }; });
+answer("flights", {
+  status: () => (state.net instanceof Net ? "ready" : state.net),
+  retry: loadFlights,
+  // From another side, what was left open here says nothing about where someone wants to go.
+  find: (query) => (state.net instanceof Net ? offersFor(state.net, index, query, getState().side === "flights" ? state.view : START).map((hit) => ({ ...hit, go: () => go(hit.go) })) : []),
+});
 loadFlights();
-
-/** Whether the list's heading should take the focus once it is drawn, after a move. Read once. */
-let focusNext = false;
-export function takesFocus(): boolean {
-  const now = focusNext;
-  focusNext = false;
-  return now;
-}
 
 export function go(patch: Partial<View>): void {
   const view = { ...state.view, ...patch };
-  if (writeFlights(view) === writeFlights(state.view)) return setFlights(SHUT);
-  focusNext = true;
+  if (here() && writeFlights(view) === writeFlights(state.view)) return setFlights({ menu: "" });
+  focusSoon(view.to ? "card" : "list");
   visit(writeFlights(view));
 }
 /** Changes that Back doesn't step through. */
@@ -84,12 +77,6 @@ export function tweak(patch: Partial<View>): void {
   setFlights({ view });
 }
 export const goStart = () => go(START);
-export const openFind = () => setFlights({ finding: true, menu: "" });
-export const shutFind = () => setFlights({ finding: false, query: "", row: -1 });
-export const openAbout = () => setPage({ about: true });
-
-/** What the search box offers: matches for what's typed, or somewhere to go from what's picked. */
-export const offers = (): Hit[] => (state.net instanceof Net ? offersFor(state.net, index, state.query, state.view) : []);
 
 /** The last answer, kept because the page asks again on every draw. */
 let last: { net: Net; key: string; list: Destination[] } | undefined;

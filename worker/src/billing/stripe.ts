@@ -20,6 +20,19 @@ export interface StripeSubscription {
   status: string;
   created: number;
   product: string | null;
+  /** The current period. It moves on when a renewal is due, before that is paid. */
+  startedAt: number;
+  endsAt: number;
+  /** Set to end, and when that was asked for. */
+  ends: boolean;
+  cancelledAt: number | null;
+  /** When it was over. */
+  endedAt: number | null;
+  /** Stripe gave up on a payment. */
+  unpaid: boolean;
+  trialEndsAt: number | null;
+  /** When the current period's payment was given back. We write this down ourselves, so Stripe's answer never has it. */
+  refundedAt: number | null;
 }
 
 export interface CheckoutSession {
@@ -31,8 +44,6 @@ export interface CheckoutSession {
   server: string | undefined;
   userId: string | undefined;
   subscription: string | null;
-  /** Where the buyer told Stripe they live, once they have paid. */
-  country?: string | null;
 }
 
 interface RawSession {
@@ -47,7 +58,6 @@ interface RawSession {
 const toSession = (s: RawSession): CheckoutSession => ({
   id: s.id, url: s.url ?? null, status: s.status ?? "", app: s.metadata?.app, server: s.metadata?.server, userId: s.metadata?.app_user_id,
   subscription: typeof s.subscription === "string" ? s.subscription : s.subscription?.id ?? null,
-  country: s.customer_details?.address?.country ?? null,
 });
 
 interface RawSubscription {
@@ -56,10 +66,23 @@ interface RawSubscription {
   id: string;
   status: string;
   created: number;
-  items?: { data?: { current_period_end?: number; price?: { lookup_key?: string | null } }[] };
+  canceled_at?: number | null;
+  ended_at?: number | null;
+  trial_end?: number | null;
+  cancellation_details?: { reason?: string | null } | null;
+  metadata?: Record<string, string>;
+  items?: { data?: { current_period_start?: number; current_period_end?: number; price?: { id?: string; product?: string; lookup_key?: string | null } }[] };
 }
 
-const toSubscription = (s: RawSubscription): StripeSubscription => ({ id: s.id, status: s.status, created: s.created, product: s.items?.data?.[0]?.price?.lookup_key ?? null });
+const toSubscription = (s: RawSubscription): StripeSubscription => {
+  const item = s.items?.data?.[0];
+  return {
+    id: s.id, status: s.status, created: s.created, product: item?.price?.lookup_key ?? null,
+    startedAt: item?.current_period_start ?? 0, endsAt: item?.current_period_end ?? 0,
+    ends: s.cancel_at_period_end === true || !!s.cancel_at, cancelledAt: s.canceled_at ?? null, endedAt: s.ended_at ?? null,
+    unpaid: s.cancellation_details?.reason === "payment_failed", trialEndsAt: s.trial_end ?? null, refundedAt: null,
+  };
+};
 /** What a plan costs, as Stripe has it, in the smallest unit of its currency. */
 export interface Price {
   id: string;
@@ -105,11 +128,32 @@ interface RawInvoice {
   currency: string;
   created: number;
   status_transitions?: { paid_at?: number | null };
+  lines?: { data?: { amount: number; period: { start: number } }[] };
+}
+
+/** A subscription, an invoice or a charge, as a webhook has it. */
+interface RawEvent {
+  id: string;
+  status: string;
+  metadata?: Record<string, string>;
+  customer?: string | { id: string } | null;
+  parent?: { subscription_details?: { subscription?: string | { id: string }; metadata?: Record<string, string> | null } | null } | null;
 }
 
 /** The day itself doesn't count, so the last day is a whole one. */
 const WITHDRAWAL_SECONDS = (WITHDRAWAL_DAYS + 1) * 86_400;
 const OVER = new Set(["canceled", "incomplete_expired"]);
+/** Whether it is paid for, or in its trial. No other status opens anything. */
+export const isOpen = (s: Pick<StripeSubscription, "status">) => s.status === "active" || s.status === "trialing";
+/** Whether it is over for good, so that nothing can be charged for it any more. */
+export const isOver = (s: Pick<StripeSubscription, "status">) => OVER.has(s.status);
+
+/** What a webhook says has happened: to one of our subscriptions, or to somebody's payment. */
+export type StripeNews =
+  /** `bought` is whether it has just been bought. */
+  | { subscription: string; userId: string; bought: boolean }
+  /** Whether the customer is one of ours isn't known yet. */
+  | { refundedTo: string };
 
 export class Stripe {
   constructor(private readonly config: StripeConfig, private readonly fetchImpl: typeof fetch) {}
@@ -174,7 +218,7 @@ export class Stripe {
 
   /**
    * Both plans in one currency. The page shows these and Checkout charges them, so they are never
-   * worked out here. In euros and pounds the law wants VAT inside the price, so one without is refused.
+   * worked out here. Outside the US the law wants VAT inside the price, so one without is refused.
    */
   async prices(currency: Currency): Promise<Record<Plan, Price>> {
     const { data } = await this.call<{ data: RawPrice[] }>("GET", "/prices", {
@@ -196,7 +240,7 @@ export class Stripe {
   async running(id: string): Promise<StripeSubscription | null> {
     try {
       const s = toSubscription(await this.call<RawSubscription>("GET", `/subscriptions/${encodeURIComponent(id)}`));
-      return OVER.has(s.status) ? null : s;
+      return isOver(s) ? null : s;
     } catch (err) {
       if (err instanceof StripeError && err.status === 404) return null;
       throw err;
@@ -208,7 +252,32 @@ export class Stripe {
     const { data } = await this.call<{ data: RawSubscription[] }>(
       "GET", "/subscriptions", { customer, limit: "100" });
     // Stripe leaves out cancelled ones itself.
-    return data.map(toSubscription).filter((s) => !OVER.has(s.status));
+    return data.map(toSubscription).filter((s) => !isOver(s));
+  }
+
+  /** Every subscription this customer has had, the ended ones too. */
+  async history(customer: string): Promise<StripeSubscription[]> {
+    try {
+      const { data } = await this.call<{ data: RawSubscription[] }>("GET", "/subscriptions", { customer, status: "all", limit: "100" });
+      const found = data.map(toSubscription);
+      if (found.every((s) => s.product)) return found;
+      // A price loses its name when a newer one takes it. Its product still tells what was bought.
+      const names = await this.catalog();
+      return found.map((s, i) => {
+        const price = data[i]!.items?.data?.[0]?.price;
+        return { ...s, product: s.product ?? names.get(price?.id ?? "") ?? names.get(price?.product ?? "") ?? null };
+      });
+    } catch (err) {
+      // The customer was deleted, and its subscriptions with it.
+      if (err instanceof StripeError && err.code === "resource_missing") return [];
+      throw err;
+    }
+  }
+
+  /** Where the buyer of a subscription told Stripe they live, or null while Stripe doesn't say. */
+  async soldTo(subscription: string): Promise<string | null> {
+    const { data } = await this.call<{ data: RawSession[] }>("GET", "/checkout/sessions", { subscription, limit: "1" });
+    return data[0]?.customer_details?.address?.country ?? null;
   }
 
   /** Ends it now. One that is already over is fine. */
@@ -286,7 +355,7 @@ export class Stripe {
   async contracts(customer: string): Promise<Contract[]> {
     const { data } = await this.call<{ data: (RawSubscription & { currency: string })[] }>("GET", "/subscriptions", { customer, limit: "100" });
     const found: Contract[] = [];
-    for (const s of data.filter((s) => !OVER.has(s.status)).sort((a, b) => b.created - a.created)) {
+    for (const s of data.filter((s) => !isOver(s)).sort((a, b) => b.created - a.created)) {
       const charges = await this.charges(s.id);
       const last = charges[0] ?? null;
       const yearly = toSubscription(s).product === PRODUCTS.yearly;
@@ -304,10 +373,18 @@ export class Stripe {
       .sort((a, b) => b.paidAt - a.paidAt);
   }
 
+  /** Whether all that was paid for the current period has been given back. Part of it, or an earlier period's, doesn't count. */
+  async givenBack(s: StripeSubscription): Promise<boolean> {
+    const { data } = await this.call<{ data: RawInvoice[] }>("GET", "/invoices", { subscription: s.id, status: "paid", limit: "100" });
+    const current = data.filter((i) => i.amount_paid > 0 && i.lines?.data?.some((l) => l.amount > 0 && l.period.start >= s.startedAt));
+    for (const i of current) if ((await this.payments(i.id)).some((p) => p.left > 0)) return false;
+    return current.length > 0;
+  }
+
   /** The currency of the newest running subscription if it is set to end, or else null. */
   async ending(customer: string): Promise<string | null> {
     const { data } = await this.call<{ data: (RawSubscription & { currency: string })[] }>("GET", "/subscriptions", { customer, limit: "100" });
-    const newest = data.filter((s) => !OVER.has(s.status)).sort((a, b) => b.created - a.created)[0];
+    const newest = data.filter((s) => !isOver(s)).sort((a, b) => b.created - a.created)[0];
     return newest && (newest.cancel_at_period_end || newest.cancel_at) ? newest.currency : null;
   }
 
@@ -316,7 +393,7 @@ export class Stripe {
     const { data } = await this.call<{ data: RawSubscription[] }>("GET", "/subscriptions", { customer, limit: "100" });
     const due = (s: RawSubscription) => s.items?.data?.[0]?.current_period_end ?? 0;
     const next = data
-      .filter((s) => ["active", "trialing"].includes(s.status) && !s.cancel_at_period_end && !s.cancel_at && toSubscription(s).product === PRODUCTS.yearly)
+      .filter((s) => isOpen(s) && !s.cancel_at_period_end && !s.cancel_at && toSubscription(s).product === PRODUCTS.yearly)
       .sort((a, b) => due(a) - due(b))[0];
     if (!next) return null;
     // The price they subscribed at, which can be an older one than we sell now. A list can't be asked for this much detail.
@@ -358,18 +435,29 @@ export class Stripe {
     }
   }
 
-  /** The checkout a webhook is about, "other" when it isn't for us, or null when it isn't from Stripe. */
-  async webhookSession(request: Request, body: string, now: number): Promise<CheckoutSession | "other" | null> {
+  /** What a webhook is about, "other" when it isn't for us, or null when it isn't from Stripe. */
+  async webhookNews(request: Request, body: string, now: number): Promise<StripeNews | "other" | null> {
     const parts = (request.headers.get("stripe-signature") ?? "").split(",").map((p) => p.trim().split("=") as [string, string?]);
     const at = parts.find(([k]) => k === "t")?.[1];
     if (!at || !/^\d+$/.test(at) || Math.abs(now - Number(at)) > MAX_WEBHOOK_AGE) return null;
     // More than one while a signing secret is being replaced.
     const checks = await Promise.all(parts.filter(([k]) => k === "v1").map(([, v]) => hexMacMatches(this.config.webhookSecret, `${at}.${body}`, v ?? "")));
     if (!checks.includes(true)) return null;
-    const event = JSON.parse(body) as { type?: string; data?: { object?: RawSession } };
-    if (event.type !== "checkout.session.completed" || !event.data?.object) return "other";
-    const session = toSession(event.data.object);
-    // Every endpoint hears about every checkout, from the other apps and from other test servers.
-    return this.ours(session) ? session : "other";
+    const { type, data } = JSON.parse(body) as { type?: string; data?: { object?: RawEvent; previous_attributes?: { status?: string } } };
+    const o = data?.object;
+    if (type === "charge.refunded" && o) {
+      const customer = typeof o.customer === "string" ? o.customer : o.customer?.id;
+      return customer ? { refundedTo: customer } : "other";
+    }
+    const isSubscription = type?.startsWith("customer.subscription.");
+    if (!o || !(isSubscription || type === "invoice.paid")) return "other";
+    // An invoice carries a copy of its subscription's metadata.
+    const about = o.parent?.subscription_details;
+    const [id, metadata] = isSubscription ? [o.id, o.metadata] : [typeof about?.subscription === "string" ? about.subscription : about?.subscription?.id, about?.metadata];
+    // Every endpoint hears about every subscription, from the other apps and from other test servers.
+    if (!id || metadata?.app !== APP || metadata.server !== this.config.server || !metadata.app_user_id) return "other";
+    // One without a trial starts as "incomplete", until its first payment has gone through.
+    const bought = isSubscription === true && isOpen(o) && (type === "customer.subscription.created" || data?.previous_attributes?.status === "incomplete");
+    return { subscription: id, userId: metadata.app_user_id, bought };
   }
 }

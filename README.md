@@ -8,24 +8,34 @@ It has two more sides. Flights: search an airline for its route map, an airport 
 everywhere it goes nonstop, or a route for who flies it and about how often. Trains:
 the same for train companies, cities and routes, with every long-distance train of a day.
 
+One map fills the window, with the list in a panel over it and one search for all three
+sides. From far away the map is a globe. It has light and dark colors, and works on a phone.
+
+**The start screen: every hotel as a light on the globe**
+
+<p>
+  <img src="docs/start-desktop.webp" height="380" alt="The start screen on a computer: Where are you headed? and a search, beside a globe at night with a light wherever there are hotels.">
+  <img src="docs/start-phone.webp" height="380" alt="The same on a phone, with the globe rising from the bottom.">
+</p>
+
 **Hotels: everything in Tuscany, by chain**
 
 <p>
-  <img src="docs/hotels-desktop.webp" height="380" alt="The Hotels side on a computer: a list of 36 hotels in Tuscany by chain, beside a map with their pins.">
-  <img src="docs/hotels-phone.webp" height="380" alt="The same on a phone, with the map above the list.">
+  <img src="docs/hotels-desktop.webp" height="380" alt="The Hotels side on a computer: a panel with 36 hotels in Tuscany by chain, over a map with their pins.">
+  <img src="docs/hotels-phone.webp" height="380" alt="The same on a phone in dark colors, with the list on a sheet over the map.">
 </p>
 
 **Flights: where United goes from San Francisco, and who flies to Tokyo**
 
 <p>
-  <img src="docs/flights-desktop.webp" height="380" alt="The Flights side on a computer: the 106 places United flies nonstop from San Francisco, listed with flights a week and drawn on a map.">
+  <img src="docs/flights-desktop.webp" height="380" alt="The Flights side on a computer: the 106 places United flies nonstop from San Francisco, listed with flights a week and drawn on a globe at night.">
   <img src="docs/flights-phone.webp" height="380" alt="San Francisco to Tokyo on a phone: the four airlines that fly it nonstop, and about how often.">
 </p>
 
 **Trains: the routes Amtrak runs, and one of them with its stops**
 
 <p>
-  <img src="docs/trains-desktop.webp" height="380" alt="The Trains side on a computer: Amtrak's 45 routes, listed and drawn on a map.">
+  <img src="docs/trains-desktop.webp" height="380" alt="The Trains side on a computer: Amtrak's 45 routes, listed in a panel and drawn on the map.">
   <img src="docs/trains-phone.webp" height="380" alt="The Coast Starlight on a phone: its line from Los Angeles to Seattle, how often it runs and every stop.">
 </p>
 
@@ -127,5 +137,4 @@ The repo's settings (ruleset, merge options, Pages, deploy key) are applied by
 
 The code is public to read, use, change and share under the
 [PolyForm Shield License](LICENSE), but not to build a product that competes with
-Pinpoints. Versions published before this license was added stay under the MIT
-License. The data keeps its sources' terms, listed in [NOTICE.md](NOTICE.md).
+Pinpoints. The data keeps its sources' terms, listed in [NOTICE.md](NOTICE.md).

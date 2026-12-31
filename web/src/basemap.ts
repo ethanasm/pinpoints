@@ -1,34 +1,38 @@
-// The background map: OpenFreeMap's Positron style, warmed up to match the page.
-import type { StyleSpecification } from "maplibre-gl";
+// The background map: OpenFreeMap's Positron style in our own colours. "light" and "dark" are for looking at a place, "night" is the globe. Pure.
+import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
+import { GROUND } from "../../shared/look.ts";
 
 export const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 
-const LAND = "#F3F1ED";
-const WATER = "#BFD9E8";
-const GREEN = "#DDE8D3";
+export type Ground = keyof typeof GROUND;
 
-const FILL: Record<string, string> = {
-  water: WATER,
-  park: GREEN,
-  landcover_wood: GREEN,
-  landuse_residential: "#ECE9E3",
-  building: "#E6E2DB",
-  road_area_pier: LAND,
-};
+/** What a layer is painted with. Undefined leaves it as it came. */
+function paintOf(layer: LayerSpecification, ground: Ground): Record<string, unknown> | undefined {
+  const c = GROUND[ground];
+  const { id, type } = layer;
+  if (type === "background") return { "background-color": c.land };
+  if (type === "fill") {
+    const fill: Record<string, string> = { water: c.water, park: c.green, landcover_wood: c.green, landuse_residential: c.built, building: c.building, road_area_pier: c.land };
+    if (fill[id]) return { "fill-color": fill[id], ...(id === "landcover_wood" && { "fill-opacity": 0.8 }), ...(id === "building" && ground !== "light" && { "fill-outline-color": c.casing }) };
+    // Ice and glaciers would shine on a dark map.
+    return ground === "light" ? undefined : { "fill-color": c.built };
+  }
+  if (type === "line") {
+    if (id === "waterway") return { "line-color": c.water };
+    // By day the rest is as Positron has it.
+    if (ground === "light") return undefined;
+    if (id.startsWith("boundary")) return { "line-color": c.border };
+    return { "line-color": /casing|dash/.test(id) ? c.casing : c.road };
+  }
+  if (type === "symbol") return id.includes("shield") || (ground === "light" && !id.startsWith("label_")) ? undefined : { "text-color": c.label, "text-halo-color": c.halo };
+  return undefined;
+}
 
 /** Changes colours only, and only on layers that are there, so an update to the style can't break it. */
-export function recolor(style: StyleSpecification): StyleSpecification {
-  return {
-    ...style,
-    layers: style.layers.map((layer) => {
-      if (layer.type === "background") return { ...layer, paint: { ...layer.paint, "background-color": LAND } };
-      if (layer.type === "fill" && FILL[layer.id]) return { ...layer, paint: { ...layer.paint, "fill-color": FILL[layer.id]!, ...(layer.id === "landcover_wood" && { "fill-opacity": 0.8 }) } };
-      if (layer.type === "line" && layer.id === "waterway") return { ...layer, paint: { ...layer.paint, "line-color": WATER } };
-      if (layer.type === "symbol" && layer.id.startsWith("label_")) return { ...layer, paint: { ...layer.paint, "text-color": "#5F6B7A" } };
-      return layer;
-    }),
-  };
+export function recolor(style: StyleSpecification, ground: Ground = "light"): StyleSpecification {
+  return { ...style, layers: style.layers.map((layer) => { const paint = paintOf(layer, ground); return (paint ? { ...layer, paint: { ...layer.paint, ...paint } } : layer) as LayerSpecification; }) };
 }
 
 /** What shows until the real map arrives, and if it never does: plain ground, so pins still have a place. */
-export const BLANK: StyleSpecification = { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": LAND } }] };
+export const blank = (ground: Ground = "light"): StyleSpecification => ({ version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": GROUND[ground].land } }] });
+export const BLANK = blank();

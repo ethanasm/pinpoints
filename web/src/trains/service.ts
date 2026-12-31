@@ -167,8 +167,12 @@ export const serviceOf = (net: Net, line: Line) => servicesOf(net, line.company.
 
 /** The routes through a place, with how many trains a week stop there in the busier direction. */
 export function servicesAt(net: Net, spot: Spot, company = ""): { service: Service; n: number }[] {
-  const firms = net.companiesAt(spot).filter((id) => !company || id === company);
-  return firms.flatMap((id) => servicesOf(net, id)).flatMap((service) => {
+  return passing(net.companiesAt(spot).filter((id) => !company || id === company).flatMap((id) => servicesOf(net, id)), spot);
+}
+/** Those of them with a name of their own. */
+export const namedAt = (net: Net, spot: Spot) => passing(namedServices(net), spot);
+function passing(services: Service[], spot: Spot): { service: Service; n: number }[] {
+  return services.flatMap((service) => {
     if (!spot.stations.some((s) => service.stops.has(s))) return [];
     return [{ service, n: Math.max(...service.ways.map((way) => runs(way.filter((l) => l.stops.some((s) => spot.stations.includes(s)))))) }];
   }).sort((a, b) => b.n - a.n || (a.service.name < b.service.name ? -1 : 1));

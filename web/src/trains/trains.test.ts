@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { packCommittedTrains } from "../../../tools/site/trains.ts";
-import { namedServices, servicesAt, servicesOf } from "./service.ts";
+import { namedAt, namedServices, servicesAt, servicesOf } from "./service.ts";
 import { Net, overnight, stretches, weekly, type Spot } from "./net.ts";
 import { buildTrainIndex, searchTrains } from "./search.ts";
 import { readTrains, START, writeTrains } from "./view.ts";
@@ -182,6 +182,8 @@ test("a company's trains make routes, named by the railway or by their ends", ()
   expect(fast!.fast.map((ends) => ends.map((s) => s.label))).toEqual([["Delta", "Alpha East"]]);
   expect(servicesAt(us, us.spot("beta-fr")!).map((s) => [s.service.name, s.n])).toEqual([["Alpha to Delta", 15], ["Builder", 7]]);
   expect(servicesAt(us, us.spot("gamma-at")!).map((s) => s.service.name)).toEqual(["Builder"]);
+  // The ones with a name lead a town's list.
+  expect(namedAt(us, us.spot("beta-fr")!).map((s) => [s.service.name, s.n])).toEqual([["Builder", 7]]);
   expect(searchTrains(us, buildTrainIndex(us), "build", START)[0]).toMatchObject({ kind: "train", title: "Builder", sub: "Amtrak, Alpha to Gamma", right: "1 a day", go: { company: "amtrak", line: "builder" } });
 });
 

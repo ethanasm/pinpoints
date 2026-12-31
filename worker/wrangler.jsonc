@@ -1,5 +1,5 @@
 // The live site as a Cloudflare Worker: the paid site, closed to all but invited people for now.
-// .github/workflows/deploy-test.yml deploys it beside the private test site, which has wrangler.test.jsonc.
+// .github/workflows/deploy-worker.yml deploys it.
 //
 // It names no address, because which of the two answers at pinpoints.ethanasm.me is one setting in
 // Cloudflare: the route `pinpoints.ethanasm.me/*`. With it, this Worker does. Without it, GitHub Pages does
@@ -26,11 +26,13 @@
   "triggers": { "crons": ["23 * * * *"] },
   // BILLING_MODE is off, test or live. The keys are secrets, listed in src/accounts/config.ts and
   // src/billing/config.ts. On your own machine they go in worker/.dev.vars, which git ignores.
+  // With test keys, also put the sandbox's own two there: STRIPE_PORTAL_CONFIGURATION=bpc_1UsREELcfKewUaLqZs2GUtoW
+  // and REVENUECAT_STRIPE_PUBLIC_KEY=strp_sb_pxrrLoHpCMBYHSwsPzuobLdT.
   // None of these is a secret. OPEN_TO_EVERYONE lets anyone sign in and pay: turning it on is the launch, and
   // only the maintainer decides that. Until then only the addresses in the TEST_PEOPLE secret can sign in, and
   // with OPEN_TO_APP everyone can in the iPhone app alone. That is for Apple's review, and has to stay on for as long
   // as the app is on sale and the website isn't open.
-  // People in the FREE_PEOPLE secret never have to pay. Nothing is sold until all five payment secrets are set (`scripts/test-site-keys.sh live`).
+  // People in the FREE_PEOPLE secret never have to pay. Nothing is sold until all five payment secrets are set (`scripts/worker-keys.sh`).
   "vars": {
     "BILLING_MODE": "live",
     "BILLING_SERVER": "https://pinpoints.ethanasm.me",

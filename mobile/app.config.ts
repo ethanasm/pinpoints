@@ -4,7 +4,7 @@ import { withEntitlementsPlist, type ConfigPlugin } from "expo/config-plugins";
 /**
  * Asking people to subscribe, off unless PINPOINTS_PAID is set:
  *  - "1" sells through the App Store. It needs REVENUECAT_IOS_PUBLIC_KEY, which every copy of the app
- *    contains, and takes PINPOINTS_SITE to use the test server.
+ *    contains, and takes PINPOINTS_SITE to use another server.
  *  - "demo" is a pretend store for ios.yml, and never goes to TestFlight.
  * testflight.yml sets neither. Before it can, its signing has to be shown to keep the two entitlements
  * below: the archive is unsigned and carries none.

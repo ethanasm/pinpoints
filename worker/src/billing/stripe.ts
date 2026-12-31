@@ -454,7 +454,7 @@ export class Stripe {
     // An invoice carries a copy of its subscription's metadata.
     const about = o.parent?.subscription_details;
     const [id, metadata] = isSubscription ? [o.id, o.metadata] : [typeof about?.subscription === "string" ? about.subscription : about?.subscription?.id, about?.metadata];
-    // Every endpoint hears about every subscription, from the other apps and from other test servers.
+    // Every endpoint hears about every subscription, from the other apps and from test servers.
     if (!id || metadata?.app !== APP || metadata.server !== this.config.server || !metadata.app_user_id) return "other";
     // One without a trial starts as "incomplete", until its first payment has gone through.
     const bought = isSubscription === true && isOpen(o) && (type === "customer.subscription.created" || data?.previous_attributes?.status === "incomplete");

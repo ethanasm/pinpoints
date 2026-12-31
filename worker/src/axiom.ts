@@ -1,6 +1,6 @@
 // Sends the Worker's log lines to Axiom, in the shape the other apps use. They share one dataset, and
-// `app` says whose line it is. Lines still go to the console, which Cloudflare keeps for seven days.
-// Without AXIOM_TOKEN (local dev, tests) the console is the only place.
+// `app` says whose line it is. Lines still go to the console, except those in QUIET, and Cloudflare
+// keeps them for seven days. Without AXIOM_TOKEN (local dev, tests) the console is the only place.
 
 export interface AxiomEnv {
   /** Can only write logs. A Worker secret, set with `wrangler secret put`. */
@@ -47,13 +47,16 @@ export function axiomRow(line: string, now: Date, test = false): Record<string, 
   };
 }
 
+/** What only Axiom gets: Cloudflare keeps the request next to a line, which could say whose sign-in it was. */
+const QUIET = new Set<unknown>(["auth.signin"]);
+
 /** Takes one line of JSON with an `event`. It never throws, so logging can't break an answer. */
 export function createLog(env: AxiomEnv, deps: LogDeps): Log {
   const { AXIOM_TOKEN: token, AXIOM_DATASET: dataset } = env;
   return (line) => {
     try {
       const row = axiomRow(line, new Date(), env.BILLING_MODE === "test");
-      (row.level === "error" ? console.error : console.log)(line);
+      if (!QUIET.has(row.event)) (row.level === "error" ? console.error : console.log)(line);
       if (!token || !dataset) return;
       deps.waitUntil(send(deps.fetch, token, dataset, row));
     } catch (err) {

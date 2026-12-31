@@ -2,13 +2,10 @@
 // subscription, and it is always at /account. What anyone may do is decided by the server.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { chainColor } from "../../../shared/chains.ts";
-import type { FeaturedPlace } from "../../../shared/featured.ts";
 import { forgetPaying, wentToPay } from "./bought.ts";
+import { atFront, Front } from "./front.tsx";
 import { Thanks, toThank } from "./thanks.tsx";
 import { buttonText, day, DAY, mapAddress, money, type Plan, type Prices, priceOf, type Provider, runs, SIGN_IN_RESULT, standing, type Subscription, terms, TRIAL_DAYS } from "./words.ts";
-
-declare const __FEATURED__: FeaturedPlace[];
 
 interface SignedIn {
   signedIn: true;
@@ -82,30 +79,7 @@ const focus = (to: HTMLElement | null) => to?.focus();
 /** For when the button that had the focus is gone. */
 const focusTop = () => requestAnimationFrame(() => focus(document.querySelector("h1")));
 
-const Still = ({ place }: { place: FeaturedPlace }) => (
-  <figure class="still">
-    <span class="shot">
-      <img src={`/places/${place.id}.webp`} alt="" width="652" height="404" />
-      {place.dots.map(([left, top, chain]) => <i key={`${left},${top}`} style={{ left: `${left}%`, top: `${top}%`, background: chainColor(chain) }} />)}
-    </span>
-    <figcaption>{place.count} hotels in {place.name}</figcaption>
-  </figure>
-);
-
 const NOT_SOLD = "Pinpoints isn't sold on our website in your country yet.";
-
-function Pitch({ prices, elsewhere, children }: { prices: Prices | null; elsewhere: boolean; children: ComponentChildren }) {
-  return (
-    <>
-      <h1 tabIndex={-1}>Hotels, flights and trains on one map</h1>
-      <p class="lead">Find hotels in your loyalty programs, see which airlines fly there nonstop, and follow the long-distance trains, all on one map.</p>
-      {__FEATURED__[0] && <Still place={__FEATURED__[0]} />}
-      {prices && <p>Try it free for {TRIAL_DAYS} days. After that it's {priceOf(prices, "monthly")} or {priceOf(prices, "yearly")}{prices.taxIncluded ? ", VAT included" : ", plus tax where it applies"}. One subscription works on the website and on iPhone.</p>}
-      {elsewhere && <p><b>{NOT_SOLD}</b></p>}
-      {children}
-    </>
-  );
-}
 
 function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn; prices: Prices | null; elsewhere: boolean; say: (text: string) => void; reload: () => Promise<void> }) {
   const [plan, setPlan] = useState<Plan>("monthly");
@@ -377,6 +351,15 @@ export function AccountPage() {
   // What was just said may be far from the button that led to it.
   useEffect(() => { if (said) status.current?.scrollIntoView({ block: "nearest" }); }, [said]);
 
+  const visitor = typeof account === "object" && !account.signedIn ? account : null;
+  if (!paying && !withdrawn && (visitor || (account === "loading" && atFront()))) {
+    return (
+      <Front said={said} status={status} prices={prices} notSold={elsewhere ? NOT_SOLD : ""}>
+        {visitor && <><p>{!visitor.open ? "Pinpoints isn't open yet. If you were invited, sign in with the email address we invited." : elsewhere ? "Already subscribed? Sign in." : "Sign in to start, or to use the subscription you already have."}</p><SignIn providers={visitor.providers} /></>}
+      </Front>
+    );
+  }
+
   const out = () => {
     if (withdrawn) {
       const { at, refund, emailed } = withdrawn;
@@ -393,7 +376,7 @@ export function AccountPage() {
     if (account === "loading") return <p class="soft">Loading…</p>;
     if (account === "off") return <><h1>There are no accounts right now</h1><p><a class="solid" href="/">Open Pinpoints</a></p></>;
     if (account === "failed") return <><h1>We couldn't load your account</h1><p>Check your connection and try again.</p><button type="button" class="solid" onClick={() => { setAccount("loading"); void load(); }}>Try again</button></>;
-    if (!account.signedIn) return <Pitch prices={prices} elsewhere={elsewhere}><p>{!account.open ? "Pinpoints isn't open yet. If you were invited, sign in with the email address we invited." : elsewhere ? "Already subscribed? Sign in." : "Sign in to start, or to use the subscription you already have."}</p><SignIn providers={account.providers} /></Pitch>;
+    if (!account.signedIn) return null;
     return <>{account.access ? <Yours account={account} say={setSaid} reload={load} offer={offer} setOffer={setOffer} done={(what) => { setSaid(""); setWithdrawn(what); }} /> : <Plans account={account} prices={prices} elsewhere={elsewhere} say={setSaid} reload={load} />}<You account={account} canWithdraw={!!offer?.refund} say={setSaid} /></>;
   };
   return <><p class="said" role="status" ref={status}>{said}</p>{out()}{bought && <Thanks of={bought} map={mapPlace()} onClose={() => setBought(null)} />}</>;

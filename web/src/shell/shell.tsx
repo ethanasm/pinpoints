@@ -1,53 +1,16 @@
 // The frame every screen stands in: the map to every edge, and on top of it either the start screen or a panel with a card.
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BRAND, GROUND } from "../../../shared/look.ts";
-import type { Ground } from "../basemap.ts";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BedIcon, CloseIcon, Mark, MinusIcon, MoonIcon, NextIcon, PlaneIcon, PlusIcon, PreviousIcon, SunIcon, TrainIcon } from "../icons.tsx";
-import type { Cover } from "../stage/camera.ts";
-import { StageView, withStage } from "../stage/view.tsx";
+import { withStage } from "../stage/view.tsx";
 import { getState, HAS_FLIGHTS, HAS_TRAINS, set, setTheme, switchTo, takesFocus, type Sheet } from "../store.ts";
 import type { Side } from "../url.ts";
 import { FootNote } from "../about.tsx";
 import { AccountButton } from "./account.tsx";
 import { Find } from "./find.tsx";
-import { coverOf, navHeight, sheetHeight, startGlobe, widths, type Size } from "./layout.ts";
-
-function measure(): Size {
-  const style = getComputedStyle(document.documentElement);
-  const safe = (edge: string) => parseFloat(style.getPropertyValue(`--safe-${edge}`)) || 0;
-  return { width: window.innerWidth, height: window.innerHeight, safe: { top: safe("top"), right: safe("right"), bottom: safe("bottom"), left: safe("left") } };
-}
-/** The window's size, drawn again when it changes. */
-function useSize(): Size {
-  const [size, setSize] = useState(measure);
-  useLayoutEffect(() => {
-    const again = () => setSize(measure());
-    again();
-    window.addEventListener("resize", again);
-    return () => window.removeEventListener("resize", again);
-  }, []);
-  return size;
-}
-
-/** What the map is for: its colours, the credit for what is drawn on it, and its name. */
-export interface MapLook { ground: Ground; credit: string; label: string }
-
-const px = (vars: Record<string, number>) => Object.fromEntries(Object.entries(vars).map(([name, value]) => [name, `${Math.round(value)}px`]));
-
-function Frame({ size, cover, look, start, clear = {}, children }: { size: Size; cover: Cover; look: MapLook; start: boolean; clear?: Partial<Cover>; children: ComponentChildren }) {
-  const { phone } = getState();
-  const { panel, card } = widths(size);
-  // The browser's own bars, in the colour of what is under them.
-  useLayoutEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", start || look.ground === "night" ? BRAND.teal : GROUND[look.ground].water); }, [start, look.ground]);
-  return (
-    <div class={`shell ${phone ? "phone" : "wide"}${start ? " starting" : ""}`} data-ground={look.ground}
-      style={px({ "--panel-w": panel, "--card-w": card, "--nav": navHeight(size), "--cover-l": start ? 0 : cover.left, "--cover-r": start ? size.safe.right : cover.right, "--cover-b": start ? (phone ? navHeight(size) : 0) : cover.bottom })}>
-      <StageView {...look} cover={{ top: cover.top + (clear.top ?? 0), right: cover.right + (clear.right ?? 0), bottom: cover.bottom + (clear.bottom ?? 0), left: cover.left + (clear.left ?? 0) }} quiet={start} />
-      {children}
-    </div>
-  );
-}
+import { Frame, Globe, MapCredit, useSize, type MapLook } from "./frame.tsx";
+import type { Cover } from "../stage/camera.ts";
+import { coverOf, sheetHeight, type Size } from "./layout.ts";
 
 // --- Hotels, Flights or Trains ---
 
@@ -77,7 +40,7 @@ export function SideTabs({ nav = false }: { nav?: boolean }) {
 export interface Try { name: string; note?: string; go(): void }
 
 /** `over` is the point the globe is seen from above. What a side draws on the globe is its own. */
-export function Start({ title, lead, tries, over: [lon, lat], spin = false, lost, look, credit, children }: {
+export function Start({ title, lead, tries, over, spin = false, lost, look, credit, children }: {
   title: string; lead: string; tries: Try[]; over: [lon: number, lat: number]; spin?: boolean;
   /** Why the page someone asked for isn't here. */
   lost?: string;
@@ -88,14 +51,8 @@ export function Start({ title, lead, tries, over: [lon, lat], spin = false, lost
   children?: ComponentChildren;
 }) {
   const { phone } = getState();
-  const size = useSize();
-  const { cover, radius } = startGlobe(size, phone);
-  const first = useRef(true);
-  // A phone sees only the top of the globe.
-  useEffect(() => withStage((stage) => { stage.globe(lon, lat - (phone ? 24 : 0), radius, { spin, jump: first.current && stage.map.getZoom() === 1.5 }); first.current = false; }), [lon, lat, phone, size.width, size.height]);
   return (
-    <Frame size={size} cover={cover} look={{ ...look, ground: "night" }} start>
-      <div class="halo" aria-hidden="true" style={{ "--r": `${Math.round(radius)}px`, "--x": `${Math.round((size.width + cover.left) / 2)}px`, "--y": `${Math.round((size.height + cover.top) / 2)}px` }} />
+    <Globe over={over} spin={spin} look={look}>
       <main class="start">
         <p class="word"><Mark size={phone ? 34 : 42} />Pinpoints</p>
         <AccountButton />
@@ -109,11 +66,10 @@ export function Start({ title, lead, tries, over: [lon, lat], spin = false, lost
           {!!tries.length && <div class="tries" role="group" aria-label="To start with">{tries.map((t) => <button type="button" key={t.name} onClick={t.go}>{t.name}{t.note && <span> {t.note}</span>}</button>)}</div>}
         </div>
         <div class="foots"><FootNote />{credit}
-          {/* A phone's map has no room for them there. */}
-          {phone && <p>Maps <a href="https://openfreemap.org/">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></p>}</div>
+          {phone && <MapCredit />}</div>
       </main>
       {phone && <SideTabs nav />}
-    </Frame>
+    </Globe>
   );
 }
 

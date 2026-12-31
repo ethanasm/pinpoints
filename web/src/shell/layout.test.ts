@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { coverOf, hang, navHeight, sheetHeight, startGlobe, type Size } from "./layout.ts";
+import { coverOf, hang, isPhone, navHeight, sheetHeight, startGlobe, type Size } from "./layout.ts";
 
 const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
 const size = (width: number, height: number, safe = NONE): Size => ({ width, height, safe });
@@ -48,6 +48,18 @@ test("the start screen's globe leaves the words alone", () => {
   }
   const { cover, radius } = startGlobe(size(1440, 900), false);
   expect((cover.left + 1440) / 2 - radius).toBeGreaterThan(56 + 520);
+});
+
+test("on a phone the globe starts under the words, however far down they go", () => {
+  for (const words of [480, 600]) {
+    const { cover, radius } = startGlobe(size(390, 844), true, words);
+    expect((cover.top + 844) / 2 - radius).toBeGreaterThan(words - 1);
+  }
+});
+
+test("a phone is a narrow window that isn't on its side", () => {
+  expect([[390, 844], [479, 300], [700, 900]].every(([width, height]) => isPhone({ width: width!, height: height! }))).toBe(true);
+  expect([[844, 390], [700, 500], [760, 900], [1440, 900]].some(([width, height]) => isPhone({ width: width!, height: height! }))).toBe(false);
 });
 
 const desktop = { width: 1440, height: 900 };

@@ -29,23 +29,21 @@ export function useTrainsThere(from: Spot, to: Spot): TrainsThere | null {
 
 const Row = ({ row }: { row: TrainRow }) => (
   <button type="button" class="row" onClick={() => side!.go(row.go)}>
-    <span class="two"><b>{row.name}</b>{row.sub && <span class="sub">{row.sub}</span>}</span>
-    {(row.right || row.under) && <span class="right"><b>{row.right}</b>{row.under && <span class="sub">{row.under}</span>}</span>}
+    <span class="two"><b>{row.name}</b><span class="sub">{row.sub}</span></span>
+    <span class="right"><b>{row.right}</b><span class="sub">{row.under}</span></span>
   </button>
 );
 
-/** The way there by train, for beside the flights. */
-export const ByTrain = ({ trains }: { trains: TrainsThere | null }) => (trains?.way ? <section><h3>By train</h3><Row row={trains.way} /></section> : null);
-
-/** The routes from where the flight lands. */
-export function TrainsFrom({ trains }: { trains: TrainsThere | null }) {
-  if (!trains) return null;
-  const { from, notes, foot } = trains;
+/** The trains between the same two cities. */
+export function ByTrain({ trains }: { trains: TrainsThere | null }) {
+  if (!trains || !(trains.rows.length || trains.notes.length)) return null;
   return (
-    <section class="onward">
-      {from ? <><h3>{from.heading}</h3>{from.rows.map((row) => <Row key={row.key} row={row} />)}<button type="button" class="quiet" onClick={() => side!.go(from.go)}>{from.all}</button></> : !!notes.length && <h3>Trains</h3>}
-      {notes.map((n) => <p class="fine" key={n.title}>{n.title} {n.text}</p>)}
-      {foot && <p class="fine">{foot}</p>}
+    <section class="bytrain">
+      <h3>{trains.heading}</h3>
+      {trains.rows.map((row) => <Row key={row.key} row={row} />)}
+      {trains.notes.map((n) => <p class="fine" key={n.title}>{n.title} {n.text}</p>)}
     </section>
   );
 }
+/** Whose timetables those are, for the end of the card. */
+export const TrainsFoot = ({ trains }: { trains: TrainsThere | null }) => (trains?.foot ? <p class="fine">{trains.foot}</p> : null);

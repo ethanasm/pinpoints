@@ -22,15 +22,22 @@ const beside = (id: string, city: string, country: string, off = 0) => {
   return { code: "XXX", label: city, airports: [airport] };
 };
 
-test("a route has the train there, and the routes from where it lands", () => {
-  const { way, from, foot } = trainsThere(net, at("SFO"), at("ORD"), 3);
-  expect(way).toMatchObject({ name: "California Zephyr", sub: "Emeryville, near San Francisco, to Chicago", go: { from: "emeryville-us", to: "chicago-us" } });
-  expect(from!.heading).toBe("Train routes from Chicago");
-  expect(from!.go.from).toBe("chicago-us");
-  expect(from!.rows.length).toBeGreaterThan(0);
-  expect(from!.rows.length).toBeLessThanOrEqual(4);
-  for (const row of from!.rows) expect(row.go).toMatchObject({ company: "amtrak", from: "" });
+test("a route has the trains between its two cities, and no others", () => {
+  const { heading, rows, foot, notes } = trainsThere(net, at("SFO"), at("ORD"), 3);
+  expect(heading).toBe("Trains from San Francisco to Chicago");
+  expect(rows[0]).toMatchObject({ name: "California Zephyr", sub: "Amtrak, direct from Emeryville", right: "1 a day", go: { from: "emeryville-us", to: "chicago-us" } });
+  for (const row of rows) expect(row.go).toMatchObject({ from: "emeryville-us", to: "chicago-us" });
+  // Never getting off a train and onto the next one of the same name.
+  expect(rows.map((r) => r.name)).not.toContain("California Zephyr with a change");
   expect(foot).toContain("Amtrak");
+  expect(notes).toEqual([]);
+});
+
+test("each train that goes there has its own line, the most often first", () => {
+  const { rows } = trainsThere(net, beside("paris-fr", "Paris", "France"), beside("lyon-fr", "Lyon", "France"), 1);
+  expect(rows.length).toBeGreaterThan(0);
+  expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
+  expect(rows[0]!.sub).toMatch(/^Direct$|, direct$/);
 });
 
 test("a town that goes by another name says what it is near", () => {
@@ -41,10 +48,12 @@ test("a town that goes by another name says what it is near", () => {
   expect(townAt(net, beside("emeryville-us", "Elsewhere", "United States", -5))?.town.name).not.toBe("Emeryville");
 });
 
-test("a country without a timetable says so, and never that it has no trains", () => {
-  const { way, from, notes } = trainsThere(net, at("SFO"), at("TYO"), 3);
-  expect([way, from]).toEqual([undefined, undefined]);
+test("a short flight in a country without a timetable says so, and a long one has nothing to say", () => {
+  const near = (city: string, lat: number) => { const x = beside("chicago-us", city, "Japan"); Object.assign(x.airports[0]!, { lat, lon: 139 }); return x; };
+  const { rows, notes } = trainsThere(net, near("Tokyo", 35.6), near("Sendai", 38), 3);
+  expect(rows).toEqual([]);
   expect(notes).toEqual([{ title: "We don't have train times for Japan yet.", text: "There may be trains that aren't shown here." }]);
+  expect(trainsThere(net, at("SFO"), at("TYO"), 3)).toMatchObject({ rows: [], notes: [], foot: "" });
 });
 
 test("an airport named for a city far away is called by its own name", () => {
@@ -56,11 +65,13 @@ test("an airport named for a city far away is called by its own name", () => {
 test("a way with one change is the next day that has one, and says which, for Trains to open on", () => {
   // The fixed set has these from Monday to Friday.
   const [macon, london] = [beside("macon-fr", "Mâcon", "France"), beside("london-gb", "London", "United Kingdom")];
-  const way = (day: number) => trainsThere(net, macon, london, day).way!;
-  expect(way(5)).toMatchObject({ name: "With one change, on a Monday", go: { day: 0 } });
-  expect(way(1)).toMatchObject({ name: "With one change, on a Tuesday", go: { day: 1 } });
+  const way = (day: number) => trainsThere(net, macon, london, day).rows[0]!;
+  expect(way(5)).toMatchObject({ right: "1 change", sub: expect.stringContaining("on a Monday"), go: { day: 0 } });
+  expect(way(1)).toMatchObject({ right: "1 change", sub: expect.stringContaining("on a Tuesday"), go: { day: 1 } });
   // 11 hours for 170 kilometres is no way there.
-  expect(trainsThere(net, beside("agde-fr", "Agde", "France"), beside("aix-en-provence-fr", "Aix-en-Provence", "France"), 4).way).toBeUndefined();
+  const none = trainsThere(net, beside("agde-fr", "Agde", "France"), beside("aix-en-provence-fr", "Aix-en-Provence", "France"), 4);
+  expect(none.rows).toEqual([]);
+  expect(none.notes[0]!.title).toBe("We didn't find a train there, direct or with one change.");
 });
 
 test("a country with only its neighbours' trains gets one note, not two that disagree", () => {
@@ -71,16 +82,11 @@ test("a country with only its neighbours' trains gets one note, not two that dis
   expect(titles[0]).toMatch(/^Many trains in/);
 });
 
-test("trains over the border say nothing of the airport's own country, so the card does", () => {
-  const { from, notes } = trainsThere(net, at("ORD"), beside("emeryville-us", "Tijuana", "Mexico", -0.05), 3);
-  expect(from!.heading).toContain("near Tijuana");
-  expect(notes.map((n) => n.title)).toContain("We don't have train times for Mexico yet.");
-});
-
 test("an old timetable is dated, and one too old is hidden and says so", () => {
-  expect(trainsThere(net, at("SFO"), beside("seoul-kr", "Seoul", "South Korea"), 3).notes.map((n) => n.title).join()).toContain("Timetable from");
+  expect(trainsThere(net, beside("busan-kr", "Busan", "South Korea"), beside("seoul-kr", "Seoul", "South Korea"), 3).notes.map((n) => n.title).join()).toContain("Timetable from");
   const later = new Net(read<TownsFile>(trains, "towns.json"), lines, "2027-06-01");
-  const { from, notes } = trainsThere(later, at("SFO"), at("ORD"), 3);
-  expect(from).toBeUndefined();
+  const chicago = beside("chicago-us", "Chicago", "United States", 3);
+  const { rows, notes } = trainsThere(later, chicago, at("ORD"), 3);
+  expect(rows).toEqual([]);
   expect(notes[0]!.title).toBe("Our timetable for the United States is out of date.");
 });

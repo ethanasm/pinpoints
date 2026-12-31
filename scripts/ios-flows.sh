@@ -57,7 +57,11 @@ try() {
   if [ "${#look[@]}" -gt 0 ]; then
     limit 60 xcrun simctl ui "$udid" "${look[@]}" || { echo "::warning::Couldn't set ${look[*]}."; return 1; }
   fi
-  maestro --device "$udid" test --debug-output "$out/maestro/try-$number" --test-output-dir "$out/shots/try-$number" "$@" > "$log" 2>&1 &
+  # Keep Reduce Motion on so map glides and sheet springs settle at once (mobile/src/motion.ts).
+  limit 30 xcrun simctl spawn "$udid" defaults write com.apple.Accessibility ReduceMotionEnabled -bool YES || true
+  limit 30 xcrun simctl spawn "$udid" notifyutil -p com.apple.accessibility.reduce.motion.status || true
+  MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true \
+    maestro --device "$udid" test --debug-output "$out/maestro/try-$number" --test-output-dir "$out/shots/try-$number" "$@" > "$log" 2>&1 &
   pid=$!
   # A Mac rounds the age of a file up to the next minute, so one more is asked for.
   while kill -0 "$pid" 2> /dev/null; do

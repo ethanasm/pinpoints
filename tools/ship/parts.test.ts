@@ -24,4 +24,6 @@ test("a pull request gets the simulator run that it needs", () => {
   expect(needs(["web/src/data.ts", "mobile/e2e/near.yaml"], app)).toBe("every flow");
   expect(needs([".github/workflows/ios.yml"], app)).toBe("every flow");
   expect(needs(["scripts/ios-refresh.sh"], app)).toBe("every flow");
+  expect(needs(["scripts/ios-sim-prep.sh"], app)).toBe("every flow");
+  expect(needs(["scripts/ios-slim-services.txt"], app)).toBe("every flow");
 });

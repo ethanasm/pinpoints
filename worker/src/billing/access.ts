@@ -138,7 +138,7 @@ export class Billing {
 
   /** Whether the statistics leave this account out: it never pays, or was invited before the opening. It decides nothing else. */
   async isTester(userId: string): Promise<boolean> {
-    return (await this.isFree(userId)) || (await this.store.verifiedEmails(userId)).some(this.accounts.invited);
+    return (await this.isFree(userId)) || (await this.store.emails(userId)).some(this.accounts.invited);
   }
 
   async access(userId: string, now: number): Promise<Access> {

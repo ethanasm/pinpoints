@@ -10,7 +10,8 @@ export interface AccountsEnv {
   BILLING_MODE?: string;
   /**
    * Who may sign in until Pinpoints opens: email addresses with commas between them. Nobody can while it
-   * is empty. In "test" it can be * too, for anyone on a developer's own machine.
+   * is empty. In "test" it can be * too, for anyone on a developer's own machine. Keep it after the opening: the
+   * count of sign-ins goes on leaving these people out.
    */
   TEST_PEOPLE?: string;
   /** "on" lets everyone sign in where BILLING_MODE is "live". Only the maintainer decides that. */
@@ -61,7 +62,7 @@ export interface AccountsConfig {
   open: boolean;
   /** Whether someone with this verified address never has to pay. */
   paysNothing: (email: string) => boolean;
-  /** Whether this verified address was invited. In live that means before the opening, so it's the maintainer or a tester. */
+  /** Whether this verified address, the one that `welcomes` was asked about, was invited. In live that means before the opening, so it's the maintainer or a tester. */
   invited: (email: string) => boolean;
 }
 

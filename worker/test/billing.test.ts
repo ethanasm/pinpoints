@@ -2043,8 +2043,9 @@ describe("the page", () => {
     expect(await hooks().isTester(userId)).toBe(true);
   });
   it("marks someone who was invited too, and still has them pay", async () => {
-    d1.sqlite.exec("UPDATE identities SET email = 'pal@gmail.com', trusted_email = 'pal@gmail.com'");
-    env.TEST_PEOPLE = "someone@example.com, Pal@Gmail.com";
+    // The address they were let in with, even if Google doesn't vouch that it is still theirs.
+    d1.sqlite.exec("UPDATE identities SET email = 'pal@example.com', trusted_email = NULL");
+    env.TEST_PEOPLE = "someone@example.com, Pal@Example.com";
     expect(await accountHooks(env, { fetch: fakeFetch, now: () => now }).isTester(userId)).toBe(true);
     expect(await account()).toMatchObject({ access: false, free: false });
     expect(await (await open())!.text()).not.toContain("map</html>");

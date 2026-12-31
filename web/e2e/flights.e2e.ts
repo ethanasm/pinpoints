@@ -139,6 +139,34 @@ test("a hotel chain narrows the places, and a route ends at its hotels", async (
   await expect(title(page)).toContainText("Los Cabos");
 });
 
+test("a route shows the train there and the trains from where it lands, and each opens in Trains", async ({ page }) => {
+  await page.goto("/?fly=SFO~ORD");
+  const zephyr = card(page).getByRole("button", { name: /^California Zephyr.*Emeryville to Chicago/ });
+  await expect(zephyr).toBeVisible();
+  await expect(card(page).getByRole("heading", { name: "Train routes from Chicago" })).toBeVisible();
+  await zephyr.click();
+  await expect(page).toHaveURL("/?train=emeryville-us~chicago-us");
+  await expect(side(page).getByRole("button", { name: "Trains" })).toHaveAttribute("aria-pressed", "true");
+  await expect(card(page).getByRole("heading", { name: "Emeryville to Chicago", exact: true })).toBeVisible();
+  await page.goBack();
+  await card(page).locator(".onward .row").first().click();
+  await expect(page).toHaveURL(/\?rail=amtrak&line=/);
+  await page.goBack();
+  await card(page).getByRole("button", { name: "See all trains from Chicago" }).click();
+  await expect(page).toHaveURL("/?train=chicago-us");
+  // Where there is no timetable it says so.
+  await page.goto("/?fly=SFO~TYO");
+  await expect(card(page)).toContainText("We don't have train times for Japan yet.");
+});
+
+test("a route is whole when the trains don't load", async ({ page }) => {
+  await page.route("**/data/trains-*/**", (route) => route.abort());
+  await page.goto("/?fly=SFO~ORD");
+  await expect(card(page).getByRole("button", { name: /^United/ })).toBeVisible();
+  await expect(card(page).getByRole("button", { name: "Swap direction" })).toBeVisible();
+  await expect(card(page).getByText("By train")).toHaveCount(0);
+});
+
 test("missing flights are owned up to, and a way tracked badly has no count", async ({ page }) => {
   await page.goto("/?fly=LOS");
   await expect(list(page).getByRole("note")).toContainText("Most flights at Lagos are missing");

@@ -1,5 +1,5 @@
 // The way to the account and out of it, on the start screen and the map. Only in the paid build, where everyone who sees the map has signed in.
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Dialog } from "../dialog.tsx";
 import { CloseIcon, LeaveIcon, PersonIcon } from "../icons.tsx";
 import { getState } from "../store.ts";
@@ -8,10 +8,20 @@ declare const __PAID__: boolean;
 
 export function AccountButton() {
   const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const { phone } = getState();
+  // A phone that is turned has another layout, which can have no button here. A menu left in it would be hidden, and hold the page.
+  useEffect(() => setOpen(false), [phone]);
+  useEffect(() => {
+    if (!open) return;
+    const check = () => { if (!button.current?.offsetParent) setOpen(false); };
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, [open]);
   if (!__PAID__) return null;
   return (
     <>
-      <button type="button" class="you" aria-label="Your account" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><PersonIcon /></button>
+      <button type="button" class="you" ref={button} aria-label="Your account" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><PersonIcon /></button>
       {open && <Choices close={() => setOpen(false)} />}
     </>
   );

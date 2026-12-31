@@ -274,7 +274,7 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 .start > .menu { color: var(--ink); }
 a.option { text-decoration: none; }
 .option[aria-checked="true"] { background: var(--tint); }
-.option:hover:enabled { background: var(--hover); }
+.option:hover:enabled, a.option:hover { background: var(--hover); }
 .option .name { flex: 1; }
 .option:disabled { opacity: 0.55; }
 .option .box { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--edge); border-radius: 8px; color: transparent; }
@@ -360,7 +360,7 @@ a.option { text-decoration: none; }
   .wide .title h1 { font-size: 20px; }
   .wide .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 8px; }
   .wide .chips button { flex: none; }
-  /* Between the list and a card there is only room for the pin and the credits. */
+  /* Between the list and a card there is only room for the pin and the credits. The account is under the list too. */
   .wide:has(.card) .tools { display: none; }
   .wide .word { top: 14px; }
   .wide .start > .you { top: 8px; }

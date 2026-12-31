@@ -181,6 +181,25 @@ test("on a phone on its side, the map's credits stay clear of the note", async (
   expect((await credits.boundingBox())!.x).toBeGreaterThanOrEqual(note.x + note.width);
 });
 
+test("turning the phone with the account menu open never leaves the page stuck", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${SITE}/?fly=SFO~ATH`);
+  await expect(page.locator(".card")).toBeVisible();
+  await page.getByRole("button", { name: "Your account" }).click();
+  await expect(page.getByRole("dialog", { name: "Your account" })).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
+  await page.locator(".card").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator(".card")).toHaveCount(0);
+  // A window that only gets lower.
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.goto(`${SITE}/?fly=SFO~ATH`);
+  await page.getByRole("button", { name: "Your account" }).click();
+  await page.setViewportSize({ width: 1000, height: 450 });
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+
 test("the free site has no account button", async ({ page }) => {
   for (const address of ["/", "/?in=tuscany-it"]) {
     await page.goto(address);

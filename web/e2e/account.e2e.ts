@@ -249,6 +249,8 @@ test("on a phone on its side, the map's credits stay clear of the note", async (
   await page.goto(`${SITE}/`);
   const credits = page.locator(".maplibregl-ctrl-attrib");
   await expect(credits).toBeVisible();
+  // As long as they are once the map's own tiles are here.
+  await credits.locator(".maplibregl-ctrl-attrib-inner").evaluate((inner) => { inner.textContent = "Hotels: All The Places, Overture Maps | OpenFreeMap © OpenMapTiles Data from OpenStreetMap"; });
   const note = (await page.locator(".foots").boundingBox())!;
   expect((await credits.boundingBox())!.x).toBeGreaterThanOrEqual(note.x + note.width);
 });

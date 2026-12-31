@@ -272,7 +272,7 @@ dialog::backdrop { background: linear-gradient(var(--dim, transparent), var(--di
 .menu > .options:first-child, .menu .head + .options { padding-top: 8px; }
 .menu.yours { width: 280px; }
 .start > .menu { color: var(--ink); }
-a.option { text-decoration: none; }
+a.option { color: inherit; text-decoration: none; }
 .option[aria-checked="true"] { background: var(--tint); }
 .option:hover:enabled, a.option:hover { background: var(--hover); }
 .option .name { flex: 1; }

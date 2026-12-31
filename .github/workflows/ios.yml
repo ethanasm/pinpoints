@@ -5,7 +5,8 @@ name: iOS
 # before each TestFlight upload, which testflight.yml asks for.
 #
 # Macs are scarce: GitHub gives a free account five at once. So the app is compiled only when its native parts
-# change. Otherwise the one compiled last gets the new code and data on Linux (scripts/ios-refresh.sh).
+# change. Otherwise the one compiled last gets the new code and data on Linux (scripts/ios-refresh.sh). A run of
+# every flow for a release always compiles, with the Xcode that the release is built with.
 on:
   pull_request:
   workflow_dispatch:
@@ -49,7 +50,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       key: ${{ steps.native.outputs.key }}
-      done: ${{ steps.app.outputs.cache-hit }}
+      done: ${{ steps.new.outcome == 'success' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -61,26 +62,31 @@ jobs:
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci --prefer-offline
         working-directory: mobile
-      # Expo's own account of what the native app is made of, with every package's exact version and how it is built.
+      # Expo's own account of what the native app is made of, with every package's exact version and how it is built. It
+      # leaves out the version and the plugins written in app.config.ts, so that file counts too.
       - name: Fingerprint the native parts
         id: native
         working-directory: mobile
         env:
-          REST: ${{ hashFiles('mobile/package-lock.json', '.github/workflows/ios.yml') }}
+          REST: ${{ hashFiles('mobile/app.config.ts', 'mobile/package.json', 'mobile/package-lock.json', '.github/workflows/ios.yml') }}
         run: |
           print=$(npx fingerprint fingerprint:generate --platform ios | jq -er .hash)
           echo "key=ios-app-$print-$REST" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
         id: app
+        if: github.event_name == 'pull_request'
         with:
           path: compiled/app.tgz
           key: ${{ steps.native.outputs.key }}
-      - if: steps.app.outputs.cache-hit == 'true'
+      # When this fails, the app is compiled instead.
+      - id: new
+        if: steps.app.outputs.cache-hit == 'true'
+        continue-on-error: true
         run: |
           tar -xzf compiled/app.tgz -C "$RUNNER_TEMP"
           scripts/ios-refresh.sh "$RUNNER_TEMP/Pinpoints.app"
           tar -czf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP" Pinpoints.app
-      - if: steps.app.outputs.cache-hit == 'true'
+      - if: steps.new.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: ios-app
@@ -138,7 +144,8 @@ jobs:
             ${{ runner.temp }}/pods.md
           retention-days: 3
 
-  # For the next run whose native parts are the same. One saved on main serves every pull request.
+  # For the next run whose native parts are the same. One saved on main serves every pull request. Without it
+  # that run only takes longer, so nothing fails here.
   keep:
     name: Keep the compiled app
     needs: [refresh, build]
@@ -146,10 +153,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@v8
+        continue-on-error: true
         with:
           name: ios-app
           path: compiled
       - uses: actions/cache/save@v6
+        continue-on-error: true
         with:
           path: compiled/app.tgz
           key: ${{ needs.refresh.outputs.key }}

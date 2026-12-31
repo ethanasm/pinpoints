@@ -205,7 +205,7 @@ scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh l
 ```
 
 `.github/workflows/ios.yml` opens the app in a simulator and keeps screenshots. A PR that changes the app gets one look at each tab, and one that changes the tests every flow. The flows (`mobile/e2e/`) are shared out over five simulators, as many as GitHub gives a free account: a new one needs a part in `tools/ship/parts.ts`. The app is compiled only when its native parts change; otherwise `scripts/ios-refresh.sh` puts the new code in the last one.
-`testflight.yml` sends a build to TestFlight, by hand from the Actions tab. Its `subscribe` choice makes the app ask people to subscribe, and `dry_run` signs without uploading.
+`testflight.yml` sends a build to TestFlight, by hand from the Actions tab, once every flow has passed. Its `subscribe` choice makes the app ask people to subscribe, and `dry_run` signs without uploading.
 
 CI (`.github/workflows/ci.yml`) runs typecheck and tests, the build, the
 Playwright tests and actionlint on every PR and on pushes to `main`. Node 26

@@ -39,7 +39,7 @@ let userId: string;
 let token: string;
 /** RevenueCat and Stripe, played by the test. */
 let rc: { customers: Map<string, Record<string, Purchase>>; posted: { user: string; subscription: string }[]; down: boolean; receiptsDown: boolean; /** What it answers to a purchase while it is working on another request. */ busy: (() => Response | null); deleted: string[]; onPost: (user: string) => Promise<void> | void; onRead: (user: string) => Promise<void> | void; stripeName: string };
-let stripe: { subs: Sub[]; sessions: Record<string, unknown>[]; expired: string[]; calls: { method: string; path: string; form: URLSearchParams; headers: Headers }[]; customers: number; gone: Set<string>; down: boolean; archived: boolean; portal: { browser_binding: { enabled: boolean }; invoice_history: { enabled: boolean } }; onExpire: () => Promise<void> | void };
+let stripe: { subs: Sub[]; sessions: Record<string, unknown>[]; expired: string[]; calls: { method: string; path: string; form: URLSearchParams; headers: Headers }[]; customers: number; gone: Set<string>; down: boolean; archived: boolean; portalFixed?: boolean; portal: { browser_binding: { enabled: boolean }; invoice_history: { enabled: boolean } }; onExpire: () => Promise<void> | void };
 
 /** What Stripe has as invoices and finished checkouts, and what was sent and given back. */
 let invoices: { id: string; subscription: string; amount_paid: number; currency: string; created: number }[];
@@ -186,6 +186,7 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
   if (path === "/checkout/sessions" && method === "GET") return Response.json({ data: stripe.sessions.filter((s) => s.status === "open") });
   if (path === "/checkout/sessions") return Response.json({ id: "cs_test_new", url: "https://checkout.stripe.com/c/new", status: "open" });
   if (path.startsWith("/billing_portal/configurations/")) {
+    if (method === "POST" && stripe.portalFixed) return Response.json({ error: { type: "invalid_request_error" } }, { status: 403 });
     if (method === "POST") for (const name of ["browser_binding", "invoice_history"] as const) stripe.portal[name].enabled = form.get(`features[${name}][enabled]`) === "true";
     return Response.json({ features: stripe.portal });
   }
@@ -1977,6 +1978,12 @@ describe("the hourly run", () => {
   });
   it("does the rest of the hour's work when the billing page can't be read", async () => {
     stripe.down = true;
+    await run();
+    expect(lines.map((l) => l.event)).toEqual(["portal_settings_failed", "users.stats"]);
+    // Or when the key may not change it.
+    stripe.down = false;
+    stripe.portalFixed = true;
+    stripe.portal.browser_binding.enabled = false;
     await run();
     expect(lines.map((l) => l.event)).toEqual(["portal_settings_failed", "users.stats"]);
   });

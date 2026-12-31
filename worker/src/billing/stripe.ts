@@ -333,7 +333,7 @@ export class Stripe {
     return session.app === APP && session.server === this.config.server;
   }
 
-  /** Where someone changes their card, reads invoices or cancels. */
+  /** Where someone changes their card, pays an overdue bill or cancels. */
   async portal(customer: string): Promise<string> {
     const { url } = await this.call<{ url: string }>("POST", "/billing_portal/sessions", { customer, configuration: this.config.portal, return_url: `${this.config.server}/account` });
     return url;
@@ -346,9 +346,10 @@ export class Stripe {
    */
   async keepPortal(): Promise<boolean> {
     const path = `/billing_portal/configurations/${encodeURIComponent(this.config.portal)}`;
-    const { features } = await this.call<{ features?: { browser_binding?: { enabled?: boolean }; invoice_history?: { enabled?: boolean } } }>("GET", path);
-    if (features?.browser_binding?.enabled === true && features.invoice_history?.enabled === false) return false;
-    await this.call("POST", path, { "features[browser_binding][enabled]": "true", "features[invoice_history][enabled]": "false" });
+    type Portal = { features?: { browser_binding?: { enabled?: boolean }; invoice_history?: { enabled?: boolean } } };
+    const right = ({ features }: Portal) => features?.browser_binding?.enabled === true && features.invoice_history?.enabled === false;
+    if (right(await this.call<Portal>("GET", path))) return false;
+    if (!right(await this.call<Portal>("POST", path, { "features[browser_binding][enabled]": "true", "features[invoice_history][enabled]": "false" }))) throw new Error("the billing page's settings didn't change");
     return true;
   }
 

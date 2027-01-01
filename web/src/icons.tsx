@@ -83,3 +83,5 @@ const Line = ({ size, children }: { size: number; children: preact.ComponentChil
 export const ExploreIcon = () => <Line size={20}><circle cx="12" cy="12" r="9" /><path d="M15.8 8.2l-2.1 5.5-5.5 2.1 2.1-5.5z" /></Line>;
 export const CalendarIcon = () => <Line size={16}><rect x="3.5" y="5" width="17" height="15.5" rx="2.8" /><path d="M8 3v3.5M16 3v3.5M3.5 10h17" /><path d="M8 14h2M14 14h2M8 17.2h2" /></Line>;
 export const SlidersIcon = () => <Line size={16}><path d="M4 7h2.5M10.5 7H20M4 12h9.5M17.5 12H20M4 17h4.5M12.5 17H20" /><circle cx="8.5" cy="7" r="2" /><circle cx="15.5" cy="12" r="2" /><circle cx="10.5" cy="17" r="2" /></Line>;
+export const HeartIcon = () => <Line size={20}><path d="M12 20.2S3.8 14.9 3.8 8.9a4.7 4.7 0 0 1 8.2-3.1 4.7 4.7 0 0 1 8.2 3.1c0 6-8.2 11.3-8.2 11.3z" /></Line>;
+export const FullHeartIcon = () => <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="var(--saved-heart)" aria-hidden><path d="M12 20.6S3.4 15.1 3.4 8.8a5.1 5.1 0 0 1 8.6-3.4 5.1 5.1 0 0 1 8.6 3.4c0 6.3-8.6 11.8-8.6 11.8z" /></svg>;

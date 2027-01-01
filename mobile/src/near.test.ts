@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { areaBox, holds } from "../../shared/geo.ts";
 import type { Hotel } from "../../web/src/data.ts";
-import { areaAround, around, further, miles, milesTo, REACHES } from "./near.ts";
+import { areaAround } from "../../web/src/found.ts";
+import { around, further, miles, milesTo, REACHES } from "./near.ts";
 
 const PARIS = { lat: 48.8716, lon: 2.332 };
 /** A hotel this many miles north. */

@@ -12,6 +12,8 @@ import { Swatch } from "../logo.tsx";
 import { Card, Chips, Results, Start } from "../shell/shell.tsx";
 import type { MapLook } from "../shell/frame.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
+import { flightItem } from "../saved.ts";
+import { Heart } from "../saved/heart.tsx";
 import { getState, openSearch, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, freeView, MONTHS, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
@@ -19,6 +21,8 @@ import { EXAMPLES, getExplore, go, goStart, hasPro, known, retry, setExplore, se
 import { MOST_PLACES } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
+
+declare const __SAVED__: boolean;
 
 const LINES = { curved: true, closest: 5.5 };
 const FLIGHTS = 'Flights: <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL)';
@@ -143,6 +147,9 @@ function shut(): void {
   (rowOf(to) ?? document.querySelector<HTMLElement>(".title h1"))?.focus({ preventScroll: true });
 }
 
+/** The route there, to save. */
+const saves = (from: Spot, place: Place) => flightItem({ ...NO_FLIGHTS, from: from.code, to: place.code }, `${from.label} to ${place.label}`);
+
 function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place: Place }) {
   const { view, unit } = getExplore();
   const words = cardOf(know, place, page.from, view, unit);
@@ -150,14 +157,14 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
   const at = order.indexOf(place.code);
   const step = (by: number) => { const to = order[(at + by + order.length) % order.length]!; tweak({ to }); };
   return (
-    <Card label={place.label} what="place" onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
+    <Card label={place.label} what="place" save={__SAVED__ && words.trips.length === 1 ? saves(words.trips[0]!.from, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
       <h2 tabIndex={-1}>{place.label}</h2>
       <p class="who">{rowWords(know, place, page.from, view, unit).tag}, {place.airports[0]!.airport.country}</p>
       {words.weather && <dl class="typical"><dt>{words.weather.title}</dt><dd><span>Afternoon high</span> <b>{words.weather.high}</b></dd><dd><span>Rain and snow in the month</span> <b>{words.weather.rain}</b></dd></dl>}
       {words.apart && <div class="note" role="note"><WarnIcon /><p>{words.apart}</p></div>}
       {words.trips.map(({ from, ways }) => (
         <section key={from.code}>
-          <h3>Nonstop from {from.label}</h3>
+          <h3 class="saves">Nonstop from {from.label}{__SAVED__ && words.trips.length > 1 && <Heart item={saves(from, place)} />}</h3>
           {ways.map((way) => <div key={way.key}>{(ways.length > 1 || from.airports.length > 1 || place.airports.length > 1) && <p class="sub pair">{way.name}</p>}{way.legs.map(({ leg, name, sub, right }) => <p class="leg-line" key={leg.airline.code}><b>{name}</b><span>{right}</span><span class="sub">{sub}</span></p>)}</div>)}
           <button type="button" class="text" onClick={() => goFlights({ ...NO_FLIGHTS, from: from.code, to: place.code })}>See this route in Flights</button>
         </section>

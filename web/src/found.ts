@@ -1,7 +1,14 @@
-// Finds saved hotels in the data again. Pure, so it can be tested without a phone.
-import type { Hotel } from "../../web/src/data.ts";
-import { hotelOf, type Saved } from "../../web/src/saved.ts";
-import { areaAround } from "./near.ts";
+// Finds saved hotels in the data again, for the site and the app. Pure, so it can be tested without either.
+import { areaId, boxAround, type Point } from "../../shared/geo.ts";
+import type { Hotel } from "./data.ts";
+import { hotelOf, type Saved } from "./saved.ts";
+
+const MILE = 1.609344;
+/** The area to read the hotels of. It has to stop at the poles to be one. */
+export function areaAround(from: Point, miles: number): string {
+  const [west, south, east, north] = boxAround(from, miles * MILE);
+  return areaId([west, Math.max(-90, south), east, Math.min(90, north)]);
+}
 
 /** Where it was, in miles, then further out in case its spot on the map was corrected. */
 const LOOKS = [1, 30];

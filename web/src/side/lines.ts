@@ -281,7 +281,7 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
       scene = next;
       ground = on;
       tracks = along;
-      drawing = drawn(scene, look.curved, tracks);
+      drawing = scene.ready ?? drawn(scene, look.curved, tracks);
       busy = new Map(scene.dots.filter((d) => !d.main).map((d) => [d.place.id, d.weight]));
       hover("");
       feed();

@@ -31,6 +31,8 @@ export interface Scene {
   /** More of them that pass a stop of another. They are only drawn where their own track is known. */
   fast?: Scene["routes"];
   dots: Dot[];
+  /** Its lines, already worked out, where some curve and others follow a railway. */
+  ready?: { points: [lon: number, lat: number][]; on: string[] }[];
   /** The colour of the dots, when a hotel chain is picked. */
   color?: string;
   /** One route, drawn thicker. */

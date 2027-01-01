@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { areaBox, holds } from "../../shared/geo.ts";
-import type { Hotel } from "../../web/src/data.ts";
-import { hotelItem, type Saved } from "../../web/src/saved.ts";
+import type { Hotel } from "./data.ts";
+import { hotelItem, type Saved } from "./saved.ts";
 import { findHotels } from "./found.ts";
 
 const hotel = (id: string, lat: number, lon: number) => ({ id, chain: "hyatt", brand: "Andaz", name: id, lat, lon }) as Hotel;

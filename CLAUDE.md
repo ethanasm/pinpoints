@@ -13,7 +13,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `web/` the site (Vite, Preact): static files in `public/`, Playwright tests in `e2e/`, and in
   `src/`: `store.ts` holds all state and every change to it, `start.tsx` and `results.tsx` are the two screens of Hotels, `map.ts` its pins
   (loaded after the page, and kept in step by `mapview.tsx`), `lights.ts` the hotels as lights on the start screen's globe, `menu.tsx` the menus that tick several things, and
-  `search.ts`, `filter.ts`, `url.ts` and `text.ts` pure functions with tests. `saved.ts` is what can be saved, by its address (only the app offers it so far), and `keep.ts` keeps it in a browser, which nothing uses until the site's Saved is approved
+  `search.ts`, `filter.ts`, `url.ts` and `text.ts` pure functions with tests. `saved.ts` is what can be saved, by its address, `said.ts` what the data says about it and `found.ts` finds saved hotels again, all three for the app too, and `keep.ts` keeps it in a browser.
+  `web/src/saved/` is the site's own Saved: the list, its map (`page.ts`, pure) and the heart. It is off, with a switch of its own
 - `web/src/shell/` the frame that all three sides stand in: `shell.tsx` has the start screen, the panel (a sheet on a phone), the card and the chips,
   `find.tsx` and `finds.ts` the one search, and `layout.ts` the sizes, pure
 - `web/src/stage/` the one MapLibre map under everything, a globe from afar and a map close by: `stage.ts` draws it, `view.tsx` lets a
@@ -39,7 +40,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build, and
   `lights.ts` the hotels into lights; `globes.ts` draws the globes behind the app's start screens. `thumbs.ts` drew the still maps from before them, which nothing shows any more
 - `tools/site/next.ts` the new look, off: `PINPOINTS_NEXT=1` builds the site with it. `X.next.ts` stands in for `X.ts` and `X.next.css` comes after `X.css`, so a
-  change to a file with one may need it in both. The design is in the maintainer's notes, and they say when people get it. Playwright takes `PINPOINTS_NEXT=1` too, to run every test on it
+  change to a file with one may need it in both. The design is in the maintainer's notes, and they say when people get it. `PINPOINTS_SAVED=1` adds Saved to it, and stays off until the maintainer has approved a privacy policy that covers it. Playwright takes `PINPOINTS_NEXT=1` too, to run every test on it
 - `tools/site/paid.ts` everything that differs in the paid build (`PINPOINTS_PAID=1`), which is off
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data
@@ -104,7 +105,7 @@ there, not into this repo.
   only with that chain's written permission.
 - **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.
 - **Where the phone is stays on the phone.** The app asks only after a tap on "Hotels near me" and only while it is open. Never send, log or keep the position.
-- **What someone saves stays on their phone,** in a file that is never sent to us. The only copies are in the phone's normal backups. Only an address, a name, a line under it, a hotel's spot and when are kept.
+- **What someone saves stays on their phone, or on the site in their browser,** and is never sent to us. The only copies are in the phone's normal backups. Only an address, a name, a line under it, a hotel's spot and when are kept.
 - **The app works with no connection.** The hotels, flights and trains each ship inside it as one file (`shared/pack.ts`), and the site serves newer ones
   at the address in `/data/app.json`. Raise `FORMAT` when an older app could no longer read it.
 - **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one. `WITHOUT_LICENSE` in `tools/site/paid.ts` lists them, for the app and the paid site.

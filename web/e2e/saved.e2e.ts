@@ -1,0 +1,98 @@
+// Saved on the website, which no site that is deployed has: it waits for the privacy policy (tools/site/next.ts).
+import { expect, test, type Page } from "@playwright/test";
+
+const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 2}`;
+test.use({ locale: "en-US" });
+test.beforeEach(async ({ page }) => {
+  await page.route(/openfreemap/, (route) => route.abort());
+  await page.clock.setFixedTime("2026-12-28T12:00:00Z");
+});
+const rows = (page: Page) => page.locator(".kept li");
+const tab = (page: Page) => page.getByLabel("What to look for").getByRole("button", { name: "Saved" });
+const keys = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("saved")));
+
+test("the site that people get has no Saved, and keeps nothing", async ({ page }) => {
+  await page.goto("/?saved");
+  await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
+  await page.goto("/?fly=SFO~LHR");
+  await expect(page.locator(".card h2")).toBeVisible();
+  await expect(page.locator(".heart")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Saved" })).toHaveCount(0);
+  expect(await keys(page)).toEqual([]);
+});
+
+test("a place, a hotel, a flight and a train are all in the list the next time, and each opens again", async ({ page }) => {
+  // A minute apart, as the list is newest first.
+  const later = (minute: number) => page.clock.setFixedTime(`2026-12-28T12:0${minute}:00Z`);
+  await page.goto(`${SITE}/?in=tuscany-it`);
+  await page.getByRole("button", { name: "Save Tuscany" }).click();
+  await expect(page.getByRole("button", { name: "Remove Tuscany from Saved" })).toHaveAttribute("aria-pressed", "true");
+  await later(1);
+  await page.goto(`${SITE}/?in=tuscany-it&hotel=marriott:flrwh`);
+  await page.getByRole("button", { name: "Save W Florence" }).click();
+  await later(2);
+  await page.goto(`${SITE}/?fly=SFO~LHR`);
+  await page.locator(".card .heart").click();
+  await later(3);
+  await page.goto(`${SITE}/?train=paris-fr~barcelona-es`);
+  await page.locator(".card .heart").click();
+  await tab(page).click();
+  await expect(page).toHaveURL(/\?saved$/);
+  await page.reload();
+  await expect(page.locator(".title")).toContainText("Saved on this device");
+  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page).nth(0)).toContainText("Paris to Barcelona");
+  await expect(rows(page).nth(1)).toContainText(/Flight · \d+ airlines? nonstop/);
+  await expect(rows(page).nth(2)).toContainText("Hotel · W Hotels, Marriott Bonvoy");
+  await expect(rows(page).nth(3)).toContainText(/Place · Italy · \d+ hotels/);
+  await rows(page).nth(2).locator(".row").click();
+  await expect(page.locator(".card h2")).toHaveText("W Florence");
+  await page.goBack();
+  await expect(rows(page)).toHaveCount(4);
+  await rows(page).nth(1).locator(".row").click();
+  await expect(page).toHaveURL(/\?fly=SFO~LHR$/);
+  await expect(page.locator(".card .heart")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("one taken off can be put back until the list is left, and only the kind asked for is listed", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    for (const [i, [at, name]] of [["?fly=SFO~LHR", "San Francisco to London"], ["?fly=SFO", "San Francisco"]].entries()) localStorage.setItem(`saved:${at}`, JSON.stringify([{ at, name, note: "", when: i + 1 }]));
+  });
+  await page.goto(`${SITE}/?saved`);
+  await page.getByRole("button", { name: "Routes (1)" }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole("group", { name: "What to show" }).getByRole("button", { name: "Hotels" }).click();
+  await expect(page.getByText("You haven't saved any hotels yet.")).toBeVisible();
+  await page.getByRole("button", { name: "All (2)" }).click();
+  await page.getByRole("button", { name: "Remove San Francisco to London from Saved" }).click();
+  await expect(rows(page)).toHaveCount(2);
+  expect(await keys(page)).toEqual(["saved:?fly=SFO"]);
+  await page.getByRole("button", { name: "Save San Francisco to London" }).click();
+  await expect(rows(page).nth(1)).toContainText("San Francisco to London");
+  await page.getByRole("button", { name: "Remove San Francisco to London from Saved" }).click();
+  await page.reload();
+  await expect(rows(page)).toHaveCount(1);
+});
+
+test("without anything saved it says how, and a browser that won't keep it says so", async ({ page }) => {
+  await page.goto(`${SITE}/?saved`);
+  await expect(page.getByRole("heading", { name: "Keep what you find" })).toBeVisible();
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; });
+  await page.goto(`${SITE}/?saved`);
+  await expect(page.getByText("This browser isn't keeping anything for us.", { exact: true })).toBeVisible();
+  await page.goto(`${SITE}/?fly=SFO~LHR`);
+  await page.locator(".card .heart").click();
+  await expect(page.getByRole("status").filter({ hasText: "couldn't be saved" })).toBeVisible();
+  await expect(page.locator(".card .heart")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("the list is there when the flights, the trains and the hotels aren't", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("saved:?fly=SFO~LHR", JSON.stringify([{ at: "?fly=SFO~LHR", name: "San Francisco to London", note: "Nonstop route", when: 1 }])));
+  await page.route(/\/data\/.*\.json/, (route) => route.abort());
+  await page.goto(`${SITE}/?saved`);
+  await expect(rows(page)).toContainText("San Francisco to London");
+  await expect(rows(page)).toContainText("Nonstop route");
+  await expect(page.getByText("We couldn't load the flights", { exact: false })).toBeVisible();
+});

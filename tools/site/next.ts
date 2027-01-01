@@ -9,6 +9,8 @@ import type { Plugin } from "vite";
 import * as next from "../../shared/look.next.ts";
 
 export const NEXT = process.env.PINPOINTS_NEXT === "1";
+/** Saved on the website, which has a switch of its own: the privacy policy has to say so first, and the maintainer approves that. */
+export const SAVED = NEXT && process.env.PINPOINTS_SAVED === "1";
 
 const beside = (file: string) => file.replace(/(\.\w+)$/, ".next$1");
 const block = (colors: Record<string, string>) => Object.entries(colors).map(([name, value]) => `  --${name}: ${value};`).join("\n");

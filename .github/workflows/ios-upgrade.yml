@@ -3,6 +3,7 @@ name: iPhone upgrade
 # Takes an older iPhone app, with older hotels and something saved, through a lost connection, an interrupted download, a
 # damaged file and an update (scripts/ios-upgrade.sh). Only when the code that keeps files on the phone changes, since Macs are scarce.
 # Nothing is compiled: both apps are the one that ios.yml compiled last, with each version's own code and data.
+# So it says nothing about a change to the native parts, which that app doesn't have yet.
 on:
   pull_request:
     paths:

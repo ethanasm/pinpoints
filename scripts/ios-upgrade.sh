@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Takes an older app with saved places through what can go wrong on a phone, with downloads from the live site: no
 # connection, being ended half way through a download, a damaged file and an update. For .github/workflows/ios-upgrade.yml, on a
-# machine that is thrown away: it changes /etc/hosts and the firewall.
+# machine that is thrown away: it changes /etc/hosts.
 #
 #   scripts/ios-upgrade.sh <simulator udid> <older Pinpoints.app> <newer Pinpoints.app> <folder for results>
 set -euo pipefail
@@ -11,7 +11,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 id=me.ethanasm.pinpoints host=pinpoints.ethanasm.me
 mkdir -p "$out"
 hosts=$(mktemp) && cp /etc/hosts "$hosts"
-trap 'sudo cp "$hosts" /etc/hosts; sudo pfctl -d 2> /dev/null || true' EXIT
+trap 'sudo cp "$hosts" /etc/hosts; sudo pkill -f ios-upgrade/stall.py || true' EXIT
 
 say() { echo "$*" | tee -a "$out/steps.txt"; }
 fail() { say "FAILED: $*"; exit 1; }
@@ -19,14 +19,14 @@ phone() { xcrun simctl get_app_container "$udid" "$id" data; }
 md5_of() { md5 -q "$1"; }
 packs() { ls "$(phone)/Library/Caches/hotels" 2> /dev/null || true; }
 
-point() { # point <address>: where the site and the map's tiles are, or nothing for their real ones
-  { cat "$hosts"; if [ -n "$1" ]; then echo "$1 $host"; fi; if [ "$1" = 127.0.0.1 ]; then printf '::1 %s\n127.0.0.1 tiles.openfreemap.org\n::1 tiles.openfreemap.org\n' "$host"; fi; } | sudo tee /etc/hosts > /dev/null
+point() { # point <name>...: this machine for these, and every other name for where it really is
+  { cat "$hosts"; if [ $# -gt 0 ]; then printf '127.0.0.1 %s\n' "$@"; fi; } | sudo tee /etc/hosts > /dev/null
   sudo dscacheutil -flushcache
   sudo killall -HUP mDNSResponder
   sleep 1
 }
-offline() { point 127.0.0.1; if curl -s -m 5 -o /dev/null "https://$host/"; then fail "the site can still be reached"; fi; }
-online() { point ""; curl -sf -m 20 -o /dev/null "https://$host/data/app.json" || fail "the site can't be reached"; }
+offline() { point "$host" tiles.openfreemap.org; if curl -s -m 5 -o /dev/null "https://$host/"; then fail "the site can still be reached"; fi; }
+online() { point; curl -sf -m 20 -o /dev/null "https://$host/data/app.json" || fail "the site can't be reached"; }
 
 run() { # run <flow> <step>
   local try
@@ -66,25 +66,21 @@ test -z "$(packs)" || fail "hotels came without a connection"
 say "ok 1-save: saved on the older app, offline"
 kept 2-offline
 
-# A slow connection to the real site, so that there is time to end the app while the hotels are coming.
+# The real site through a connection that stops after 600 KB, which is part of the hotels, so that the app is ended with them half way.
 address=$(dig +short "$host" A | grep -Em1 '^[0-9.]+$')
-point "$address"
-sudo dnctl pipe 1 config bw 300Kbit/s
-printf 'dummynet in quick proto tcp from %s to any pipe 1\npass all\n' "$address" | sudo pfctl -q -f - -e || say "note: couldn't slow the connection"
+sudo python3 "$here/ios-upgrade/stall.py" "$address" 600000 > "$out/stall.txt" 2>&1 &
+point "$host"
 xcrun simctl launch "$udid" "$id" > /dev/null
-half=""
-for _ in $(seq 600); do
-  half=$(find "$(phone)" -name 'CFNetworkDownload*' -size +16k 2> /dev/null | head -1)
-  if [ -n "$half" ]; then break; fi
-  sleep 0.1
+for _ in $(seq 60); do
+  if grep -q stopped "$out/stall.txt"; then break; fi
+  sleep 1
 done
-test -n "$half" || fail "no download was seen under way"
-bytes=$(stat -f %z "$half")
+grep -q stopped "$out/stall.txt" || fail "the download never got half way"
+sleep 2
 xcrun simctl terminate "$udid" "$id"
+sudo pkill -f ios-upgrade/stall.py || true
 test -z "$(packs)" || fail "the download was already whole"
-say "ended the app with $bytes bytes of the hotels downloaded"
-sudo pfctl -q -d || true
-sudo dnctl -q flush || true
+say "ended the app half way: $(tail -1 "$out/stall.txt")"
 offline
 kept 3-ended-half-way
 
@@ -103,9 +99,12 @@ online
 fetched
 offline
 xcrun simctl install "$udid" "$newer"
+cmp "$newer/main.jsbundle" "$(xcrun simctl get_app_container "$udid" "$id" app)/main.jsbundle" || fail "the newer app isn't the one on the phone"
+if cmp -s "$older/main.jsbundle" "$newer/main.jsbundle"; then fail "both apps are the same"; fi
 kept 6-updated
+test "$(packs)" = "$version.pack" || fail "the update lost the newest hotels"
 
-# And the other way round, to know that all this would notice: without the file, the same look has to fail.
+# And the other way round, to know that all this would notice: without the file, the Saved tab has to be empty.
 rm "$(phone)/Documents/saved.json"
-if run kept 7-control; then fail "nothing was saved, and the check didn't notice"; fi
-say "ok 7-control: with the saved file taken away, the check fails as it should"
+run empty 7-control || fail "nothing was saved, and the app still shows something"
+say "ok 7-control: with the saved file taken away, nothing is saved"

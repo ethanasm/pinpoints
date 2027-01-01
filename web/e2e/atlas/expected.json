@@ -1,6 +1,5 @@
 {
   "about": "What searches of these made-up places have to answer, worked out by hand and not by the code. Never write it from the code's own answers.",
-  "now": "2026-12-28T12:00:00Z",
   "one": {
     "P04 from SFO": ["DEN", "HNL", "ORD", "SEA"],
     "from BOS": ["DEN", "ORD", "SEA"],

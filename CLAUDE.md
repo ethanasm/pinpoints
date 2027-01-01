@@ -104,8 +104,8 @@ there, not into this repo.
 - **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one. `WITHOUT_LICENSE` in `tools/site/paid.ts` lists them, for the app and the paid site.
 - **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the
   day's limit is used up.
-- **`web/e2e/atlas/` is a made-up map with answers worked out by hand** (`expected.json`), and examples of what Pinpoints and Vacation Price Tracker send each other
-  (`contract.json`, which both apps' tests use). Never write either from the code's own answers.
+- **`web/e2e/atlas/` is a made-up map with answers worked out by hand** (`expected.json`), and proposed examples of what Pinpoints and Vacation Price Tracker will send each other
+  (`contract.json`, for both apps' tests). Never write either from the code's own answers.
 - **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.
 - **Keep the `noindex` tag** in `web/index.html`, `web/support.html`, `web/privacy.html`, `web/terms.html` and `web/404.html` until the maintainer says the
   site is ready to share.

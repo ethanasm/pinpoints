@@ -23,6 +23,8 @@ const phone = vi.hoisted(() => ({ root: "", inside: "", download: (_url: string)
 vi.mock("expo-asset", () => ({ Asset: { loadAsync: async () => [{ localUri: phone.inside }] } }));
 vi.mock("expo-file-system", () => {
   const path = (parts: (string | { uri: string })[]) => join(...parts.map((p) => (typeof p === "string" ? p : p.uri)));
+  /** As on a phone, where neither a download nor a move takes the place of a file by itself. */
+  const taken = (to: { uri: string }) => { if (existsSync(to.uri)) throw new Error(`${to.uri} is already there`); };
   class File {
     uri: string;
     constructor(...parts: (string | { uri: string })[]) { this.uri = path(parts); }
@@ -34,14 +36,14 @@ vi.mock("expo-file-system", () => {
       return { offset: 0, size: fstatSync(handle).size, readBytesSync(length: number) { const bytes = new Uint8Array(length); return bytes.subarray(0, readSync(handle, bytes, 0, length, this.offset)); }, close: () => closeSync(handle) };
     }
     delete() { rmSync(this.uri); }
-    async move(to: File) { renameSync(this.uri, to.uri); this.uri = to.uri; }
-    static async downloadFileAsync(url: string, to: File) { writeFileSync(to.uri, phone.download(url)); return to; }
+    async move(to: File) { taken(to); renameSync(this.uri, to.uri); this.uri = to.uri; }
+    static async downloadFileAsync(url: string, to: File) { taken(to); writeFileSync(to.uri, phone.download(url)); return to; }
   }
   class Directory {
     uri: string;
     constructor(...parts: (string | { uri: string })[]) { this.uri = path(parts); }
     get exists() { return existsSync(this.uri); }
-    create() { mkdirSync(this.uri, { recursive: true }); }
+    create(o: { idempotent?: boolean } = {}) { if (!o.idempotent) taken(this); mkdirSync(this.uri, { recursive: true }); }
     delete() { rmSync(this.uri, { recursive: true }); }
     list() { return readdirSync(this.uri).map((name) => (statSync(join(this.uri, name)).isDirectory() ? new Directory(this, name) : new File(this, name))); }
   }
@@ -126,14 +128,17 @@ test("a kept file that was cut short is dropped for the copy inside the app", as
 test("an update of the app keeps a newer download, and drops an older one or one it can't read", async () => {
   update(pack("app", "2026-12-28"));
   expect(hotels(await (await launch()).newest("hotels"))).toBe("week");
-  const other = new TextDecoder().decode(WEEK).replace(`"format":${FORMAT}`, `"format":${FORMAT - 1}`);
+  // One of another format, which would win by its date if it were read.
+  const other = new TextDecoder().decode(pack("before", "2027-01-20")).replace(`"format":${FORMAT}`, `"format":${FORMAT - 1}`);
   writeFileSync(cache("hotels", "before.pack"), other);
   expect(hotels(await (await launch()).newest("hotels"))).toBe("week");
+  expect(kept()).toEqual(["week.pack"]);
   update(NEXT);
   expect(hotels(await (await launch()).newest("hotels"))).toBe("next");
   expect(kept()).toEqual([]);
 });
 
+// By the rules in whole.ts and saved.ts, on files like those in keep.ts. scripts/ios-upgrade.sh tries keep.ts itself.
 test("what someone saved, old addresses too, outlives all of it", async () => {
   const slot = (name: string): Slot & { path: string } => ({
     path: join(phone.root, name),

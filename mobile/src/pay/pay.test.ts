@@ -122,6 +122,27 @@ test("signing in after paying moves the purchase to the account and tells the we
   expect(pay.get()).toMatchObject({ status: "open", thanks: null, memory: { account: { id: "a", access: true }, moving: false } });
 });
 
+test("bundled access ends to the second in an app that stays open", async () => {
+  const until = now + 100;
+  const waits: number[] = [];
+  let ring = () => {};
+  const account = world.server.account;
+  world.server.account = async (token) => ({ ...(await account(token))!, access: true, bundledUntil: until });
+  world.kept.token = "t";
+  const pay = makePay({ shop: world.shop, server: world.server, login: async () => "cancelled", keep: world.keep, now: () => now, wait: (ms) => new Promise((done) => { if (ms !== 10_000) { waits.push(ms); ring = done; } }) });
+  await pay.start();
+  expect([pay.get().status, waits]).toEqual(["open", [100_000]]);
+  // Too early, as a clock can be, so it waits for the rest.
+  now = until - 1;
+  ring();
+  await vi.waitFor(() => expect(waits).toEqual([100_000, 1000]));
+  expect(pay.get().status).toBe("open");
+  now = until;
+  ring();
+  await vi.waitFor(() => expect(pay.get().status).toBe("shut"));
+  expect(waits).toHaveLength(2);
+});
+
 test("someone who isn't invited yet is told so, whichever way they sign in", async () => {
   const pay = world.open();
   await pay.start();

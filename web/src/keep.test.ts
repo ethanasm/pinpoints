@@ -7,6 +7,8 @@ const [maui, den, h1] = [{ at: "?in=maui-us-hi", name: "Maui", note: "Hawaii" },
 function browser() {
   const kept = new Map<string, string>();
   const tabs: EventTarget[] = [];
+  /** What another tab does just before the next write lands. */
+  const between: (() => void)[] = [];
   const says = { full: false, blocked: false, deaf: false };
   let clock = 0;
   const open = () => {
@@ -16,13 +18,15 @@ function browser() {
     return makeKeep(() => {
       if (says.blocked) throw new Error("SecurityError");
       return {
+        get length() { return kept.size; },
+        key: (i) => [...kept.keys()][i] ?? null,
         getItem: (key) => kept.get(key) ?? null,
-        setItem: (key, text) => { if (says.full) throw new Error("QuotaExceededError"); change(key, () => kept.set(key, text)); },
-        removeItem: (key) => change(key, () => kept.delete(key)),
+        setItem: (key, text) => { if (says.full) throw new Error("QuotaExceededError"); between.splice(0).forEach((act) => act()); change(key, () => kept.set(key, text)); },
+        removeItem: (key) => { between.splice(0).forEach((act) => act()); change(key, () => kept.delete(key)); },
       };
     }, tab, () => ++clock);
   };
-  return { kept, says, open, clear: () => { kept.clear(); for (const t of tabs) t.dispatchEvent(Object.assign(new Event("storage"), { key: null })); } };
+  return { kept, says, between, open, clear: () => { kept.clear(); for (const t of tabs) t.dispatchEvent(Object.assign(new Event("storage"), { key: null })); } };
 }
 const names = (keep: ReturnType<typeof makeKeep>) => keep.list().map((s) => s.name);
 
@@ -91,16 +95,33 @@ test("the same list is handed out until something changes, and nothing is left b
   const before = keep.list();
   keep.works();
   expect(keep.list()).toBe(before);
-  expect([...kept.keys()]).toEqual(["saved"]);
+  expect([...kept.keys()]).toEqual(["saved:?in=maui-us-hi"]);
   clear();
   expect(keep.list()).toEqual([]);
 });
 
-test("damage counts as nothing, and saving works again", () => {
+test("whatever another tab does in the middle of a save or a removal, both hold", () => {
+  for (const mode of ["save, save", "remove, save", "save, remove", "remove, remove"]) {
+    const { open, between } = browser();
+    for (const item of [maui, h1]) open().toggle(item);
+    const [a, b] = [open(), open()];
+    const [mine, theirs] = mode.split(", ");
+    const london = { at: "?fly=LON", name: "London", note: "LON" };
+    between.push(() => expect(b.toggle(theirs === "save" ? london : maui)).toBe(true));
+    expect(a.toggle(mine === "save" ? den : h1)).toBe(true);
+    const left = [mine === "save" ? "San Francisco to Denver" : "", theirs === "save" ? "London" : "", mine === "save" ? "Test Hyatt" : "", theirs === "save" ? "Maui" : ""].filter(Boolean).sort();
+    expect(names(open()).sort(), mode).toEqual(left);
+  }
+});
+
+test("damage to one takes only that one, and it can be saved again", () => {
   const { open, kept } = browser();
-  kept.set("saved", '[{"at":');
+  open().toggle(den);
+  kept.set("saved:?in=maui-us-hi", '[{"at":');
+  // Under a name that isn't its own.
+  kept.set("saved:?in=tuscany-it", kept.get("saved:?fly=SFO~DEN")!);
   const keep = open();
-  expect(keep.list()).toEqual([]);
+  expect(names(keep)).toEqual(["San Francisco to Denver"]);
   expect(keep.toggle(maui)).toBe(true);
-  expect(names(open())).toEqual(["Maui"]);
+  expect(names(open())).toEqual(["Maui", "San Francisco to Denver"]);
 });

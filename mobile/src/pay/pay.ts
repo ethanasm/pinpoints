@@ -1,6 +1,6 @@
 // Paying, signing in and what each changes. Everything outside is handed in, so the tests can run all of it.
 import { type Plan, type Provider, SIGN_IN_RESULT } from "../../../web/src/account/words.ts";
-import { type AppleAnswer, appleOpen, isOpen, type Memory, NOTHING, readMemory, retrying, unpaid } from "./pass.ts";
+import { type AppleAnswer, appleOpen, endOf, isOpen, type Memory, NOTHING, readMemory, retrying, unpaid } from "./pass.ts";
 import type { Server } from "./server.ts";
 import { NOT_OPEN, type Offer } from "./words.ts";
 
@@ -81,6 +81,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
   let lastTry = -Infinity;
   /** Bought here and not thanked for yet. Apple may let it through only later. */
   let ordered = false;
+  /** The end of bundled access that is being waited for. */
+  let ends = 0;
   const listeners = new Set<() => void>();
 
   const set = (change: Partial<PayState>) => {
@@ -98,6 +100,13 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     const thank = ordered && appleOpen(state.memory, now());
     if (thank) ordered = false;
     set({ status, ...(status === "open" && state.status === "shut" && { said: "" }), ...(thank && { thanks: state.memory.account ? "done" : "offer" }) });
+    // Bundled access ends to the second, in an app that stays open too.
+    const until = endOf(state.memory.account?.bundledUntil);
+    if (status === "open" && until > now() && until !== ends) {
+      ends = until;
+      // Timers can't wait longer than 24 days. This looks again then.
+      void wait(Math.min((until - now()) * 1000, 2 ** 31 - 1)).then(() => { if (ends === until) { ends = 0; decide(); } });
+    }
   };
 
   /** Signed out, with a website payment that failed and is still being tried. */

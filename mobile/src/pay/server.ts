@@ -1,6 +1,6 @@
 // Our server, as the app talks to it: sign-in, the account and nothing about buying.
 import type { Provider, Subscription } from "../../../web/src/account/words.ts";
-import type { AccountAnswer, Identity } from "./pass.ts";
+import { type AccountAnswer, endOf, type Identity } from "./pass.ts";
 
 export interface Server {
   /** Trades a sign-in's code for a session. Null when it took too long, false when this person isn't invited. */
@@ -52,7 +52,7 @@ export function makeServer(site: string, fetcher: typeof fetch, clock: () => num
       if (typeof data["id"] !== "string" || typeof data["access"] !== "boolean" || !Array.isArray(data["subscriptions"])) throw new Error("Not an account");
       return {
         at: clock(), id: data["id"], access: data["access"], free: data["free"] === true,
-        ...(typeof data["bundledUntil"] === "number" && { bundledUntil: data["bundledUntil"] }),
+        ...(data["bundledUntil"] !== undefined && data["bundledUntil"] !== null && { bundledUntil: endOf(data["bundledUntil"]) }),
         subscriptions: data["subscriptions"] as Subscription[], identities: (data["identities"] ?? []) as Identity[],
       };
     },

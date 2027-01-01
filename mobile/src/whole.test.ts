@@ -1,4 +1,4 @@
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { readSaved } from "../../web/src/saved.ts";
 import { readWhole, writeWhole, type Slot } from "./whole.ts";
 
@@ -20,41 +20,61 @@ test("a write that fails, even again and again, leaves the last whole list", () 
   const { fail, main, spare } = phone();
   const read = () => readWhole(main, spare, readSaved)?.[0]?.name;
   expect(read()).toBeUndefined();
-  writeWhole(main, spare, list("a"));
+  writeWhole(main, spare, list("a"), readSaved);
   fail.write = true;
   for (const id of ["b", "c"]) {
-    expect(() => writeWhole(main, spare, list(id))).toThrow();
+    expect(() => writeWhole(main, spare, list(id), readSaved)).toThrow();
     expect(read()).toBe("a");
   }
   fail.write = false;
-  writeWhole(main, spare, list("d"));
+  writeWhole(main, spare, list("d"), readSaved);
   expect(read()).toBe("d");
 });
 
 test("a swap cut short leaves the new list, and the next write still works", () => {
   const { files, fail, main, spare } = phone();
-  writeWhole(main, spare, list("a"));
+  writeWhole(main, spare, list("a"), readSaved);
   fail.swap = true;
-  expect(() => writeWhole(main, spare, list("b"))).toThrow();
+  expect(() => writeWhole(main, spare, list("b"), readSaved)).toThrow();
   expect(files.has("main")).toBe(false);
   expect(readWhole(main, spare, readSaved)?.[0]?.name).toBe("b");
   fail.swap = false;
   // Even when that is followed by a write that fails.
   fail.write = true;
-  expect(() => writeWhole(main, spare, list("x"))).toThrow();
+  expect(() => writeWhole(main, spare, list("x"), readSaved)).toThrow();
   expect(readWhole(main, spare, readSaved)?.[0]?.name).toBe("b");
   fail.write = false;
-  writeWhole(main, spare, list("c"));
+  writeWhole(main, spare, list("c"), readSaved);
   expect(readWhole(main, spare, readSaved)?.[0]?.name).toBe("c");
 });
 
-test("reads past a file that can't be read", () => {
-  vi.spyOn(console, "warn").mockImplementation(() => {});
-  const { main, spare } = phone();
-  spare.write(list("a"));
-  const broken = { ...main, read: () => { throw new Error("no"); } };
-  expect(readWhole(broken, spare, readSaved)?.[0]?.name).toBe("a");
-  // And it can still be replaced.
-  writeWhole(broken, spare, list("b"));
-  expect(readWhole(main, spare, readSaved)?.[0]?.name).toBe("b");
+test("a file that can't be read is no sign that it is empty: nothing is read past it or written over it", () => {
+  for (const which of ["main", "spare"] as const) {
+    const { files, main, spare } = phone();
+    if (which === "main") writeWhole(main, spare, list("a"), readSaved);
+    else files.set("spare", list("a"));
+    const before = [...files];
+    const broken = { ...(which === "main" ? main : spare), read: () => { throw new Error("no"); } };
+    const [first, second] = which === "main" ? [broken, spare] : [main, broken];
+    expect(() => readWhole(first, second, readSaved)).toThrow("no");
+    expect(() => writeWhole(first, second, list("b"), readSaved)).toThrow("no");
+    expect([...files]).toEqual(before);
+    expect(readWhole(main, spare, readSaved)?.[0]?.name).toBe("a");
+  }
+});
+
+test("a spare that was cut short never takes the place of a whole file, or of none", () => {
+  const { files, main, spare } = phone();
+  files.set("spare", list("a").slice(0, 5));
+  expect(readWhole(main, spare, readSaved)).toBeNull();
+  writeWhole(main, spare, list("b"), readSaved);
+  files.set("spare", list("c").slice(0, 5));
+  writeWhole(main, spare, list("d"), readSaved);
+  expect([...files.keys()]).toEqual(["main"]);
+  // A main file that is damaged gives way to a whole spare.
+  files.set("main", "[{");
+  files.set("spare", list("e"));
+  const full = { ...spare, write: () => { throw new Error("full"); } };
+  expect(() => writeWhole(main, full, list("f"), readSaved)).toThrow("full");
+  expect(readWhole(main, spare, readSaved)?.[0]?.name).toBe("e");
 });

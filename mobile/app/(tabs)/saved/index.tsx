@@ -13,7 +13,7 @@ import { brandAndChain, hotels as count } from "../../../../web/src/text.ts";
 import { flightSource, openFlights } from "../../../src/flights/store.ts";
 import { Heart } from "../../../src/heart.tsx";
 import { Icon } from "../../../src/icons.tsx";
-import { useFound, useKept } from "../../../src/keep.ts";
+import { useFound, useKept, useUnread } from "../../../src/keep.ts";
 import { yours } from "../../../src/mine.ts";
 import { TABS } from "../../../src/stage.tsx";
 import { openPlace, useMine, useStore } from "../../../src/store.ts";
@@ -101,12 +101,13 @@ export default function SavedList() {
   const router = useRouter();
   const { top, bottom } = useSafeAreaInsets();
   const kept = useKept();
+  const unread = useUnread();
   const items = kept ?? NOTHING;
   const lineOf = useLines(items);
   return (
     <ScrollView style={s.page} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + TABS + 16, gap: 14 }}>
       <Text accessibilityRole="header" style={[T.head, s.title]}>Saved</Text>
-      {!kept ? null : items.length ? KINDS.map(([kind, title]) => {
+      {!kept ? null : unread ? <Text style={[T.text, s.how]}>We couldn't read what you saved. Close Pinpoints and open it again.</Text> : items.length ? KINDS.map(([kind, title]) => {
         const own = items.filter((item) => kindOf(item.at) === kind);
         return !!own.length && (
           <View key={kind}>

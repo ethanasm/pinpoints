@@ -115,6 +115,8 @@ function readAddress(back: boolean): void {
     onAddress[side]?.();
     return draw();
   }
+  // What the map was still waiting for belongs to where it was.
+  moves++;
   const view = readView(location.search);
   const { data } = state;
   const known = data instanceof Data ? view.places.filter((id) => data.place(id)) : view.places;

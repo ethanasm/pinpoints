@@ -96,17 +96,20 @@ export class Data {
       promise = this.get(`${this.shards[shard]}.json`).then((body) => {
         const file = body as ShardFile;
         const all: Hotel[] = [];
-        this.byShard.set(shard, all);
+        const byPlace = new Map<number, Hotel[]>();
         for (const [id, brand, name, street, area, lat, lon, web, seen, approx, places] of file.hotels) {
           const chain = chainOf(id);
           const hotel: Hotel = { id, chain, brand: file.brands[brand]!, brandKey: `${chain}/${file.brands[brand]}`, name, street, area, lat, lon, web, seen, approx: approx === 1 };
           all.push(hotel);
           for (const index of places) {
-            const list = this.hotels.get(index);
+            const list = byPlace.get(index);
             if (list) list.push(hotel);
-            else this.hotels.set(index, [hotel]);
+            else byPlace.set(index, [hotel]);
           }
         }
+        // Only once every row was read, or trying again would list the ones before a bad row twice.
+        this.byShard.set(shard, all);
+        for (const [index, list] of byPlace) this.hotels.set(index, [...(this.hotels.get(index) ?? []), ...list]);
       });
       // A failed download can be tried again.
       promise.catch(() => this.loading.delete(shard));

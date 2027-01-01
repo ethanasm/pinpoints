@@ -106,6 +106,18 @@ describe("access that comes with Vacation Price Tracker", () => {
   test("its end is read from our server's answer, and only when it is a time", async () => {
     const read = (bundledUntil?: unknown) => makeServer("", async () => Response.json({ id: "a", access: true, subscriptions: [], bundledUntil }), () => NOW).account("t");
     expect(await read(NOW + 9)).toMatchObject({ bundledUntil: NOW + 9 });
-    for (const none of [undefined, null, "soon"]) expect(await read(none)).not.toHaveProperty("bundledUntil");
+    for (const none of [undefined, null]) expect(await read(none)).not.toHaveProperty("bundledUntil");
+  });
+  test("an end that makes no sense opens nothing, and takes nothing that was paid for here", async () => {
+    for (const bad of ["soon", String(NOW + 100), (NOW + 100) * 1000, NOW + 0.5, -1, 0, {}, true]) {
+      const read = (own: object[] = []) => makeServer("", async () => Response.json({ id: "a", access: true, subscriptions: own, bundledUntil: bad }), () => NOW).account("t");
+      const answer = await read();
+      expect(answer, String(bad)).toMatchObject({ bundledUntil: 0 });
+      // Kept on the phone and read back too, and as an older app may have kept it.
+      for (const kept of [answer, { ...answer, bundledUntil: bad }]) expect(isOpen(readMemory(JSON.stringify({ apple: null, account: kept })), NOW), String(bad)).toBe(false);
+      expect(accountOpen({ ...NOTHING, account: await read([sub({ store: "stripe" })]) }, NOW)).toBe(true);
+    }
+    // Without one, an answer still holds for a day.
+    expect(accountOpen({ ...NOTHING, account: account({}) }, NOW + 1)).toBe(true);
   });
 });

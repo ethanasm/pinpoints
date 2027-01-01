@@ -85,6 +85,26 @@ test("a slow answer to an old move, or after going elsewhere, is dropped", async
   expect(store.getState().active).toBe("tuscany");
 });
 
+test("an answer, or a failure, that comes after Back changes nothing", async () => {
+  for (const fails of [false, true]) {
+    await open("?in=tuscany");
+    let release = () => {};
+    held = new Promise((done) => { release = done; });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    if (fails) vi.stubGlobal("fetch", async () => { await held; throw new Error("offline"); });
+    store.followMap([-157, 20, -156, 21]);
+    page.events["popstate"]!();
+    release();
+    await new Promise((done) => setTimeout(done, 10));
+    expect(shown()).toEqual(["hilton:pisa", "hilton:siena"]);
+    expect(store.getState()).toMatchObject({ places: ["tuscany"], followed: false, was: "", stuck: null });
+    expect(page.search).toBe("?in=tuscany");
+    warn.mockRestore();
+    vi.resetModules();
+    store = await import("./store.ts");
+  }
+});
+
 test("the place that was left keeps its spot among the others", async () => {
   await open("?in=tuscany~maui");
   store.followMap(ROME);

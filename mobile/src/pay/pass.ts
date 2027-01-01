@@ -13,7 +13,7 @@ export interface AccountAnswer extends AppleAnswer {
   identities: Identity[];
   access: boolean;
   free: boolean;
-  /** When access that comes with Vacation Price Tracker ends. Missing or null without any. Our server doesn't send it yet. */
+  /** When access that comes with Vacation Price Tracker ends. Missing or null without any, and 0 when what came wasn't a time. Our server doesn't send it yet. */
   bundledUntil?: number | null;
 }
 
@@ -42,6 +42,9 @@ const RETRIES: Record<Subscription["store"], number> = { app_store: 60 * DAY, st
 /** Until when a subscription opens the app. A payment that failed ends it with the days already paid for: there is no grace period. */
 export const openUntil = (s: Subscription) => s.expiresAt + (s.willRenew && !s.paymentProblem ? LATE : 0);
 
+/** When bundled access ends, in whole seconds since 1970, or 0 for anything else, such as text or milliseconds. */
+export const endOf = (until: unknown) => (Number.isSafeInteger(until) && (until as number) > 0 && (until as number) < 1e11 ? (until as number) : 0);
+
 export const appleOpen = (memory: Memory, now: number) => !!memory.apple?.subscriptions.some((s) => openUntil(s) > now);
 
 export function accountOpen({ account }: Memory, now: number): boolean {
@@ -49,7 +52,8 @@ export function accountOpen({ account }: Memory, now: number): boolean {
   const { free, at, subscriptions } = account;
   if (free || subscriptions.some((s) => openUntil(s) > now)) return true;
   // To the second: VPT has already added what it allows for a late renewal.
-  if (typeof account.bundledUntil === "number") return account.bundledUntil > now;
+  // One that makes no sense opens nothing: it must not fall back to the day below.
+  if (account.bundledUntil !== undefined && account.bundledUntil !== null) return endOf(account.bundledUntil) > now;
   // What the server said holds for a day, whatever its reasons were, but not past a failed payment.
   return at + LATE > now && !subscriptions.some((s) => s.paymentProblem);
 }

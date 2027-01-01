@@ -53,7 +53,7 @@ export function trainItem({ from, to, company, line }: TrainView, name: string, 
 export const placeOf = (at: string) => readView(at).places[0] ?? "";
 export const hotelOf = (at: string) => readView(at).hotel;
 
-const newest = (list: Saved[]) => [...list].sort((a, b) => b.when - a.when);
+export const newest = (list: Saved[]) => [...list].sort((a, b) => b.when - a.when);
 export const has = (list: Saved[], at: string) => list.some((s) => s.at === at);
 export const without = (list: Saved[], at: string) => list.filter((s) => s.at !== at);
 /** Newest first. Saving again what is there changes nothing. */

@@ -152,7 +152,7 @@ test("what someone saved, old addresses too, outlives all of it", async () => {
   const [main, spare] = [slot("saved.json"), slot("saved.new.json")];
   // One kept under an address that the newest hotels don't have any more.
   const list = [{ at: "?hotel=hyatt:GONE", name: "A hotel", note: "Hyatt", spot: [39.8, -104.7] as [number, number], when: 2 }, { at: "?in=maui-us-hi", name: "Maui", note: "Hawaii", when: 1 }];
-  writeWhole(main, spare, writeSaved(list));
+  writeWhole(main, spare, writeSaved(list), readSaved);
   writeFileSync(spare.path, writeSaved(list).slice(0, 20));
   writeFileSync(cache("hotels.part"), NEXT.subarray(0, 9));
   update(NEXT);

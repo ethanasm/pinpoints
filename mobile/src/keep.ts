@@ -14,7 +14,8 @@ const slot = (name: string): Kept => {
   const file = new File(Paths.document, name);
   return {
     file,
-    read: () => (file.exists ? file.textSync() : null),
+    // Not textSync, which throws for a file cut off inside a letter. That is damage, and would never read again.
+    read: () => (file.exists ? new TextDecoder().decode(file.bytesSync()) : null),
     write: (text) => file.write(text),
     // A file object follows what it moves, so this moves one of its own.
     replace: (other) => new File(Paths.document, name).moveSync((other as Kept).file, { overwrite: true }),
@@ -22,27 +23,53 @@ const slot = (name: string): Kept => {
 };
 const [main, spare] = [slot("saved.json"), slot("saved.new.json")];
 
-let list = readWhole(main, spare, readSaved) ?? [];
+let list: Saved[] = [];
+/** What was saved before couldn't be read, so it isn't known, and nothing may be written over it. */
+let unread = true;
 const listeners = new Set<() => void>();
+const tell = () => { for (const listener of listeners) listener(); };
+/** Reads it if that hasn't worked yet. False when it still doesn't. */
+function load(): boolean {
+  if (!unread) return true;
+  try {
+    list = readWhole(main, spare, readSaved) ?? [];
+    unread = false;
+  } catch (error) {
+    console.warn(error);
+  }
+  return !unread;
+}
+load();
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 };
 const now = () => list;
 export const useSaved = () => useSyncExternalStore(subscribe, now);
+/** Whether what was saved can't be read right now. The list is empty then, though it may not be. */
+export const useUnread = () => useSyncExternalStore(subscribe, () => unread);
 
 /** Saves it, or takes it away if it was saved. One that comes with when it was saved goes back to its old place in the list. */
 export function toggle(item: Item & { when?: number }): void {
-  const next = has(list, item.at) ? without(list, item.at) : withItem(list, { when: Date.now(), ...item });
+  // Goes by what the person saw. What is read only now may have it already, and then it stays.
+  const saved = has(list, item.at);
+  if (unread) {
+    if (!load()) {
+      Alert.alert(saved ? "That couldn't be removed" : "That couldn't be saved", "We couldn't read what you saved before, so nothing was changed. Close Pinpoints, open it again and try once more.");
+      return;
+    }
+    tell();
+  }
+  const next = saved ? without(list, item.at) : withItem(list, { when: Date.now(), ...item });
   try {
-    writeWhole(main, spare, writeSaved(next));
+    writeWhole(main, spare, writeSaved(next), readSaved);
   } catch (error) {
     console.warn(error);
-    Alert.alert("That couldn't be saved", "Your iPhone may be out of space.");
+    Alert.alert(saved ? "That couldn't be removed" : "That couldn't be saved", "Nothing was changed. Try again, and if it keeps happening, your iPhone may be out of space.");
     return;
   }
   list = next;
-  for (const listener of listeners) listener();
+  tell();
 }
 
 /**
@@ -53,7 +80,7 @@ export function useKept(): Saved[] | null {
   const saved = useSaved();
   const [kept, setKept] = useState<Saved[] | null>(null);
   const [here, setHere] = useState(false);
-  useFocusEffect(useCallback(() => { setKept(now()); setHere(true); return () => setHere(false); }, []));
+  useFocusEffect(useCallback(() => { if (unread && load()) tell(); setKept(now()); setHere(true); return () => setHere(false); }, []));
   return useMemo(() => (kept && here ? both(kept, saved) : kept), [kept, here, saved]);
 }
 

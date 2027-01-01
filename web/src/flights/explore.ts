@@ -46,11 +46,11 @@ export interface Asked {
   chains?: ChainId[];
   airline?: string;
   alliance?: Alliance;
-  /** The most minutes in the air, itself included, for each traveler. */
+  /** The most minutes in the air, itself included, for each traveler, on the way there. The way back can take an hour more or less. */
   most?: number;
 }
 
-/** One traveler's flights from one airport to another, busiest first. */
+/** One traveler's flights from one airport to another that fit, busiest first. `n` is flights a week, 0 when too few were tracked to say. */
 export interface Way {
   from: Airport;
   to: Airport;
@@ -58,7 +58,7 @@ export interface Way {
   n: number;
 }
 
-/** An airport, or a city when it has several. */
+/** An airport, or a city when it has several. Its code is one that `Net.spot` knows. */
 export interface Place {
   code: string;
   label: string;
@@ -70,8 +70,10 @@ export interface Place {
 
 export interface Explored {
   places: Place[];
-  /** Places that would fit if flights whose time isn't known were short enough. Say so, and don't show them as fitting. */
+  /** Places that would fit if flights whose time isn't known were short enough. Say so, and don't show them as fitting. A place that fits by other flights is only in `places`, without these. */
   untimed: Place[];
+  /** What was asked but left out, because this copy of the data has nothing to tell by. Never show these as applied. */
+  ignored: ("alliance" | "most")[];
 }
 
 const CITY = new Map(CITIES.flatMap(([code, label, airports]) => Object.keys(airports).map((a) => [a, { code, label }])));
@@ -84,8 +86,12 @@ function waysOf(legs: Leg[]): Way[] {
   return [...by.values()].map((legs) => ({ from: legs[0]!.from, to: legs[0]!.to, legs: legs.sort((a, b) => b.n - a.n), n: sum(legs) })).sort((a, b) => b.n - a.n);
 }
 
-export function explore(net: Net, extra: Extra, { from, chains = [], airline, alliance, most }: Asked): Explored {
-  const out: Explored = { places: [], untimed: [] };
+export function explore(net: Net, extra: Extra, { from, chains = [], airline, ...asked }: Asked): Explored {
+  const out: Explored = { places: [], untimed: [], ignored: [] };
+  const alliance = extra.alliances ? asked.alliance : undefined;
+  const most = extra.times ? asked.most : undefined;
+  if (asked.alliance && !alliance) out.ignored.push("alliance");
+  if (asked.most !== undefined && most === undefined) out.ignored.push("most");
   /** Nobody needs to fly to the city they start in. */
   const homes = new Set(from.flatMap((spot) => spot.airports.map((a) => placeOf(a).code)));
   const travelers = from.map((spot) => {
@@ -108,7 +114,8 @@ export function explore(net: Net, extra: Extra, { from, chains = [], airline, al
     const airports = [...new Set(legs.flat().map((leg) => leg.to))].map((airport) => ({ airport, hotels: hotels(airport) })).sort((a, b) => b.hotels - a.hotels);
     if (chains.length && !airports[0]!.hotels) return undefined;
     const { airport } = airports[0]!;
-    return { code, label: airports.length > 1 ? placeOf(airport).label : airport.label, ways: legs.map(waysOf), airports };
+    // A city only one of whose airports has flights goes by that airport.
+    return { code: net.cities.has(code) ? code : airport.code, label: airports.length > 1 ? placeOf(airport).label : airport.label, ways: legs.map(waysOf), airports };
   };
   for (const code of travelers[0]?.keys() ?? []) {
     const legs = travelers.map((to) => to.get(code) ?? { sure: [], maybe: [] });

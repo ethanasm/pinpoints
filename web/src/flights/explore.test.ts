@@ -22,8 +22,8 @@ const extra = new Extra(one.routes, one.filters);
 type Short = Omit<Asked, "from">;
 const codes = (list: { airports: { airport: { code: string } }[] }[]) => list.flatMap((p) => p.airports.map((a) => a.airport.code)).sort();
 const ask = (from: string, asked: Short = {}, more = extra) => {
-  const { places, untimed } = explore(one.net, more, { from: from.split("+").map((code) => one.net.spot(code)!), ...asked });
-  return { places: codes(places), untimed: codes(untimed) };
+  const { places, untimed, ignored } = explore(one.net, more, { from: from.split("+").map((code) => one.net.spot(code)!), ...asked });
+  return { places: codes(places), untimed: codes(untimed), ...(ignored.length && { ignored }) };
 };
 const BOTH: Short = { chains: ["hyatt", "marriott"] };
 
@@ -67,17 +67,31 @@ test("a time that isn't known is no yes and no zero, and is counted apart", () =
 });
 
 test("older data, or times that belong to other routes, offer no filter and say nothing false", () => {
+  const all = free["P04 from SFO"];
   for (const file of [null, { ...one.filters, minutes: one.filters.minutes.slice(1) }, { ...one.filters, minutes: one.filters.minutes.map((rows) => rows.map(() => [90])) }]) {
     const none = new Extra(one.routes, file);
     expect(none.times).toBe(false);
-    expect(ask("SFO", { most: 360 }, none)).toEqual({ places: [], untimed: free["P04 from SFO"] });
+    expect(ask("SFO", { most: 1 }, none)).toEqual({ places: all, untimed: [], ignored: ["most"] });
   }
+  // A filter that can't be applied is named, and isn't an answer of none.
+  const older = new Extra(one.routes, { ...one.filters, alliances: {} });
+  expect(ask("SFO", { alliance: "SKYTEAM", most: 360 }, older)).toEqual({ places: all, untimed: [], ignored: ["alliance"] });
+  expect(ask("SFO", { chains: ["hyatt"], alliance: "SKYTEAM", most: 1 }, new Extra(one.routes, null))).toEqual({ places: free["P05 from SFO with hyatt"], untimed: [], ignored: ["alliance", "most"] });
   expect([new Extra(one.routes, null).alliances, extra.alliances, extra.times]).toEqual([false, true, true]);
+});
+
+test("a route tracked too seldom to count is still a route, with no number", () => {
+  // Nine flights a week back and one there: a gap in the tracking.
+  const routes: RoutesFile = { ...one.routes, codes: ["DEN", "SFO"], routes: [[[0, 1, 9, 0]], [[0, 0, 1, 0]]], airlines: [["UAL", "United", "UA"]] };
+  const spots = ["DEN", "SFO"].map((code): AirportSpots["airports"][number] => [code, code, code, "US", 40, -100, -1]);
+  const net = new Net(routes, { license: "", source: "", airports: spots }, {});
+  const timed = new Extra(routes, { license: "", source: "", minutes: [[[150]], [[150]]], alliances: {} });
+  expect(explore(net, timed, { from: [net.spot("SFO")!], most: 360 }).places.map((p) => [p.code, p.ways[0]![0]!.n])).toEqual([["DEN", 0]]);
 });
 
 test("two travelers can land at two airports of one city, and a traveler's own city is no destination", () => {
   // San Francisco to Newark and Boston to JFK. Both also fly to each other.
-  const routes: RoutesFile = { license: "", source: "", week: ["2026-12-21", "2026-12-27", 7], codes: ["BOS", "EWR", "JFK", "SFO"], airlines: [["UAL", "United", "UA"]], routes: [[[0, 2, 7, 0, 1, 7, 0]], [], [], [[0, 0, 7, 0, 1, 9, 0]]] };
+  const routes: RoutesFile = { license: "", source: "", week: ["2026-12-21", "2026-12-27", 7], codes: ["BOS", "EWR", "JFK", "SFO"], airlines: [["UAL", "United", "UA"]], routes: [[[0, 2, 7, 0, 1, 7, 0]], [[0, 3, 9, 0]], [[0, 0, 7, 0]], [[0, 0, 7, 0, 1, 9, 0]]] };
   const spot = (code: string): AirportSpots["airports"][number] => [code, code, code, "US", 40, -74, -1];
   const near = (hyatt: number) => CHAINS.map(({ id }) => (id === "hyatt" ? hyatt : 0));
   const net = new Net(routes, { license: "", source: "", airports: routes.codes.map(spot) }, { EWR: near(1), JFK: near(2) });
@@ -99,6 +113,10 @@ test("the real data answers in time, with times and alliances that make sense", 
   const star = explore(net, real, { from, chains: ["hyatt", "marriott"], alliance: "STAR_ALLIANCE", most: 360 });
   expect(performance.now() - started).toBeLessThan(200);
   expect(star.places.map((p) => p.label)).toContain("Denver");
+  // Each can be opened by its code, Nairobi too, where only one of two airports has flights.
+  const places = [...explore(net, real, { from: [net.spot("DXB")!] }).places, ...explore(net, real, { from: [net.spot("LHR")!] }).places];
+  expect(places.length).toBeGreaterThan(300);
+  expect(places.filter((p) => !net.spot(p.code))).toEqual([]);
   const all = star.places.flatMap((p) => p.ways.flat().flatMap((w) => w.legs));
   expect(all.filter((leg) => !(real.minutes(leg)! <= 360) || !real.isIn(leg.airline.code, "STAR_ALLIANCE"))).toEqual([]);
 });

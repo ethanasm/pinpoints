@@ -40,6 +40,13 @@ test("hotels within 40 miles are counted by chain, and no others", () => {
   expect(read<NearFile>("near.json")).toEqual({ BBB: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0] });
 });
 
+test("40 miles is in and 40.1 is out", () => {
+  // Due north of Beta, where a mile is 1.609344 of the 111.195 km in a degree.
+  const at = (miles: number) => hotel(`hyatt:${miles}`, 45 + (miles * 1.609344) / 111.195, -90);
+  const counted = (miles: number) => (JSON.parse(packFlights(flights, airports, { UAL: ["United", "UA"] }, [at(miles)]).get("near.json")!) as NearFile)["BBB"]?.[2] ?? 0;
+  expect([39.9, 40, 40.1].map(counted)).toEqual([1, 1, 0]);
+});
+
 test("the files keep the credit their licences ask for", () => {
   expect(read<RoutesFile>("routes.json").source).toContain("Contains information from adsb.lol, which is made available under the ODbL");
   expect(read<AirportSpots>("airports.json").source).toContain("WhatFliesWhere");

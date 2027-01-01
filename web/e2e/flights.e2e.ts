@@ -284,3 +284,49 @@ test("lines that come late are still drawn when the side has changed meanwhile",
   await expect(page.locator(".tag.main")).toHaveText(/Paris/);
   await expect(page.locator(".tag.main")).toHaveCount(1);
 });
+
+test("from an origin and a program to one hotel, and Back step by step to the same results", async ({ page, browser }) => {
+  await page.goto("/?fly=SFO");
+  const all = await title(page).textContent();
+  const before = await page.evaluate(() => history.length);
+  // Changing what is picked is no step for Back to go through.
+  for (const name of ["Hyatt", "Hilton", "Hyatt"]) {
+    await page.getByRole("button", { name: /^(Any hotel chain|Hyatt|Hilton)$/ }).click();
+    await page.getByRole("radio", { name: new RegExp(`^${name}`) }).click();
+  }
+  await expect(page).toHaveURL("/?fly=SFO&chain=hyatt");
+  expect(await page.evaluate(() => history.length)).toBe(before);
+  const results = (await title(page).textContent())!;
+  expect(results).not.toBe(all);
+
+  // The same place from the list and from the map, with the same count.
+  const row = list(page).getByRole("button", { name: /^Los Cabos SJD.*Hyatt/ });
+  const says = Number(/(\d+) Hyatt/.exec((await row.textContent())!)![1]);
+  await row.click();
+  await expect(page).toHaveURL("/?fly=SFO~SJD&chain=hyatt");
+  await card(page).getByRole("button", { name: "See Hyatt hotels near Los Cabos" }).click();
+  await expect(list(page).locator("[data-hotel]")).toHaveCount(says);
+  const nearby = page.url();
+  const hotel = list(page).locator("[data-hotel]").first();
+  const name = (await hotel.locator("b").first().textContent())!;
+  await hotel.click();
+  await expect(card(page).getByRole("heading", { name })).toBeVisible();
+
+  // Someone else opens the same link, and sees the same hotel with the same others around it.
+  const other = await (await browser.newContext({ baseURL: new URL(page.url()).origin })).newPage();
+  await other.route(TILES, (route) => route.abort());
+  await other.goto(page.url());
+  await expect(card(other).getByRole("heading", { name })).toBeVisible();
+  await expect(other.locator(".title h1")).toHaveText(/hotels in the SJD airport area$/);
+  await other.context().close();
+
+  await card(page).getByRole("button", { name: "Close" }).click();
+  await expect(page).toHaveURL(nearby);
+  await page.goBack();
+  await expect(page).toHaveURL("/?fly=SFO~SJD&chain=hyatt");
+  await expect(card(page).getByRole("heading", { name: "San Francisco to Los Cabos" })).toBeVisible();
+  await card(page).getByRole("button", { name: "Close" }).click();
+  await expect(title(page)).toHaveText(results);
+  await page.reload();
+  await expect(title(page)).toHaveText(results);
+});

@@ -162,10 +162,33 @@ test("bundled access that was renewed opens again at once, also when it ended du
     until = now + 1000;
     ring();
     await new Promise((done) => setTimeout(done));
+    // Something slow doesn't keep it open.
+    if (busy) expect(pay.get()).toMatchObject({ status: "shut", doing: "restoring" });
     answer();
     await restoring;
     await vi.waitFor(() => expect([pay.get().status, pay.get().memory.account?.bundledUntil]).toEqual(["open", until]));
   }
+});
+
+test("a subscription of their own keeps the app open when bundled access ends during something else", async () => {
+  const until = now + 100;
+  let ring = () => {};
+  let answer = () => {};
+  const account = world.server.account;
+  world.server.account = async (token) => ({ ...(await account(token))!, access: true, bundledUntil: until });
+  world.kept.token = "t";
+  world.web = [sub({ store: "stripe" })];
+  world.shop.restore = () => new Promise((_, fail) => { answer = () => fail(new Error("no")); });
+  const pay = makePay({ shop: world.shop, server: world.server, login: async () => "cancelled", keep: world.keep, now: () => now, wait: (ms) => new Promise((done) => { if (ms !== 10_000) ring = done; }) });
+  await pay.start();
+  const restoring = pay.restore();
+  now = until;
+  ring();
+  await new Promise((done) => setTimeout(done));
+  expect(pay.get()).toMatchObject({ status: "open", doing: "restoring" });
+  answer();
+  await restoring;
+  expect(pay.get().status).toBe("open");
 });
 
 test("someone who isn't invited yet is told so, whichever way they sign in", async () => {

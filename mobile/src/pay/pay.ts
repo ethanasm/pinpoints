@@ -110,9 +110,10 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       void wait(Math.min((until - now()) * 1000, 2 ** 31 - 1)).then(() => {
         if (ends !== until) return;
         ends = 0;
-        // Shuts it, and asks whether it was renewed since.
-        if (state.doing) ended = true;
-        else void refresh();
+        // Shuts it, and asks whether it was renewed since. Whatever is being done is left to finish before asking, but not before shutting.
+        // It only shuts here: opening is for whatever is being done, such as signing in to another account.
+        if (!state.doing) void refresh();
+        else { ended = true; if (state.status === "open") decide(); }
       });
     }
   };

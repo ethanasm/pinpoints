@@ -18,7 +18,7 @@ const at = (code: string) => flights.spot(code)!;
 /** An airport where a town with trains is, or `off` degrees north of it. */
 const beside = (id: string, city: string, country: string, off = 0) => {
   const { lat, lon } = net.spot(id)!.stations[0]!;
-  const airport: Airport = { code: "XXX", city, label: city, country, lat: lat + off, lon, share: 100, near: [], place: "" };
+  const airport: Airport = { code: "XXX", city, label: city, country, lat: lat + off, lon, share: 100, near: [] };
   return { code: "XXX", label: city, airports: [airport] };
 };
 

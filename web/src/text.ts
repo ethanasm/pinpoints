@@ -6,7 +6,7 @@ import { chainName } from "./filter.ts";
 export const hotels = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "hotel" : "hotels"}`;
 
 /** "the United States" but "Tuscany", for use after "in". */
-export const inside = (name: string) => (name.startsWith("Map area") ? `the m${name.slice(1)}` : /^(United|Netherlands|Philippines|Bahamas|Maldives|Seychelles|Gambia|Czech Republic|Dominican Republic|French Riviera|Florida Keys|Cotswolds|Dolomites|Hamptons)\b|(Islands|Coast|Republic|Emirates|Bay Area|Highlands|Lakes)$/.test(name) ? `the ${name}` : name);
+export const inside = (name: string) => (/^(Map|Station) area/.test(name) ? `the ${name[0]!.toLowerCase()}${name.slice(1)}` : /^(United|Netherlands|Philippines|Bahamas|Maldives|Seychelles|Gambia|Czech Republic|Dominican Republic|French Riviera|Florida Keys|Cotswolds|Dolomites|Hamptons)\b|(Islands|Coast|Republic|Emirates|Bay Area|airport area|Highlands|Lakes)$/.test(name) ? `the ${name}` : name);
 
 const chainWord = (h: Hotel) => chainName(h.chain).split(" ")[0]!;
 const plainBrand = (brand: string) => fold(brand).replace(/^the /, "").replace(/ (by hyatt|hotels|resorts and spas|resorts spas)$/, "");

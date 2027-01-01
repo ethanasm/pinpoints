@@ -134,9 +134,12 @@ test("a hotel chain narrows the places, and a route ends at its hotels", async (
   await expect(page).toHaveURL("/?fly=SFO&chain=hyatt");
   await expect(title(page)).toContainText(/of \d+ nonstop destinations have a Hyatt/);
   await list(page).getByRole("button", { name: /^Los Cabos SJD.*Hyatt/ }).click();
-  await card(page).getByRole("button", { name: "See Hyatt hotels in Los Cabos" }).click();
-  await expect(page).toHaveURL("/?in=los-cabos-mx-bcs&chain=hyatt");
-  await expect(title(page)).toContainText("Los Cabos");
+  await card(page).getByRole("button", { name: "See Hyatt hotels near Los Cabos" }).click();
+  await expect(page).toHaveURL(/\/\?in=near:SJD,[-\d.,]+&chain=hyatt$/);
+  await expect(title(page)).toHaveText(/^\d+ hotels in the SJD airport area$/);
+  // The map settles on them without the list going after what else it shows.
+  await page.waitForTimeout(3000);
+  await expect(title(page)).toHaveText(/^\d+ hotels in the SJD airport area$/);
 });
 
 test("a route shows the trains between its two cities, and they open in Trains", async ({ page }) => {

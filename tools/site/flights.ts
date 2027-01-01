@@ -5,22 +5,17 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { named } from "../../shared/airports.ts";
 import { CHAINS } from "../../shared/chains.ts";
-import type { Hotel, Region } from "../../shared/data.ts";
+import type { Hotel } from "../../shared/data.ts";
 import { routesShown, type AirportsFile, type FlightsFile } from "../../shared/flights.ts";
-import { km } from "../../shared/geo.ts";
+import { NEAR_AIRPORT, within } from "../../shared/geo.ts";
 import type { AirportSpot, AirportSpots, FlightRow, NearFile, RoutesFile } from "../../shared/packed.ts";
-import { fold } from "../../shared/text.ts";
 
-/** 40 miles, in kilometres: how far from its airport a hotel still counts. */
-const NEAR = 64.4;
-/** The part of them the airport's city must have to be the place opened. Paris has 39% of those near its airports, Newark 2%. */
-const SHARE = 0.3;
 /** Below this many usual flights a week, a share of them says nothing. */
 const FEW = 20;
 
 type Names = Record<string, [name: string, iata: string, ...also: string[]]>;
 
-export function packFlights(flights: FlightsFile, { airports }: AirportsFile, names: Names, hotels: Hotel[], regions: Region[], hotelRegions: Map<string, string[]>): Map<string, string> {
+export function packFlights(flights: FlightsFile, { airports }: AirportsFile, names: Names, hotels: Hotel[]): Map<string, string> {
   const known = new Map(airports.map((a) => [a[0], a]));
   const { weeks } = flights;
   const shown = routesShown(flights).filter((r) => names[r.airline] && known.has(r.from) && known.has(r.to));
@@ -66,36 +61,15 @@ export function packFlights(flights: FlightsFile, { airports }: AirportsFile, na
   const sorted = [...hotels].sort((a, b) => a.lat - b.lat);
   const lats = sorted.map((h) => h.lat);
   const first = (lat: number) => { let [low, high] = [0, lats.length]; while (low < high) { const mid = (low + high) >> 1; if (lats[mid]! < lat) low = mid + 1; else high = mid; } return low; };
-  const region = new Map(regions.map((r) => [r.id, r]));
-  /** Every hotel in a place, near an airport or not. */
-  const size = new Map<string, number>();
-  for (const ids of hotelRegions.values()) for (const id of ids) size.set(id, (size.get(id) ?? 0) + 1);
   const near: NearFile = {};
-  for (const [code, city, , , lat, lon] of spots.airports) {
+  for (const [code, , , , lat, lon] of spots.airports) {
     if (!atCode.has(code)) continue;
     const counts = CHAINS.map(() => 0);
-    const places = new Map<string, number>();
-    const inPlace = new Set<string>();
     for (let i = first(lat - 0.6); i < sorted.length && lats[i]! < lat + 0.6; i++) {
       const hotel = sorted[i]!;
-      if (km({ lat, lon }, hotel) > NEAR) continue;
-      counts[CHAINS.findIndex((c) => c.id === hotel.chain)]!++;
-      for (const id of hotelRegions.get(hotel.id) ?? []) {
-        places.set(id, (places.get(id) ?? 0) + 1);
-        inPlace.add(`${id} ${hotel.chain}`);
-      }
+      if (within({ lat, lon, reach: NEAR_AIRPORT }, hotel)) counts[CHAINS.findIndex((c) => c.id === hotel.chain)]!++;
     }
-    if (!counts.some(Boolean)) continue;
-    const called = fold(city.split(/[(,]/)[0]!);
-    // The place is opened only when it has a fair part of these hotels and some of every chain.
-    // Otherwise the area around the airport is, so that a count never leads to an empty list.
-    // New York is a city and a state, and the smaller is the one meant.
-    const total = counts.reduce((a, b) => a + b, 0);
-    const [place] = [...places.keys()].filter((id) => {
-      const r = region.get(id);
-      return r && [r.name, ...r.alias].some((n) => fold(n) === called) && places.get(id)! >= SHARE * total && CHAINS.every((c, i) => !counts[i] || inPlace.has(`${id} ${c.id}`));
-    }).sort((a, b) => size.get(a)! - size.get(b)!);
-    near[code] = [...counts, ...(place ? [place] : [])];
+    if (counts.some(Boolean)) near[code] = counts;
   }
   return new Map([["routes.json", JSON.stringify(routesFile)], ["airports.json", JSON.stringify(spots)], ["near.json", JSON.stringify(near)]]);
 }
@@ -110,8 +84,6 @@ export function packCommittedFlights(folder = join(import.meta.dirname, "../../d
       read<AirportsFile>("airports.json"),
       read<{ airlines: Names }>("airlines.json").airlines,
       read<{ hotels: Hotel[] }>("hotels.json").hotels,
-      read<{ regions: Region[] }>("regions.json").regions,
-      new Map(read<{ hotels: [string, ...string[]][] }>("hotel-regions.json").hotels.map(([id, ...ids]) => [id, ids])),
     );
     const hash = createHash("sha256");
     for (const [name, body] of files) hash.update(name).update(body);

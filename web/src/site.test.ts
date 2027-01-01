@@ -3,7 +3,7 @@ import { chainOf } from "../../shared/data.ts";
 import { BLANK, recolor } from "./basemap.ts";
 import type { Hotel, Place } from "./data.ts";
 import { aChain, brandChoices, byChain, chainChoices, hotelsOf, noneOf, matches, ofChain, toggleBrand, toggleChain, type Filters } from "./filter.ts";
-import { areaBox, areaId, boundsOf, boxAround, holds, km, overlap } from "../../shared/geo.ts";
+import { areaBox, areaId, boundsOf, boxAround, holds, km, overlap, ringId, ringOf, within } from "../../shared/geo.ts";
 import { buildIndex, mark, search } from "./search.ts";
 import { brandAndChain, confirmed, googleMaps, inside, missingBrand, placeLine, shortName, website } from "./text.ts";
 import { readView, writeView, type View } from "./url.ts";
@@ -103,6 +103,22 @@ test("a searched part of the map is its own address", () => {
   for (const bad of ["@", "@1,2,3", "@5,0,4,1", "@0,-95,1,1", "@0,0,1,x", "@0,0,400,1", "@1.2.3,0,2,1"]) expect(areaBox(bad), bad).toBeNull();
 });
 
+test("what is around an airport or a station is its own address", () => {
+  const id = ringId({ lat: 39.862, lon: -104.673, reach: 64.4, code: "DEN" });
+  expect(id).toBe("near:DEN,39.862,-104.673,64.4");
+  expect(ringOf(id)).toEqual({ lat: 39.862, lon: -104.673, reach: 64.4, code: "DEN" });
+  expect(ringOf(ringId({ lat: 48.88, lon: 2.355, reach: 1.61, code: "" }))).toEqual({ lat: 48.88, lon: 2.355, reach: 1.61, code: "" });
+  expect(writeView({ places: [id], active: id, chains: [], brands: [], hotel: "" })).toBe(`?in=${id}`);
+  for (const bad of ["near", "near:", "near:DEN", "near:den,1,2,3", "near:DENV,1,2,3", "near:1,2", "near:90,2,3", "near:1,181,3", "near:1,2,0", "near:1,2,101", "near:1,2,-3", "near:1.2.3,0,2", "near:1,2,3,4", "@1,2,3,4"]) expect(ringOf(bad), bad).toBeNull();
+});
+
+test("a ring is round, and crosses the date line", () => {
+  const ring = { lat: 0, lon: 179.9, reach: 64.4, code: "" };
+  expect(within(ring, { lat: 0, lon: -179.9 })).toBe(true);
+  expect(holds(boxAround(ring, ring.reach), { lat: 0.5, lon: -179.6 })).toBe(true);
+  expect(within(ring, { lat: 0.5, lon: -179.6 })).toBe(false);
+});
+
 test("a box knows what is in it, on both sides of the date line", () => {
   const fiji = areaBox(areaId([176, -20, 182, -15]))!;
   expect(holds(fiji, { lat: -17, lon: -179 })).toBe(true);
@@ -129,6 +145,8 @@ test("hotel names and brands read naturally", () => {
   expect(shortName(hotel("marriott:2", "Sheraton", { name: "Sheraton Resort & Spa, Tokoriki Island" }))).toBe("Sheraton Resort & Spa, Tokoriki Island");
   expect(inside("United States")).toBe("the United States");
   expect(inside("Tuscany")).toBe("Tuscany");
+  expect(inside("DEN airport area")).toBe("the DEN airport area");
+  expect(inside("Station area")).toBe("the station area");
   expect(inside("Map area 2")).toBe("the map area 2");
 });
 

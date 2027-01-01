@@ -53,7 +53,7 @@ export interface AirportSpots {
   airports: AirportSpot[];
 }
 
-/** For each airport with any: the hotels of each chain within reach, in the order of CHAINS, then the place to open on the hotel side, if there is one. */
+/** For each airport with any: the hotels of each chain within reach, in the order of CHAINS. Until 2027 it could end in the place to open for them. */
 export type NearFile = Record<string, (number | string)[]>;
 
 // --- Trains ---

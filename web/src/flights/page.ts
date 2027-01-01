@@ -1,7 +1,7 @@
 // What each search on the Flights side shows, but not how: the site and the iPhone app draw it their own way. Pure.
 import type { ChainId } from "../../../shared/chains.ts";
 import { FLIGHT_STILLS, pixelOn, STILL } from "../../../shared/featured.ts";
-import { areaId, boxAround } from "../../../shared/geo.ts";
+import { NEAR_AIRPORT, ringId } from "../../../shared/geo.ts";
 import { aChain, ofChain } from "../filter.ts";
 import { arc } from "../side/arcs.ts";
 import { colored, type Dot, type Place, type Scene } from "../side/scene.ts";
@@ -177,10 +177,10 @@ export const airportWords = ({ airport, places }: AirlinePage["list"][number], c
 });
 
 /** The hotels where a route ends: near which airport, and the place on the hotel side that has them. */
-export function hotelsAt(to: Spot): { airport: Airport; place: string; area: string; where: string } | null {
+export function hotelsAt(to: Spot): { airport: Airport; area: string; where: string } | null {
   const airport = bestNear(to);
   if (!nearOf(airport, "")) return null;
-  return { airport, place: airport.place, area: areaId(boxAround(airport, 64)), where: `${airport.place ? "in" : "near"} ${airport.city.split(" (")[0]}` };
+  return { airport, area: ringId({ ...airport, reach: NEAR_AIRPORT }), where: `near ${airport.city.split(" (")[0]}` };
 }
 
 /** The routes to draw over a still on the start screen, in its pixels, and the airport they are from, if it is one airport's. */

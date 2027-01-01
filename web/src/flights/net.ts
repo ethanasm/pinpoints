@@ -16,8 +16,6 @@ export interface Airport {
   share: number;
   /** Hotels of each chain within 40 miles, in the order of CHAINS. */
   near: number[];
-  /** The place to open on the hotel side, if one has its name. */
-  place: string;
 }
 
 export interface Airline {
@@ -76,8 +74,7 @@ export class Net {
     [this.from, this.to] = routes.week;
     for (const [code, city, label, cc, lat, lon, share] of spots.airports) {
       const row = near[code] ?? [];
-      const place = row.at(-1);
-      this.airports.set(code, { code, city, label, country: COUNTRY[cc] ?? country.of(cc) ?? cc, lat, lon, share, near: CHAINS.map((_, i) => Number(row[i] ?? 0)), place: typeof place === "string" ? place : "" });
+      this.airports.set(code, { code, city, label, country: COUNTRY[cc] ?? country.of(cc) ?? cc, lat, lon, share, near: CHAINS.map((_, i) => Number(row[i] ?? 0)) });
     }
     const airlines = routes.airlines.map(([code, name, iata, ...also]): Airline => ({ code: code!, name: name!, iata: iata!, also }));
     for (const airline of airlines) this.airlines.set(airline.code, airline);

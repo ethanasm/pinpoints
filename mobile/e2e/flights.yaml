@@ -115,7 +115,7 @@ name: flights
     optional: true
 - takeScreenshot: 30-united
 
-# A route to an airport that isn't in a place of its own: its hotels are the area around it.
+# The hotels where a route ends are the ones around its airport.
 - tapOn:
     id: "field"
 - extendedWaitUntil:
@@ -138,7 +138,7 @@ name: flights
     timeout: 30000
 - tapOn: "See hotels near Allentown"
 - extendedWaitUntil:
-    visible: "[0-9]+ hotels in the map area"
+    visible: "[0-9]+ hotels in the ABE airport area"
     timeout: 40000
 - waitForAnimationToEnd:
     timeout: 20000

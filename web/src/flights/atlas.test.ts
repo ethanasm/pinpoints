@@ -31,7 +31,7 @@ const found = (query: string) => {
 /** The hotels someone sees on opening "hotels" at the end of a route, as the card does it. */
 async function opened({ net, data }: typeof one, code: string, chain?: ChainId): Promise<string[]> {
   const at = hotelsAt(net.spot(code)!);
-  return at ? (await data.hotelsIn(data.place(at.place || at.area)!)).filter((h) => !chain || h.chain === chain).map((h) => h.id).sort() : [];
+  return at ? (await data.hotelsIn(data.place(at.area)!)).filter((h) => !chain || h.chain === chain).map((h) => h.id).sort() : [];
 }
 
 test.each([
@@ -56,9 +56,7 @@ test("a hotel near two airports counts for both", () => {
   for (const [code, ids] of Object.entries(expected.metro["hyatt near"])) expect(metro.net.airports.get(code)!.near[chainAt("hyatt")], code).toBe(ids.length);
 });
 
-// Fails today, and is the first thing for P1 to change: the count is of hotels within 40 miles of the airport, but the
-// list it opens is of the city, or of a square around the airport. Take `.fails` away with the fix.
-test.fails("a destination opens as many hotels as it says, where some are outside the city", async () => {
+test("a destination opens as many hotels as it says, where some are outside the city", async () => {
   expect(await opened(metro, "JFK", "hyatt")).toEqual(expected.metro["hyatt near"]["JFK"]);
 });
 

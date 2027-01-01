@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { packCommittedFlights } from "../../../tools/site/flights.ts";
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 import { FLIGHT_STILLS } from "../../../shared/featured.ts";
-import { areaBox } from "../../../shared/geo.ts";
+import { ringOf } from "../../../shared/geo.ts";
 import { Net } from "./net.ts";
 import { airlinePage, airportPage, chipsOf, hotelsAt, legWords, opened, placeWords, routePage, stillOf } from "./page.ts";
 import { readFlights } from "./view.ts";
@@ -51,15 +51,12 @@ test("two airports of one city are never a route, and it says why", () => {
   expect(page.why).toContain("planes being moved");
 });
 
-test("hotels where a route ends open a place, or the area around the airport", () => {
+test("hotels where a route ends open what is around the airport", () => {
   const airport = { ...spot("HND").airports[0]!, near: spot("HND").airports[0]!.near.map(() => 2) };
-  expect(hotelsAt({ code: "X", label: "X", airports: [{ ...airport, place: "tokyo-jp-13" }] })).toMatchObject({ place: "tokyo-jp-13", where: "in Tokyo" });
-  const without = { ...airport, place: "" };
-  const near = hotelsAt({ code: "X", label: "X", airports: [without] })!;
-  expect(near.place).toBe("");
+  const near = hotelsAt({ code: "X", label: "X", airports: [airport] })!;
   expect(near.where).toBe("near Tokyo");
-  expect(areaBox(near.area)).toBeTruthy();
-  expect(hotelsAt({ code: "X", label: "X", airports: [{ ...without, near: without.near.map(() => 0) }] })).toBeNull();
+  expect(ringOf(near.area)).toEqual({ lat: airport.lat, lon: airport.lon, reach: 64.4, code: "HND" });
+  expect(hotelsAt({ code: "X", label: "X", airports: [{ ...airport, near: airport.near.map(() => 0) }] })).toBeNull();
 });
 
 test("an airline's page has its whole map, and the stills have something on them", () => {

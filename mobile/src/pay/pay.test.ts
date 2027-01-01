@@ -1,4 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
+import { access } from "../../../web/e2e/atlas/contract.json";
 import type { Subscription } from "../../../web/src/account/words.ts";
 import type { AccountAnswer, AppleAnswer } from "./pass.ts";
 import { type Keep, type Login, makePay, type Shop } from "./pay.ts";
@@ -573,4 +574,92 @@ test("the server is asked with the session, and only a real answer counts", asyn
     answer = bad;
     await expect(server.account("t")).rejects.toThrow();
   }
+});
+
+// Exercise the actual account reader and disk cache. Only the Worker response is synthetic.
+function withBundle(until: number, subscriptions: Subscription[] = []) {
+  world.kept.token = "t";
+  const server = makeServer("", async () => {
+    world.net();
+    return Response.json({ id: world.who, access: world.who === "a", subscriptions, bundledUntil: world.who === "a" ? until : null });
+  }, () => now);
+  world.server.account = server.account;
+}
+
+test.each(access.filter(({ answer }) => answer.active))("offline restart and refresh respect $case", async ({ answer }) => {
+  now = answer.checked_at;
+  const until = answer.access_until!;
+  withBundle(until);
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().memory.account?.bundledUntil).toBe(until);
+  online = false;
+  now = until - 1;
+  const offline = world.open();
+  await offline.start();
+  expect(offline.get().status).toBe("open");
+  now = until;
+  await offline.refresh();
+  expect(offline.get().status).toBe("shut");
+  now++;
+  const restarted = world.open();
+  await restarted.start();
+  expect(restarted.get().status).toBe("shut");
+  expect(world.calls).toEqual([]);
+});
+
+test("losing the bundle offline leaves an independent website plan until its own end", async () => {
+  const until = now + 100;
+  withBundle(until, [sub({ store: "stripe", willRenew: false, expiresAt: until + DAY })]);
+  const pay = world.open();
+  await pay.start();
+  online = false;
+  now = until;
+  const offline = world.open();
+  await offline.start();
+  expect(offline.get().status).toBe("open");
+  now += DAY;
+  await offline.refresh();
+  expect(offline.get().status).toBe("shut");
+  expect(world.calls).toEqual([]);
+});
+
+test("signing out clears a live bundle before the next account and offline restart", async () => {
+  withBundle(now + DAY);
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("open");
+  await pay.signOut();
+  expect(pay.get().memory.account).toBeNull();
+  world.who = "b";
+  await pay.signIn("google");
+  expect(pay.get().memory.account?.id).toBe("b");
+  expect(pay.get().status).toBe("shut");
+  online = false;
+  const restarted = world.open();
+  await restarted.start();
+  expect(restarted.get().status).toBe("shut");
+  expect(world.calls).toEqual(["sign out"]);
+});
+
+test("a new answer can revoke early and restore after a late renewal", async () => {
+  withBundle(now + DAY);
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("open");
+  now += 3600;
+  const account = world.server.account;
+  world.server.account = async (token) => ({ ...(await account(token))!, access: false });
+  await pay.refresh();
+  expect(pay.get().status).toBe("shut");
+  online = false;
+  const offline = world.open();
+  await offline.start();
+  expect(offline.get().status).toBe("shut");
+  online = true;
+  now += DAY;
+  withBundle(now + DAY);
+  await offline.refresh();
+  expect(offline.get().status).toBe("open");
+  expect(world.calls).toEqual([]);
 });

@@ -51,9 +51,13 @@ export function makeKeep(shelf: () => Pick<Storage, "length" | "key" | "getItem"
       const kept = attempt(() => {
         read();
         if (saved) shelf().removeItem(KEY + item.at);
-        else if (!has(list, item.at)) shelf().setItem(KEY + item.at, writeSaved([{ when: now(), ...item }]));
+        else if (!has(list, item.at)) {
+          const text = writeSaved([{ when: now(), ...item }]);
+          // Checked before it is written, not by looking for it afterwards: by then another tab may have taken it away.
+          if (!readSaved(text)?.length) throw new Error(`Can't keep ${item.at}`);
+          shelf().setItem(KEY + item.at, text);
+        }
         read();
-        if (has(list, item.at) === saved) { shelf().removeItem(KEY + item.at); throw new Error(`Can't keep ${item.at}`); }
       });
       tell();
       return kept;

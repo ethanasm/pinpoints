@@ -9,6 +9,8 @@ function browser() {
   const tabs: EventTarget[] = [];
   /** What another tab does just before the next write lands. */
   const between: (() => void)[] = [];
+  /** And just after it. */
+  const after: (() => void)[] = [];
   const says = { full: false, blocked: false, deaf: false };
   let clock = 0;
   const open = () => {
@@ -21,12 +23,12 @@ function browser() {
         get length() { return kept.size; },
         key: (i) => [...kept.keys()][i] ?? null,
         getItem: (key) => kept.get(key) ?? null,
-        setItem: (key, text) => { if (says.full) throw new Error("QuotaExceededError"); between.splice(0).forEach((act) => act()); change(key, () => kept.set(key, text)); },
-        removeItem: (key) => { between.splice(0).forEach((act) => act()); change(key, () => kept.delete(key)); },
+        setItem: (key, text) => { if (says.full) throw new Error("QuotaExceededError"); between.splice(0).forEach((act) => act()); change(key, () => kept.set(key, text)); after.splice(0).forEach((act) => act()); },
+        removeItem: (key) => { between.splice(0).forEach((act) => act()); change(key, () => kept.delete(key)); after.splice(0).forEach((act) => act()); },
       };
     }, tab, () => ++clock);
   };
-  return { kept, says, between, open, clear: () => { kept.clear(); for (const t of tabs) t.dispatchEvent(Object.assign(new Event("storage"), { key: null })); } };
+  return { kept, says, between, after, open, clear: () => { kept.clear(); for (const t of tabs) t.dispatchEvent(Object.assign(new Event("storage"), { key: null })); } };
 }
 const names = (keep: ReturnType<typeof makeKeep>) => keep.list().map((s) => s.name);
 
@@ -111,6 +113,17 @@ test("whatever another tab does in the middle of a save or a removal, both hold"
     expect(a.toggle(mine === "save" ? den : h1)).toBe(true);
     const left = [mine === "save" ? "San Francisco to Denver" : "", theirs === "save" ? "London" : "", mine === "save" ? "Test Hyatt" : "", theirs === "save" ? "Maui" : ""].filter(Boolean).sort();
     expect(names(open()).sort(), mode).toEqual(left);
+  }
+});
+
+test("the same thing saved and removed in two tabs at once ends as the later one left it", () => {
+  for (const first of ["save", "remove"]) {
+    const { open, after } = browser();
+    if (first === "remove") open().toggle(maui);
+    const [a, b] = [open(), open()];
+    after.push(() => expect(b.toggle(maui)).toBe(true));
+    expect(a.toggle(maui)).toBe(true);
+    for (const keep of [a, b, open()]) expect(names(keep), first).toEqual(first === "save" ? [] : ["Maui"]);
   }
 });
 

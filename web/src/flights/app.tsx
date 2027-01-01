@@ -6,6 +6,7 @@ import { FootNote } from "../about.tsx";
 import { aChain, chainName, hotelsOf, shortChain } from "../filter.ts";
 import { NextIcon, SwapIcon, WarnIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
+import { flightItem } from "../saved.ts";
 import { Card, Chip, Chips, Results, Start, type Try } from "../shell/shell.tsx";
 import type { MapLook } from "../shell/frame.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
@@ -19,6 +20,8 @@ import { destinationsFrom, getFlights, go, goStart, loadFlights, tweak } from ".
 import { START, type View } from "./view.ts";
 import { age, count, gap, holiday, span, weekly } from "./words.ts";
 import "./flights.css";
+
+declare const __SAVED__: boolean;
 
 const LINES = { curved: true, closest: 5.5 };
 const CREDIT = 'Flights: <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL)';
@@ -193,7 +196,7 @@ function RouteCard({ net, from, to, page, order }: { net: Net; from: Spot; to: S
   const step = (by: number) => tweak({ to: order[(at + by + order.length) % order.length]! });
   const most = Math.max(1, ...page.pairs.flatMap((p) => p.legs.map((l) => l.n)));
   return (
-    <Card label={`${from.label} to ${to.label}`} what="route" onClose={shutRoute} {...(at >= 0 && order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
+    <Card label={`${from.label} to ${to.label}`} what="route" save={__SAVED__ ? flightItem(view, `${from.label} to ${to.label}`, net.airlines.get(view.airline)?.name) : undefined} onClose={shutRoute} {...(at >= 0 && order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
       <h2 tabIndex={-1}>{from.label} to {to.label}</h2>
       <p class="who">{page.brief}</p>
       {!page.city && <Gap airports={page.mains} />}
@@ -248,7 +251,7 @@ function Found({ net, shown }: { net: Net; shown: Shown }) {
   const said = from ? (from.airports.length > 1 ? `${from.label} (all airports)` : `${from.label} (${from.code})`) : flown!.name;
   return (
     <>
-      <Results look={look(`Map of ${tab}`)} said={from && to ? `${from.label} to ${to.label}` : said} title={page.brief} onHome={goStart} about={`${view.from} ${view.airline} ${chain} ${by}`}
+      <Results look={look(`Map of ${tab}`)} said={from && to ? `${from.label} to ${to.label}` : said} title={page.brief} save={__SAVED__ ? flightItem({ ...view, to: "" }, from ? from.label : flown!.name, flown?.name) : undefined} onHome={goStart} about={`${view.from} ${view.airline} ${chain} ${by}`}
         sub={from ? (airport!.airlines ? `Nonstop from ${from.label}` : `From ${from.label}${flown ? ` on ${flown.name}` : ", all airlines"}`) : `Everywhere ${flown!.name} flies`}
         action={(page.clear || (from && flown)) && <button type="button" class="text" onClick={() => (page.clear ? tweak({ chain: "" }) : pickAirline(net, ""))}>Show all</button>}
         chips={airport ? airport.who.length > 0 && <Airlines page={airport} /> : <Chips label="Filters"><Drop menu="from" text="From anywhere" /><ChainDrop /></Chips>}

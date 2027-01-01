@@ -12,12 +12,15 @@ declare const __FEATURED__: FeaturedPlace[];
 declare const __FLIGHTS__: string;
 declare const __TRAINS__: string;
 declare const __NEXT__: boolean;
+declare const __SAVED__: boolean;
 /** Whether this build has flight or train data. Without it there is no such side to switch to. */
 export const HAS_FLIGHTS = !!__FLIGHTS__;
 export const HAS_TRAINS = !!__TRAINS__;
 /** Explore is built on the flights, and only in the new look. */
 export const HAS_EXPLORE = __NEXT__ && HAS_FLIGHTS;
-const HAS: Record<Side, boolean> = { explore: HAS_EXPLORE, hotels: true, flights: HAS_FLIGHTS, trains: HAS_TRAINS };
+/** Keeping things in this browser, which has to be in the privacy policy first. */
+export const HAS_SAVED = __SAVED__;
+const HAS: Record<Side, boolean> = { explore: HAS_EXPLORE, hotels: true, flights: HAS_FLIGHTS, trains: HAS_TRAINS, saved: HAS_SAVED };
 export const FEATURED = __FEATURED__;
 
 export type Loaded = Hotel[] | "loading" | "failed";
@@ -91,7 +94,7 @@ export const redraw = () => draw();
 const onAddress: Partial<Record<Side, () => void>> = {};
 export const whenAddress = (side: Side, work: () => void) => { onAddress[side] = work; };
 /** Where each side was left, so that switching back returns to it. */
-const left: Record<Side, string> = { explore: "?explore", hotels: "/", flights: "?fly", trains: "?train" };
+const left: Record<Side, string> = { explore: "?explore", hotels: "/", flights: "?fly", trains: "?train", saved: "?saved" };
 
 /** `quiet` changes the address without a step for Back. */
 export function set(patch: Partial<State>, quiet = false): void {

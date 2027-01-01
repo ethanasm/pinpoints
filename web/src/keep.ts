@@ -1,5 +1,5 @@
 // What someone saved, kept in this browser and nowhere else. The rules are saved.ts's, the same as the app's.
-// Nothing shows it yet: the site gets its Saved once the design is approved, and the privacy policy says so first.
+// Only a site built with PINPOINTS_SAVED=1 uses it (tools/site/next.ts), and the privacy policy has to say so first.
 import { has, newest, readSaved, writeSaved, type Item, type Saved } from "./saved.ts";
 
 /**

@@ -7,6 +7,7 @@ import { aChain, chainName, hotelsOf, shortChain } from "../filter.ts";
 import { FootNote } from "../about.tsx";
 import { DownIcon, PlaneIcon, SwapIcon, TrainIcon, WarnIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
+import { trainItem, type Item } from "../saved.ts";
 import { Card, Results as Screen, Start, type Try } from "../shell/shell.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
 import { drawn, Tracks } from "../side/tracks.ts";
@@ -28,6 +29,7 @@ import "./trains.css";
 declare const __PAID__: boolean;
 /** The new look, which has the player at the bottom of a phone (tools/site/next.ts). */
 declare const __NEXT__: boolean;
+declare const __SAVED__: boolean;
 
 /** A small map has no room for it, nor a small start screen for the list of countries. Both are under About and credits, and the list says whose times it has. */
 const small = (card = false) => getState().phone || window.innerWidth < (card ? 1400 : 1100);
@@ -245,7 +247,7 @@ function RouteCard({ from, to, page, firms }: { from: Spot; to: Spot; page: Rout
   const { open, view } = getTrains();
   const { compare, ways, pairs, trips, whole, dayName } = page;
   return (
-    <Card label={page.tab} what="route" onClose={leaveCard} back={<button type="button" class="text swap" aria-label="Swap direction" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap</button>}>
+    <Card label={page.tab} what="route" save={__SAVED__ ? trainItem({ ...view, line: "" }, `${from.label} to ${to.label}`, firms.find((f) => f.id === view.company)?.name, from.town.where || from.town.country) : undefined} onClose={leaveCard} back={<button type="button" class="text swap" aria-label="Swap direction" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap</button>}>
       <h2 tabIndex={-1}>{from.label} to {to.label}</h2>
       <p class="who">{page.brief}</p>
       {compare && <Compare from={from} to={to} {...compare} />}
@@ -362,6 +364,12 @@ function read(net: Net, asked: Asked, view: View, today: number, open: string): 
   return { from, place, firms, named: namedAt(net, from), ...(to && { to, route: routePage(net, from, to, view, today, open), runs: [...by].map(([c, rides]): Firm => ({ ...c, n: weekly(rides) })).sort((a, b) => b.n - a.n) }) };
 }
 
+/** What the list is about, to save. A place without trains isn't. */
+function saves(net: Net, { lost, from, service, company }: Shown, view: View): Item | undefined {
+  if (lost) return undefined;
+  return trainItem({ ...view, to: "", line: service ? view.line : "" }, from?.label ?? service?.service.name ?? company!.company.name, net.companies.get(view.company)?.name, from && (from.town.where || from.town.country));
+}
+
 /** Room for the bar that plays a trip: under the search on a phone, and along the bottom of a wider map. */
 const BAR = { phone: __NEXT__ ? { bottom: 82 } : { top: 88 }, wide: { bottom: 124 } };
 const LINES = { curved: false, closest: 9 } as const;
@@ -398,7 +406,7 @@ function Results({ net, asked }: { net: Net; asked: Asked }) {
   const said = all.lost?.name ?? (route ? `${all.from!.label} to ${all.to!.label}` : all.from?.label ?? service?.service.name ?? company!.company.name);
   return (
     <>
-      <Screen look={{ ground: theme, credit: credit(!!route), label: page.tab }} said={said} {...head} about={`${from} ${firm} ${line} ${back} ${chain} ${by} ${key}`} onHome={goStart}
+      <Screen look={{ ground: theme, credit: credit(!!route), label: page.tab }} said={said} {...head} save={__SAVED__ ? saves(net, all, view) : undefined} about={`${from} ${firm} ${line} ${back} ${chain} ${by} ${key}`} onHome={goStart}
         action={!route && page.clear ? <button type="button" class="text" onClick={() => tweak({ chain: "" })}>Clear</button> : undefined}
         chips={place ? (
           <>

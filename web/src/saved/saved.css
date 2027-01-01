@@ -1,0 +1,10 @@
+/* Only what the Saved list adds. It is only in the new look, so its colors are that look's. */
+.kept { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 6px 4px; list-style: none; }
+.kept li { display: flex; align-items: center; padding-right: 6px; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--line); }
+.kept .row { flex: 1; min-width: 0; min-height: 62px; border-radius: 18px; }
+.kept .mark { flex: none; display: grid; place-items: center; width: 22px; color: var(--deep); }
+.kept .two { min-width: 0; }
+.kinds button { min-height: 44px; }
+.empty.keep h2 { font-size: 20px; }
+.empty.keep .big { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 22px; background: var(--tint); }
+.empty.keep .big .icon { width: 32px; height: 32px; }

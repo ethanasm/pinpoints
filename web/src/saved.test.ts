@@ -6,7 +6,8 @@ import { packCommittedTrains } from "../../tools/site/trains.ts";
 import { Data, type Hotel, type Place } from "./data.ts";
 import { Net as Flights } from "./flights/net.ts";
 import { readFlights } from "./flights/view.ts";
-import { both, flightItem, flightLine, has, hotelItem, hotelOf, kindOf, placeItem, placeOf, readSaved, trainItem, trainLine, withItem, without, writeSaved, type Saved } from "./saved.ts";
+import { flightLine, trainLine } from "./said.ts";
+import { both, flightItem, has, hotelItem, hotelOf, kindOf, placeItem, placeOf, readSaved, trainItem, withItem, without, writeSaved, type Saved } from "./saved.ts";
 import { Net as Trains } from "./trains/net.ts";
 import { servicesOf } from "./trains/service.ts";
 import { readTrains } from "./trains/view.ts";
@@ -86,4 +87,10 @@ test("and so does a train", () => {
   const line = servicesOf(net, "amtrak")[0]!;
   expect(trainLine(net, `?rail=amtrak&line=${line.id}`)).toBe(line.company.name);
   expect(["?train=nowhere-xx", "?rail=nobody", "?rail=amtrak&line=gone"].map((a) => trainLine(net, a))).toEqual([null, null, null]);
+});
+
+test("a hotel of no chain we know, or off the map, is left out and the rest stay", () => {
+  const kept = (address: string, spot: number[]) => ({ at: address, name: "x", note: "", when: 1, spot });
+  const list = readSaved(JSON.stringify([kept("?hotel=foo", [1, 1]), kept("?hotel=nobody:a", [1, 1]), kept("?hotel=hyatt:a", [500, 11]), kept("?hotel=hyatt:b", [1, 11])]));
+  expect(list!.map((s) => s.at)).toEqual(["?hotel=hyatt:b"]);
 });

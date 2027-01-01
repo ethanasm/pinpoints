@@ -1,6 +1,7 @@
 // Which hotels are closest to where the phone is. Pure, so it can be tested without one.
-import { areaId, boxAround, km, type Point } from "../../shared/geo.ts";
+import { km, type Point } from "../../shared/geo.ts";
 import type { Hotel } from "../../web/src/data.ts";
+import { areaAround } from "../../web/src/found.ts";
 
 const MILE = 1.609344;
 /** How far to look, in miles. It stops at the first with enough hotels. */
@@ -18,12 +19,6 @@ export interface Around {
 }
 
 export const milesTo = (from: Point, to: Point) => km(from, to) / MILE;
-
-/** The area to read the hotels of. It has to stop at the poles to be one. */
-export function areaAround(from: Point, miles: number): string {
-  const [west, south, east, north] = boxAround(from, miles * MILE);
-  return areaId([west, Math.max(-90, south), east, Math.min(90, north)]);
-}
 
 /** Looks further out until there are enough hotels that `fits` lets through, and at least `least` miles. */
 export async function around(from: Point, least: number, fits: (h: Hotel) => boolean, hotelsIn: (area: string) => Promise<Hotel[]>): Promise<Around> {

@@ -7,7 +7,7 @@ import type { Side } from "../url.ts";
 import { groups, wakeSearch, type Group, type Kind } from "./finds.ts";
 
 const ICON: Record<Kind, () => preact.JSX.Element> = { place: BedIcon, airport: PlaneIcon, airline: PlaneIcon, route: RouteIcon, city: CityIcon, station: TrainIcon, train: TrainIcon, company: TrainIcon, missing: CityIcon };
-const NAME: Record<Side, string> = { explore: "Explore from here", hotels: "Hotels", flights: "Flights", trains: "Trains" };
+const NAME: Record<Side, string> = { explore: "Explore from here", hotels: "Hotels", flights: "Flights", trains: "Trains", saved: "Saved" };
 const HINT = "Place, airport, airline or train";
 
 function onKeyDown(event: KeyboardEvent): void {

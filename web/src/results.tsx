@@ -12,7 +12,10 @@ import { hoverPin, useHotelPins } from "./mapview.tsx";
 import { brandName, Menu } from "./menu.tsx";
 import { Card, Chip, Chips, Results as Screen } from "./shell/shell.tsx";
 import { backToPlace, clearFilters, closeCard, countIn, dropPlace, followMap, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, setFilters, shownHotels, showPlace } from "./store.ts";
+import { hotelItem, placeItem } from "./saved.ts";
 import { brandAndChain, confirmed, googleMaps, hotels, inside, missingBrand, website } from "./text.ts";
+
+declare const __SAVED__: boolean;
 
 /** Rows drawn for each chain before "Show more". France has thousands, which would stall a phone. */
 const PAGE = 60;
@@ -115,7 +118,7 @@ function HotelCard({ hotel }: { hotel: Hotel }) {
   const step = (by: number) => openHotel(order[(at + by + order.length) % order.length]!);
   const near = useMemo(() => list.filter((h) => h !== hotel && km(h, hotel) < 40).sort((a, b) => km(a, hotel) - km(b, hotel)).slice(0, 3), [hotel, list]);
   return (
-    <Card label={hotel.name} what="hotel" onClose={leaveCard} escape={() => !photosOpen()} {...(order.length > 1 && at >= 0 && !back && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}
+    <Card label={hotel.name} what="hotel" save={__SAVED__ ? hotelItem(hotel) : undefined} onClose={leaveCard} escape={() => !photosOpen()} {...(order.length > 1 && at >= 0 && !back && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}
       back={back && <button type="button" class="text" onClick={() => openGroup(back)}><BackIcon />All {hotels(back.length)} here</button>}
       photo={first && photo}>
       <h2 tabIndex={-1}>{hotel.name}</h2>
@@ -184,7 +187,7 @@ export function Results() {
   const programs = loaded ? new Set(list.map((h) => h.chain)).size : 0;
   return (
     <>
-      <Screen look={{ ground: theme, credit: "Hotels: All The Places, Overture Maps", label: `Map of hotels in ${inside(name)}` }} said={moved ? "This area" : name} title={title} onHome={goHome}
+      <Screen look={{ ground: theme, credit: "Hotels: All The Places, Overture Maps", label: `Map of hotels in ${inside(name)}` }} said={moved ? "This area" : name} title={title} save={__SAVED__ && place && !moved ? placeItem(place) : undefined} onHome={goHome}
         sub={paused ? "The list pauses when zoomed out" : !loaded ? "" : filtered && list.length ? `Showing ${shown.length.toLocaleString("en-US")}` : moved ? "The list follows the map" : [place?.where, programs && `${programs} ${programs === 1 ? "program" : "programs"}`].filter(Boolean).join(", ")}
         action={paused ? undefined : filtered && shown.length ? <button type="button" class="text" onClick={clearFilters}>Show all</button> : loaded && !moved ? <button type="button" class="round" aria-label="Add another place" onClick={() => openSearch(true)}><PlusIcon /></button> : undefined}
         above={<Places />} chips={!paused && loaded && !!list.length && <Programs all={list} />} about={`${paused ? "paused" : followed ? "moved" : active} ${[...filters.chains, ...filters.brands].join()}`}

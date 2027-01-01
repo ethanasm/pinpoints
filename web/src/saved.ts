@@ -1,16 +1,11 @@
 // What someone keeps to come back to. Each is the address its page has on the site, without the filters, so the site and
 // the app can keep the same list. Pure functions: where the list is kept is up to whoever uses them.
+import { CHAINS } from "../../shared/chains.ts";
+import { chainOf } from "../../shared/data.ts";
 import type { Hotel, Place } from "./data.ts";
-import { airlinePage, airportPage, routePage as flightRoute } from "./flights/page.ts";
-import type { Net as Flights } from "./flights/net.ts";
 import { readFlights, START as NO_FLIGHTS, writeFlights, type View as FlightView } from "./flights/view.ts";
-import { age } from "./flights/words.ts";
 import { brandAndChain } from "./text.ts";
-import type { Net as Trains } from "./trains/net.ts";
-import { companyPage, placePage, routePage as trainRoute } from "./trains/page.ts";
-import { servicesOf } from "./trains/service.ts";
 import { readTrains, START as NO_TRAINS, writeTrains, type View as TrainView } from "./trains/view.ts";
-import { weekday } from "./trains/words.ts";
 import { readView, sideOf, writeView } from "./url.ts";
 
 export interface Item {
@@ -72,28 +67,10 @@ export function readSaved(text: string): Saved[] | null {
   for (const one of kept as (Partial<Saved> | null)[]) {
     if (!one || typeof one.at !== "string" || typeof one.name !== "string" || typeof one.when !== "number") continue;
     const kind = kindOf(one.at);
-    const spot = Array.isArray(one.spot) && one.spot.length === 2 && one.spot.every(Number.isFinite) ? one.spot : undefined;
-    if (!kind || (kind === "hotels" && !spot) || has(list, one.at)) continue;
+    const spot = Array.isArray(one.spot) && one.spot.length === 2 && one.spot.every(Number.isFinite) && Math.abs(one.spot[0]) <= 90 && Math.abs(one.spot[1]) <= 180 ? one.spot : undefined;
+    const known = kind !== "hotels" || (!!spot && CHAINS.some((c) => c.id === chainOf(hotelOf(one.at!))));
+    if (!kind || !known || has(list, one.at)) continue;
     list.push({ at: one.at, name: one.name, note: typeof one.note === "string" ? one.note : "", when: one.when, ...(spot && { spot }) });
   }
   return newest(list);
-}
-
-/** What the data says about it now, "" for nothing worth saying, or null when it isn't in there any more. */
-export function flightLine(net: Flights, at: string, now = Date.now()): string | null {
-  const view = readFlights(at);
-  const [from, to] = [net.spot(view.from), net.spot(view.to)];
-  if (age(net.to, now) === "gone") return "";
-  if ((view.from && !from) || (view.to && !to) || (view.airline && !net.airlines.get(view.airline))) return null;
-  return (from && to ? flightRoute(net, from, to, view) : from ? airportPage(net, from, view) : airlinePage(net, view.airline, view)).brief;
-}
-
-export function trainLine(net: Trains, at: string): string | null {
-  const view = readTrains(at);
-  const [from, to, company] = [net.spot(view.from), net.spot(view.to), net.companies.get(view.company)];
-  if ((view.from && !from) || (view.to && !to) || (view.company && !company)) return null;
-  if (view.line) return servicesOf(net, view.company).some((s) => s.id === view.line) ? company!.name : null;
-  const { brief } = from && to ? trainRoute(net, from, to, view, weekday(), "") : from ? placePage(net, from, view) : companyPage(net, view.company, view);
-  // "Some of its routes" is for under a heading that says whose.
-  return brief.startsWith("Some of") ? "" : brief;
 }

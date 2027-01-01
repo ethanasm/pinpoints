@@ -193,7 +193,7 @@ export function Results() {
         above={<Places />} chips={!paused && loaded && !!list.length && <Programs all={list} />} about={`${paused ? "paused" : followed ? "moved" : active} ${[...filters.chains, ...filters.brands].join()}`}
         card={hotel ? <HotelCard key="hotel" hotel={hotel} /> : group ? <GroupCard key="group" group={group} /> : undefined}
         over={stuck ? <p class="pill" role="status">We couldn't load the hotels here. <button type="button" onClick={() => followMap(stuck)}>Try again</button>{was && <button type="button" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button>}</p> : far ? <p class="pill" role="status">Zoom in to list hotels</p> : was ? <button type="button" class="pill" onClick={backToPlace}>Back to {inside(placeOf(was)?.name ?? "")}</button> : undefined}>
-        <div ref={box}>
+        <div ref={box} class={!loaded && !failed && !paused ? "loading-hotels" : undefined}>
           {lost && <p class="say" role="status">One of the places in this link isn't on the map any more.</p>}
           {failed && (
             <div class="empty">

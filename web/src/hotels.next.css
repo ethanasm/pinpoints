@@ -4,3 +4,5 @@
 /* The open one is ringed in coral, and its own color stays in the middle. */
 .pin.on:not(.many) .dot { background: radial-gradient(circle, transparent 7px, #fff 7.6px, #fff 9px, var(--coral) 9.6px), var(--chains); box-shadow: 0 0 0 5px rgb(255 107 74 / 0.3), 0 2px 14px rgb(6 30 36 / 0.45); }
 .pin[data-tip]::after { border-radius: 12px; }
+/* What is known about the hotel itself. */
+.card .facts { padding: 12px 14px; border: 1px solid var(--ivory-line); border-radius: 16px; background: var(--ivory); }

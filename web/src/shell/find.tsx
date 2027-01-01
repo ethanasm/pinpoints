@@ -8,6 +8,8 @@ import { groups, wakeSearch, type Group, type Kind } from "./finds.ts";
 
 const ICON: Record<Kind, () => preact.JSX.Element> = { place: BedIcon, airport: PlaneIcon, airline: PlaneIcon, route: RouteIcon, city: CityIcon, station: TrainIcon, train: TrainIcon, company: TrainIcon, missing: CityIcon };
 const NAME: Record<Side, string> = { explore: "Explore from here", hotels: "Hotels", flights: "Flights", trains: "Trains", saved: "Saved" };
+/** What each side needs before it can find anything. Explore goes by the flights. */
+const DATA: Record<Side, string> = { explore: "flights", hotels: "places", flights: "flights", trains: "trains", saved: "saved list" };
 const HINT = "Place, airport, airline or train";
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -79,8 +81,8 @@ function Answers({ all }: { all: Group[] }) {
         ))}
       </div>
       {!!typed && !n && !waiting.length && <p class="say" role="status"><b>We couldn't find “{typed}”.</b><br />Check the spelling, or try a larger area, an airport code such as SFO, or a route such as Paris to Milan.</p>}
-      {waiting.map((g) => (typed || !n) && <p class="say" role="status" key={g.side}>Loading {g.side === "hotels" ? "places" : g.side}…</p>)}
-      {all.filter((g) => g.status === "failed").map((g) => <div class="say" role="status" key={g.side}><p>We couldn't load the {g.side === "hotels" ? "list of places" : g.side}.</p><button type="button" class="quiet" onClick={g.retry}>Try again</button></div>)}
+      {waiting.map((g) => (typed || !n) && <p class="say" role="status" key={g.side}>Loading {DATA[g.side]}…</p>)}
+      {all.filter((g) => g.status === "failed").map((g) => <div class="say" role="status" key={g.side}><p>We couldn't load the {g.side === "hotels" ? "list of places" : DATA[g.side]}.</p><button type="button" class="quiet" onClick={g.retry}>Try again</button></div>)}
     </>
   );
 }

@@ -36,7 +36,7 @@ export function spotsOf(net: Net, { from }: Pick<View, "from">): Spot[] {
   return !first ? [] : second && !overlap(first, second) ? [first, second] : [first];
 }
 
-export interface Know { net: Net; extra: Extra; climate: Climate }
+export interface Know { net: Net; extra: Extra; climate: Climate; /** The flight times are still on their way. */ timing?: boolean }
 
 /** One thing asked, as a way to take it off again when nothing fits. */
 export interface Loosen { text: string; view: View; n: number }
@@ -218,7 +218,7 @@ export function cardOf(know: Know, place: Place, from: Spot[], view: View, unit:
     apart: first && second && !first.some((code) => second.includes(code)) ? `You would land at different airports: ${first.join(" or ")} from ${from[0]!.label}, and ${second.join(" or ")} from ${from[1]!.label}.` : "",
     trips: place.ways.map((ways, i) => ({ from: from[i]!, ways: ways.map((way) => ({
       key: way.from.code + way.to.code, name: `${way.from.code} to ${way.to.code}`,
-      legs: way.legs.map((leg) => { const t = know.extra.minutes(leg); return { leg, name: leg.airline.name, sub: t === undefined ? "Time in the air unknown" : `${took(t)} in the air`, right: aWeek(leg.n) }; }),
+      legs: way.legs.map((leg) => { const t = know.extra.minutes(leg); return { leg, name: leg.airline.name, sub: t === undefined ? (know.timing ? "Loading flight time…" : "Time in the air unknown") : `${took(t)} in the air`, right: aWeek(leg.n) }; }),
     })) })),
     hotels: place.airports.map(({ airport }) => ({
       code: airport.code, label: airport.label, area: ringId({ ...airport, reach: NEAR_AIRPORT }),

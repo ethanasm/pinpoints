@@ -7,7 +7,7 @@ import { buildFlightIndex, searchFlights, spotHit, type FlightIndex } from "../f
 import { getFlights, loadFlights } from "../flights/store.ts";
 import { START as NO_FLIGHTS } from "../flights/view.ts";
 import { answer, type Found } from "../shell/finds.ts";
-import { focusSoon, getState, redraw, visit, whenAddress } from "../store.ts";
+import { focusSoon, getState, redraw, shutSearch, visit, whenAddress } from "../store.ts";
 import { sideOf } from "../url.ts";
 import { makeAccess, type Answer } from "./access.ts";
 import { settled, spotsOf, type Know, type Unit } from "./page.ts";
@@ -21,11 +21,14 @@ export interface ExploreState {
   view: View;
   menu: "" | "time" | "chain" | "month" | "more";
   unit: Unit;
-  more: { extra: Extra; climate: Climate } | null;
+  /** What only the filters and the details need. Each is missing until it has come or failed. */
+  more: { extra?: Extra; climate?: Climate };
+  /** They are being asked for once more. */
+  again: boolean;
 }
 
 const here = () => sideOf(location.search) === "explore";
-let state: ExploreState = { view: here() ? readExplore(location.search) : START, menu: "", unit: /-(US|LR|KY|BS|BZ|PW|FM|MH)\b/i.test(navigator.language) ? "F" : "C", more: null };
+let state: ExploreState = { view: here() ? readExplore(location.search) : START, menu: "", unit: /-(US|LR|KY|BS|BZ|PW|FM|MH)\b/i.test(navigator.language) ? "F" : "C", more: {}, again: false };
 export const getExplore = () => state;
 export function setExplore(patch: Partial<ExploreState>): void {
   state = { ...state, ...patch };
@@ -55,7 +58,7 @@ const access = makeAccess({ pro: marks["free"] === undefined, sure: marks["unche
   other: () => location.replace("/?explore"),
 });
 export const pro = access.now;
-/** Whether Pro can be offered, once the question that is out has its answer. */
+/** Whether Pro can be offered, by a fresh answer when that isn't known just now. */
 export async function canOffer(): Promise<boolean> {
   if (access.now().sure !== "yes") await access.check();
   const { pro, sure } = access.now();
@@ -72,8 +75,9 @@ export function watchAccess(): () => void {
   const online = () => { if (access.now().sure === "no") void access.check(); };
   const heard: [EventTarget, string, (event: never) => void][] = [[document, "visibilitychange", see], [window, "blur", leave], [window, "focus", back], [window, "pageshow", shown], [window, "online", online]];
   for (const [on, name, work] of heard) on.addEventListener(name, work as EventListener);
-  void access.check();
-  return () => { for (const [on, name, work] of heard) on.removeEventListener(name, work as EventListener); access.stop(); };
+  // After the page is drawn: it is drawn again at once when this asks, and not twice at a time.
+  const soon = setTimeout(() => void access.check());
+  return () => { clearTimeout(soon); for (const [on, name, work] of heard) on.removeEventListener(name, work as EventListener); access.stop(); };
 }
 
 async function get<T>(path: string): Promise<T> {
@@ -85,18 +89,27 @@ async function get<T>(path: string): Promise<T> {
 /** Each is null by itself when it doesn't come, and then its filters aren't offered. */
 const orNull = <T>(file: Promise<T>) => file.catch((error: unknown) => { console.warn(error); return null; });
 
+/** The flight times and the weather, each when it comes. One that was there isn't lost to a try that fails. */
 async function load(): Promise<void> {
-  const [routes, filters, climate] = await Promise.all([
-    orNull(get<RoutesFile>(`${__FLIGHTS__}/routes.json`)), orNull(get<FiltersFile>(`${__FLIGHTS__}/filters.json`)),
-    orNull(get<ClimateIndex>("/data/climate.json").then(({ path }) => get<ClimateFile>(path))),
+  const join = (patch: Partial<ExploreState["more"]>) => setExplore({ more: { ...state.more, ...patch } });
+  await Promise.all([
+    Promise.all([orNull(get<RoutesFile>(`${__FLIGHTS__}/routes.json`)), orNull(get<FiltersFile>(`${__FLIGHTS__}/filters.json`))]).then(([routes, filters]) => {
+      if (!state.more.extra?.times) join({ extra: new Extra(routes ?? { codes: [], airlines: [], routes: [] }, routes && filters) });
+    }),
+    orNull(get<ClimateIndex>("/data/climate.json").then(({ path }) => get<ClimateFile>(path))).then((file) => {
+      if (!state.more.climate?.there) join({ climate: new Climate(file) });
+    }),
   ]);
-  setExplore({ more: { extra: new Extra(routes ?? { codes: [], airlines: [], routes: [] }, routes && filters), climate: new Climate(climate) } });
 }
 
-/** Everything that didn't come. */
+/** Everything that didn't come. What is on show stays until it has. */
 export function retry(): void {
   if (!(getFlights().net instanceof Net)) loadFlights();
-  if (state.more && (!state.more.extra.times || !state.more.climate.there)) { setExplore({ more: null }); void load(); }
+  const { extra, climate } = state.more;
+  // The first ones may still be on their way.
+  if (state.again || !extra || !climate || (extra.times && climate.there)) return;
+  setExplore({ again: true });
+  void load().then(() => setExplore({ again: false }));
 }
 /** Puts the address right once the airports are known: one that isn't there, or is part of the other, is no second place. */
 export function settle(net: Net): void {
@@ -106,11 +119,16 @@ export function settle(net: Net): void {
   setExplore({ view });
 }
 
+/** Until the files for the filters are there. */
+const NOTHING = { extra: new Extra({ codes: [], airlines: [], routes: [] }, null), climate: new Climate(null) };
+/** Whether what is asked can't be told without those files. The rest of the list doesn't wait for them. */
+const waits = ({ most, alliance, month }: View) => ((!!most || !!alliance) && !state.more.extra) || (!!month && !state.more.climate);
+
 let index: { net: Net; list: FlightIndex } | undefined;
 /** Everything it needs, or how far along that is. */
 export function known(): Know | "loading" | "failed" {
   const { net } = getFlights();
-  return !(net instanceof Net) ? net : state.more ? { net, ...state.more } : "loading";
+  return !(net instanceof Net) ? net : waits(state.view) ? "loading" : { net, ...NOTHING, ...state.more, timing: !state.more.extra };
 }
 
 function find(net: Net, query: string): Found[] {
@@ -118,7 +136,11 @@ function find(net: Net, query: string): Found[] {
   const { adding } = getState();
   const hits = query.trim() ? searchFlights(net, index.list, query, NO_FLIGHTS, 20).filter((h) => h.kind === "airport") : EXAMPLES.flatMap((code) => net.spot(code) ?? []).map((spot) => spotHit(net, spot, ""));
   const beside = adding ? spotsOf(net, state.view) : [];
-  return hits.filter((h) => !beside.some((spot) => overlap(spot, net.spot(h.go.from)!))).map((h) => ({ kind: "airport", title: h.title, sub: h.sub, right: h.right, go: () => setFrom(h.go.from, adding) }));
+  return hits.map((h): Found => {
+    // JFK is already there with New York, and says so.
+    const has = beside.find((spot) => overlap(spot, net.spot(h.go.from)!));
+    return { kind: "airport", title: h.title, sub: has && has.code !== h.go.from ? `${h.sub ? `${h.sub}. ` : ""}${has.airports.length > 1 ? "Part of" : "Includes"} ${has.label}` : h.sub, right: has ? "Added" : h.right, go: has ? () => { focusSoon("list"); shutSearch(); } : () => setFrom(h.go.from, adding) };
+  });
 }
 export const EXAMPLES = ["SFO", "NYC", "ORD", "LON"];
 

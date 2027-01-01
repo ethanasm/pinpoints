@@ -247,7 +247,7 @@ function RouteCard({ from, to, page, firms }: { from: Spot; to: Spot; page: Rout
   const { open, view } = getTrains();
   const { compare, ways, pairs, trips, whole, dayName } = page;
   return (
-    <Card label={page.tab} what="route" save={__SAVED__ ? trainItem({ ...view, line: "" }, `${from.label} to ${to.label}`, firms.find((f) => f.id === view.company)?.name, from.town.where || from.town.country) : undefined} onClose={leaveCard} back={<button type="button" class="text swap" aria-label="Swap direction" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap</button>}>
+    <Card label={page.tab} list={from.label} what="route" save={__SAVED__ ? trainItem({ ...view, line: "" }, `${from.label} to ${to.label}`, firms.find((f) => f.id === view.company)?.name, from.town.where || from.town.country) : undefined} onClose={leaveCard} back={<button type="button" class="text swap" aria-label="Swap direction" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap</button>}>
       <h2 tabIndex={-1}>{from.label} to {to.label}</h2>
       <p class="who">{page.brief}</p>
       {compare && <Compare from={from} to={to} {...compare} />}

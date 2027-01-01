@@ -1,7 +1,7 @@
 // The frame every screen stands in: the map to every edge, and on top of it either the start screen or a panel with a card.
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BedIcon, CloseIcon, ExploreIcon, HeartIcon, Mark, MinusIcon, MoonIcon, NextIcon, PlaneIcon, PlusIcon, PreviousIcon, SunIcon, TrainIcon } from "../icons.tsx";
+import { BackIcon, BedIcon, CloseIcon, ExploreIcon, FullHeartIcon, HeartIcon, Mark, MinusIcon, MoonIcon, NextIcon, PlaneIcon, PlusIcon, PreviousIcon, SunIcon, TrainIcon } from "../icons.tsx";
 import { withStage } from "../stage/view.tsx";
 import { getState, HAS_EXPLORE, HAS_FLIGHTS, HAS_SAVED, HAS_TRAINS, set, setTheme, switchTo, takesFocus, type Sheet } from "../store.ts";
 import type { Side } from "../url.ts";
@@ -20,6 +20,7 @@ declare const __SAVED__: boolean;
 
 /** Set while switching: the button pressed is drawn again on the other side, and should keep the focus. */
 let pressed = false;
+declare const __NEXT__: boolean;
 const SIDES: [Side, string, () => preact.JSX.Element, boolean][] = [["explore", "Explore", ExploreIcon, HAS_EXPLORE], ["hotels", "Hotels", BedIcon, true], ["flights", "Flights", PlaneIcon, HAS_FLIGHTS], ["trains", "Trains", TrainIcon, HAS_TRAINS], ["saved", "Saved", HeartIcon, HAS_SAVED]];
 export function SideTabs({ nav = false }: { nav?: boolean }) {
   const { side } = getState();
@@ -34,7 +35,7 @@ export function SideTabs({ nav = false }: { nav?: boolean }) {
   if (!HAS_FLIGHTS && !HAS_TRAINS) return null;
   return (
     <div class={nav ? "nav" : "tabs"} role={nav ? "navigation" : "group"} aria-label="What to look for" ref={box}>
-      {SIDES.map(([to, name, Icon, has]) => has && <button type="button" key={to} aria-pressed={side === to} onClick={() => { pressed = side !== to; switchTo(to); }}><Icon /><span>{name}</span></button>)}
+      {SIDES.map(([to, name, Icon, has]) => has && <button type="button" key={to} aria-pressed={side === to} onClick={() => { pressed = side !== to; switchTo(to); }}>{to === "saved" && side === to ? <FullHeartIcon /> : <Icon />}<span>{name}</span></button>)}
     </div>
   );
 }
@@ -188,8 +189,11 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
 const zoom = (by: 1 | -1) => { withStage(({ map }) => { if (by > 0) map.zoomIn(); else map.zoomOut(); })(); };
 
 /** One thing, opened: a hotel or a route. `at` says where it is among the others, "3 of 36". */
-export function Card({ label, at, back, save, photo, onPrevious, onNext, onClose, escape = () => true, what, children }: {
-  label: string; at?: string; back?: ComponentChildren; save?: Item | undefined; photo?: ComponentChildren;
+export function Card({ label, list, at, back, save, photo, onPrevious, onNext, onClose, escape = () => true, what, children }: {
+  label: string;
+  /** What the list it was opened from is of, for the way back to it. */
+  list?: string | undefined;
+  at?: string; back?: ComponentChildren; save?: Item | undefined; photo?: ComponentChildren;
   onPrevious?: () => void; onNext?: () => void; onClose: () => void;
   /** Whether Escape shuts it just now. */
   escape?: () => boolean;
@@ -198,6 +202,7 @@ export function Card({ label, at, back, save, photo, onPrevious, onNext, onClose
   children: ComponentChildren;
 }) {
   const size = useSize();
+  const side = SIDES.find(([id]) => id === getState().side)![1];
   const { style, grab, live } = useSheet(size, true);
   const box = useRef<HTMLElement>(null);
   const now = useRef({ onClose, escape });
@@ -219,6 +224,7 @@ export function Card({ label, at, back, save, photo, onPrevious, onNext, onClose
     <aside class={`card${live ? " live" : ""}`} role="region" aria-label={label} style={style} ref={box}>
       {grab}
       <div class="round-row">
+        {__NEXT__ && list && <button type="button" class="text back" aria-label={`Back to ${side}, ${list}`} onClick={onClose}><BackIcon /><span>{side}</span></button>}
         {back}{at && <span class="at">{at}</span>}
         {__SAVED__ && save && <Heart item={save} />}
         {onPrevious && <button type="button" class="round" aria-label={`Previous ${what}`} onClick={onPrevious}><PreviousIcon /></button>}

@@ -39,6 +39,8 @@ async function read<T>(path: string): Promise<T> {
 const PLACE = "pinpoints-place";
 const keepPlace = () => { try { sessionStorage.setItem(PLACE, mapAddress(location.search)); } catch { /* Then it opens at the start. */ } };
 function mapPlace(): string {
+  // Explore leads here with its own address.
+  if (new URLSearchParams(location.search).has("explore")) return mapAddress(location.search);
   try {
     const kept = sessionStorage.getItem(PLACE);
     if (location.pathname === "/account" && kept?.startsWith("/?")) return kept;

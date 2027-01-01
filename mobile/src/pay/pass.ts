@@ -60,6 +60,14 @@ export function accountOpen({ account }: Memory, now: number): boolean {
 
 export const isOpen = (memory: Memory, now: number) => appleOpen(memory, now) || accountOpen(memory, now);
 
+/** When an app that is open now shuts by what is known, or null for never, such as for a free account. Time only ever takes access away. */
+export function shutsAt(memory: Memory, now: number): number | null {
+  const { apple, account } = memory;
+  const ends = [...(apple?.subscriptions ?? []), ...(account?.subscriptions ?? [])].map(openUntil);
+  if (account) ends.push(endOf(account.bundledUntil), account.at + LATE);
+  return ends.filter((at) => at > now && !isOpen(memory, at)).sort((a, b) => a - b)[0] ?? null;
+}
+
 /** Everything to show on the account screen, one from each store. The phone knows best about Apple's. */
 export function subscriptionsOf(memory: Memory): Subscription[] {
   const apple = memory.apple?.subscriptions ?? [];

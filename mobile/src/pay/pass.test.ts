@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type { Subscription } from "../../../web/src/account/words.ts";
-import { accountOpen, appleOpen, applePurchases, isOpen, NOTHING, openUntil, readMemory, retrying, type RevenueCatSubscription, subscriptionsOf } from "./pass.ts";
+import { accountOpen, appleOpen, applePurchases, isOpen, NOTHING, openUntil, readMemory, retrying, type RevenueCatSubscription, shutsAt, subscriptionsOf } from "./pass.ts";
 import { makeServer } from "./server.ts";
 
 const DAY = 86_400;
@@ -16,6 +16,20 @@ describe("until when a subscription opens the app", () => {
     expect(openUntil(sub({ paymentProblem: true }))).toBe(NOW + 10 * DAY);
     expect(openUntil(sub({ expiresAt: NOW - DAY, paymentProblem: true }))).toBe(NOW - DAY);
   });
+});
+
+test("when an open app shuts is the first moment that nothing opens it", () => {
+  const apple = { at: NOW, subscriptions: [sub({ willRenew: false })] };
+  const at = (over: object, apples: typeof apple | null = null) => shutsAt({ apple: apples, account: account(over) }, NOW);
+  expect(shutsAt(NOTHING, NOW)).toBeNull();
+  expect(shutsAt({ apple, account: null }, NOW)).toBe(NOW + 10 * DAY);
+  expect(at({})).toBe(NOW + DAY);
+  expect(at({ bundledUntil: NOW + 60 })).toBe(NOW + 60);
+  expect(at({ bundledUntil: NOW + 60 }, apple)).toBe(NOW + 10 * DAY);
+  expect(at({ bundledUntil: NOW + 20 * DAY }, apple)).toBe(NOW + 20 * DAY);
+  expect(at({ subscriptions: [sub({ store: "stripe" })], bundledUntil: 0 })).toBe(NOW + 11 * DAY);
+  expect(at({ free: true }, apple)).toBeNull();
+  expect(at({ access: false, bundledUntil: NOW + 20 * DAY }, apple)).toBe(NOW + 10 * DAY);
 });
 
 test("the server's no holds, whatever it lists", () => {

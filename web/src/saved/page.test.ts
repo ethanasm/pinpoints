@@ -8,7 +8,7 @@ import { Net as Flights } from "../flights/net.ts";
 import type { Saved } from "../saved.ts";
 import { Net as Trains } from "../trains/net.ts";
 import { readView } from "../url.ts";
-import { groupOf, listed, middle, openHotelAt, rowOf, sayFlight, sayTrain, sceneOf } from "./page.ts";
+import { groupOf, listed, middle, openHotelAt, opens, readGroup, rowOf, sayFlight, sayTrain, sceneOf, writeGroup } from "./page.ts";
 
 const at = (address: string, when = 1): Saved => ({ at: address, name: address, note: "A note", when, ...(address.startsWith("?hotel") && { spot: [43.77, 11.25] as [number, number] }) });
 const W = { id: "marriott:flrwh", chain: "marriott", brand: "W Hotels", name: "W Florence", lat: 43.77492, lon: 11.25114 } as Hotel;
@@ -55,7 +55,7 @@ test("says what the data does now, what was kept until then, and plainly when so
 test("the map has the hotels, the flights and the trains, each to be opened from there", () => {
   const items = [at("?hotel=marriott:flrwh"), at("?fly=SFO~LHR"), at("?train=paris-fr~lyon-fr"), at("?rail=amtrak"), at("?in=somewhere")];
   const scene = sceneOf("k", items, { said: (a) => (a.startsWith("?fly") ? sayFlight(flights, a, now) : sayTrain(trains, a)), spot: (s) => s.spot, tracks: undefined });
-  expect(scene.dots.map((d) => d.place.id)).toEqual(expect.arrayContaining(["?hotel=marriott:flrwh", "SFO", "LHR"]));
+  expect(scene.dots.map((d) => d.place.id)).toEqual(expect.arrayContaining(["?hotel=marriott:flrwh", "?fly=SFO~LHR 0", "?fly=SFO~LHR 1"]));
   expect(scene.ready!.filter((r) => r.on.includes("?fly=SFO~LHR"))).toHaveLength(1);
   // Curved, not straight.
   expect(scene.ready!.find((r) => r.on.includes("?fly=SFO~LHR"))!.points.length).toBeGreaterThan(10);
@@ -64,6 +64,19 @@ test("the map has the hotels, the flights and the trains, each to be opened from
   expect(scene.dots.some((d) => d.place.id === "?rail=amtrak" || d.place.id === "?in=somewhere")).toBe(false);
   // Flights from before the limit aren't drawn.
   expect(sayFlight(flights, "?fly=SFO~LHR", now + 90 * 86_400_000).scene).toBeUndefined();
+});
+
+test("a saved airport that is also the end of a saved route is one dot, and opens the airport", () => {
+  for (const items of [[at("?fly=SFO"), at("?fly=SFO~LHR")], [at("?fly=SFO~LHR"), at("?fly=SFO")]]) {
+    const { dots } = sceneOf("k", items, { said: (a) => sayFlight(flights, a, now), spot: () => undefined, tracks: undefined });
+    expect(dots).toHaveLength(2);
+    expect(dots.map((d) => opens(d.place.id)).sort()).toEqual(["?fly=SFO", "?fly=SFO~LHR"]);
+  }
+});
+
+test("what is shown is in the address", () => {
+  expect([readGroup("?saved"), readGroup("?saved=hotels"), readGroup("?saved=x")]).toEqual(["", "hotels", ""]);
+  expect([writeGroup(""), writeGroup("routes")]).toEqual(["?saved", "?saved=routes"]);
 });
 
 test("the middle of a place is among its hotels, on both sides of the date line too", () => {

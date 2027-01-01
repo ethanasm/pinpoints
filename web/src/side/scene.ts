@@ -19,6 +19,8 @@ export interface Dot {
   main?: boolean;
   /** After its name: the number of hotels. */
   note?: string;
+  /** Drawn as a ring, which tells a place from a hotel. */
+  ring?: boolean;
   /** Its own colour, in place of the scene's. */
   color?: string;
 }
@@ -26,6 +28,8 @@ export interface Dot {
 export interface Scene {
   /** Changes when the map should move to show it all. */
   key: string;
+  /** Changes when more of it is known, and then the map looks again unless someone has moved it. */
+  more?: string;
   /** `on` is what runs there, to light it up while its row is pointed at, or to open it from the map. */
   routes: [from: Place, to: Place, on?: { id: string; name: string }[]][];
   /** More of them that pass a stop of another. They are only drawn where their own track is known. */

@@ -52,7 +52,7 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
 
   const collection = <F>(features: F[]) => ({ type: "FeatureCollection" as const, features });
   const lines = () => collection(drawing.map(({ points, on }) => ({ type: "Feature" as const, properties: { on: `|${on.join("|")}|`, weight: Math.max(0, ...on.map((id) => busy.get(id) ?? 0)) }, geometry: { type: "MultiLineString" as const, coordinates: look.curved ? drawable(points) : [points] } })));
-  const dots = () => collection(scene.dots.map(({ place, weight, main, color }) => ({ type: "Feature" as const, properties: { id: place.id, weight, main: !!main, color: color ?? "" }, geometry: { type: "Point" as const, coordinates: [place.lon, place.lat] } })));
+  const dots = () => collection(scene.dots.map(({ place, weight, main, ring, color }) => ({ type: "Feature" as const, properties: { id: place.id, weight, main: !!main, ring: !!ring, color: color ?? "" }, geometry: { type: "Point" as const, coordinates: [place.lon, place.lat] } })));
   /** How much each place that isn't an end of the search matters, for how strong its line is. */
   let busy = new Map<string, number>();
 
@@ -82,15 +82,15 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
     // One that is pointed at or open stands out because the others step back.
     map.setPaintProperty("routes", "line-opacity", scene.bold ? 1 : some ? 0.16 : look.curved ? ["+", many ? 0.1 : 0.32, ["*", many ? 0.22 : 0.45, ["get", "weight"]]] : 1);
     map.setFilter("lit", ["any", ...ids.map((id) => ["in", `|${id}|`, ["get", "on"]] as ExpressionSpecification)]);
-    map.setPaintProperty("dots", "circle-color", ["case", ["get", "main"], MARKS.route.picked, here, MARKS.route.picked, ["!=", ["get", "color"], ""], ["get", "color"], scene.color ?? (night ? route.end : plain)]);
-    map.setPaintProperty("dots", "circle-stroke-color", night && !scene.color ? BRAND.teal : "#ffffff");
-    map.setPaintProperty("dots", "circle-stroke-width", ["case", ["get", "main"], 1.5, scene.lines || (!!tracks && !scene.bold) ? 0.6 : 1]);
+    map.setPaintProperty("dots", "circle-color", ["case", ["get", "ring"], "#ffffff", ["get", "main"], MARKS.route.picked, here, MARKS.route.picked, ["!=", ["get", "color"], ""], ["get", "color"], scene.color ?? (night ? route.end : plain)]);
+    map.setPaintProperty("dots", "circle-stroke-color", ["case", ["get", "ring"], ["case", here, MARKS.route.picked, plain], night && !scene.color ? BRAND.teal : "#ffffff"]);
+    map.setPaintProperty("dots", "circle-stroke-width", ["case", ["get", "ring"], 3, ["get", "main"], 1.5, scene.lines || (!!tracks && !scene.bold) ? 0.6 : 1]);
     map.setPaintProperty("dots", "circle-opacity", some ? ["case", ["any", ["get", "main"], here], 1, 0.35] : 1);
     map.setPaintProperty("dots", "circle-stroke-opacity", some ? ["case", ["any", ["get", "main"], here], 1, 0.35] : 1);
     map.setPaintProperty("dots", "circle-radius", scene.lines
       ? ["interpolate", ["linear"], ["zoom"], 1, 1, 3, ["+", 1.4, ["*", 1.6, ["get", "weight"]]], 6, ["+", 3, ["*", 3, ["get", "weight"]]]]
       : ["interpolate", ["linear"], ["zoom"], 1, ["case", ["get", "main"], 6, ["+", 1.6, ["*", 3, ["get", "weight"]]]], 6, ["case", ["get", "main"], 8, ["+", 3.5, ["*", 4, ["get", "weight"]]]]]);
-    if (look.curved || scene.color || !scene.dots.some((d) => d.color)) return;
+    if (look.curved || scene.color || scene.ready || !scene.dots.some((d) => d.color)) return;
     // Colours that say how long a train takes. The palest is lost on a light map without a dark rim.
     const rim = ["case", ["get", "main"], "#ffffff", ground === "light" ? BRAND.teal : "#ffffff"] as ExpressionSpecification;
     map.setPaintProperty("dots", "circle-stroke-color", rim);
@@ -275,7 +275,7 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
   return {
     draw(next, on, along, move = true) {
       // The lines can reach further than the dots, so once they are here the map looks again.
-      const moved = next.key !== scene.key || (still && along !== tracks);
+      const moved = next.key !== scene.key || (still && (along !== tracks || next.more !== scene.more));
       moves = move;
       shine();
       scene = next;

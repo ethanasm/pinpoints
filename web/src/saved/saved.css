@@ -4,7 +4,7 @@
 .kept .row { flex: 1; min-width: 0; min-height: 62px; border-radius: 18px; }
 .kept .mark { flex: none; display: grid; place-items: center; width: 22px; color: var(--deep); }
 .kept .two { min-width: 0; }
-.pick button { min-height: 44px; }
+.kinds button { min-height: 44px; }
 .empty.keep h2 { font-size: 20px; }
 .empty.keep .big { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 22px; background: var(--tint); }
 .empty.keep .big .icon { width: 32px; height: 32px; }

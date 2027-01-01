@@ -9,12 +9,14 @@ import { findHotels } from "../found.ts";
 import { BedIcon, ExploreIcon, FullHeartIcon, PlaneIcon, TrainIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
 import { hotelOf, kindOf, placeOf, type Kind, type Saved } from "../saved.ts";
+import { readFlights } from "../flights/view.ts";
+import { readTrains } from "../trains/view.ts";
 import { Results } from "../shell/shell.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
-import { getState, HAS_FLIGHTS, HAS_TRAINS, loadPlaces, redraw, switchTo, visit } from "../store.ts";
+import { focusSoon, getState, HAS_FLIGHTS, HAS_TRAINS, loadPlaces, redraw, switchTo, visit } from "../store.ts";
 import type { Net as Trains } from "../trains/net.ts";
 import { Heart } from "./heart.tsx";
-import { GROUPS, groupOf, listed, middle, rowOf, sayFlight, sayTrain, sceneOf, type Group, type Row, type Said } from "./page.ts";
+import { GROUPS, groupOf, listed, middle, opens, readGroup, rowOf, sayFlight, sayTrain, sceneOf, writeGroup, type Group, type Row, type Said } from "./page.ts";
 import { kept } from "./store.ts";
 import "./saved.css";
 
@@ -60,21 +62,23 @@ function useHotels(items: Saved[]): { hotels: Map<string, Hotel | null>; failed:
   useEffect(() => {
     if (!(data instanceof Data) || !missing.length) return;
     let gone = false;
-    findHotels(missing, (area) => data.hotelsIn(data.place(area)!)).then(
-      (now) => { if (!gone) setFound((was) => ({ hotels: new Map([...was.hotels, ...missing.map((s) => [s.at, now.get(s.at) ?? null] as const)]), failed: false })); },
-      (error: unknown) => { console.warn(error); if (!gone) setFound((was) => ({ ...was, failed: true })); },
-    );
+    // Each by itself, so that one country that doesn't arrive doesn't keep the rest from being found.
+    void Promise.all(missing.map((s) => findHotels([s], (area) => data.hotelsIn(data.place(area)!)).then((now) => [[s.at, now.get(s.at) ?? null] as const], (error: unknown) => { console.warn(error); return []; }))).then((all) => {
+      const now = all.flat();
+      if (!gone) setFound((was) => ({ hotels: new Map([...was.hotels, ...now]), failed: now.length < missing.length }));
+    });
     return () => { gone = true; };
   }, [data, missing.map((s) => s.at).join(" "), turn]);
   return { ...found, again: () => setTurn(turn + 1) };
 }
 
-/** The most files of hotels that are downloaded only to know where a place is. A whole country isn't worth a dot. */
+/** The most files of hotels that are downloaded only to know where a place is. A whole country has no one spot. */
 const FEW = 2;
-function useSpots(items: Saved[]): Map<string, [number, number]> {
+function useSpots(items: Saved[]): { spots: Map<string, [number, number]>; waiting: number } {
   const { data } = getState();
   const [spots, setSpots] = useState(new Map<string, [number, number]>());
   const asked = useRef(new Set<string>());
+  const [waiting, setWaiting] = useState(0);
   useEffect(() => {
     if (!(data instanceof Data)) return;
     for (const { at } of items) {
@@ -82,10 +86,13 @@ function useSpots(items: Saved[]): Map<string, [number, number]> {
       if (!place) continue;
       asked.current.add(at);
       if (place.ring) setSpots((was) => new Map(was).set(at, [place.ring!.lat, place.ring!.lon]));
-      else if (place.shards.length <= FEW) data.hotelsIn(place).then((list) => { const spot = middle(list); if (spot) setSpots((was) => new Map(was).set(at, spot)); }, (error: unknown) => { console.warn(error); asked.current.delete(at); });
+      else if (place.kind !== "country" && place.shards.length <= FEW) {
+        setWaiting((n) => n + 1);
+        data.hotelsIn(place).then((list) => { const spot = middle(list); if (spot) setSpots((was) => new Map(was).set(at, spot)); }, (error: unknown) => { console.warn(error); asked.current.delete(at); }).then(() => setWaiting((n) => n - 1));
+      }
     }
   }, [data, items]);
-  return spots;
+  return { spots, waiting };
 }
 
 // --- The list ---
@@ -98,11 +105,17 @@ function Mark({ at }: { at: string }) {
 
 const lights = (id: string) => ({ onMouseEnter: () => hoverPlace(id), onMouseLeave: () => hoverPlace(""), onFocus: (event: { currentTarget: HTMLElement }) => { if (event.currentTarget.matches(":focus-visible")) hoverPlace(id); }, onBlur: () => hoverPlace("") });
 
+/** Opens it, with the focus on its card or its list. */
+function show(at: string, open: string): void {
+  focusSoon(groupOf(at) === "hotels" || readFlights(at).to || readTrains(at).to ? "card" : "list");
+  visit(open);
+}
+
 function Line({ item, row: { name, sub, open } }: { item: Saved; row: Row }) {
   const words = <><span class="mark"><Mark at={item.at} /></span><span class="two"><b>{name}</b><span class="sub">{sub}</span></span></>;
   return (
     <li>
-      {open ? <button type="button" class="row" onClick={() => visit(open)} {...lights(item.at)}>{words}</button> : <div class="row">{words}</div>}
+      {open ? <button type="button" class="row" onClick={() => show(item.at, open)} {...lights(item.at)}>{words}</button> : <div class="row">{words}</div>}
       <Heart item={item} />
     </li>
   );
@@ -132,7 +145,8 @@ export function SavedList() {
   /** What has been listed since the page was opened. */
   const before = useRef<Saved[]>([]);
   const items = useMemo(() => { before.current = listed(now, before.current); return before.current; }, [now]);
-  const [group, setGroup] = useState<Group | "">("");
+  const [group, setGroup] = useState(() => readGroup(location.search));
+  const pick = (next: Group | "") => { history.replaceState(null, "", writeGroup(next)); setGroup(next); };
   const shown = useMemo(() => items.filter((s) => !group || groupOf(s.at) === group), [items, group]);
 
   const [flies, rides] = (["flights", "trains"] as const).map((kind) => items.some((s) => kindOf(s.at) === kind));
@@ -146,21 +160,21 @@ export function SavedList() {
   useEffect(() => { if (lines) stores.trains?.loadTracks(); }, [lines, railways]);
 
   const { hotels, failed, again } = useHotels(items);
-  const spots = useSpots(items);
+  const { spots, waiting } = useSpots(items);
   const row = (item: Saved) => {
     const place: Place | null | undefined = data instanceof Data && kindOf(item.at) === "places" ? (data.place(placeOf(item.at)) ?? null) : undefined;
     return rowOf(item, { hotel: hotels.get(item.at), place, said: said[item.at] });
   };
   const on = shown.filter((s) => now.some((n) => n.at === s.at));
   const ats = on.map((s) => s.at).join(" ");
-  const scene = useMemo(() => sceneOf(`saved ${group}`, on, {
+  // Said once, when all that can be known is, or the map would move for each.
+  const whole = data !== "loading" && !waiting && items.every((s) => said[s.at] || !/^(flights|trains)$/.test(kindOf(s.at)!) || (kindOf(s.at) === "flights" ? broken.has("flights") || planes?.net === "failed" : broken.has("trains") || trains?.net === "failed"));
+  const scene = useMemo(() => ({ ...sceneOf(`saved ${group}`, on, {
     said: (at) => said[at],
     spot: ({ at, spot }) => { const hotel = hotels.get(at); return hotel ? [hotel.lat, hotel.lon] : hotel === null ? undefined : spot ?? spots.get(at); },
     tracks: trains?.tracks,
-  }), [group, ats, Object.keys(said).length, hotels, spots, trains?.tracks]);
-  // The map goes to show what is there once more of it is known, and stays put when one is taken off.
-  const known = shown.filter((s) => said[s.at]?.scene || spots.has(s.at) || hotels.get(s.at)).length;
-  useLines({ scene: { ...scene, key: `${scene.key} ${known}` }, ground: theme, look: LINES, onPick: (id) => { const item = items.find((s) => s.at === id); const open = item && row(item).open; if (open) visit(open); } });
+  }), more: String(whole) }), [group, ats, Object.keys(said).length, hotels, spots, trains?.tracks, whole]);
+  useLines({ scene, ground: theme, look: LINES, onPick: (id) => { const item = items.find((s) => s.at === opens(id)); const open = item && row(item).open; if (open) show(item.at, open); } });
   useEffect(() => { document.title = "Saved · Pinpoints"; }, []);
 
   const count = (g: Group | "") => now.filter((s) => !g || groupOf(s.at) === g).length;
@@ -169,14 +183,14 @@ export function SavedList() {
   const old = flights && age(flights.to) === "gone";
   return (
     <Results look={{ ground: theme, credit, label: "Map of what you saved" }} said="" title="Saved shortlist" sub={items.length ? "Saved on this device" : ""} about={`saved ${group}`} onHome={() => visit("/")}
-      chips={items.length > 0 && <div class="pick" role="group" aria-label="What to show">{([["", "All"], ...GROUPS] as [Group | "", string][]).map(([key, name]) => <button type="button" key={key} aria-pressed={group === key} onClick={() => setGroup(key)}>{name}{count(key) > 0 && ` (${count(key)})`}</button>)}</div>}
+      chips={items.length > 0 && <div class="pick kinds" role="group" aria-label="What to show">{([["", "All"], ...GROUPS] as [Group | "", string][]).map(([key, name]) => <button type="button" key={key} aria-pressed={group === key} onClick={() => pick(key)}>{name}{count(key) > 0 && ` (${count(key)})`}</button>)}</div>}
       foot={<>{items.length > 0 && <p>Kept only in this browser. Some browsers clear it when you haven't been here for a while.</p>}<FootNote /></>}>
       {!works && <div class="note" role="note"><p><b>This browser isn't keeping anything for us.</b> It may be a private window, or out of space.</p></div>}
       {!items.length ? <Empty /> : (
         <>
           {shown.length ? <ul class="kept">{shown.map((item) => <Line key={item.at} item={item} row={row(item)} />)}</ul>
             : <div class="empty"><p role="status">You haven't saved any {group} yet.</p></div>}
-          {data === "failed" ? <Trouble what="the hotels" again={loadPlaces} /> : failed && <Trouble what="the hotels" again={again} />}
+          {!kinds.has("hotels") && !kinds.has("places") ? null : data === "failed" ? <Trouble what="the hotels" again={loadPlaces} /> : failed && <Trouble what="the hotels" again={again} />}
           {flies && (broken.has("flights") || planes?.net === "failed") && <Trouble what="the flights" again={() => (stores.flights ? stores.flights.loadFlights() : wake("flights"))} />}
           {rides && (broken.has("trains") || trains?.net === "failed") && <Trouble what="the trains" again={() => (stores.trains ? stores.trains.loadTrains() : wake("trains"))} />}
           {old && <p class="say">The flights we have are too old to go by, so only the routes are listed.</p>}

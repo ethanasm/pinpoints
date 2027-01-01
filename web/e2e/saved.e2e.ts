@@ -1,7 +1,9 @@
 // Saved on the website, which no site that is deployed has: it waits for the privacy policy (tools/site/next.ts).
 import { expect, test, type Page } from "@playwright/test";
 
-const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 2}`;
+const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 3}`;
+/** The new look by itself, as it would go live before Saved. */
+const NEXT = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 2}`;
 test.use({ locale: "en-US" });
 test.beforeEach(async ({ page }) => {
   await page.route(/openfreemap/, (route) => route.abort());
@@ -11,10 +13,10 @@ const rows = (page: Page) => page.locator(".kept li");
 const tab = (page: Page) => page.getByLabel("What to look for").getByRole("button", { name: "Saved" });
 const keys = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("saved")));
 
-test("the site that people get has no Saved, and keeps nothing", async ({ page }) => {
-  await page.goto("/?saved");
+for (const [name, site] of [["the site that people get", ""], ["the new look by itself", NEXT]] as const) test(`${name} has no Saved, and keeps nothing`, async ({ page }) => {
+  await page.goto(`${site}/?saved`);
   await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
-  await page.goto("/?fly=SFO~LHR");
+  await page.goto(`${site}/?fly=SFO~LHR`);
   await expect(page.locator(".card h2")).toBeVisible();
   await expect(page.locator(".heart")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Saved" })).toHaveCount(0);
@@ -47,6 +49,7 @@ test("a place, a hotel, a flight and a train are all in the list the next time, 
   await expect(rows(page).nth(3)).toContainText(/Place · Italy · \d+ hotels/);
   await rows(page).nth(2).locator(".row").click();
   await expect(page.locator(".card h2")).toHaveText("W Florence");
+  await expect(page.locator(".card h2")).toBeFocused();
   await page.goBack();
   await expect(rows(page)).toHaveCount(4);
   await rows(page).nth(1).locator(".row").click();
@@ -62,6 +65,11 @@ test("one taken off can be put back until the list is left, and only the kind as
   });
   await page.goto(`${SITE}/?saved`);
   await page.getByRole("button", { name: "Routes (1)" }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await rows(page).first().locator(".row").click();
+  await expect(page.locator(".card h2")).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Routes (1)" })).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page)).toHaveCount(1);
   await page.getByRole("group", { name: "What to show" }).getByRole("button", { name: "Hotels" }).click();
   await expect(page.getByText("You haven't saved any hotels yet.")).toBeVisible();

@@ -88,3 +88,9 @@ test("and so does a train", () => {
   expect(trainLine(net, `?rail=amtrak&line=${line.id}`)).toBe(line.company.name);
   expect(["?train=nowhere-xx", "?rail=nobody", "?rail=amtrak&line=gone"].map((a) => trainLine(net, a))).toEqual([null, null, null]);
 });
+
+test("a hotel of no chain we know, or off the map, is left out and the rest stay", () => {
+  const kept = (address: string, spot: number[]) => ({ at: address, name: "x", note: "", when: 1, spot });
+  const list = readSaved(JSON.stringify([kept("?hotel=foo", [1, 1]), kept("?hotel=nobody:a", [1, 1]), kept("?hotel=hyatt:a", [500, 11]), kept("?hotel=hyatt:b", [1, 11])]));
+  expect(list!.map((s) => s.at)).toEqual(["?hotel=hyatt:b"]);
+});

@@ -1,10 +1,10 @@
 // The new look's colours, in place of theme.ts when the app is bundled with PINPOINTS_NEXT=1 (metro.config.js). Nobody gets it yet.
-// theme.ts already takes most of them from shared/look.next.ts then. This is what it has of its own.
+// `././` is the old file itself. theme.ts already takes most of them from shared/look.next.ts then. This is what it has of its own.
 import { DynamicColorIOS, StyleSheet, type ColorValue, type ViewStyle } from "react-native";
 import { DARK, LIGHT } from "../../shared/look.next.ts";
-import * as now from "./theme.ts";
+import * as now from "././theme.ts";
 
-export * from "./theme.ts";
+export * from "././theme.ts";
 
 const both = (light: string, dark: string) => DynamicColorIOS({ light, dark });
 

@@ -1,5 +1,5 @@
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { expect, test } from "vitest";
 import { ASIDE, aside, git, imports, needs, newLook, parts } from "./parts.ts";
 
@@ -34,6 +34,14 @@ test("a change to the new look alone is tried in a simulator, and makes no new v
   for (const file of ["shared/look.next.ts", "mobile/src/theme.next.ts", "mobile/metro.config.js", "web/src/basemap.next.ts"]) expect(newLook([file], app)).toBe(true);
   // The site's own, and what has no second version.
   expect(newLook(["web/src/icons.next.tsx", "web/src/style.next.css", "mobile/src/theme.ts"], app)).toBe(false);
+});
+
+test("no file of the app's new look asks for itself", () => {
+  for (const file of git("ls-files", "mobile", "shared").filter((f) => /\.next\.tsx?$/.test(f))) {
+    const own = `./${basename(file).replace(".next.", ".")}`;
+    // `././` is the one it replaces (mobile/metro.config.js).
+    expect(imports(readFileSync(join(import.meta.dirname, "../..", file), "utf8")), file).not.toContain(own);
+  }
 });
 
 test("what makes a new version for people leaves out the same files", () => {

@@ -12,14 +12,16 @@ config.resolver.assetExts.push("pack");
 // RevenueCat's code for browsers, a fifth of the whole bundle. On a phone it is never called.
 const WEB_STORE = "@revenuecat/purchases-js-hybrid-mappings";
 // The new look, off until the maintainer has seen it: with PINPOINTS_NEXT=1 a file X.next.ts takes the place of X.ts beside it,
-// as on the site (tools/site/next.ts). The new file may build on the one it replaces.
+// as on the site (tools/site/next.ts). One that builds on the file it replaces asks for it as `././X.ts`: Metro remembers what a
+// name means for everyone in a folder, so it can't go by who asks, and the new file would get itself.
 const NEXT = process.env.PINPOINTS_NEXT === "1";
 config.resolver.resolveRequest = (context, name, platform) => {
   if (name === WEB_STORE) return { type: "empty" };
   const found = context.resolveRequest(context, name, platform);
   if (!NEXT || found.type !== "sourceFile" || !/^\..*\.tsx?$/.test(name)) return found;
+  if (name.startsWith("././")) return found;
   const other = found.filePath.replace(/(\.\w+)$/, ".next$1");
-  return other !== context.originModulePath && fs.existsSync(other) ? { ...found, filePath: other } : found;
+  return fs.existsSync(other) ? { ...found, filePath: other } : found;
 };
 
 module.exports = config;

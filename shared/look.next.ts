@@ -2,7 +2,8 @@
 // From the approved design, Direction B. What the names mean is in look.ts, and a test checks that each one is here.
 import type { Colors as Now } from "./look.ts";
 
-export { TOUCH, SPACE, TYPE } from "./look.ts";
+// `././` is the old file itself, also for the app (mobile/metro.config.js).
+export { TOUCH, SPACE, TYPE } from "././look.ts";
 
 export interface Colors extends Now {
   /** A small warm inset: what is known about one hotel, typical weather. */

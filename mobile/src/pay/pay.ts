@@ -83,6 +83,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
   let ordered = false;
   /** The end of bundled access that is being waited for. */
   let ends = 0;
+  /** It ended while something else was being done. */
+  let ended = false;
   const listeners = new Set<() => void>();
 
   const set = (change: Partial<PayState>) => {
@@ -105,7 +107,13 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     if (status === "open" && until > now() && until !== ends) {
       ends = until;
       // Timers can't wait longer than 24 days. This looks again then.
-      void wait(Math.min((until - now()) * 1000, 2 ** 31 - 1)).then(() => { if (ends === until) { ends = 0; decide(); } });
+      void wait(Math.min((until - now()) * 1000, 2 ** 31 - 1)).then(() => {
+        if (ends !== until) return;
+        ends = 0;
+        // Shuts it, and asks whether it was renewed since.
+        if (state.doing) ended = true;
+        else void refresh();
+      });
     }
   };
 
@@ -200,6 +208,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     }
     set({ doing: null, said });
     decide();
+    if (ended) { ended = false; void refresh(); }
   }
 
   /** Signed out on this phone, whatever the server and RevenueCat can be told right now. */

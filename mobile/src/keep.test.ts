@@ -5,15 +5,15 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readSaved, writeSaved } from "../../web/src/saved.ts";
 
-const disk = vi.hoisted(() => ({ folder: "", full: false, unreadable: 0, said: [] as string[] }));
+const disk = vi.hoisted(() => ({ folder: "", full: false, room: 5, unreadable: 0, said: [] as string[] }));
 vi.mock("expo-file-system", () => ({
   Paths: { document: "." },
   File: class {
     path: string;
     constructor(_: string, name: string) { this.path = join(disk.folder, name); }
     get exists() { return existsSync(this.path); }
-    textSync() { if (disk.unreadable-- > 0) throw new Error("can't be read"); return readFileSync(this.path, "utf8"); }
-    write(text: string) { writeFileSync(this.path, disk.full ? text.slice(0, 5) : text); if (disk.full) throw new Error("no space"); }
+    bytesSync() { if (disk.unreadable-- > 0) throw new Error("can't be read"); return new Uint8Array(readFileSync(this.path)); }
+    write(text: string) { writeFileSync(this.path, disk.full ? Buffer.from(text).subarray(0, disk.room) : text); if (disk.full) throw new Error("no space"); }
     moveSync(to: { path: string }) { renameSync(this.path, to.path); }
   },
 }));
@@ -32,7 +32,7 @@ const open = async (): Promise<App> => { vi.resetModules(); return import(KEEP);
 const OLD = ["Denver", "Tuscany"];
 
 beforeEach(() => {
-  Object.assign(disk, { folder: mkdtempSync(join(tmpdir(), "saved-")), full: false, unreadable: 0, said: [] });
+  Object.assign(disk, { folder: mkdtempSync(join(tmpdir(), "saved-")), full: false, room: 5, unreadable: 0, said: [] });
   writeFileSync(main(), writeSaved([tuscany, denver]));
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -93,4 +93,19 @@ test("a new phone has nothing saved, and says nothing is wrong", async () => {
   expect([app.useSaved(), app.useUnread()]).toEqual([[], false]);
   app.toggle(newYork);
   expect([onDisk(), disk.said]).toEqual([["New York"], []]);
+});
+
+test("a first save cut off inside a letter doesn't stand in the way of later ones", async () => {
+  rmSync(main());
+  const zurich = { at: "?in=zurich-ch", name: "Z\u00fcrich", note: "Switzerland" };
+  const app = await open();
+  const text = writeSaved([{ ...zurich, when: Date.now() }]);
+  Object.assign(disk, { full: true, room: Buffer.from(text).indexOf(0xc3) + 1 });
+  app.toggle(zurich);
+  expect([disk.said.length, existsSync(main())]).toEqual([1, false]);
+  disk.full = false;
+  const again = await open();
+  expect([again.useSaved(), again.useUnread()]).toEqual([[], false]);
+  again.toggle(zurich);
+  expect(onDisk()).toEqual(["Z\u00fcrich"]);
 });

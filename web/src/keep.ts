@@ -53,6 +53,7 @@ export function makeKeep(shelf: () => Pick<Storage, "length" | "key" | "getItem"
         if (saved) shelf().removeItem(KEY + item.at);
         else if (!has(list, item.at)) shelf().setItem(KEY + item.at, writeSaved([{ when: now(), ...item }]));
         read();
+        if (has(list, item.at) === saved) { shelf().removeItem(KEY + item.at); throw new Error(`Can't keep ${item.at}`); }
       });
       tell();
       return kept;

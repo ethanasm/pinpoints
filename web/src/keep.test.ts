@@ -114,6 +114,13 @@ test("whatever another tab does in the middle of a save or a removal, both hold"
   }
 });
 
+test("something that can't be kept says so, and leaves nothing behind", () => {
+  const { kept, open } = browser();
+  const keep = open();
+  expect(keep.toggle({ at: "?nothing=1", name: "Nowhere", note: "" })).toBe(false);
+  expect([keep.list(), [...kept.keys()]]).toEqual([[], []]);
+});
+
 test("damage to one takes only that one, and it can be saved again", () => {
   const { open, kept } = browser();
   open().toggle(den);

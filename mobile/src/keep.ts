@@ -14,7 +14,8 @@ const slot = (name: string): Kept => {
   const file = new File(Paths.document, name);
   return {
     file,
-    read: () => (file.exists ? file.textSync() : null),
+    // Not textSync, which throws for a file cut off inside a letter. That is damage, and would never read again.
+    read: () => (file.exists ? new TextDecoder().decode(file.bytesSync()) : null),
     write: (text) => file.write(text),
     // A file object follows what it moves, so this moves one of its own.
     replace: (other) => new File(Paths.document, name).moveSync((other as Kept).file, { overwrite: true }),
@@ -64,7 +65,7 @@ export function toggle(item: Item & { when?: number }): void {
     writeWhole(main, spare, writeSaved(next), readSaved);
   } catch (error) {
     console.warn(error);
-    Alert.alert("That couldn't be saved", "Your iPhone may be out of space.");
+    Alert.alert(saved ? "That couldn't be removed" : "That couldn't be saved", "Nothing was changed. Try again, and if it keeps happening, your iPhone may be out of space.");
     return;
   }
   list = next;

@@ -7,6 +7,7 @@ import { START } from "../../../../web/src/flights/view.ts";
 import { age, count, span } from "../../../../web/src/flights/words.ts";
 import { flightSource, showing } from "../../../src/flights/store.ts";
 import { KIND_ICON, HINT } from "../../../src/flights/words.ts";
+import { GLOBES } from "../../../src/globes.ts";
 import { SideStart } from "../../../src/side/start.tsx";
 import { Button, Say } from "../../../src/ui.tsx";
 
@@ -26,7 +27,7 @@ export default function Start() {
   })], [net]);
   const open = (hit: Hit) => router.push(showing(hit.go));
   return (
-    <SideStart globe={require("../../../assets/globes/flights.webp") as number} title="Where can you fly nonstop?" text="Search an airline for its route map, an airport for everywhere it goes, or a route for who flies it." hint={HINT}
+    <SideStart globe={GLOBES.flights} title="Where can you fly nonstop?" text="Search an airline for its route map, an airport for everywhere it goes, or a route for who flies it." hint={HINT}
       onFind={() => router.push("/flights/find")} onAbout={() => router.push("/flights/about")}
       say={now === "failed" ? <Say title="We couldn't read the flights."><Button quiet onPress={() => void flightSource.load()}>Try again</Button></Say>
         : gone ? <Say title={`Flights are out of date. The last ones on this phone are from ${span(net.from, net.to)}, too long ago to go by. Newer ones download by themselves when you're online.`} /> : undefined}

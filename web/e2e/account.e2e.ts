@@ -187,7 +187,7 @@ test("someone who opens the map by themselves after paying is thanked there, onc
   await expect(thanks.getByText(/^Your subscription is running and renews on /)).toBeVisible();
   await thanks.getByRole("button", { name: "Done" }).click();
   await expect(thanks).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Where (are you headed|can you go)\?$/ })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
   await page.waitForTimeout(500);

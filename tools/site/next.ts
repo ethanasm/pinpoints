@@ -3,17 +3,31 @@
 //
 // A file X.next.ts beside X.ts takes its place, and what X.next.css says comes after X.css. When the look is approved each
 // takes its neighbour's place for good, and this file goes.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import type { Plugin } from "vite";
 import * as next from "../../shared/look.next.ts";
+import type { AirportSpots, NearFile, RoutesFile } from "../../shared/packed.ts";
+import { spotWords } from "../../web/src/explore/page.ts";
+import { EXAMPLES } from "../../web/src/explore/view.ts";
+import { Net } from "../../web/src/flights/net.ts";
 
 export const NEXT = process.env.PINPOINTS_NEXT === "1";
 /** Saved on the website, which has a switch of its own: the privacy policy has to say so first, and the maintainer approves that. */
 export const SAVED = NEXT && process.env.PINPOINTS_SAVED === "1";
 
+/** Files that take the place of those with their names in web/public/, such as the icon. Beside them they would be published. */
+const FILES = join(import.meta.dirname, "../../web/next");
+
 const beside = (file: string) => file.replace(/(\.\w+)$/, ".next$1");
 const block = (colors: Record<string, string>) => Object.entries(colors).map(([name, value]) => `  --${name}: ${value};`).join("\n");
+
+/** The places to start from and what they are called, so that Explore's first screen doesn't wait for the flights. */
+export function origins(flights: Map<string, string>): [code: string, name: string][] {
+  const read = <T>(name: string) => JSON.parse(flights.get(`${name}.json`)!) as T;
+  const net = new Net(read<RoutesFile>("routes"), read<AirportSpots>("airports"), read<NearFile>("near"));
+  return EXAMPLES.flatMap((code) => net.spot(code) ?? []).map((spot) => [spot.code, spotWords(spot)]);
+}
 
 /** The colors as style.css names them. A page without a script follows the device, and says so with a media query. */
 export function colorRules(script: boolean): string {
@@ -50,6 +64,16 @@ export function nextLook(): Plugin {
       for (const path of [beside(file), ...(file.endsWith("page.css") ? [join(dirname(file), "style.next.css")] : [])]) if (existsSync(path)) this.addWatchFile(path);
       const more = nextStyles(file);
       return more ? { code: `${code}\n${more}`, map: null } : null;
+    },
+    // After Vite has copied web/public/, so these are what stays.
+    generateBundle() {
+      for (const fileName of readdirSync(FILES)) this.emitFile({ type: "asset", fileName, source: readFileSync(join(FILES, fileName)) });
+    },
+    configureServer(server) {
+      for (const name of readdirSync(FILES)) server.middlewares.use(`/${name}`, (_, response) => {
+        response.setHeader("content-type", name.endsWith(".svg") ? "image/svg+xml" : "image/png");
+        response.end(readFileSync(join(FILES, name)));
+      });
     },
     transformIndexHtml: { order: "pre", handler: (html, { path }) => html.replaceAll("#0b3f45", /index|account/.test(path) ? next.NIGHT.ground : next.BRAND.teal).replaceAll("#fff6e9", next.BRAND.cream) },
   };

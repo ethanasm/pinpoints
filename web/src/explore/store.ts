@@ -12,7 +12,7 @@ import { sideOf } from "../url.ts";
 import { makeAccess, type Answer } from "./access.ts";
 import { settled, spotsOf, type Know, type Unit } from "./page.ts";
 import { overlap } from "../flights/net.ts";
-import { MOST_PLACES, readExplore, START, writeExplore, type View } from "./view.ts";
+import { EXAMPLES, MOST_PLACES, readExplore, START, writeExplore, type View } from "./view.ts";
 
 declare const __FLIGHTS__: string;
 declare const __PAID__: boolean;
@@ -142,7 +142,6 @@ function find(net: Net, query: string): Found[] {
     return { kind: "airport", title: h.title, sub: has && has.code !== h.go.from ? `${h.sub ? `${h.sub}. ` : ""}${has.airports.length > 1 ? "Part of" : "Includes"} ${has.label}` : h.sub, right: has ? "Added" : h.right, go: has ? () => { focusSoon(state.view.to ? "card" : "list"); shutSearch(); } : () => setFrom(h.go.from, adding) };
   });
 }
-export const EXAMPLES = ["SFO", "NYC", "ORD", "LON"];
 
 whenAddress("explore", () => { state = { ...state, menu: "", view: readExplore(location.search) }; });
 answer("explore", { status: () => { const { net } = getFlights(); return net instanceof Net ? "ready" : net; }, retry, find: (query) => { const { net } = getFlights(); return net instanceof Net ? find(net, query) : []; } });

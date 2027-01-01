@@ -6,6 +6,7 @@ import { FEATURED } from "../../../../shared/featured.ts";
 import { Data } from "../../../../web/src/data.ts";
 import { chainName } from "../../../../web/src/filter.ts";
 import { hotels } from "../../../../web/src/text.ts";
+import { GLOBES } from "../../../src/globes.ts";
 import { named, yours } from "../../../src/mine.ts";
 import { NightChips, NightPage, NightRow } from "../../../src/night.tsx";
 import { hotelSource, NEAR, setFilters, useMine, useStore } from "../../../src/store.ts";
@@ -21,7 +22,7 @@ export default function Start() {
   useFocusEffect(useCallback(hotelSource.takeNewer, []));
   const places = data instanceof Data ? FEATURED.flatMap(({ id }) => data.place(id) ?? []) : [];
   return (
-    <NightPage globe={require("../../../assets/globes/hotels.webp") as number} title="Where are you headed?" text="Hotels from major loyalty programs, on one map." hint="Region, island or city" onFind={() => go("/find")} onAbout={() => router.push("/about")}
+    <NightPage globe={GLOBES.hotels} title="Where are you headed?" text="Hotels from major loyalty programs, on one map." hint="Region, island or city" onFind={() => go("/find")} onAbout={() => router.push("/about")}
       say={data === "failed" ? <Say title="We couldn't read the list of hotels."><Button quiet onPress={() => void hotelSource.load()}>Try again</Button></Say> : undefined}
       foot="Not affiliated with, or endorsed by, any hotel company, airline or railway.">
       <NightRow icon="location.fill" name="Hotels near me" label="Hotels near me" onPress={() => go({ pathname: "/place/[id]", params: { id: NEAR } })} />

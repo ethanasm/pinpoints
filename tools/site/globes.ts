@@ -1,9 +1,10 @@
 // Draws the still globes behind the app's start screens, from the site's own on a phone: `npm run globes`, after `npm run build`.
-// Run it after changing what the globe looks like. Needs the network and a Chromium (PW_CHROMIUM, as for the browser tests).
+// Run it after changing what the globe looks like. With PINPOINTS_NEXT=1, for both commands, it draws those of the new look. Needs the network and a Chromium (PW_CHROMIUM, as for the browser tests).
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import { preview } from "vite";
+import { NEXT } from "./next.ts";
 
 const root = join(import.meta.dirname, "../..");
 /** An iPhone Pro Max, whose picture is large enough for every phone. mobile/src/night.tsx puts it in the same spot. */
@@ -15,7 +16,7 @@ const browser = await chromium.launch({ ...(process.env.PW_CHROMIUM && { executa
 try {
   // Reduced motion, so that the globe doesn't turn.
   const tab = await browser.newPage({ viewport: PHONE, deviceScaleFactor: 3, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
-  for (const [name, path] of [["hotels", "/"], ["flights", "/?fly"], ["trains", "/?train"]] as const) {
+  for (const [name, path] of [["hotels", "/?hotels"], ["flights", "/?fly"], ["trains", "/?train"]] as const) {
     await tab.goto(new URL(path, server.resolvedUrls!.local[0]).href);
     await tab.waitForLoadState("networkidle");
     // Only the globe, with nothing around it: its top has to run into the plain ground of the app.
@@ -30,7 +31,7 @@ try {
       return canvas.toDataURL("image/webp", 0.82);
     })()`) as string;
     const bytes = Buffer.from(image.slice(image.indexOf(",") + 1), "base64");
-    await writeFile(join(root, "mobile/assets/globes", `${name}.webp`), bytes);
+    await writeFile(join(root, "mobile/assets/globes", `${name}${NEXT ? ".next" : ""}.webp`), bytes);
     console.log(name, bytes.length);
   }
 } finally {

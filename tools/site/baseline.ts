@@ -31,7 +31,8 @@ const site = `http://localhost:${(server.address() as { port: number }).port}`;
 
 /** A first visit, and what has to be on screen before it is of use. */
 const VISITS: [name: string, address: string, ready: string][] = [
-  ["Hotels, the start", "/", "[role=combobox]"],
+  ["The start", "/", ".tries button"],
+  ["Hotels, the start", "/?hotels", ".tries button"],
   ["Hotels in Maui", "/?in=maui-us-hi", ".panel .list button"],
   ["Flights from San Francisco", "/?fly=SFO", ".panel .list button"],
   ["Flights from San Francisco, Hyatt", "/?fly=SFO&chain=hyatt", ".panel .list button"],

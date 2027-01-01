@@ -13,7 +13,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `web/` the site (Vite, Preact): static files in `public/`, Playwright tests in `e2e/`, and in
   `src/`: `store.ts` holds all state and every change to it, `start.tsx` and `results.tsx` are the two screens of Hotels, `map.ts` its pins
   (loaded after the page, and kept in step by `mapview.tsx`), `lights.ts` the hotels as lights on the start screen's globe, `menu.tsx` the menus that tick several things, and
-  `search.ts`, `filter.ts`, `url.ts` and `text.ts` pure functions with tests. `saved.ts` is what can be saved, by its address (only the app offers it so far)
+  `search.ts`, `filter.ts`, `url.ts` and `text.ts` pure functions with tests. `saved.ts` is what can be saved, by its address (only the app offers it so far), and `keep.ts` keeps it in a browser, which nothing uses until the site's Saved is approved
 - `web/src/shell/` the frame that all three sides stand in: `shell.tsx` has the start screen, the panel (a sheet on a phone), the card and the chips,
   `find.tsx` and `finds.ts` the one search, and `layout.ts` the sizes, pure
 - `web/src/stage/` the one MapLibre map under everything, a globe from afar and a map close by: `stage.ts` draws it, `view.tsx` lets a

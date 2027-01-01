@@ -25,7 +25,9 @@ export function Dialog({ label, class: name, hangs = false, onClose, children }:
     return () => {
       window.removeEventListener("resize", place);
       dialog.close();
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      // The screen behind it may have finished loading meanwhile, and then the link at its foot is another one.
+      const back = opener?.isConnected ? opener : [...document.querySelectorAll(".foot button")].find((e) => e.textContent === opener?.textContent);
+      if (back instanceof HTMLElement) back.focus();
     };
   }, []);
   return (

@@ -16,7 +16,7 @@ import { hoverPlace, useLines } from "../side/onmap.tsx";
 import { focusSoon, getState, HAS_FLIGHTS, HAS_TRAINS, loadPlaces, redraw, switchTo, visit } from "../store.ts";
 import type { Net as Trains } from "../trains/net.ts";
 import { Heart } from "./heart.tsx";
-import { GROUPS, groupOf, listed, middle, opens, readGroup, rowOf, sayFlight, sayTrain, sceneOf, writeGroup, type Group, type Row, type Said } from "./page.ts";
+import { allKnown, GROUPS, groupOf, listed, middle, opens, readGroup, rowOf, sayFlight, sayTrain, sceneOf, writeGroup, type Group, type Row, type Said } from "./page.ts";
 import { kept } from "./store.ts";
 import "./saved.css";
 
@@ -74,25 +74,28 @@ function useHotels(items: Saved[]): { hotels: Map<string, Hotel | null>; failed:
 
 /** The most files of hotels that are downloaded only to know where a place is. A whole country has no one spot. */
 const FEW = 2;
-function useSpots(items: Saved[]): { spots: Map<string, [number, number]>; waiting: number } {
+function useSpots(items: Saved[]): { spots: Map<string, [number, number]>; tried: Set<string> } {
   const { data } = getState();
   const [spots, setSpots] = useState(new Map<string, [number, number]>());
   const asked = useRef(new Set<string>());
-  const [waiting, setWaiting] = useState(0);
+  /** Found, failed or not worth finding. */
+  const [tried, setTried] = useState(new Set<string>());
+  const end = (at: string) => setTried((was) => new Set(was).add(at));
   useEffect(() => {
     if (!(data instanceof Data)) return;
     for (const { at } of items) {
-      const place = kindOf(at) === "places" && !asked.current.has(at) ? data.place(placeOf(at)) : undefined;
-      if (!place) continue;
+      if (kindOf(at) !== "places" || asked.current.has(at)) continue;
       asked.current.add(at);
-      if (place.ring) setSpots((was) => new Map(was).set(at, [place.ring!.lat, place.ring!.lon]));
-      else if (place.kind !== "country" && place.shards.length <= FEW) {
-        setWaiting((n) => n + 1);
-        data.hotelsIn(place).then((list) => { const spot = middle(list); if (spot) setSpots((was) => new Map(was).set(at, spot)); }, (error: unknown) => { console.warn(error); asked.current.delete(at); }).then(() => setWaiting((n) => n - 1));
+      const place = data.place(placeOf(at));
+      if (place?.ring) setSpots((was) => new Map(was).set(at, [place.ring!.lat, place.ring!.lon]));
+      else if (place && place.kind !== "country" && place.shards.length <= FEW) {
+        data.hotelsIn(place).then((list) => { const spot = middle(list); if (spot) setSpots((was) => new Map(was).set(at, spot)); }, (error: unknown) => { console.warn(error); asked.current.delete(at); }).then(() => end(at));
+        continue;
       }
+      end(at);
     }
   }, [data, items]);
-  return { spots, waiting };
+  return { spots, tried };
 }
 
 // --- The list ---
@@ -160,7 +163,7 @@ export function SavedList() {
   useEffect(() => { if (lines) stores.trains?.loadTracks(); }, [lines, railways]);
 
   const { hotels, failed, again } = useHotels(items);
-  const { spots, waiting } = useSpots(items);
+  const { spots, tried } = useSpots(items);
   const row = (item: Saved) => {
     const place: Place | null | undefined = data instanceof Data && kindOf(item.at) === "places" ? (data.place(placeOf(item.at)) ?? null) : undefined;
     return rowOf(item, { hotel: hotels.get(item.at), place, said: said[item.at] });
@@ -168,7 +171,8 @@ export function SavedList() {
   const on = shown.filter((s) => now.some((n) => n.at === s.at));
   const ats = on.map((s) => s.at).join(" ");
   // Said once, when all that can be known is, or the map would move for each.
-  const whole = data !== "loading" && !waiting && items.every((s) => said[s.at] || !/^(flights|trains)$/.test(kindOf(s.at)!) || (kindOf(s.at) === "flights" ? broken.has("flights") || planes?.net === "failed" : broken.has("trains") || trains?.net === "failed"));
+  const lost = { places: data === "failed", hotels: true, flights: !HAS_FLIGHTS || broken.has("flights") || planes?.net === "failed", trains: !HAS_TRAINS || broken.has("trains") || trains?.net === "failed" };
+  const whole = allKnown(items, (at) => !!said[at] || tried.has(at), lost);
   const settled = useRef(false);
   settled.current ||= whole;
   const scene = useMemo(() => ({ ...sceneOf(`saved ${group}`, on, {

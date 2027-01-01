@@ -8,7 +8,7 @@ import { readFlights } from "../flights/view.ts";
 import { age } from "../flights/words.ts";
 import { areaAround } from "../found.ts";
 import { flightLine, trainLine } from "../said.ts";
-import { hotelOf, kindOf, type Saved } from "../saved.ts";
+import { hotelOf, kindOf, type Kind, type Saved } from "../saved.ts";
 import { arc, drawable } from "../side/arcs.ts";
 import type { Dot, Scene } from "../side/scene.ts";
 import { drawn, type Tracks } from "../side/tracks.ts";
@@ -103,6 +103,9 @@ export function middle(hotels: Hotel[]): [lat: number, lon: number] | undefined 
   const lon = from + half(hotels.map((h) => ((h.lon - from + 540) % 360) - 180));
   return [half(hotels.map((h) => h.lat)), ((lon + 540) % 360) - 180];
 }
+
+/** Whether all the map can show is known. `lost` is what there is no more to come of, such as flights that didn't arrive. A hotel's spot was kept with it. */
+export const allKnown = (items: Saved[], known: (at: string) => boolean, lost: Record<Kind, boolean>): boolean => items.every(({ at }) => known(at) || lost[kindOf(at)!]);
 
 /** What a dot or a line on the map opens. The ends of a route say which end after its address. */
 export const opens = (id: string): string => id.split(" ")[0]!;

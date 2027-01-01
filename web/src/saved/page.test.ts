@@ -8,7 +8,7 @@ import { Net as Flights } from "../flights/net.ts";
 import type { Saved } from "../saved.ts";
 import { Net as Trains } from "../trains/net.ts";
 import { readView } from "../url.ts";
-import { groupOf, listed, middle, openHotelAt, opens, readGroup, rowOf, sayFlight, sayTrain, sceneOf, writeGroup } from "./page.ts";
+import { allKnown, groupOf, listed, middle, openHotelAt, opens, readGroup, rowOf, sayFlight, sayTrain, sceneOf, writeGroup } from "./page.ts";
 
 const at = (address: string, when = 1): Saved => ({ at: address, name: address, note: "A note", when, ...(address.startsWith("?hotel") && { spot: [43.77, 11.25] as [number, number] }) });
 const W = { id: "marriott:flrwh", chain: "marriott", brand: "W Hotels", name: "W Florence", lat: 43.77492, lon: 11.25114 } as Hotel;
@@ -83,6 +83,15 @@ test("routes that end in one place share its dot, which lights them all", () => 
   const { dots, ready } = sceneOf("k", [at("?fly=SFO~LHR"), at("?fly=LHR~SFO")], { said: (a) => sayFlight(flights, a, now), spot: () => undefined, tracks: undefined });
   expect(dots).toHaveLength(2);
   for (const { on } of ready!) expect(on).toEqual(expect.arrayContaining(dots.map((d) => d.place.id)));
+});
+
+test("the map waits for every place, flight and train, but not for what won't come", () => {
+  const none = { places: false, hotels: true, flights: false, trains: false };
+  const items = [at("?in=maui-us-hi"), at("?hotel=hyatt:a"), at("?fly=SFO~LHR")];
+  expect(allKnown(items, () => false, none)).toBe(false);
+  expect(allKnown(items, (a) => a.startsWith("?fly"), none)).toBe(false);
+  expect(allKnown(items, (a) => a.startsWith("?in"), { ...none, flights: true })).toBe(true);
+  expect(allKnown([at("?hotel=hyatt:a")], () => false, none)).toBe(true);
 });
 
 test("what is shown is in the address", () => {

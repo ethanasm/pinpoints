@@ -32,6 +32,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `web/account.html` and `web/src/account/` the page that sells, signs in and shows the account. Only in the paid build. `front.tsx` is what someone who isn't signed in sees: the start screen's globe, from `web/src/shell/frame.tsx`, without the search or any hotels. `web/src/shell/account.tsx` is the button on the map that leads there and signs out
 - `web/src/flights/` and `web/src/trains/` the other two sides, each loaded when someone opens it or types in the search, with the
   same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions. `page.ts` in each decides what a search shows, for the site and the app.
+  Flights also has `explore.ts`, several filters at once from one or two places, which nothing uses until its design is approved.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
   `web/src/side/` is what those two share: the lines and dots on the map (`lines.ts`, `onmap.tsx`), the menus that pick one thing, and rows
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build, and
@@ -67,7 +68,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand.
   `flights.json`, `airports.json`, `trains/` (one file a source) and `stations.json` (the town of each
   station), `tracks.json` (the railways, for the map) and `climate.json` are generated too. `airlines.json` is kept by hand: airline names, which ones are
-  sold as another, which codes aren't passenger airlines, and how to tell freight
+  sold as another, which codes aren't passenger airlines, how to tell freight, and who is in which alliance (when one changes, check the alliance's own site)
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
 - `scripts/` `setup-repo.sh` applies and prints the GitHub settings; `ios-flows.sh` runs the app's simulator tests on GitHub, and again if the simulator hangs; `worker-keys.sh` asks the maintainer for the server's keys

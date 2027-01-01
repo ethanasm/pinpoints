@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Hotel } from "../../shared/data.ts";
 import type { AirportsFile, FlightsFile, Week } from "../../shared/flights.ts";
-import type { AirportSpots, NearFile, RoutesFile } from "../../shared/packed.ts";
+import type { AirportSpots, FiltersFile, NearFile, RoutesFile } from "../../shared/packed.ts";
 import { named } from "../../shared/airports.ts";
 import { packCommittedFlights, packFlights } from "./flights.ts";
 
@@ -27,6 +27,13 @@ test("only routes flown often and lately, by airlines in the list, are packed", 
 test("each airport says how much of its flying was tracked, unless it has too little to tell", () => {
   const { airports } = read<AirportSpots>("airports.json");
   expect(airports.map((a) => [a[0], a[6]])).toEqual([["AAA", 25], ["BBB", -1]]);
+});
+
+test("each route's time is in the same place as the route, 0 when it isn't known", () => {
+  const timed: FlightsFile = { ...flights, routes: flights.routes.map((r, i): FlightsFile["routes"][number] => (i ? r : ["AAA", "BBB", "UAL", [7, 7, 7, 6], 0, [0, 0, 0, [95, 6]]])) };
+  const packed = packFlights(timed, airports, { UAL: ["United", "UA"] }, [], { ONEWORLD: ["AAL"] });
+  expect(JSON.parse(packed.get("filters.json")!)).toMatchObject({ minutes: [[[95]], [[0]]], alliances: { ONEWORLD: ["AAL"] } });
+  expect(packed.get("routes.json")).toBe(files.get("routes.json"));
 });
 
 test("hotels within 40 miles are counted by chain, and no others", () => {

@@ -6,16 +6,16 @@ import { join } from "node:path";
 import { named } from "../../shared/airports.ts";
 import { CHAINS } from "../../shared/chains.ts";
 import type { Hotel } from "../../shared/data.ts";
-import { routesShown, type AirportsFile, type FlightsFile } from "../../shared/flights.ts";
+import { minutesOf, routesShown, type AirportsFile, type Alliance, type FlightsFile } from "../../shared/flights.ts";
 import { NEAR_AIRPORT, within } from "../../shared/geo.ts";
-import type { AirportSpot, AirportSpots, FlightRow, NearFile, RoutesFile } from "../../shared/packed.ts";
+import type { AirportSpot, AirportSpots, FiltersFile, FlightRow, NearFile, RoutesFile } from "../../shared/packed.ts";
 
 /** Below this many usual flights a week, a share of them says nothing. */
 const FEW = 20;
 
 type Names = Record<string, [name: string, iata: string, ...also: string[]]>;
 
-export function packFlights(flights: FlightsFile, { airports }: AirportsFile, names: Names, hotels: Hotel[]): Map<string, string> {
+export function packFlights(flights: FlightsFile, { airports }: AirportsFile, names: Names, hotels: Hotel[], alliances: Partial<Record<Alliance, string[]>> = {}): Map<string, string> {
   const known = new Map(airports.map((a) => [a[0], a]));
   const { weeks } = flights;
   const shown = routesShown(flights).filter((r) => names[r.airline] && known.has(r.from) && known.has(r.to));
@@ -25,6 +25,8 @@ export function packFlights(flights: FlightsFile, { airports }: AirportsFile, na
   const [atCode, atAirline] = [new Map(codes.map((c, i) => [c, i])), new Map(airlines.map((c, i) => [c, i]))];
   // Routes are sorted, so within a row the destinations go up, and the steps between them pack smaller.
   const from = codes.map(() => new Map<number, FlightRow>());
+  const took = new Map(flights.routes.concat(flights.maybe).map((row) => [`${row[0]}-${row[1]} ${row[2]}`, minutesOf(row) ?? 0]));
+  const minutes = new Map<FlightRow, number[]>();
   const before = new Map<FlightRow, number>();
   const tracked = new Map<string, number>();
   for (const r of shown) {
@@ -33,6 +35,7 @@ export function packFlights(flights: FlightsFile, { airports }: AirportsFile, na
     const row = rows.get(airline) ?? [airline];
     const to = atCode.get(r.to)!;
     row.push(to - (before.get(row) ?? 0), r.n, r.quiet);
+    minutes.set(row, [...(minutes.get(row) ?? []), took.get(`${r.from}-${r.to} ${r.airline}`) ?? 0]);
     before.set(row, to);
     rows.set(airline, row);
     tracked.set(r.from, (tracked.get(r.from) ?? 0) + r.n);
@@ -46,6 +49,13 @@ export function packFlights(flights: FlightsFile, { airports }: AirportsFile, na
     codes,
     airlines: airlines.map((code) => [code, ...names[code]!]),
     routes: from.map((rows) => [...rows.values()]),
+  };
+
+  const filters: FiltersFile = {
+    license: routesFile.license,
+    source: routesFile.source,
+    minutes: from.map((rows) => [...rows.values()].map((row) => minutes.get(row)!)),
+    alliances,
   };
 
   const spots: AirportSpots = {
@@ -71,7 +81,7 @@ export function packFlights(flights: FlightsFile, { airports }: AirportsFile, na
     }
     if (counts.some(Boolean)) near[code] = counts;
   }
-  return new Map([["routes.json", JSON.stringify(routesFile)], ["airports.json", JSON.stringify(spots)], ["near.json", JSON.stringify(near)]]);
+  return new Map([["routes.json", JSON.stringify(routesFile)], ["airports.json", JSON.stringify(spots)], ["near.json", JSON.stringify(near)], ["filters.json", JSON.stringify(filters)]]);
 }
 
 /** The packed files from the committed data, and a folder name that changes when they do. Null when there are none to show. */
@@ -79,11 +89,13 @@ export function packCommittedFlights(folder = join(import.meta.dirname, "../../d
   const read = <T>(name: string) => JSON.parse(readFileSync(join(folder, name), "utf8")) as T;
   if (!existsSync(join(folder, "flights.json"))) return null;
   try {
+    const lists = read<{ airlines: Names; alliances?: Partial<Record<Alliance, string[]>> }>("airlines.json");
     const files = packFlights(
       read<FlightsFile>("flights.json"),
       read<AirportsFile>("airports.json"),
-      read<{ airlines: Names }>("airlines.json").airlines,
+      lists.airlines,
       read<{ hotels: Hotel[] }>("hotels.json").hotels,
+      lists.alliances,
     );
     const hash = createHash("sha256");
     for (const [name, body] of files) hash.update(name).update(body);

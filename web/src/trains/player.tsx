@@ -76,7 +76,8 @@ const still = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 export function RideBar({ riding }: { riding: Riding }) {
   const { ride, spot, t, playing, seek, toggle } = riding;
-  const [reduced, setReduced] = useState(still.matches);
+  // Read once on mount. Polling matches on every playback frame can preempt the change event.
+  const [reduced, setReduced] = useState(() => still.matches);
   const button = useRef<HTMLButtonElement>(null);
   const slider = useRef<HTMLInputElement>(null);
   const current = useRef(riding);

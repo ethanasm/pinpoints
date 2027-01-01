@@ -44,8 +44,28 @@ export function SideTabs({ nav = false }: { nav?: boolean }) {
 
 export interface Try { name: string; note?: string; go(): void }
 
-/** The example that had the focus on a start screen that another one is taking the place of, such as one whose side was still loading. */
+/** What had the focus on a screen that another one is taking the place of, such as one that was still loading. */
 let held = "";
+/** Hands the focus on to what is called the same on the screen that comes next: an example to start with, or a link at the foot. */
+function useHandOn<T extends HTMLElement>() {
+  const screen = useRef<T>(null);
+  useLayoutEffect(() => {
+    const own = screen.current!;
+    const same = held && [...own.querySelectorAll<HTMLElement>(".tries button, .foot :is(a, button)")].find((e) => e.textContent === held);
+    if (same && (!document.activeElement || document.activeElement === document.body)) {
+      same.focus({ preventScroll: true });
+      if (same.matches(":focus-visible")) same.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    return () => {
+      const at = document.activeElement;
+      if (!at?.closest(".tries, .foot") || !own.contains(at)) return;
+      held = at.textContent ?? "";
+      // The next one is drawn in the same go, or there is none.
+      queueMicrotask(() => { held = ""; });
+    };
+  }, []);
+  return screen;
+}
 
 /** `over` is the point the globe is seen from above. What a side draws on the globe is its own. */
 export function Start({ title, lead, tries, over, spin = false, lost, look, credit, children }: {
@@ -59,22 +79,10 @@ export function Start({ title, lead, tries, over, spin = false, lost, look, cred
   children?: ComponentChildren;
 }) {
   const { phone } = getState();
-  const examples = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const own = examples.current;
-    const same = held && [...own?.children ?? []].find((button) => button.textContent === held) as HTMLElement | undefined;
-    if (same && (!document.activeElement || document.activeElement === document.body)) same.focus();
-    return () => {
-      const at = document.activeElement;
-      if (!at || !own?.contains(at)) return;
-      held = at.textContent ?? "";
-      // The other one is drawn in the same go, or there is none.
-      queueMicrotask(() => { held = ""; });
-    };
-  }, []);
+  const screen = useHandOn();
   return (
     <Globe over={over} spin={spin} look={look}>
-      <main class="start">
+      <main class="start" ref={screen}>
         <p class="word"><Mark size={phone ? 34 : 42} />Pinpoints</p>
         <AccountButton />
         <div class="hero">
@@ -84,7 +92,7 @@ export function Start({ title, lead, tries, over, spin = false, lost, look, cred
           <Find big />
           {lost && <p class="lost" role="status">{lost}</p>}
           {children}
-          {!!tries.length && <div class="tries" role="group" aria-label="To start with" ref={examples}
+          {!!tries.length && <div class="tries" role="group" aria-label="To start with"
             // Where they are one row, a mouse has only its wheel to get to the last ones, and Tab can stop at one that is half out of it.
             // Not for a click: the row would move away from under it.
             onFocusIn={(event) => { const at = event.target as HTMLElement; if (at.matches(":focus-visible")) at.scrollIntoView({ block: "nearest", inline: "nearest" }); }}
@@ -175,11 +183,13 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
   // Picking something on the start screen or a phone takes away what had the focus.
   useLayoutEffect(() => { if (takesFocus("list") && (!document.activeElement || document.activeElement === document.body)) heading.current?.focus(); });
   useLayoutEffect(() => { list.current?.scrollTo(0, 0); }, [about]);
+  // After the list is at its top, which would put a link under it out of sight.
+  const screen = useHandOn();
   const home = <button type="button" class="home" aria-label="Pinpoints, start again" onClick={onHome}><Mark size={40} /></button>;
   return (
     <Frame size={size} cover={coverOf(size, phone, sheet, !!card, clear?.bottom)} look={look} start={false} {...(clear && { clear })}>
       {/* The panel comes first for a keyboard and a screen reader. */}
-      <main class="results">
+      <main class="results" ref={screen}>
         {phone && <div class="mtop"><Find said={said}>{home}</Find>{beside}</div>}
         <div class={`panel${live ? " live" : ""}`} style={style} hidden={phone && !!card}>
           {grab}

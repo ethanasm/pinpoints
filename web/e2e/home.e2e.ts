@@ -165,6 +165,38 @@ for (const [look, port] of [["", 0], [", in the new look", 2]] as const) {
     await expect(results.getByRole("button", { name: "AC Hotel Firenze" })).toBeVisible();
   });
 
+  for (const [side, at, file, ready] of [["flights", "?fly=SFO", "routes", /^\d/], ["trains", "?train=paris-fr", "towns", /^\d/], ...(port ? [["Explore", "?explore=SFO", "routes", /^\d/] as const] : [])] as const) {
+    test(`a footer link keeps the keyboard's focus when the ${side} arrive${look}`, async ({ page, browserName }) => {
+      test.skip(browserName === "webkit", "Safari's Tab passes by buttons unless it is told not to");
+      await page.route(/openfreemap/, (route) => route.abort());
+      await page.clock.setFixedTime("2026-12-28T12:00:00Z");
+      for (const key of ["Tab", "none"]) {
+        let release = () => {};
+        const held = new Promise<void>((done) => (release = done));
+        await page.route(`**/data/*/${file}.json`, async (route) => { await held; await route.continue(); });
+        await page.goto(`${site}/${at}`);
+        await expect(page.getByText(/^Loading (flights|trains)…$/).first()).toBeVisible();
+        if (key === "Tab") {
+          await page.locator(".foot a").first().focus();
+          await page.keyboard.press("Shift+Tab");
+          await expect.poll(() => focused(page)).toEqual({ name: "About and credits", seen: true });
+        }
+        release();
+        await expect(title(page)).toHaveText(ready);
+        if (key === "Tab") {
+          await expect.poll(() => focused(page)).toEqual({ name: "About and credits", seen: true });
+          expect(await page.evaluate(() => document.activeElement!.matches(":focus-visible"))).toBe(true);
+          await page.keyboard.press("Tab");
+          await expect.poll(() => focused(page)).toEqual({ name: "Privacy policy", seen: true });
+        } else {
+          expect(await page.evaluate(() => !!document.activeElement!.closest(".foot"))).toBe(false);
+          expect(await page.locator(".panel .list").evaluate((list) => list.scrollTop)).toBe(0);
+        }
+        await page.unrouteAll();
+      }
+    });
+  }
+
   test(`a footer link with the keyboard's focus stays in sight when the hotels arrive${look}`, async ({ page, browserName }) => {
     test.skip(browserName === "webkit", "Safari's Tab passes by buttons unless it is told not to");
     await page.route(/openfreemap/, (route) => route.abort());

@@ -1,5 +1,5 @@
 // The way to the account and out of it, on the start screen and the map. Only in the paid build, where everyone who sees the map has signed in.
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Dialog } from "../dialog.tsx";
 import { CloseIcon, LeaveIcon, PersonIcon } from "../icons.tsx";
 import { getState } from "../store.ts";
@@ -12,10 +12,12 @@ export function AccountButton() {
   const { phone } = getState();
   // A phone that is turned has another layout, which can have no button here. A menu left in it would be hidden, and hold the page.
   useEffect(() => setOpen(false), [phone]);
-  useEffect(() => {
+  // Before it is painted, and once at the start: the window can change between the press and the menu.
+  useLayoutEffect(() => {
     if (!open) return;
     const check = () => { if (!button.current?.offsetParent) setOpen(false); };
     window.addEventListener("resize", check);
+    check();
     return () => window.removeEventListener("resize", check);
   }, [open]);
   if (!__PAID__) return null;

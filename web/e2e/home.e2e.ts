@@ -127,6 +127,84 @@ test("a search that finds nothing says so, and Escape leaves", async ({ page }) 
   await expect(field).not.toHaveAttribute("aria-activedescendant");
 });
 
+/** What has the focus, and whether it can be seen: nothing lies over its middle. */
+const focused = (page: Page) => page.evaluate(() => {
+  const el = document.activeElement!;
+  const { left, top, width, height } = el.getBoundingClientRect();
+  const at = document.elementFromPoint(left + width / 2, top + height / 2);
+  return { name: el.getAttribute("aria-label") ?? el.textContent!.trim(), seen: !!at && (el.contains(at) || at.contains(el)) && !!width };
+});
+
+for (const [look, port] of [["", 0], [", in the new look", 2]] as const) {
+  const site = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + port}`;
+  test(`Tab never goes to what the search hides${look}`, async ({ page, browserName }) => {
+    test.skip(browserName === "webkit", "Safari's Tab passes by buttons unless it is told not to");
+    await page.route(/openfreemap/, (route) => route.abort());
+    for (const [address, map] of [["/", true], ["/?in=tuscany-it", true], ["/?in=tuscany-it", false]] as const) {
+      if (!map) await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+      await page.goto(site + address);
+      if (address !== "/") await expect(title(page)).toHaveText("36 hotels in Tuscany");
+      const field = page.getByRole("combobox");
+      for (const key of ["Tab", "Shift+Tab"]) {
+        await field.click();
+        await page.keyboard.type("maui");
+        await expect(page.getByRole("option").first()).toBeVisible();
+        const stops: string[] = [];
+        for (let i = 0; i < 4; i++) {
+          await page.keyboard.press(key);
+          // Past either end of the page the browser's own buttons come, and the page has no focus.
+          if (await page.evaluate(() => document.activeElement === document.body)) continue;
+          const { name, seen } = await focused(page);
+          // Open only while the focus is still in it.
+          await expect(field, `${address} ${key} ${i + 1}: ${name}`).toHaveAttribute("aria-expanded", String(name === "Close search"));
+          expect(seen, `${address} ${key} ${i + 1}: ${name}`).toBe(true);
+          stops.push(name);
+        }
+        expect(stops.length, `${address} ${key}`).toBeGreaterThan(1);
+        if (key === "Tab" && phone(page)) expect(stops[0]).toBe("Close search");
+      }
+    }
+  });
+
+  test(`shutting the search with a key goes back to its field, and an option can still be pressed${look}`, async ({ page }) => {
+    await page.route(/openfreemap/, (route) => route.abort());
+    await page.goto(`${site}/?in=tuscany-it`);
+    const field = page.getByRole("combobox");
+    const shut = async () => { await expect(field).toHaveAttribute("aria-expanded", "false"); await expect(field).toBeFocused(); };
+    await field.click();
+    await page.keyboard.press("Escape");
+    await shut();
+    await page.keyboard.type("maui");
+    await expect(page.getByRole("option").first()).toBeVisible();
+    const close = page.getByRole("button", { name: "Close search" });
+    await close.focus();
+    await page.keyboard.press("Escape");
+    await shut();
+    await page.keyboard.type("maui");
+    await close.focus();
+    await page.keyboard.press("Enter");
+    await shut();
+    // Also when the page itself has the focus.
+    await page.keyboard.type("maui");
+    await expect(page.getByRole("option").first()).toBeVisible();
+    await field.evaluate((el) => (el as HTMLElement).blur());
+    await page.keyboard.press("Escape");
+    await shut();
+    // From the list a hotel opens with Enter, and Escape goes back to its row.
+    const row = list(page).getByRole("button", { name: "AC Hotel Firenze" });
+    await row.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("region", { name: "AC Hotel Firenze" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(row).toBeFocused();
+    await field.click();
+    await page.keyboard.type("maui");
+    await page.getByRole("option").first().click();
+    await expect(title(page)).toHaveText("24 hotels in Maui");
+    await expect(field).toHaveAttribute("aria-expanded", "false");
+  });
+}
+
 test("a search takes the place of what is on show, and Back returns to it", async ({ page }) => {
   await page.goto("/?in=tuscany-it");
   await look(page, "cabo");

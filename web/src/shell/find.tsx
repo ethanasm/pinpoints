@@ -11,7 +11,7 @@ const NAME: Record<Side, string> = { explore: "Explore from here", hotels: "Hote
 const HINT = "Place, airport, airline or train";
 
 function onKeyDown(event: KeyboardEvent): void {
-  const { finding, query, row, phone } = getState();
+  const { finding, query, row } = getState();
   if (event.isComposing) return;
   // Typing will search the new query on input. Only navigation needs the current results.
   const found = event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter"
@@ -30,13 +30,7 @@ function onKeyDown(event: KeyboardEvent): void {
       (event.currentTarget as HTMLElement).blur();
       hit.go();
     }
-  } else if (event.key === "Escape" && finding) {
-    event.preventDefault();
-    shutSearch();
-    const field = event.currentTarget as HTMLInputElement;
-    if (phone) field.blur();
-    else field.select();
-  } else if (event.key === "Tab" && finding && !phone) shutSearch();
+  }
 }
 
 function Marked({ text, query }: { text: string; query: string }) {
@@ -96,6 +90,8 @@ export function Find({ said = "", big = false, children }: { said?: string; big?
   const { finding, query, row, phone, adding, side } = getState();
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  /** Shut with a key, the focus goes back to the field. It opens again only when something is typed or the field is pressed. */
+  const shutByKey = () => { input.current?.focus(); shutSearch(); input.current?.select(); };
   useLayoutEffect(() => {
     if (!finding) return;
     // From a button elsewhere, such as "Add a place".
@@ -103,8 +99,15 @@ export function Find({ said = "", big = false, children }: { said?: string; big?
     const outside = (event: PointerEvent) => {
       if (!box.current?.contains(event.target as Node)) { input.current?.blur(); shutSearch(); }
     };
+    // Tab can leave it, also by way of the browser's own buttons, and on a phone it would hide what has the focus.
+    // The way home stands in the box without being part of the search.
+    const left = (event: FocusEvent) => { const at = event.target as Element; if (!box.current?.contains(at) || at.closest(".home")) shutSearch(); };
+    // Heard from the whole page, which has the focus after a button in the list is gone.
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.isComposing) { event.preventDefault(); shutByKey(); } };
     document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    document.addEventListener("focusin", left);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("focusin", left); document.removeEventListener("keydown", escape); };
   }, [finding]);
   const open = finding && (phone || !big || !!query.trim() || row >= 0);
   // Reuse the exact rows we render, including while each side loads independently.
@@ -118,7 +121,9 @@ export function Find({ said = "", big = false, children }: { said?: string; big?
           aria-expanded={open} aria-controls={open ? "hits" : undefined} aria-activedescendant={active ? `hit-${row}` : undefined} placeholder={adding ? (side === "explore" ? "Add a second city or airport" : "Add another place") : finding && said ? said : HINT} value={finding ? query : said}
           onFocus={() => { if (!getState().finding) openSearch(); }} onClick={() => { if (!getState().finding) openSearch(); }}
           onInput={(event) => { wakeSearch(); set({ query: event.currentTarget.value, finding: true, menu: "", row: event.currentTarget.value.trim() ? 0 : -1 }); }} onKeyDown={onKeyDown} />
-        {finding && (phone || !!query) && <button type="button" class="round" aria-label="Close search" onMouseDown={(event) => event.preventDefault()} onClick={() => { input.current?.blur(); shutSearch(); }}><CloseIcon /></button>}
+        {finding && (phone || !!query) && <button type="button" class="round" aria-label="Close search" onMouseDown={(event) => event.preventDefault()} 
+          // By key and not by a click without a pointer, which a screen reader makes too: a phone would show its keyboard.
+          onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); shutByKey(); } }} onClick={() => { input.current?.blur(); shutSearch(); }}><CloseIcon /></button>}
       </div>
       {open && <Drop all={all} />}
     </div>

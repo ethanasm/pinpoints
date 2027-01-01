@@ -160,6 +160,8 @@ test("the free carrier choice and the VPT return refer to the same route", () =>
   const asked = { from: [one.net.spot(view.from)!], airline: "UAL", month: 4 };
   expect(needsPro(asked)).toEqual([]);
   const { places } = explore(one.net, extra, asked);
+  // Seattle is served only by Alaska. An unfiltered search would still find Denver.
+  expect(codes(places)).toEqual(["DEN", "HNL", "ORD"]);
   const denver = places.find((place) => place.code === "DEN")!;
   const flight = denver.ways[0]![0]!.legs[0]!;
   expect(flight.airline.code).toBe("UAL");

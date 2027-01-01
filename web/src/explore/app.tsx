@@ -1,10 +1,10 @@
 // Explore: everywhere nonstop from one place or two, by hotel program, time in the air, alliance and typical weather.
-import { useEffect, useMemo, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { FootNote } from "../about.tsx";
 import { shortChain } from "../filter.ts";
 import type { Place } from "../flights/explore.ts";
 import { Net, type Spot } from "../flights/net.ts";
-import { getFlights, go as goFlights, loadFlights } from "../flights/store.ts";
+import { getFlights, go as goFlights } from "../flights/store.ts";
 import { START as NO_FLIGHTS } from "../flights/view.ts";
 import { age, count, gap, holiday, span } from "../flights/words.ts";
 import { CalendarIcon, CloseIcon, DownIcon, NextIcon, PlusIcon, SlidersIcon, SunIcon, WarnIcon } from "../icons.tsx";
@@ -15,7 +15,7 @@ import { hoverPlace, useLines } from "../side/onmap.tsx";
 import { getState, openSearch, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, freeView, MONTHS, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
-import { EXAMPLES, getExplore, go, goStart, hasPro, known, setExplore, tweak, unsure, type ExploreState } from "./store.ts";
+import { EXAMPLES, getExplore, go, goStart, hasPro, known, retry, setExplore, settle, tweak, unsure, type ExploreState } from "./store.ts";
 import { MOST_PLACES } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
@@ -51,7 +51,7 @@ function Asked({ know, page }: { know: Know; page: ExplorePage }) {
       {know.extra.times && <Drop menu="time" text={view.most ? `${took(view.most)} or less` : "Any flight time"} on={!!view.most} />}
       {know.climate.there && <Drop menu="month" icon={<CalendarIcon />} text={view.month ? `${MONTHS[view.month - 1]}${[view.warm && ", warm", view.dry && ", dry"].filter(Boolean).join("")}` : "Any month"} on={!!view.month} />}
       <Drop menu="more" icon={<SlidersIcon />} end={false} text={others ? `More filters (${others})` : "More filters"} on={others > 0} />
-      {page.filtered && <button type="button" class="text" onClick={() => tweak(plainView(view))}>Clear</button>}
+      {(view.chains.length > 0 || !!view.most || !!view.month || others > 0) && <button type="button" class="text" onClick={() => go(plainView(view))}>Clear</button>}
     </Chips>
   );
 }
@@ -83,15 +83,17 @@ function Row({ know, page, place, most }: { know: Know; page: ExplorePage; place
   );
 }
 
+const PART = { programs: "several hotel programs at once", places: "a second city", alliance: "alliances", time: "flight time", weather: "warm and dry" };
 /** What Pro would show, by its real count, and the way back to what is free. It never starts a payment. */
 function Preview({ page }: { page: ExplorePage }) {
   const { view } = getExplore();
+  const needs = `${page.more > 0 || !page.all.length ? "" : "These are all of the matches. "}Part of Pro: ${new Intl.ListFormat("en-US").format(page.parts.map((part) => PART[part]))}.`;
   return (
     <section class="preview" aria-label="Pinpoints Pro">
-      {page.more > 0 ? <p><b>{page.more.toLocaleString("en-US")} more {page.more === 1 ? "matches" : "match"}.</b> Combining filters is part of Pro.</p> : <p>Combining filters is part of Pro. {page.all.length ? "These are all of the matches." : ""}</p>}
+      <p>{page.more > 0 && <b>{page.more.toLocaleString("en-US")} more {page.more === 1 ? "matches" : "match"}. </b>}{needs}</p>
       {unsure() ? <p class="sub">We couldn't check whether you have Pro. Reload the page to try again.</p>
         : page.more > 0 && <a class="solid" href="/account">Unlock all {page.all.length.toLocaleString("en-US")} matches with Pro</a>}
-      <button type="button" class="text" onClick={() => tweak(freeView(view))}>Return to Free Atlas</button>
+      <button type="button" class="text" onClick={() => go(freeView(view))}>Return to Free Atlas</button>
     </section>
   );
 }
@@ -122,8 +124,8 @@ function List({ know, page }: { know: Know; page: ExplorePage }) {
       {!page.all.length && (
         <div class="empty">
           <p role="status">{page.filtered ? "No nonstop routes match every active filter." : "Either no airline flies from here regularly now, or nobody nearby was tracking planes."}</p>
-          <div>{page.loosen.filter((l) => l.n).slice(0, 3).map((l, i) => <button type="button" key={l.text} class={i ? "quiet" : "solid"} onClick={() => tweak(l.view)}>{l.text} ({l.n.toLocaleString("en-US")})</button>)}
-            {page.filtered && !page.preview && <button type="button" class="quiet" onClick={() => tweak(plainView(view))}>Clear all filters</button>}</div>
+          <div>{page.loosen.filter((l) => l.n).slice(0, 3).map((l, i) => <button type="button" key={l.text} class={i ? "quiet" : "solid"} onClick={() => go(l.view)}>{l.text} ({l.n.toLocaleString("en-US")})</button>)}
+            {page.filtered && !page.preview && <button type="button" class="quiet" onClick={() => go(plainView(view))}>Clear all filters</button>}</div>
         </div>
       )}
       {page.shown.map((place) => <Row key={place.code} know={know} page={page} place={place} most={most} />)}
@@ -151,11 +153,12 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
     <Card label={place.label} what="place" onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
       <h2 tabIndex={-1}>{place.label}</h2>
       <p class="who">{rowWords(know, place, page.from, view, unit).tag}, {place.airports[0]!.airport.country}</p>
-      {words.weather && <dl class="typical"><dt>{words.weather.title}</dt><dd><span>Afternoon high</span> <b>{words.weather.high}</b></dd><dd><span>Rain in the month</span> <b>{words.weather.rain}</b></dd></dl>}
+      {words.weather && <dl class="typical"><dt>{words.weather.title}</dt><dd><span>Afternoon high</span> <b>{words.weather.high}</b></dd><dd><span>Rain and snow in the month</span> <b>{words.weather.rain}</b></dd></dl>}
+      {words.apart && <div class="note" role="note"><WarnIcon /><p>{words.apart}</p></div>}
       {words.trips.map(({ from, ways }) => (
         <section key={from.code}>
           <h3>Nonstop from {from.label}</h3>
-          {ways.map((way) => <div key={way.key}>{(ways.length > 1 || from.airports.length > 1) && <p class="sub pair">{way.name}</p>}{way.legs.map(({ leg, name, sub, right }) => <p class="leg-line" key={leg.airline.code}><b>{name}</b><span>{right}</span><span class="sub">{sub}</span></p>)}</div>)}
+          {ways.map((way) => <div key={way.key}>{(ways.length > 1 || from.airports.length > 1 || place.airports.length > 1) && <p class="sub pair">{way.name}</p>}{way.legs.map(({ leg, name, sub, right }) => <p class="leg-line" key={leg.airline.code}><b>{name}</b><span>{right}</span><span class="sub">{sub}</span></p>)}</div>)}
           <button type="button" class="text" onClick={() => goFlights({ ...NO_FLIGHTS, from: from.code, to: place.code })}>See this route in Flights</button>
         </section>
       ))}
@@ -185,7 +188,7 @@ function Found({ know, page }: { know: Know; page: ExplorePage }) {
     <>
       <Results look={look(`Map of where you can go. ${page.tab}`, !!view.month && know.climate.there)} said={page.from.map((f) => (page.from.length > 1 ? f.label : spotWords(f))).join(" and ")} title={page.title} sub={page.sub} onHome={goStart}
         about={page.from.map((f) => f.code).join()}
-        beside={page.from.length < MOST_PLACES && <button type="button" class="second" aria-label="Add a second city" onClick={() => openSearch(true)}><PlusIcon />{phone ? "2nd" : "Add 2nd city"}</button>}
+        beside={page.from.length < MOST_PLACES && <button type="button" class="second" aria-label={phone ? "2nd city, add" : "Add 2nd city"} onClick={() => openSearch(true)}><PlusIcon />{phone ? "2nd" : "Add 2nd city"}</button>}
         above={<Origins from={page.from} />} chips={<Asked know={know} page={page} />} foot={<Foot net={know.net} />}
         card={open && <PlaceCard know={know} page={page} place={open} />}>
         <List know={know} page={page} />
@@ -200,6 +203,7 @@ export function Explore() {
   const know = known();
   const ready = typeof know === "string" ? null : know;
   const { net } = getFlights();
+  useLayoutEffect(() => { if (ready) settle(ready.net); }, [ready?.net, view.from]);
   const gone = net instanceof Net && age(net.to) === "gone";
   const pro = hasPro();
   const page = useMemo(() => (ready && !gone ? explorePage(ready, view, pro) : null), [ready?.net, ready?.extra, view, pro]);
@@ -218,7 +222,7 @@ export function Explore() {
   useEffect(() => { if (!page) document.title = "Explore · Pinpoints"; }, [!page]);
   if (page) return <Found know={ready!} page={page} />;
   if (gone) return <ExploreStart net={null}><div class="say" role="status"><p><b>Flights are out of date.</b> The last ones we have are from {span(net.from, net.to)}, too long ago to go by. Hotels are still up to date.</p></div></ExploreStart>;
-  if (know === "failed") return <ExploreStart net={null}><div class="say" role="status"><p>We couldn't load the flights. Check your connection and try again.</p><button type="button" class="quiet" onClick={loadFlights}>Try again</button></div></ExploreStart>;
+  if (know === "failed") return <ExploreStart net={null}><div class="say" role="status"><p>We couldn't load the flights. Check your connection and try again.</p><button type="button" class="quiet" onClick={retry}>Try again</button></div></ExploreStart>;
   if (view.from.length && !ready) return <ExploreStart net={null}><p class="say" role="status">Loading flights…</p></ExploreStart>;
   return <ExploreStart net={ready?.net ?? null} lost={view.from.length ? `We don't know an airport with the code ${view.from[0]}.` : ""} />;
 }

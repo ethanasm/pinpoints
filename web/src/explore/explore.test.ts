@@ -8,7 +8,7 @@ import { packCommittedFlights } from "../../../tools/site/flights.ts";
 import { Extra } from "../flights/explore.ts";
 import { Net } from "../flights/net.ts";
 import { sideOf } from "../url.ts";
-import { cardOf, explorePage, freeView, rowWords, spotWords, took, type Know } from "./page.ts";
+import { cardOf, explorePage, freeView, dryWords, plainView, rowWords, settled, spotWords, withProgram, took, type Know } from "./page.ts";
 import { readExplore, START, writeExplore, type View } from "./view.ts";
 
 const atlas = join(import.meta.dirname, "../../e2e/atlas");
@@ -91,6 +91,40 @@ test("when nothing fits, each thing asked can be taken off alone, with what that
 test("back to what is free keeps the first place, the first program, the airline and the month", () => {
   expect(freeView(view({ from: ["SFO", "BOS"], chains: ["hyatt", "marriott"], airline: "UAL", alliance: "ONEWORLD", most: 360, month: 4, warm: true, dry: true, to: "DEN" })))
     .toEqual(view({ chains: ["hyatt"], airline: "UAL", month: 4 }));
+});
+
+test("a place whose time isn't known counts as one that may fit only if its weather may fit too", () => {
+  // Nobody timed a flight, and only Denver is warm, Chicago isn't, and two are unknown.
+  const untimed: Know = { ...know, extra: new Extra({ codes: ["SFO", "XXX"], airlines: [["X"]], routes: [[[0, 1, 1, 1]], []] }, { license: "", source: "", minutes: [[[60]], []], alliances: {} }) };
+  expect([at(view({ most: 360 }), true, untimed).untimed, at(view({ most: 360, month: 4, warm: true }), true, untimed).untimed]).toEqual([4, 3]);
+});
+
+test("the address keeps only places that are known and apart, and clearing keeps both", () => {
+  const from = (...codes: string[]) => settled(know.net, view({ from: codes })).from;
+  expect([from("ZZZ", "SFO"), from("SFO", "BOS"), from("ZZZ")]).toEqual([["SFO"], ["SFO", "BOS"], ["ZZZ"]]);
+  const metro = open("metro");
+  const [one] = metro.net.cities.values();
+  if (one) expect(settled(metro.net, view({ from: [one.code, one.airports[0]!.code] })).from).toEqual([one.code]);
+  expect(plainView(view({ from: ["SFO", "BOS"], most: 60, month: 4 }))).toEqual(view({ from: ["SFO", "BOS"] }));
+});
+
+test("each program is counted by what it gives with the rest of what is asked", () => {
+  const two = view({ from: ["SFO", "BOS"], most: 360 });
+  expect(["hyatt", "marriott"].map((c) => withProgram(know, two, c as "hyatt"))).toEqual(["hyatt", "marriott"].map((c) => at({ ...two, chains: [c as "hyatt"] }).all.length));
+});
+
+test("two people who land at different airports are told so", () => {
+  const page = at(view({ from: ["SFO", "BOS"] }));
+  const [sfo, bos] = page.from;
+  const place = page.all.find((p) => p.code === "DEN")!;
+  expect(cardOf(know, place, [sfo!, bos!], START, "F").apart).toBe("");
+  const elsewhere = { ...place, ways: [place.ways[0]!, place.ways[1]!.map((way) => ({ ...way, to: know.net.airports.get("ORD")! }))] };
+  expect(cardOf(know, elsewhere, [sfo!, bos!], START, "F").apart).toBe("You would land at different airports: DEN from San Francisco, and ORD from Boston.");
+});
+
+test("the map moves when other places fit, though as many", () => {
+  expect(at(view({ chains: ["hyatt"] })).scene.key).not.toBe(at(view({ chains: ["marriott"] })).scene.key);
+  expect([dryWords("F"), dryWords("C")]).toEqual(["Dry, up to 1.57 in of rain and snow", "Dry, up to 40 mm of rain and snow"]);
 });
 
 test("the same place twice is one, and a city says its airports", () => {

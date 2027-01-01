@@ -9,7 +9,8 @@ import { START as NO_FLIGHTS } from "../flights/view.ts";
 import { answer, type Found } from "../shell/finds.ts";
 import { focusSoon, getState, redraw, visit, whenAddress } from "../store.ts";
 import { sideOf } from "../url.ts";
-import type { Know, Unit } from "./page.ts";
+import { settled, spotsOf, type Know, type Unit } from "./page.ts";
+import { overlap } from "../flights/net.ts";
 import { MOST_PLACES, readExplore, START, writeExplore, type View } from "./view.ts";
 
 declare const __FLIGHTS__: string;
@@ -35,7 +36,8 @@ export const hasPro = () => document.documentElement.dataset["free"] === undefin
 export const unsure = () => document.documentElement.dataset["unchecked"] !== undefined;
 
 async function get<T>(path: string): Promise<T> {
-  const response = await fetch(path);
+  // What only filters need must not hold up the rest for long.
+  const response = await fetch(path, { signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`${response.status} for ${path}`);
   return (await response.json()) as T;
 }
@@ -50,6 +52,19 @@ async function load(): Promise<void> {
   setExplore({ more: { extra: new Extra(routes ?? { codes: [], airlines: [], routes: [] }, routes && filters), climate: new Climate(climate) } });
 }
 
+/** Everything that didn't come. */
+export function retry(): void {
+  if (!(getFlights().net instanceof Net)) loadFlights();
+  if (state.more && (!state.more.extra.times || !state.more.climate.there)) { setExplore({ more: null }); void load(); }
+}
+/** Puts the address right once the airports are known: one that isn't there, or is part of the other, is no second place. */
+export function settle(net: Net): void {
+  const view = settled(net, state.view);
+  if (view === state.view || !here()) return;
+  history.replaceState(history.state, "", writeExplore(view));
+  setExplore({ view });
+}
+
 let index: { net: Net; list: FlightIndex } | undefined;
 /** Everything it needs, or how far along that is. */
 export function known(): Know | "loading" | "failed" {
@@ -61,12 +76,13 @@ function find(net: Net, query: string): Found[] {
   if (index?.net !== net) index = { net, list: buildFlightIndex(net) };
   const { adding } = getState();
   const hits = query.trim() ? searchFlights(net, index.list, query, NO_FLIGHTS, 20).filter((h) => h.kind === "airport") : EXAMPLES.flatMap((code) => net.spot(code) ?? []).map((spot) => spotHit(net, spot, ""));
-  return hits.filter((h) => !adding || !state.view.from.includes(h.go.from)).map((h) => ({ kind: "airport", title: h.title, sub: h.sub, right: h.right, go: () => setFrom(h.go.from, adding) }));
+  const beside = adding ? spotsOf(net, state.view) : [];
+  return hits.filter((h) => !beside.some((spot) => overlap(spot, net.spot(h.go.from)!))).map((h) => ({ kind: "airport", title: h.title, sub: h.sub, right: h.right, go: () => setFrom(h.go.from, adding) }));
 }
 export const EXAMPLES = ["SFO", "NYC", "ORD", "LON"];
 
 whenAddress("explore", () => { state = { ...state, menu: "", view: readExplore(location.search) }; });
-answer("explore", { status: () => { const { net } = getFlights(); return net instanceof Net ? "ready" : net; }, retry: loadFlights, find: (query) => { const { net } = getFlights(); return net instanceof Net ? find(net, query) : []; } });
+answer("explore", { status: () => { const { net } = getFlights(); return net instanceof Net ? "ready" : net; }, retry, find: (query) => { const { net } = getFlights(); return net instanceof Net ? find(net, query) : []; } });
 void load();
 
 /** A step that Back undoes. */

@@ -3,13 +3,12 @@ import type { ComponentChildren } from "preact";
 import { useRef } from "preact/hooks";
 import { CHAINS } from "../../../shared/chains.ts";
 import { Dialog } from "../dialog.tsx";
-import { nearOf } from "../flights/net.ts";
 import { count } from "../flights/words.ts";
 import { CloseIcon, TickIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
 import { PickMenu } from "../side/menu.tsx";
 import { getState } from "../store.ts";
-import { dryWords, MONTHS, TIMES, took, warmWords, type ExplorePage, type Know } from "./page.ts";
+import { dryWords, MONTHS, TIMES, took, warmWords, withProgram, type ExplorePage, type Know } from "./page.ts";
 import { getExplore, hasPro, setExplore, tweak } from "./store.ts";
 import { ALLIANCES, type View } from "./view.ts";
 
@@ -26,21 +25,20 @@ function Sheet({ title, name = "", children }: { title: string; name?: string; c
     </Dialog>
   );
 }
-const Done = ({ page }: { page: ExplorePage }) => <div class="done"><button type="button" class="solid" onClick={onClose}>See {count(page.all.length, "destination")}</button></div>;
+const Done = ({ page }: { page: ExplorePage }) => <div class="done"><button type="button" class="solid" onClick={onClose}>See {page.more ? `${page.shown.length} of ` : ""}{count(page.all.length, "destination")}</button></div>;
 const Option = ({ on, role, onClick, children }: { on: boolean; role: "radio" | "checkbox"; onClick: () => void; children: ComponentChildren }) => (
   <button type="button" class="option" role={role} aria-checked={on} onClick={onClick}><span class={role === "radio" ? "box round" : "box"}><TickIcon /></span>{children}</button>
 );
 
 function Programs({ know, page }: { know: Know; page: ExplorePage }) {
   const { view } = getExplore();
-  const airports = new Set(page.from.flatMap((spot) => know.net.destinations(spot).map((d) => d.to)));
   const toggle = (id: View["chains"][number]) => tweak({ chains: view.chains.includes(id) ? view.chains.filter((c) => c !== id) : CHAINS.map((c) => c.id).filter((c) => c === id || view.chains.includes(c)) });
   return (
     <Sheet title="Hotel programs">
-      <p class="hint">Places with any of these within 40 miles of the airport. {!hasPro() && "One is free, and several together are part of Pro."}</p>
+      <p class="hint">Places with any of these within 40 miles of the airport. The numbers are for each alone. {!hasPro() && "One is free, and several together are part of Pro."}</p>
       <div class="options" role="group" aria-label="Hotel programs">
         <Option role="checkbox" on={!view.chains.length} onClick={() => tweak({ chains: [] })}><span class="name bold">Any hotel program</span></Option>
-        {CHAINS.map((c) => <Option key={c.id} role="checkbox" on={view.chains.includes(c.id)} onClick={() => toggle(c.id)}><Swatch chain={c.id} /><span class="name">{c.name}</span>{view.chains.length > 0 && !view.chains.includes(c.id) && <Pro />}<span class="sub">{[...airports].filter((a) => nearOf(a, c.id)).length.toLocaleString("en-US")}</span></Option>)}
+        {CHAINS.map((c) => <Option key={c.id} role="checkbox" on={view.chains.includes(c.id)} onClick={() => toggle(c.id)}><Swatch chain={c.id} /><span class="name">{c.name}</span>{view.chains.length > 0 && !view.chains.includes(c.id) && <Pro />}<span class="sub">{withProgram(know, view, c.id).toLocaleString("en-US")}</span></Option>)}
       </div>
       <Done page={page} />
     </Sheet>
@@ -61,8 +59,8 @@ function Month({ know, page }: { know: Know; page: ExplorePage }) {
   };
   const now = view.month || 1;
   return (
-    <Sheet title={view.month ? `Typical ${MONTHS[view.month - 1]} weather` : "Any month"} name="month">
-      <div class="about-month"><p class="sub">Averages of {know.climate.years?.join("–")} from <a href="https://meteostat.net/">Meteostat</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), not a forecast</p>{!!view.month && <button type="button" class="text" onClick={() => tweak({ month: 0, warm: false, dry: false })}>Any month</button>}</div>
+    <Sheet title={view.month ? `Typical ${MONTHS[view.month - 1]} weather` : "Typical weather"} name="month">
+      <div class="about-month"><p class="sub">Averages of {know.climate.years?.join("–")} from <a href="https://meteostat.net/">Meteostat</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), not a forecast</p><button type="button" class="text" aria-pressed={!view.month} onClick={() => tweak({ month: 0, warm: false, dry: false })}>Any month</button></div>
       <div class="months" role="group" aria-label="Month" ref={grid} onKeyDown={onKeyDown}>
         {MONTHS.map((name, i) => <button type="button" key={name} aria-pressed={view.month === i + 1} aria-label={name} tabIndex={now === i + 1 ? 0 : -1} onClick={() => tweak({ month: i + 1, to: view.to })}>{name.slice(0, 3)}</button>)}
       </div>

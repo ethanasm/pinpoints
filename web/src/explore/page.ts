@@ -2,14 +2,14 @@
 import { ringId, NEAR_AIRPORT } from "../../../shared/geo.ts";
 import type { Typical } from "../../../shared/climate.ts";
 import { byWeather, DRY, fahrenheit, WARM, type Climate } from "../../../shared/climate.ts";
-import { freeOf, needsPro, shownOf, type Asked as Paid } from "../../../shared/pro.ts";
+import { freeOf, needsPro, shownOf, type Asked as Paid, type ProPart } from "../../../shared/pro.ts";
 import { CHAINS } from "../../../shared/chains.ts";
 import { shortChain } from "../filter.ts";
 import { explore, type Asked, type Extra, type Place, type Way } from "../flights/explore.ts";
 import { nearOf, overlap, type Airport, type Leg, type Net, type Spot } from "../flights/net.ts";
 import { aWeek, count, weekly } from "../flights/words.ts";
 import type { Dot, Place as Mark, Scene } from "../side/scene.ts";
-import { ALLIANCES, type View } from "./view.ts";
+import { ALLIANCES, START, type View } from "./view.ts";
 
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** The times offered, in minutes. */
@@ -19,8 +19,10 @@ export type Unit = "F" | "C";
 /** "6h 05m". */
 export const took = (minutes: number) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, "0")}m` : ""}`);
 export const degrees = (celsius: number, unit: Unit) => (unit === "F" ? `${fahrenheit(celsius)}°F` : `${Math.round(celsius)}°C`);
+/** To the hundredth, so that what is a little over the limit of `dryWords` doesn't read the same as it. */
+const inches = (mm: number) => `${(mm / 25.4).toFixed(2)} in`;
 export const warmWords = (unit: Unit) => (unit === "F" ? `Warm ${WARM.from}–${WARM.to}°F` : `Warm ${Math.round((WARM.from - 32) / 1.8)}–${Math.round((WARM.to - 32) / 1.8)}°C`);
-export const dryWords = (unit: Unit) => (unit === "F" ? `Dry, ${(DRY.rain / 25.4).toFixed(1)} in of rain or less` : `Dry, ${DRY.rain} mm of rain or less`);
+export const dryWords = (unit: Unit) => (unit === "F" ? `Dry, up to ${inches(DRY.rain)} of rain and snow` : `Dry, up to ${DRY.rain} mm of rain and snow`);
 /** "Marriott or Hyatt": any of them will do. */
 export const anyOf = (view: Pick<View, "chains">) => new Intl.ListFormat("en-US", { type: "disjunction" }).format(view.chains.map(shortChain));
 /** "San Francisco · SFO", and "New York area · JFK, LGA, EWR" for a city with several. */
@@ -48,6 +50,8 @@ export interface ExplorePage {
   more: number;
   /** Whether it is a look at what needs Pro, by someone without it. */
   preview: boolean;
+  /** What it is that needs Pro. */
+  parts: ProPart[];
   title: string;
   sub: string;
   tab: string;
@@ -63,8 +67,12 @@ export interface ExplorePage {
 
 interface Found { all: Place[]; untimed: number; unknown: number; ignored: ExplorePage["ignored"]; asked: Paid }
 
-/** The airport whose hotels and weather stand for the place. */
-export const mainOf = (place: Place): Airport => place.airports[0]!.airport;
+/** The airport whose hotels and weather stand for the place: the one with the most of the hotels asked for, or else the busiest. */
+export function mainOf({ airports, ways }: Place): Airport {
+  if (airports[0]!.hotels || airports.length < 2) return airports[0]!.airport;
+  const flown = (airport: Airport) => ways.flat().reduce((n, way) => n + (way.to === airport ? way.n : 0), 0);
+  return [...airports].sort((a, b) => flown(b.airport) - flown(a.airport))[0]!.airport;
+}
 const typicalOf = ({ climate }: Know, place: Place, month: number): Typical => climate.at(mainOf(place).code, month);
 
 function find(know: Know, from: Spot[], view: View): Found {
@@ -73,11 +81,13 @@ function find(know: Know, from: Spot[], view: View): Found {
   const found = explore(know.net, know.extra, asked);
   const weather = !!month && (view.warm || view.dry);
   const tells = weather && know.climate.there;
-  const { fits, unknown } = byWeather(found.places, (place) => typicalOf(know, place, month), tells ? { warm: view.warm, dry: view.dry } : {});
+  const sorted = (places: Place[]) => byWeather(places, (place) => typicalOf(know, place, month), tells ? { warm: view.warm, dry: view.dry } : {});
+  const { fits, unknown } = sorted(found.places);
+  const may = sorted(found.untimed);
   const ignored: Found["ignored"] = [...found.ignored, ...(weather && !tells ? (["weather"] as const) : [])];
   // What did nothing needs no Pro.
   return {
-    all: fits, untimed: found.untimed.length, unknown: unknown.length, ignored,
+    all: fits, untimed: may.fits.length + may.unknown.length, unknown: unknown.length, ignored,
     asked: { from, chains, ...(alliance && !ignored.includes("alliance") && { alliance }), ...(most && !ignored.includes("most") && { most }), ...(tells && { warm: view.warm, dry: view.dry }) },
   };
 }
@@ -87,8 +97,15 @@ export function freeView(view: View): View {
   const { from, chains } = freeOf({ from: view.from.map((code) => ({ code })), chains: view.chains });
   return { ...view, from: from.map((f) => f.code), chains, alliance: "", most: 0, warm: false, dry: false, to: "" };
 }
-/** Everything from the first place. */
-export const plainView = (view: View): View => ({ ...freeView(view), chains: [], airline: "", month: 0 });
+/** Without any filter. Whoever leaves from where stays. */
+export const plainView = ({ from }: View): View => ({ ...START, from });
+/** What each program would give by itself, with everything else that is asked. */
+export const withProgram = (know: Know, view: View, chain: View["chains"][number]) => find(know, spotsOf(know.net, view), { ...view, chains: [chain] }).all.length;
+/** The places to leave from that are known and apart, for the address to say what is on show. One that isn't known stays when it is all there is. */
+export function settled(net: Net, view: View): View {
+  const from = spotsOf(net, view).map((spot) => spot.code);
+  return !from.length || from.join() === view.from.join() ? view : { ...view, from };
+}
 
 /** Each thing asked, taken off alone, with how many places that gives. Those that help come first. */
 function loosenings(know: Know, from: Spot[], view: View): Loosen[] {
@@ -111,7 +128,7 @@ function sceneOf(net: Net, from: Spot[], shown: readonly Place[], behind: Place[
   const dots = new Map<Airport, Dot>();
   for (const place of all) for (const way of place.ways.flat()) if (!dots.has(way.to)) dots.set(way.to, { place: markOf(way.to), weight: Math.sqrt(flights(place) / top) });
   for (const home of homes) dots.set(home, { place: markOf(home), weight: 1, main: true });
-  return { key: `explore ${from.map((f) => f.code).join()} ${all.length}`, routes: all.flatMap((p) => p.ways.flat().map((way): [Mark, Mark] => [markOf(way.from), markOf(way.to)])), dots: [...dots.values()] };
+  return { key: `explore ${from.map((f) => f.code).join()} ${all.map((p) => p.code).sort().join()}`, routes: all.flatMap((p) => p.ways.flat().map((way): [Mark, Mark] => [markOf(way.from), markOf(way.to)])), dots: [...dots.values()] };
 }
 
 /** What was asked, in a line: "Nonstop from SFO · 6h or less · Marriott or Hyatt". */
@@ -140,12 +157,13 @@ export function explorePage(know: Know, view: View, pro: boolean): ExplorePage |
   const from = spotsOf(know.net, view);
   if (!from.length) return null;
   const { all, untimed, unknown, ignored, asked } = find(know, from, view);
-  const preview = !pro && needsPro(asked).length > 0;
+  const parts = needsPro(asked);
+  const preview = !pro && parts.length > 0;
   const { shown, more } = shownOf(all, asked, pro);
   const filtered = from.length > 1 || !!(view.chains.length || view.airline || asked.alliance || asked.most || asked.warm || asked.dry);
   const free = freeView(view);
   return {
-    from, all, shown, more, preview, untimed, unknown, ignored, filtered,
+    from, all, shown, more, preview, parts, untimed, unknown, ignored, filtered,
     title: titleOf(all.length, shown.length, preview, filtered), sub: said(know, from, view, ignored),
     tab: `From ${from.map((f) => f.label).join(" and ")}`,
     loosen: all.length ? [] : loosenings(know, from, view),
@@ -184,6 +202,8 @@ export function rowWords(know: Know, place: Place, from: Spot[], view: View, uni
 }
 
 export interface CardWords {
+  /** Where each lands, when there is no airport that both can fly to. */
+  apart: string;
   /** For each traveler, the airports and airlines. */
   trips: { from: Spot; ways: { key: string; name: string; legs: { leg: Leg; name: string; sub: string; right: string }[] }[] }[];
   hotels: { code: string; label: string; area: string; chains: { id: (typeof CHAINS)[number]["id"]; name: string; n: number }[] }[];
@@ -193,7 +213,9 @@ export interface CardWords {
 /** One place, opened. Hotels are by airport, since one near two of them would be counted twice. */
 export function cardOf(know: Know, place: Place, from: Spot[], view: View, unit: Unit): CardWords {
   const typical = typicalOf(know, place, view.month);
+  const [first, second] = place.ways.map((ways) => [...new Set(ways.map((way) => way.to.code))]);
   return {
+    apart: first && second && !first.some((code) => second.includes(code)) ? `You would land at different airports: ${first.join(" or ")} from ${from[0]!.label}, and ${second.join(" or ")} from ${from[1]!.label}.` : "",
     trips: place.ways.map((ways, i) => ({ from: from[i]!, ways: ways.map((way) => ({
       key: way.from.code + way.to.code, name: `${way.from.code} to ${way.to.code}`,
       legs: way.legs.map((leg) => { const t = know.extra.minutes(leg); return { leg, name: leg.airline.name, sub: t === undefined ? "Time in the air unknown" : `${took(t)} in the air`, right: aWeek(leg.n) }; }),
@@ -204,7 +226,7 @@ export function cardOf(know: Know, place: Place, from: Spot[], view: View, unit:
     })).filter((h) => h.chains.length),
     weather: view.month && know.climate.there ? {
       title: `Typical ${MONTHS[view.month - 1]} weather`, high: typical.high === null ? "Unknown" : degrees(typical.high, unit),
-      rain: typical.rain === null ? "Unknown" : unit === "F" ? `${(typical.rain / 25.4).toFixed(1)} in` : `${Math.round(typical.rain)} mm`,
+      rain: typical.rain === null ? "Unknown" : unit === "F" ? inches(Math.round(typical.rain)) : `${Math.round(typical.rain)} mm`,
     } : null,
   };
 }

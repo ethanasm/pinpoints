@@ -66,7 +66,7 @@ test("two programs, two people, a time and the weather, one after another", asyn
   await done(page);
   await expect(chip(page, "Marriott or Hyatt")).toBeVisible();
   await expect(title(page)).toHaveText("3 destinations fit");
-  await page.getByRole("button", { name: "Add a second city" }).click();
+  await page.getByRole("button", { name: /2nd city/ }).click();
   await page.keyboard.type("boston");
   await page.getByRole("option", { name: /Boston/ }).click();
   await expect(page.getByRole("group", { name: "Leaving from" })).toContainText("Boston · BOS");
@@ -103,6 +103,42 @@ test("without Pro the count is the real one, and the way back is free", async ({
   await expect(title(page)).toHaveText("4 nonstop destinations");
   await expect(page).toHaveURL(/\?explore=SFO$/);
   await expect(pro).toHaveCount(0);
+  // What was pressed has gone, so the focus is on the title, and Back brings the search back.
+  await expect(title(page)).toBeFocused();
+  await page.goBack();
+  await expect(title(page)).toHaveText("Showing 3 of 4 matches");
+  await expect(pro).toContainText("Part of Pro: flight time.");
+  await chip(page, "6h or less").click();
+  await page.keyboard.press("Escape");
+  await chip(page, /hotel program/).click();
+  await expect(menu(page).getByRole("button", { name: "See 3 of 4 destinations" })).toBeVisible();
+});
+
+test("a second place that is part of the first isn't offered, and clearing the filters keeps both", async ({ page }) => {
+  await open(page, "?explore=ZZZ~SFO&most=360");
+  await expect(page).toHaveURL(/\?explore=SFO&most=360$/);
+  await page.getByRole("button", { name: /2nd city/ }).click();
+  await page.keyboard.type("san francisco");
+  await expect(page.getByText("We couldn't find")).toBeVisible();
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await page.getByRole("combobox").fill("boston");
+  await page.getByRole("option", { name: /Boston/ }).click();
+  await chip(page, "Clear").click();
+  await expect(page).toHaveURL(/\?explore=SFO~BOS$/);
+  await expect(title(page)).toBeFocused();
+});
+
+test("flights that don't come can be tried again, and the filters come with them", async ({ page }) => {
+  await open(page, "?explore=SFO");
+  let down = true;
+  await page.route(/\/data\/(flights-\w+\/|climate)/, (route) => (down ? route.abort() : route.fallback()));
+  await page.reload();
+  await expect(page.getByText("We couldn't load the flights.")).toBeVisible();
+  down = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(title(page)).toHaveText("4 nonstop destinations");
+  await expect(chip(page, "Any flight time")).toBeVisible();
+  await expect(chip(page, "Any month")).toBeVisible();
 });
 
 test("when nothing fits, what was asked can be loosened one thing at a time", async ({ page }) => {
@@ -133,9 +169,9 @@ test("without flight times, alliances and weather it offers and claims none of t
   await expect(chip(page, /flight time|month/)).toHaveCount(0);
 });
 
-test("everything to press on a phone is at least 42 pixels high", async ({ page, isMobile }) => {
+test("everything to press on a phone is at least 44 pixels high", async ({ page, isMobile }) => {
   test.skip(!isMobile, "for a phone");
   await open(page, "?explore=SFO~BOS&month=4");
   await chip(page, /April/).click();
-  for (const button of await page.locator("dialog button, .chips button, .origins button").all()) expect((await button.boundingBox())!.height, (await button.textContent()) ?? "").toBeGreaterThanOrEqual(42);
+  for (const button of await page.locator("dialog button, .chips button, .origins button").all()) expect((await button.boundingBox())!.height, (await button.textContent()) ?? "").toBeGreaterThanOrEqual(44);
 });

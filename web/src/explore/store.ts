@@ -9,11 +9,13 @@ import { START as NO_FLIGHTS } from "../flights/view.ts";
 import { answer, type Found } from "../shell/finds.ts";
 import { focusSoon, getState, redraw, visit, whenAddress } from "../store.ts";
 import { sideOf } from "../url.ts";
+import { makeAccess, type Answer } from "./access.ts";
 import { settled, spotsOf, type Know, type Unit } from "./page.ts";
 import { overlap } from "../flights/net.ts";
 import { MOST_PLACES, readExplore, START, writeExplore, type View } from "./view.ts";
 
 declare const __FLIGHTS__: string;
+declare const __PAID__: boolean;
 
 export interface ExploreState {
   view: View;
@@ -30,10 +32,49 @@ export function setExplore(patch: Partial<ExploreState>): void {
   redraw();
 }
 
-/** Whether to show all of what needs Pro. The server marks the page of someone without it. */
-export const hasPro = () => document.documentElement.dataset["free"] === undefined;
-/** They were signed in, and whether they pay couldn't be checked. Nothing is sold to them. */
-export const unsure = () => document.documentElement.dataset["unchecked"] !== undefined;
+/** The server marks the page of someone without Pro, and of someone signed in whose subscription couldn't be checked. */
+const marks = document.documentElement.dataset;
+const access = makeAccess({ pro: marks["free"] === undefined, sure: marks["unchecked"] === undefined ? "yes" : "no" }, {
+  async ask(signal) {
+    const limit = new AbortController();
+    const end = () => limit.abort();
+    const timer = setTimeout(end, 10_000);
+    signal.addEventListener("abort", end);
+    try {
+      const response = await fetch("/api/account", { cache: "no-store", signal: limit.signal });
+      if (response.status === 404) return null;
+      if (!response.ok) throw new Error(`${response.status} for the account`);
+      return (await response.json()) as Answer;
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+  now: Date.now,
+  later: (work, wait) => { const timer = setTimeout(work, wait); return () => clearTimeout(timer); },
+  changed: redraw,
+  other: () => location.replace("/?explore"),
+});
+export const pro = access.now;
+/** Whether Pro can be offered, once the question that is out has its answer. */
+export async function canOffer(): Promise<boolean> {
+  if (access.now().sure !== "yes") await access.check();
+  const { pro, sure } = access.now();
+  return !pro && sure === "yes";
+}
+/** Keeps that right for as long as Explore is on show. What it returns ends it. */
+export function watchAccess(): () => void {
+  if (!__PAID__) return () => {};
+  let away = false;
+  const leave = () => { away = true; };
+  const back = () => { if (away && document.visibilityState === "visible") { away = false; void access.check(); } };
+  const see = () => (document.visibilityState === "visible" ? back() : leave());
+  const shown = (event: PageTransitionEvent) => { if (event.persisted) { away = true; back(); } };
+  const online = () => { if (access.now().sure === "no") void access.check(); };
+  const heard: [EventTarget, string, (event: never) => void][] = [[document, "visibilitychange", see], [window, "blur", leave], [window, "focus", back], [window, "pageshow", shown], [window, "online", online]];
+  for (const [on, name, work] of heard) on.addEventListener(name, work as EventListener);
+  void access.check();
+  return () => { for (const [on, name, work] of heard) on.removeEventListener(name, work as EventListener); access.stop(); };
+}
 
 async function get<T>(path: string): Promise<T> {
   // What only filters need must not hold up the rest for long.

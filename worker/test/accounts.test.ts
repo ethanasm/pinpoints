@@ -62,7 +62,7 @@ function browser(env: AccountsEnv, more: Partial<AccountDeps> = {}) {
     expect(back.status).toBe(303);
     return back.headers.get("location");
   }
-  const account = async () => (await send("/api/account")).json() as Promise<{ signedIn: boolean; providers: string[]; identities?: { provider: string; email: string | null }[] }>;
+  const account = async () => (await send("/api/account")).json() as Promise<{ signedIn: boolean; owner?: string; providers: string[]; identities?: { provider: string; email: string | null }[] }>;
   return { send, signIn, account, jar, calls, state };
 }
 
@@ -106,11 +106,16 @@ describe("signing in", () => {
     const b = browser(env);
     expect((await b.account()).signedIn).toBe(false);
     expect(await b.signIn("google", "?return=/%3Fin%3Dmaui-us-hi")).toBe("/?in=maui-us-hi&signin=new");
-    expect(await b.account()).toEqual({ signedIn: true, providers: ["google", "apple"], identities: [{ provider: "google", email: "a@gmail.com" }] });
+    expect(await b.account()).toEqual({ signedIn: true, owner: expect.stringMatching(/^[\w-]{16}$/), providers: ["google", "apple"], identities: [{ provider: "google", email: "a@gmail.com" }] });
     expect(b.calls[0]!.form.get("code_verifier")).toBeTruthy();
     const other = browser(env);
     expect(await other.signIn("google")).toBe("/?signin=ok");
+    expect((await other.account()).owner).toBe((await b.account()).owner);
     expect(count("users")).toBe(1);
+    const third = browser(env);
+    third.state.who = { ...third.state.who, sub: "g2", email: "b@gmail.com" };
+    expect(await third.signIn("google")).toBe("/?signin=new");
+    expect((await third.account()).owner).not.toBe((await b.account()).owner);
   });
 
   it("signs in with Apple's cross-site post and keeps its token encrypted", async () => {

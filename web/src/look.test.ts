@@ -85,6 +85,6 @@ test("the new look's text, hearts and lines around what the keyboard is on can b
 
 test("the new styles use only names that there are", () => {
   const files = ["style.next.css", "hotels.next.css", "flights/flights.next.css", "trains/trains.next.css", "saved/saved.css", "explore/explore.css", "account/account.next.css"];
-  const known = new Set([...Object.keys({ ...next.LIGHT, ...next.BRAND, ...next.OVER_NIGHT }), ...Object.keys(vars(style, ":root")), "focus-outer", "chains", "r", "cover-b"]);
+  const known = new Set([...Object.keys({ ...next.LIGHT, ...next.BRAND, ...next.OVER_NIGHT }), ...Object.keys(vars(style, ":root")), "focus-outer", "chains", "r", "cover-b", "cover-l", "cover-r"]);
   for (const file of files) for (const [, name] of css(file).matchAll(/var\(--([\w-]+)/g)) expect(known, `${file}: ${name}`).toContain(name);
 });

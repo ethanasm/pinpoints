@@ -143,7 +143,8 @@ async function route(request: Request, url: URL, config: AccountsConfig, deps: A
     const account = session && await store.account(session.userId);
     if (!account) return json({ signedIn: false, providers, open: config.open }, 200, token && !app ? [sessionCookie("", 0)] : []);
     // The app names the account to RevenueCat, so that what it sells is recorded under it.
-    const id = app ? { id: account.id } : {};
+    // A page only has to tell one account from the next while it stays open, so it gets a name that means nothing.
+    const id = app ? { id: account.id } : { owner: (await sha256(`owner:${account.id}`)).slice(0, 16) };
     return json({ signedIn: true, ...id, providers, identities: account.identities, ...(await deps.describe(session.userId)) }, 200, session.extended && !app ? [sessionCookie(token!)] : []);
   }
 

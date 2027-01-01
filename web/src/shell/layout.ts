@@ -22,19 +22,24 @@ export const isPhone = ({ width, height }: Pick<Size, "width" | "height">) => wi
 /** The tabs along the bottom of a phone. */
 export const navHeight = ({ safe }: Size) => 60 + Math.max(14, safe.bottom);
 
-export function sheetHeight(sheet: Sheet, size: Size, card = false): number {
+/** What the map may have to say, over what stands on the sheet. */
+const NOTE = 64;
+
+/** `over` is the height of what stands on the sheet, such as the player. Half a sheet on a low phone leaves it its place, and the map's note too. */
+export function sheetHeight(sheet: Sheet, size: Size, card = false, over = 0): number {
   const most = size.height - navHeight(size) - TOP - size.safe.top;
   if (sheet === "peek") return Math.min(PEEK, most);
-  return sheet === "full" ? most : Math.min(most, card ? Math.max(300, Math.min(500, size.height * 0.52)) : Math.max(230, size.height * 0.42));
+  const half = over ? Math.max(PEEK, most - over - NOTE) : most;
+  return sheet === "full" ? most : Math.min(half, card ? Math.max(300, Math.min(500, size.height * 0.52)) : Math.max(230, size.height * 0.42));
 }
 
 /** The panel's and the card's widths. */
 export const widths = ({ width }: Size) => (width >= 1100 ? { panel: 400, card: 372 } : width >= 760 ? { panel: 340, card: 320 } : { panel: 300, card: 280 });
 
-export function coverOf(size: Size, phone: boolean, sheet: Sheet, card: boolean): Cover {
+export function coverOf(size: Size, phone: boolean, sheet: Sheet, card: boolean, over = 0): Cover {
   const { safe, height } = size;
   // The map under a full sheet stays as it was under half of one.
-  if (phone) return { top: TOP + safe.top, left: 0, right: 0, bottom: navHeight(size) + sheetHeight(sheet === "full" ? "half" : sheet, size, card) };
+  if (phone) return { top: TOP + safe.top, left: 0, right: 0, bottom: navHeight(size) + sheetHeight(sheet === "full" ? "half" : sheet, size, card, over) };
   const { panel, card: wide } = widths(size);
   const short = height <= 500;
   return { top: 0, bottom: 0, left: safe.left + EDGE + panel, right: safe.right + (card && !(short && size.width < 760) ? EDGE + wide : 0) };

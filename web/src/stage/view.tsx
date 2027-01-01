@@ -76,7 +76,7 @@ export function StageView({ ground: look, cover, credit, label, quiet }: { groun
     <section class="map" aria-label={label} ref={box}>
       {mapProblem && !quiet && (
         <div class="trouble" role="status">
-          <p><b>{mapProblem === "tiles" ? "The map background isn't loading." : "The map isn't loading."}</b> The list still works.</p>
+          <p><b>{mapProblem === "tiles" ? "The map background isn't loading." : "The map isn't loading."}</b> <span class="rest">The list still works.</span></p>
           <button type="button" class="quiet" onClick={() => { set({ mapProblem: "" }); const again = [...broken]; broken.clear(); for (const start of again) start(); if (!stage) open(); else if (mapProblem === "tiles") stage.retry(); }}>Try again</button>
         </div>
       )}

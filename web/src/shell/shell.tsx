@@ -83,12 +83,12 @@ export function Start({ title, lead, tries, over, spin = false, lost, look, cred
 
 // --- The sheet that a phone's list and card stand on ---
 
-function useSheet(size: Size, card: boolean) {
+function useSheet(size: Size, card: boolean, over = 0) {
   const { sheet, phone } = getState();
   const [live, setLive] = useState<number | null>(null);
   const grip = useRef<{ y: number; from: number; moved: boolean } | null>(null);
-  const height = live ?? sheetHeight(sheet, size, card);
-  const at = (s: Sheet) => sheetHeight(s, size, card);
+  const height = live ?? sheetHeight(sheet, size, card, over);
+  const at = (s: Sheet) => sheetHeight(s, size, card, over);
   const next = (): Sheet => (sheet === "full" ? "half" : "full");
   if (!phone) return { style: undefined, grab: null, live: false };
   const grab = (
@@ -153,14 +153,14 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
   const size = useSize();
   const list = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const { style, grab, live } = useSheet(size, false);
+  const { style, grab, live } = useSheet(size, false, clear?.bottom);
   // Not only when it is about something else: the same place can be searched for again.
   // Picking something on the start screen or a phone takes away what had the focus.
   useLayoutEffect(() => { if (takesFocus("list") && (!document.activeElement || document.activeElement === document.body)) heading.current?.focus(); });
   useLayoutEffect(() => { list.current?.scrollTo(0, 0); }, [about]);
   const home = <button type="button" class="home" aria-label="Pinpoints, start again" onClick={onHome}><Mark size={40} /></button>;
   return (
-    <Frame size={size} cover={coverOf(size, phone, sheet, !!card)} look={look} start={false} {...(clear && { clear })}>
+    <Frame size={size} cover={coverOf(size, phone, sheet, !!card, clear?.bottom)} look={look} start={false} {...(clear && { clear })}>
       {/* The panel comes first for a keyboard and a screen reader. */}
       <main class="results">
         {phone && <div class="mtop"><Find said={said}>{home}</Find>{beside}</div>}

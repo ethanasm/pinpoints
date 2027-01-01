@@ -60,7 +60,7 @@ export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = 
       const b = billing();
       const { until, free, subscriptions } = await b.access(userId, deps.now());
       if (until !== null) await noteActivity(accountsConfig(env)!.db, userId, deps.now(), deps.log);
-      return { access: until !== null, free, subscriptions: subscriptions.map((s) => describeOne(s, deps.now())), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null };
+      return { access: until !== null, until, free, subscriptions: subscriptions.map((s) => describeOne(s, deps.now())), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null };
     },
   };
 }

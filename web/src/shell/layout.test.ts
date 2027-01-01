@@ -79,3 +79,13 @@ test("near the bottom or the right it moves in, and never leaves the window", ()
     }
   }
 });
+
+test("on a low phone half a sheet leaves the player and the map's note their places", () => {
+  const OVER = 82;
+  for (const [width, height] of [[320, 480], [375, 480]] as const) {
+    const { top, bottom } = coverOf(size(width, height), true, "half", false, OVER);
+    expect(height - top - bottom).toBeGreaterThanOrEqual(OVER + 60);
+  }
+  expect(sheetHeight("half", size(320, 360), false, OVER)).toBe(sheetHeight("peek", size(320, 360)));
+  expect(sheetHeight("half", size(390, 844), false, OVER)).toBe(sheetHeight("half", size(390, 844)));
+});

@@ -26,6 +26,8 @@ import { count, often, WEEKDAYS, type Remark } from "./words.ts";
 import "./trains.css";
 
 declare const __PAID__: boolean;
+/** The new look, which has the player at the bottom of a phone (tools/site/next.ts). */
+declare const __NEXT__: boolean;
 
 /** A small map has no room for it, nor a small start screen for the list of countries. Both are under About and credits, and the list says whose times it has. */
 const small = (card = false) => getState().phone || window.innerWidth < (card ? 1400 : 1100);
@@ -361,7 +363,7 @@ function read(net: Net, asked: Asked, view: View, today: number, open: string): 
 }
 
 /** Room for the bar that plays a trip: under the search on a phone, and along the bottom of a wider map. */
-const BAR = { phone: { top: 88 }, wide: { bottom: 124 } };
+const BAR = { phone: __NEXT__ ? { bottom: 82 } : { top: 88 }, wide: { bottom: 124 } };
 const LINES = { curved: false, closest: 9 } as const;
 const NOTHING: [number, number][][] = [];
 

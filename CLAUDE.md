@@ -36,6 +36,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   `web/src/side/` is what those two share: the lines and dots on the map (`lines.ts`, `onmap.tsx`), the menus that pick one thing, and rows
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build, and
   `lights.ts` the hotels into lights; `globes.ts` draws the globes behind the app's start screens. `thumbs.ts` drew the still maps from before them, which nothing shows any more
+- `tools/site/next.ts` the new look, off: `PINPOINTS_NEXT=1` builds the site with it. `X.next.ts` stands in for `X.ts` and `X.next.css` comes after `X.css`, so a
+  change to a file with one may need it in both. The design is in the maintainer's notes, and they say when people get it. Playwright takes `PINPOINTS_NEXT=1` too, to run every test on it
 - `tools/site/paid.ts` everything that differs in the paid build (`PINPOINTS_PAID=1`), which is off
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data

@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
+import * as next from "../../shared/look.next.ts";
+import * as now from "../../shared/look.ts";
 import { BRAND, DARK, LIGHT, MARKS, MOTION, NIGHT, TYPE, type Colors } from "../../shared/look.ts";
 
 const css = (file: string) => readFileSync(join(import.meta.dirname, file), "utf8");
@@ -14,7 +16,7 @@ const style = css("style.css");
 const night = vars(style, ':root[data-theme="dark"]');
 
 test("the styles have the shared colors", () => {
-  expect(vars(style, ":root")).toMatchObject({ ...LIGHT, ...BRAND });
+  expect(vars(style, ":root")).toMatchObject({ ...LIGHT, ...BRAND, night: NIGHT.ground, "night-soft": NIGHT.soft, "night-faint": NIGHT.faint, "night-bar": NIGHT.bar, "night-rule": NIGHT.rule, field: NIGHT.field });
   expect(night).toMatchObject(DARK);
   // The plain pages have no script to say which it is, so they have the dark ones again.
   const page = css("page.css");
@@ -51,4 +53,38 @@ test("text can be read on everything it is written on", () => {
     expect(contrast(c.edge, c.panel), name).toBeGreaterThan(3);
   }
   for (const text of [NIGHT.ink, NIGHT.soft, NIGHT.faint]) for (const ground of [NIGHT.ground, NIGHT.bar]) expect(contrast(text, ground), `night: ${text}`).toBeGreaterThan(4.5);
+});
+
+// --- The new look, which tools/site/next.ts puts in place of this one ---
+
+/** The names in it, and in what is in it. */
+const names = (value: object): string[] => Object.entries(value).flatMap(([name, v]) => [name, ...(v && typeof v === "object" && !Array.isArray(v) ? names(v).map((n) => `${name}.${n}`) : [])]);
+
+test("the new look has all that the present one has, so that either can stand behind the same code", () => {
+  expect(names(next)).toEqual(expect.arrayContaining(names(now)));
+  expect(Object.keys(next.LIGHT)).toEqual(Object.keys(next.DARK));
+});
+
+test("the new look's text, hearts and lines around what the keyboard is on can be seen", () => {
+  for (const [name, c] of Object.entries({ light: next.LIGHT, dark: next.DARK })) {
+    for (const ground of ["panel", "tint", "hover", "ivory"] as const) {
+      for (const text of ["ink", "soft", "deep"] as const) expect(contrast(c[text], c[ground]), `${name}: ${text} on ${ground}`).toBeGreaterThan(4.5);
+      for (const mark of ["saved-heart", "focus-surface"] as const) expect(contrast(c[mark], c[ground]), `${name}: ${mark} on ${ground}`).toBeGreaterThan(3);
+    }
+    expect(contrast(c.on, c.deep), name).toBeGreaterThan(4.5);
+    expect(contrast(c["warn-ink"], c.warn), name).toBeGreaterThan(4.5);
+    expect(contrast(c["cluster-ink"], c.cluster), name).toBeGreaterThan(4.5);
+    expect(contrast(c.edge, c.panel), name).toBeGreaterThan(3);
+  }
+  const { NIGHT: night, BRAND: brand, GROUND: ground } = next;
+  for (const text of [night.ink, night.soft, night.faint]) for (const behind of [night.ground, night.bar]) expect(contrast(text, behind), `night: ${text}`).toBeGreaterThan(4.5);
+  expect(contrast(brand["on-coral"], brand.coral)).toBeGreaterThan(4.5);
+  expect(contrast(brand["coral-mark"], next.LIGHT.tint)).toBeGreaterThan(3);
+  for (const [name, c] of Object.entries(ground)) expect(contrast(c.label, c.halo), name).toBeGreaterThan(4.5);
+});
+
+test("the new styles use only names that there are", () => {
+  const files = ["style.next.css", "hotels.next.css", "flights/flights.next.css", "trains/trains.next.css", "account/account.next.css"];
+  const known = new Set([...Object.keys({ ...next.LIGHT, ...next.BRAND, ...next.OVER_NIGHT }), ...Object.keys(vars(style, ":root")), "focus-outer", "chains", "r", "cover-b"]);
+  for (const file of files) for (const [, name] of css(file).matchAll(/var\(--([\w-]+)/g)) expect(known, `${file}: ${name}`).toContain(name);
 });

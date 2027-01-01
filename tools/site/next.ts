@@ -1,0 +1,54 @@
+// The new look, off until the maintainer has seen it. PINPOINTS_NEXT=1 builds the site with it, and without that
+// nothing of it is in the build.
+//
+// A file X.next.ts beside X.ts takes its place, and what X.next.css says comes after X.css. When the look is approved each
+// takes its neighbour's place for good, and this file goes.
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import type { Plugin } from "vite";
+import * as next from "../../shared/look.next.ts";
+
+export const NEXT = process.env.PINPOINTS_NEXT === "1";
+
+const beside = (file: string) => file.replace(/(\.\w+)$/, ".next$1");
+const block = (colors: Record<string, string>) => Object.entries(colors).map(([name, value]) => `  --${name}: ${value};`).join("\n");
+
+/** The colors as style.css names them. A page without a script follows the device, and says so with a media query. */
+export function colorRules(script: boolean): string {
+  const dark = block(next.DARK);
+  return `:root {\n${block({ ...next.LIGHT, ...next.BRAND, ...next.OVER_NIGHT })}\n}\n`
+    + (script ? `:root[data-theme="dark"] {\n${dark}\n}\n` : `@media (prefers-color-scheme: dark) { :root {\n${dark}\n} }\n`)
+    // The start screen's search is on white in dark mode too.
+    + `.wide .find.big .drop, .find.big .box {\n${block(next.LIGHT)}\n}\n`;
+}
+
+/** What goes at the end of a style sheet, or nothing. page.css brings style.css along by itself, out of a plugin's reach. */
+export function nextStyles(file: string): string {
+  const name = relative(join(import.meta.dirname, "../../web/src"), file);
+  const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
+  if (name === "style.css") return colorRules(true) + read(beside(file));
+  if (name === "page.css") return colorRules(false) + read(join(dirname(file), "style.next.css")) + read(beside(file));
+  return read(beside(file));
+}
+
+export function nextLook(): Plugin {
+  return {
+    name: "next-look",
+    enforce: "pre",
+    async resolveId(source, importer, options) {
+      if (!importer || !/\.tsx?$/.test(source)) return null;
+      const found = await this.resolve(source, importer, { ...options, skipSelf: true });
+      const other = found && beside(found.id);
+      // The new file may build on the one it replaces.
+      return other && other !== importer && existsSync(other) ? other : null;
+    },
+    transform(code, id) {
+      const file = id.split("?")[0]!;
+      if (!file.endsWith(".css") || file.includes("node_modules")) return null;
+      for (const path of [beside(file), ...(file.endsWith("page.css") ? [join(dirname(file), "style.next.css")] : [])]) if (existsSync(path)) this.addWatchFile(path);
+      const more = nextStyles(file);
+      return more ? { code: `${code}\n${more}`, map: null } : null;
+    },
+    transformIndexHtml: { order: "pre", handler: (html, { path }) => html.replaceAll("#0b3f45", /index|account/.test(path) ? next.NIGHT.ground : next.BRAND.teal).replaceAll("#fff6e9", next.BRAND.cream) },
+  };
+}

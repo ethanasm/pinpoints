@@ -1,18 +1,19 @@
 // The ten chains, in the order the site lists them. `id` is what the data files and URLs use.
-// `color` marks a chain's pins. They were picked together, so that any two can be told apart
-// on the map, with the common kinds of colour blindness too. They are not the chains' own colours.
+// `color` marks a chain's pins, and is picked in look.ts.
 // Add a new chain at the end, since the counts near airports and stations go by this order, and raise FORMAT in pack.ts.
+import { CHAIN } from "./look.ts";
+
 export const CHAINS = [
-  { id: "marriott", name: "Marriott Bonvoy", color: "#9c2d13" },
-  { id: "hilton", name: "Hilton", color: "#0066ff" },
-  { id: "hyatt", name: "Hyatt", color: "#8100a5" },
-  { id: "ihg", name: "IHG", color: "#ff6300" },
-  { id: "accor", name: "Accor", color: "#137670" },
-  { id: "fourseasons", name: "Four Seasons", color: "#2a2b36" },
-  { id: "rosewood", name: "Rosewood", color: "#bc7ace" },
-  { id: "auberge", name: "Auberge Collection", color: "#849c84" },
-  { id: "wyndham", name: "Wyndham", color: "#c818c8" },
-  { id: "onehotels", name: "1 Hotels", color: "#205060" },
+  { id: "marriott", name: "Marriott Bonvoy", color: CHAIN.marriott },
+  { id: "hilton", name: "Hilton", color: CHAIN.hilton },
+  { id: "hyatt", name: "Hyatt", color: CHAIN.hyatt },
+  { id: "ihg", name: "IHG", color: CHAIN.ihg },
+  { id: "accor", name: "Accor", color: CHAIN.accor },
+  { id: "fourseasons", name: "Four Seasons", color: CHAIN.fourseasons },
+  { id: "rosewood", name: "Rosewood", color: CHAIN.rosewood },
+  { id: "auberge", name: "Auberge Collection", color: CHAIN.auberge },
+  { id: "wyndham", name: "Wyndham", color: CHAIN.wyndham },
+  { id: "onehotels", name: "1 Hotels", color: CHAIN.onehotels },
 ] as const;
 
 export type ChainId = (typeof CHAINS)[number]["id"];

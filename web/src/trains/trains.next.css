@@ -1,0 +1,15 @@
+.ride button, .train { color: var(--on-coral); }
+.ride input:focus-visible { border-radius: 8px; }
+.riding .now { background: var(--tint); box-shadow: inset 3.5px 0 var(--coral-mark); }
+.riding .now .two button { color: var(--ink); font-weight: 600; }
+.riding .now time { color: var(--deep); }
+.riding .now i::after { border-color: var(--coral-mark); background: var(--coral-mark); }
+:root[data-theme="dark"] .riding .now { box-shadow: inset 3.5px 0 var(--coral); }
+:root[data-theme="dark"] .riding .now i::after { border-color: var(--coral); background: var(--coral); }
+
+/* On a phone the player stands on the sheet, by the thumb, and the map above it is in one piece. */
+.phone .ride { top: auto; bottom: 8px; min-height: 66px; padding: 8px 16px 8px 8px; border-radius: 20px; }
+.phone:has(.ride) .tools { top: calc(78px + var(--safe-top)); }
+.phone:has(.ride) .trouble { top: calc(80px + var(--safe-top)); }
+.phone .map:has(.trouble) ~ .results:has(.ride) .tools { top: calc(160px + var(--safe-top)); }
+.phone:has(.ride) .map .maplibregl-ctrl-bottom-right { bottom: calc(var(--cover-b) + 82px); }

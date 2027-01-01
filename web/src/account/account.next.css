@@ -1,0 +1,7 @@
+.way { color: #0e262a; }
+.front .way { color: #0e262a; }
+.way.apple, .front .way.apple { color: #fff; }
+.front .way.apple { color: #000; }
+.plans label:focus-within { outline: 2px solid var(--focus-outer); box-shadow: 0 0 0 2px var(--coral); }
+main .note { background: transparent; color: inherit; }
+@media (prefers-color-scheme: dark) { .way.apple { color: #000; } }

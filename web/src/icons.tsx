@@ -1,3 +1,5 @@
+import { BRAND, MARK } from "../../shared/look.ts";
+
 const line = { fill: "none", stroke: "currentColor", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": true } as const;
 
 export const SearchIcon = () => (
@@ -71,5 +73,5 @@ export const PauseIcon = () => (
 );
 /** The app's icon, for the start button. */
 export const Mark = ({ size }: { size: number }) => (
-  <svg class="icon" width={size} height={size} viewBox="0 0 1024 1024" aria-hidden><rect width="1024" height="1024" rx="230" fill="#0b3f45" /><path d="M307 804V416a205 205 0 1 1 205 205a205 205 0 0 1-205-205" fill="none" stroke="#fff6e9" stroke-width="117" stroke-linecap="round" stroke-linejoin="round" /><circle cx="512" cy="416" r="82" fill="#ff6b4a" /></svg>
+  <svg class="icon" width={size} height={size} viewBox="0 0 1024 1024" aria-hidden><rect width="1024" height="1024" rx="230" fill={BRAND.teal} /><path d="M307 804V416a205 205 0 1 1 205 205a205 205 0 0 1-205-205" fill="none" stroke={BRAND.cream} stroke-width={MARK.stroke} stroke-linecap="round" stroke-linejoin="round" /><circle cx="512" cy="416" r={MARK.dot} fill={BRAND.coral} /></svg>
 );

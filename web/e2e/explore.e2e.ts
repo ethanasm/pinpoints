@@ -5,6 +5,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { packCommittedFlights } from "../../tools/site/flights.ts";
 
 const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 2}`;
+/** The same with accounts and payment, where Pro can come and go while a page is open. */
+const PAID = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 3}`;
 const atlas = join(import.meta.dirname, "atlas");
 const { files } = packCommittedFlights(join(atlas, "one"))!;
 const { april } = (JSON.parse(readFileSync(join(atlas, "expected.json"), "utf8")) as { later: { april: Record<string, { high: number; rain: number } | null> } }).later;
@@ -15,12 +17,12 @@ const climate = {
 };
 
 /** `free` is how the server marks the page of someone without Pro. */
-async function open(page: Page, at: string, { free = false, bare = false } = {}): Promise<void> {
+async function open(page: Page, at: string, { free = false, bare = false, site = SITE } = {}): Promise<void> {
   if (free) await page.route((url) => url.pathname === "/", async (route) => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace("<html", "<html data-free") }); });
   await page.route(/\/data\/flights-\w+\/(\w+\.json)/, (route) => { const name = route.request().url().split("/").at(-1)!; return bare && name === "filters.json" ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: "application/json", body: files.get(name)! }); });
   await page.route("**/data/climate.json", (route) => (bare ? route.fulfill({ status: 404 }) : route.fulfill({ json: { version: "x", built: "", path: "/data/climate-x/climate.json", airports: 2 } })));
   await page.route("**/data/climate-x/climate.json", (route) => route.fulfill({ json: climate }));
-  await page.goto(`${SITE}/${at}`);
+  await page.goto(`${site}/${at}`);
 }
 test.use({ locale: "en-US" });
 test.beforeEach(async ({ page }) => {
@@ -174,4 +176,36 @@ test("everything to press on a phone is at least 44 pixels high", async ({ page,
   await open(page, "?explore=SFO~BOS&month=4");
   await chip(page, /April/).click();
   for (const button of await page.locator("dialog button, .chips button, .origins button").all()) expect((await button.boundingBox())!.height, (await button.textContent()) ?? "").toBeGreaterThanOrEqual(44);
+});
+
+test("Pro that ends or begins is seen on coming back, with the filters as they were, and another account starts afresh", async ({ page }) => {
+  let answer: object | null = { signedIn: true, access: true, owner: "a" };
+  let asked = 0;
+  await page.route("**/api/account", (route) => { asked++; return answer ? route.fulfill({ json: answer }) : route.abort(); });
+  const back = () => page.evaluate(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); });
+  const offer = page.getByRole("link", { name: /Unlock all/ });
+  await open(page, "?explore=SFO&most=360", { site: PAID });
+  await expect(rows(page)).toHaveCount(4);
+  answer = { ...answer, access: false };
+  await back();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(offer).toBeVisible();
+  await expect(page).toHaveURL(/\?explore=SFO&most=360$/);
+  // Nothing is sold to someone who may have it.
+  const before = answer;
+  answer = null;
+  await back();
+  await expect(page.getByText("We couldn't check whether you have Pro.", { exact: false })).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  answer = { ...before, access: true };
+  await back();
+  await expect(rows(page)).toHaveCount(4);
+  // A filter asks nothing.
+  const so = asked;
+  await chip(page, /hour|h /).first().click();
+  await page.keyboard.press("Escape");
+  expect(asked).toBe(so);
+  answer = { signedIn: true, access: true, owner: "b" };
+  await back();
+  await expect(page).toHaveURL(/\?explore$/);
 });

@@ -1,6 +1,8 @@
 // The new look, which is off in every site that is deployed (tools/site/next.ts). What it does differently, in the build that has it.
 import { expect, test, type Page } from "@playwright/test";
 
+/** The same look, paid. */
+const PAID = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 3}`;
 const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 2}`;
 test.beforeEach(({ page }) => page.route(/openfreemap/, (route) => route.abort()));
 
@@ -81,14 +83,31 @@ test("a phone's search is dark in the dark once it has the whole screen", async 
 
 test("on a low phone without a map, the player, the buttons and the note are clear of each other", async ({ page, isMobile }) => {
   test.skip(!isMobile, "for a phone");
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto(`${SITE}/?rail=amtrak&line=california-zephyr`);
-  await expect(page.locator(".ride")).toBeVisible();
-  await expect(page.locator(".trouble")).toBeVisible();
-  await expect(async () => {
-    const boxes = await Promise.all([".ride", ".tools", ".trouble", ".mtop"].map(async (of) => ({ of, ...(await page.locator(of).first().boundingBox())! })));
+  test.slow();
+  // So that there is a Play button.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route("**/api/account", (route) => route.fulfill({ json: { signedIn: false } }));
+  const clear = () => expect(async () => {
+    const boxes = await Promise.all([".ride", ".tools", ".trouble", ".mtop"].map(async (of) => ({ of, ...((await page.locator(of).first().boundingBox({ timeout: 500 }).catch(() => null)) ?? { x: 0, y: 0, width: 0, height: 0 }) })));
     for (const a of boxes) for (const b of boxes) if (a.of < b.of) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.of} and ${b.of}`).toBe(true);
   }).toPass({ timeout: 8000 });
+  // The paid site has a button more.
+  for (const site of [SITE, PAID]) for (const [width, height] of [[320, 568], [320, 520], [375, 480], [320, 480]] as const) {
+    // Turned on its side and back once it is open.
+    await page.setViewportSize({ width: 568, height: width });
+    await page.goto(`${site}/?rail=amtrak&line=california-zephyr`);
+    await expect(page.locator(".ride")).toBeVisible();
+    await expect(page.locator(".trouble")).toBeVisible();
+    await clear();
+    await page.setViewportSize({ width, height });
+    await clear();
+    // Each by a tap in its middle.
+    await page.getByRole("button", { name: "Play the trip" }).tap();
+    await page.getByRole("button", { name: "Pause the trip" }).tap();
+    await page.locator(".ride input").tap();
+    await expect(page.locator(".ride input")).not.toHaveValue("0");
+    await page.locator(".trouble button").tap();
+  }
 });
 
 test("the line around the player's slider has both colors", async ({ page }) => {

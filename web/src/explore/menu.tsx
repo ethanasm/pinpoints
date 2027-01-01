@@ -9,12 +9,12 @@ import { Swatch } from "../logo.tsx";
 import { PickMenu } from "../side/menu.tsx";
 import { getState } from "../store.ts";
 import { dryWords, MONTHS, TIMES, took, warmWords, withProgram, type ExplorePage, type Know } from "./page.ts";
-import { getExplore, hasPro, setExplore, tweak } from "./store.ts";
+import { getExplore, pro, setExplore, tweak } from "./store.ts";
 import { ALLIANCES, type View } from "./view.ts";
 
 const onClose = () => setExplore({ menu: "" });
 /** Beside what needs it, for someone without it. */
-const Pro = () => (hasPro() ? null : <span class="pro">Pro</span>);
+const Pro = () => (pro().pro ? null : <span class="pro">Pro</span>);
 
 function Sheet({ title, name = "", children }: { title: string; name?: string; children: ComponentChildren }) {
   const { phone } = getState();
@@ -35,7 +35,7 @@ function Programs({ know, page }: { know: Know; page: ExplorePage }) {
   const toggle = (id: View["chains"][number]) => tweak({ chains: view.chains.includes(id) ? view.chains.filter((c) => c !== id) : CHAINS.map((c) => c.id).filter((c) => c === id || view.chains.includes(c)) });
   return (
     <Sheet title="Hotel programs">
-      <p class="hint">Places with any of these within 40 miles of the airport. The numbers are for each alone. {!hasPro() && "One is free, and several together are part of Pro."}</p>
+      <p class="hint">Places with any of these within 40 miles of the airport. The numbers are for each alone. {!pro().pro && "One is free, and several together are part of Pro."}</p>
       <div class="options" role="group" aria-label="Hotel programs">
         <Option role="checkbox" on={!view.chains.length} onClick={() => tweak({ chains: [] })}><span class="name bold">Any hotel program</span></Option>
         {CHAINS.map((c) => <Option key={c.id} role="checkbox" on={view.chains.includes(c.id)} onClick={() => toggle(c.id)}><Swatch chain={c.id} /><span class="name">{c.name}</span>{view.chains.length > 0 && !view.chains.includes(c.id) && <Pro />}<span class="sub">{withProgram(know, view, c.id).toLocaleString("en-US")}</span></Option>)}
@@ -105,6 +105,6 @@ export function ExploreMenu({ know, page }: { know: Know; page: ExplorePage }) {
   if (menu === "more") return <More know={know} page={page} />;
   return (
     <PickMenu title="Longest flight" any="Any flight time" find="" now={view.most ? String(view.most) : ""} choices={[...new Set([...TIMES, ...(view.most ? [view.most] : [])])].sort((a, b) => a - b).map((m) => ({ key: String(m), name: `${took(m)} or less` }))} onClose={onClose}
-      onChoose={(key) => { tweak({ most: Number(key) }); onClose(); }} unit={`Usual time in the air${page.from.length > 1 ? ", for each of you" : ""}.${hasPro() ? "" : " Part of Pro."}`} />
+      onChoose={(key) => { tweak({ most: Number(key) }); onClose(); }} unit={`Usual time in the air${page.from.length > 1 ? ", for each of you" : ""}.${pro().pro ? "" : " Part of Pro."}`} />
   );
 }

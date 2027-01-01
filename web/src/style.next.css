@@ -84,3 +84,7 @@ body { font-variant-numeric: tabular-nums lining-nums; }
 .unkept { position: fixed; left: 50%; top: calc(84px + env(safe-area-inset-top)); z-index: 60; width: max-content; max-width: min(440px, calc(100vw - 24px)); padding: 12px 16px; border-radius: 16px; background: var(--warn); color: var(--warn-ink); font-size: 14px; line-height: 1.4; transform: translateX(-50%); }
 /* Not taken off the page, or a screen reader would miss what comes into it. */
 .unkept:empty { padding: 0; }
+/* A phone on its side: the buttons reach up to the map's note, so it stays clear of them. */
+@media (max-width: 760px) and (max-height: 500px) {
+  .wide .trouble { flex-wrap: wrap; gap: 6px; max-width: calc(100% - var(--cover-l) - var(--cover-r) - 90px); padding: 10px 14px; font-size: 14px; line-height: 1.25; transform: translateX(calc(-50% - 31px)); }
+}

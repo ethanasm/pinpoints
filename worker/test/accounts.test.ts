@@ -106,7 +106,7 @@ describe("signing in", () => {
     const b = browser(env);
     expect((await b.account()).signedIn).toBe(false);
     expect(await b.signIn("google", "?return=/%3Fin%3Dmaui-us-hi")).toBe("/?in=maui-us-hi&signin=new");
-    expect(await b.account()).toEqual({ signedIn: true, providers: ["google", "apple"], identities: [{ provider: "google", email: "a@gmail.com" }] });
+    expect(await b.account()).toEqual({ signedIn: true, owner: expect.stringMatching(/^[\w-]{16}$/), providers: ["google", "apple"], identities: [{ provider: "google", email: "a@gmail.com" }] });
     expect(b.calls[0]!.form.get("code_verifier")).toBeTruthy();
     const other = browser(env);
     expect(await other.signIn("google")).toBe("/?signin=ok");

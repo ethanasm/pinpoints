@@ -35,7 +35,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions. `page.ts` in each decides what a search shows, for the site and the app.
   Flights also has `explore.ts`, several filters at once from one or two places, for Explore.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
-  `web/src/explore/` is Explore, only in the new look: `page.ts` and `view.ts` are pure, and what needs Pro is asked of `shared/pro.ts`.
+  `web/src/explore/` is Explore, only in the new look: `page.ts` and `view.ts` are pure, and what needs Pro is asked of `shared/pro.ts`. `access.ts` keeps whether someone has Pro right while the page stays open.
   `web/src/side/` is what those two share: the lines and dots on the map (`lines.ts`, `onmap.tsx`), the menus that pick one thing, and rows
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build, and
   `lights.ts` the hotels into lights; `globes.ts` draws the globes behind the app's start screens. `thumbs.ts` drew the still maps from before them, which nothing shows any more

@@ -174,7 +174,7 @@ export function SavedList() {
   const lost = { places: data === "failed", hotels: true, flights: !HAS_FLIGHTS || broken.has("flights") || planes?.net === "failed", trains: !HAS_TRAINS || broken.has("trains") || trains?.net === "failed" };
   const whole = allKnown(items, (at) => !!said[at] || tried.has(at), lost);
   const settled = useRef(false);
-  settled.current ||= whole;
+  settled.current ||= whole && items.length > 0 && data !== "failed";
   const scene = useMemo(() => ({ ...sceneOf(`saved ${group}`, on, {
     said: (at) => said[at],
     spot: ({ at, spot }) => { const hotel = hotels.get(at); return hotel ? [hotel.lat, hotel.lon] : hotel === null ? undefined : spot ?? spots.get(at); },

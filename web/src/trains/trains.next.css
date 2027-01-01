@@ -19,3 +19,11 @@
   .phone:has(.ride) .trouble { left: 12px; max-width: calc(100% - 82px); gap: 8px; padding: 8px 8px 8px 14px; font-size: 14px; line-height: 1.25; transform: none; }
   .phone:has(.ride) .trouble .quiet { padding: 0 12px; }
 }
+/* A lower one has no room for the note over the player either, so the sheet gives way a little (layout.ts) and the note says less. */
+@media (max-height: 560px) {
+  .phone:has(.ride) .trouble { padding: 4px 6px 4px 14px; }
+  .phone:has(.ride) .trouble .rest { display: none; }
+  /* Two buttons stand side by side, as the player is where the second would be. Beside the note there is room for one. */
+  .phone:has(.ride) .tools { flex-direction: row; }
+  .phone .map:has(.trouble) ~ .results:has(.ride) .tools > button ~ button { display: none; }
+}

@@ -1,0 +1,7 @@
+/* How often, in five dashes. */
+.often { mask: repeating-linear-gradient(90deg, #000 0 calc((92px - 12px) / 5), transparent 0 calc((92px - 12px) / 5 + 3px)); }
+.leg .often { mask: none; }
+.card .hotels { margin-top: 16px; padding: 2px 14px 4px; border: 1px solid var(--ivory-line); border-radius: 16px; background: var(--ivory); }
+.card .hotels h3 { margin-top: 12px; color: var(--ink); font-size: 15px; }
+.hotels > div button { background: var(--panel); box-shadow: inset 0 0 0 1px var(--ivory-line); }
+.hotels .fine { margin: 0 0 10px; }

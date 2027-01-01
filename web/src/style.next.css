@@ -1,0 +1,78 @@
+/* The new look, after everything in style.css. Its colors are shared/look.next.ts's, and tools/site/next.ts writes them in above this. */
+
+/* What the keyboard is on has a line in the color that stands out from what is behind it, and a coral one inside that.
+   So the outer line goes by the ground: the map's, or that of the panel on top of it. */
+:root { --focus-outer: var(--focus-surface); }
+.shell[data-ground="light"] { --focus-outer: #08383e; }
+.shell[data-ground="dark"] { --focus-outer: #f5f3ec; }
+.shell[data-ground="night"], .start, .starting .nav, header { --focus-outer: #f6f4ee; }
+:is(.panel, .card, .mtop, .tools, .ride, .legend, .trouble, dialog, .drop, .phone .find.open, .shell:not(.starting) .maplibregl-ctrl-attrib), .shell:not(.starting) > .nav { --focus-outer: var(--focus-surface); }
+.wide .find.big .box, .phone .find.big:not(.open) .box, .wide .find.big .drop { --focus-outer: #08383e; }
+.pill button { --focus-outer: var(--on); }
+:is(button, a, select, summary, input[type="range"]):focus-visible { outline: 2px solid var(--focus-outer); outline-offset: 2px; box-shadow: 0 0 0 2px var(--coral); }
+/* Inside what would cut the line off. */
+:is(.row, .tools > button, .tools > div button, .grab, .option, .hit, .phone .chips button, .phone .tries button, .places button):focus-visible { outline: 2px solid var(--focus-outer); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--coral); }
+:is(.phone .chips button[aria-pressed="true"], .phone .chips button.on, .places > span:has([aria-pressed="true"]) button):focus-visible { outline-color: var(--on); }
+/* These have a shadow of their own when picked. */
+.wide .chips.small button[aria-pressed="true"]:focus-visible, .pick button[aria-pressed="true"]:focus-visible { box-shadow: 0 0 0 2px var(--coral); }
+.phone .chips.small button[aria-pressed="true"]:focus-visible { box-shadow: inset 0 0 0 4px var(--coral); }
+.find .box:focus-within { box-shadow: 0 0 0 2px var(--focus-outer), 0 0 0 4px var(--coral); }
+.wide .find.big .box:focus-within { box-shadow: 0 0 0 3px var(--coral), 0 16px 50px rgb(3 20 24 / 0.4); }
+
+/* Numbers of one width, so that columns of them line up and a count that changes doesn't shift. */
+body { font-variant-numeric: tabular-nums lining-nums; }
+
+.drop, .panel, .card { border: 1px solid transparent; }
+:root[data-theme="dark"] :is(.panel, .card, .drop, .menu, .about, .ride, .legend, .trouble, .tools > button) { border: 1px solid var(--line); }
+/* Its buttons are as wide as the ones over it, so its edge is drawn inside. */
+:root[data-theme="dark"] .tools > div { outline: 1px solid var(--line); outline-offset: -1px; }
+.wide .find.big .drop, :root .phone .find.open .drop { border: 0; }
+
+/* One of the sides */
+.panel .tabs { gap: 2px; padding: 4px; border-radius: 18px; background: var(--tint); }
+.panel .tabs button { flex-direction: column; gap: 2px; min-height: 52px; padding: 0 2px; font-size: 13px; line-height: 1.2; }
+.panel .tabs button:hover:not([aria-pressed="true"]) { background: var(--hover); }
+
+/* The search in the panel: a field with an edge, where it was a tint */
+.panel .find .box { background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); }
+.panel .find .box:focus-within { box-shadow: 0 0 0 2px var(--focus-outer), 0 0 0 4px var(--coral); }
+
+/* The open row has a coral bar beside it. */
+.row { position: relative; }
+.row.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3.5px; border-radius: 2px; background: var(--coral-mark); }
+:root[data-theme="dark"] .row.on::before { background: var(--coral); }
+
+.note { background: var(--warn); color: var(--warn-ink); }
+:root[data-theme="dark"] .note { background: var(--warn); color: var(--warn-ink); }
+
+/* Of two things to do, the second has only an edge. */
+.acts > .solid + .quiet { background: transparent; box-shadow: inset 0 0 0 1px var(--edge); }
+.acts > .solid + .quiet:hover { background: var(--hover); }
+.acts > .solid + .quiet:focus-visible { box-shadow: 0 0 0 2px var(--coral); }
+.round-row .round { background: var(--tint); }
+.round-row .round:hover { background: var(--line); }
+
+/* Filters that are off can be read as well as the ones that are on. */
+.chips:has([aria-pressed="true"]) [aria-pressed="false"] { opacity: 1; }
+.chips .dot, .places .dot { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.75); }
+.pick button[aria-pressed="true"]:not(:focus-visible) { box-shadow: 0 1px 4px rgb(6 30 36 / 0.16); }
+.grab::before { background: var(--edge); }
+
+/* The start screen */
+.starting .nav button[aria-pressed="true"] { background: rgb(246 244 238 / 0.2); }
+.find.big .box { border-radius: 20px; }
+.find.big .box { color: var(--ink); }
+.find.big input::placeholder { color: var(--soft); }
+.find.big .round:hover { background: var(--hover); }
+.start > .you { background: rgb(246 244 238 / 0.14); }
+.start > .you:hover, .tries button:hover { background: rgb(246 244 238 / 0.24); }
+.hero .tabs button:hover, .tries button { background: rgb(246 244 238 / 0.12); }
+.hero .tabs button[aria-pressed="true"] { background: rgb(246 244 238 / 0.2); }
+.halo { background: radial-gradient(circle at 32% 30%, #0c343a, #04161b); box-shadow: 0 0 calc(var(--r) * 0.24) rgb(126 200 200 / 0.26); }
+
+.shell[data-ground="light"] { background: #d6e4e7; }
+.shell[data-ground="dark"] { background: #06181d; }
+/* A name on the map, on a label of its own, which is easier to read over streets than an outline is. */
+.shell[data-ground="night"] .tag { text-shadow: 0 0 3px #04161b, 0 0 3px #04161b, 0 0 5px #04161b; }
+
+@media (max-height: 500px) { .wide .panel .tabs { padding: 2px; } .wide .panel .tabs button { min-height: 44px; } }

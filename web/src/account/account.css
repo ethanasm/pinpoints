@@ -38,8 +38,8 @@ footer nav { margin-top: 6px; }
 main > :is(p:focus, h1:focus), .note p:focus { outline: none; }
 
 /* The front page, on the start screen's globe. It scrolls when a window is too low for all of it. */
-html.night, html.night body { background: var(--teal); color: var(--cream); }
-html.night footer { color: #a9c6c6; }
+html.night, html.night body { background: var(--night); color: var(--cream); }
+html.night footer { color: var(--night-faint); }
 body:has(.front) > :is(header, footer) { display: none; }
 .start.front { display: flex; flex-direction: column; overflow-y: auto; font-size: 16px; line-height: 1.5; }
 .front > :is(.word, .hero, .foots) { position: static; flex: none; pointer-events: auto; }

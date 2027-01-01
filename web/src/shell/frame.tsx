@@ -2,7 +2,7 @@
 // haven't signed in stands in it too, so nothing here may need the hotels or the search.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BRAND, GROUND } from "../../../shared/look.ts";
+import { GROUND, NIGHT } from "../../../shared/look.ts";
 import type { Ground } from "../basemap.ts";
 import type { Cover } from "../stage/camera.ts";
 import { StageView, withStage } from "../stage/view.tsx";
@@ -35,7 +35,7 @@ export function Frame({ size, cover, look, start, clear = {}, children }: { size
   const { phone } = getState();
   const { panel, card } = widths(size);
   // The browser's own bars, in the colour of what is under them.
-  useLayoutEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", start || look.ground === "night" ? BRAND.teal : GROUND[look.ground].water); }, [start, look.ground]);
+  useLayoutEffect(() => { document.querySelector('meta[name="theme-color"]')?.setAttribute("content", start || look.ground === "night" ? NIGHT.ground : GROUND[look.ground].water); }, [start, look.ground]);
   return (
     <div class={`shell ${phone ? "phone" : "wide"}${start ? " starting" : ""}`} data-ground={look.ground}
       style={px({ "--panel-w": panel, "--card-w": card, "--nav": navHeight(size), "--cover-l": start ? 0 : cover.left, "--cover-r": start ? size.safe.right : cover.right, "--cover-b": start ? (phone ? navHeight(size) : 0) : cover.bottom })}>

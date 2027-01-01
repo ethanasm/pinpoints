@@ -1,0 +1,6 @@
+/* Several hotels: dark on a dark map, so that they don't glare. */
+.pin .dot { color: #0e262a; }
+.pin.many .dot { background: linear-gradient(var(--cluster), var(--cluster)) padding-box, var(--chains) border-box; color: var(--cluster-ink); box-shadow: 0 0 0 1.5px var(--cluster-rim), 0 2px 8px 2px rgb(6 30 36 / 0.36); }
+/* The open one is ringed in coral, and its own color stays in the middle. */
+.pin.on:not(.many) .dot { background: radial-gradient(circle, transparent 7px, #fff 7.6px, #fff 9px, var(--coral) 9.6px), var(--chains); box-shadow: 0 0 0 5px rgb(255 107 74 / 0.3), 0 2px 14px rgb(6 30 36 / 0.45); }
+.pin[data-tip]::after { border-radius: 12px; }

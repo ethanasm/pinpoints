@@ -6,6 +6,7 @@ import { appFiles, trainsForApp } from "../tools/site/app.ts";
 import { climateFiles } from "../tools/site/climate.ts";
 import { packCommittedFlights } from "../tools/site/flights.ts";
 import { countryName } from "./src/trains/net.ts";
+import { NEXT, nextLook } from "../tools/site/next.ts";
 import { PAID, paidFiles, WITHOUT_LICENSE } from "../tools/site/paid.ts";
 import { packCommittedTrains } from "../tools/site/trains.ts";
 import { featured, packCommitted } from "../tools/site/pack.ts";
@@ -57,10 +58,10 @@ function packedData(): Plugin {
 
 export default defineConfig({
   // Set PINPOINTS_GOOGLE_KEY to try another key, or to an empty text to do without.
-  define: { __GOOGLE_KEY__: JSON.stringify(process.env.PINPOINTS_GOOGLE_KEY ?? GOOGLE_KEY), __PAID__: JSON.stringify(PAID) },
+  define: { __GOOGLE_KEY__: JSON.stringify(process.env.PINPOINTS_GOOGLE_KEY ?? GOOGLE_KEY), __PAID__: JSON.stringify(PAID), __NEXT__: JSON.stringify(NEXT) },
   root: import.meta.dirname,
   publicDir: "public",
-  plugins: [packedData()],
+  plugins: [packedData(), ...(NEXT ? [nextLook()] : [])],
   server: { port: 5173, fs: { allow: [".."] } },
   preview: { port: 4173 },
   // MapLibre is most of it, loads on its own after the page, and can't be split further.

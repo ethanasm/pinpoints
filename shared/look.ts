@@ -22,6 +22,8 @@ export const DARK: Colors = { panel: "#0f343a", ink: "#f3f1ea", soft: "#a9c2c3",
 
 /** Teal, cream and coral, from the icon. Coral is for one thing at a time: what is picked, playing or being typed in. It is never a colour for text on white. */
 export const BRAND = { teal: "#0b3f45", cream: "#fff6e9", coral: "#ff6b4a" } as const;
+/** How thick the P of the icon is, and the radius of its dot, in a square of 1024. */
+export const MARK = { stroke: 117, dot: 82 } as const;
 
 /** Over the globe, which is always dark. */
 export const NIGHT = { ground: "#0b3f45", ink: "#fff6e9", soft: "#c9dedd", faint: "#a9c6c6", field: "#fffdf9", chip: "rgba(255, 246, 233, 0.12)", picked: "rgba(255, 246, 233, 0.2)", bar: "#082d33", rule: "#1e5057" } as const;
@@ -57,4 +59,11 @@ export const MARKS = {
   route: { color: "#ffd9c2", picked: "#ff6b4a", end: "#fff6e9" },
   /** Railways: the network, one route, and the part already travelled. */
   rail: { light: "#4d8b94", dark: "#8fb3b5", night: "#fff6e9", route: "#8fb3b5", ridden: "#ff6b4a", casing: "#ffffff" },
+} as const;
+
+/** Each chain's pins. They were picked together, so that any two can be told apart on the map, with the common kinds of
+    colour blindness too. They are not the chains' own colours. */
+export const CHAIN = {
+  marriott: "#9c2d13", hilton: "#0066ff", hyatt: "#8100a5", ihg: "#ff6300", accor: "#137670",
+  fourseasons: "#2a2b36", rosewood: "#bc7ace", auberge: "#849c84", wyndham: "#c818c8", onehotels: "#205060",
 } as const;

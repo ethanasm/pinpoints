@@ -1,5 +1,11 @@
 // The pages of plain text, the About panel and the menus: what every side shares.
 import { expect, test, type Page } from "@playwright/test";
+import * as next from "../../shared/look.next.ts";
+import * as now from "../../shared/look.ts";
+
+/** PINPOINTS_NEXT=1 runs every test on the new look too. */
+const { DARK, NIGHT } = process.env.PINPOINTS_NEXT === "1" ? next : now;
+const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 
 test.beforeEach(({ page }) => page.route(/openfreemap/, (route) => route.abort()));
 
@@ -13,8 +19,8 @@ for (const [path, title] of [["/support", "Support"], ["/privacy", "Privacy poli
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
       expect(await color(page, "body", "backgroundColor")).toBe("rgb(255, 255, 255)");
       await page.emulateMedia({ colorScheme: "dark" });
-      expect(await color(page, "body", "backgroundColor")).toBe("rgb(15, 52, 58)");
-      expect(await color(page, "h1", "color")).toBe("rgb(243, 241, 234)");
+      expect(await color(page, "body", "backgroundColor")).toBe(rgb(DARK.panel));
+      expect(await color(page, "h1", "color")).toBe(rgb(DARK.ink));
       const last = page.locator("footer a").last();
       if (path !== "/404.html") await expect(last).not.toBeInViewport();
       await last.scrollIntoViewIfNeeded();
@@ -38,7 +44,7 @@ test("the start screen shows who it isn't, the credits and the privacy policy", 
   await about.getByRole("link", { name: "licenses and credits" }).scrollIntoViewIfNeeded();
   await about.getByRole("button", { name: "Close" }).click();
   await expect(about).toHaveCount(0);
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#0b3f45");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", NIGHT.ground);
 });
 
 test("a menu hangs from its button, or comes up from the bottom of a phone, and gives the focus back", async ({ page }) => {

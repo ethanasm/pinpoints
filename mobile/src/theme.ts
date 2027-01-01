@@ -43,7 +43,9 @@ export const T = StyleSheet.create({
   shadow: { shadowColor: SHADOW.color, shadowOpacity: SHADOW.opacity, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
 });
 
-/** Around what is known about one place. Only the new look has a box for it (theme.next.ts). */
+/** Whether this is the new look (theme.next.ts), for what differs in more than color. */
+export const NEXT: boolean = false;
+/** Around what is known about one place. Only the new look has a box for it. */
 export const FACTS: ViewStyle = {};
 
 /** The start screens, which are always dark teal. */

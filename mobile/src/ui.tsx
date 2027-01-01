@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { chainColor, type ChainId } from "../../shared/chains.ts";
 import { Icon } from "./icons.tsx";
+import { FieldMark } from "./mark.tsx";
 import { BRAND, NIGHT, RADIUS, TOUCH } from "../../shared/look.ts";
 import { BIG, C, GROW, T } from "./theme.ts";
 
@@ -47,7 +48,7 @@ export const Button = ({ children, icon, quiet, link, onPress, style }: { childr
 export const FieldButton = ({ text, hint, action = "Change", onPress, style }: { text?: string; hint: string; action?: string; onPress: () => void; style?: StyleProp<ViewStyle> }) => {
   const big = useWindowDimensions().fontScale > BIG;
   return <Pressable accessibilityRole="search" accessibilityLabel={text ? `${text}. ${hint}` : hint} testID="field" onPress={onPress} style={(state) => [s.field, pressed(state), style]}>
-    <Icon name="magnifyingglass" />
+    <FieldMark />
     <Text maxFontSizeMultiplier={GROW} style={[text ? T.bold : T.text, s.fieldText, !text && { color: C.soft }]} numberOfLines={1}>{text || hint}</Text>
     {!!text && !big && <Text style={[T.bold, { color: C.deep }]}>{action}</Text>}
   </Pressable>;

@@ -4,6 +4,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensio
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NIGHT, RADIUS, SPACE, TOUCH } from "../../shared/look.ts";
 import { Icon } from "./icons.tsx";
+import { Tile } from "./mark.tsx";
 import { MAP_CREDIT, TABS } from "./stage.tsx";
 import { BIG, C, GROW, N } from "./theme.ts";
 import { LightBar, NightField, NightRound } from "./ui.tsx";
@@ -34,7 +35,7 @@ export function NightPage({ title, text, hint, onFind, onAbout, globe, say, chil
       {/* Large words reach down over it, and its lines would run through them. */}
       {fontScale <= BIG && <Image source={globe} accessible={false} style={{ position: "absolute", left: 0, top: height * GLOBE.top, width, height: width / GLOBE.shape }} />}
       <ScrollView contentContainerStyle={{ minHeight: height, paddingTop: top + 12, paddingBottom: bottom + TABS + 16, paddingHorizontal: SPACE.pad, gap: 16 }}>
-        <View style={s.bar}><Text style={[N.bold, s.brand]}>Pinpoints</Text><NightRound icon="info" label="About and credits" onPress={onAbout} /></View>
+        <View style={s.bar}><View style={s.name}>{Tile && <Tile size={30} />}<Text style={[N.bold, s.brand]}>Pinpoints</Text></View><NightRound icon="info" label="About and credits" onPress={onAbout} /></View>
         <Text accessibilityRole="header" maxFontSizeMultiplier={GROW} style={N.title}>{title}</Text>
         <Text style={N.text}>{text}</Text>
         {say ? <View style={s.say}>{say}</View> : <><NightField hint={hint} onPress={onFind} />{children}</>}
@@ -72,6 +73,7 @@ export function NightRow({ icon, kind, name, label, right, onPress }: { icon: Pa
 
 const s = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  name: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 10 },
   brand: { fontSize: 20, lineHeight: 26 },
   say: { borderRadius: RADIUS.panel, backgroundColor: C.panel },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: SPACE.gap },

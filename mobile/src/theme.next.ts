@@ -1,6 +1,6 @@
 // The new look's colours, in place of theme.ts when the app is bundled with PINPOINTS_NEXT=1 (metro.config.js). Nobody gets it yet.
 // `././` is the old file itself. theme.ts already takes most of them from shared/look.next.ts then. This is what it has of its own.
-import { DynamicColorIOS, StyleSheet, type ColorValue, type ViewStyle } from "react-native";
+import { DynamicColorIOS, StyleSheet, type ColorValue, type TextStyle, type ViewStyle } from "react-native";
 import { DARK, LIGHT } from "../../shared/look.next.ts";
 import * as now from "././theme.ts";
 
@@ -18,6 +18,11 @@ export const C: Record<keyof typeof now.C, ColorValue> = {
   warn: both(LIGHT.warn, DARK.warn), warnIcon: both(LIGHT["warn-ink"], DARK["warn-ink"]),
 };
 
+/** Counts and distances under each other line up. */
+const numbers = { fontVariant: ["tabular-nums", "lining-nums"] } satisfies TextStyle;
+export const T: typeof now.T = { ...now.T, ...StyleSheet.create({ text: { ...now.T.text, ...numbers }, bold: { ...now.T.bold, ...numbers }, sub: { ...now.T.sub, ...numbers }, part: { ...now.T.part, ...numbers } }) };
+
+export const NEXT: boolean = true;
 export const FACTS: ViewStyle = { paddingHorizontal: 14, paddingVertical: 12, borderWidth: StyleSheet.hairlineWidth * 2, borderRadius: 16, borderColor: both(LIGHT["ivory-line"], DARK["ivory-line"]), backgroundColor: both(LIGHT.ivory, DARK.ivory) };
 
 /** The start screens' chip on their new ground. */

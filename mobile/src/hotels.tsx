@@ -107,7 +107,8 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
           </>
         )}
         head={(
-          <SheetHead title={hotel ? hotel.name : group ? `${count(group.length)} around here` : title} sub={hotel || group ? "" : sub}>
+          <SheetHead title={hotel ? hotel.name : group ? `${count(group.length)} around here` : title} sub={hotel || group ? "" : sub}
+            back={hotel ? { name: group ? `${count(group.length)} around here` : name, onPress: () => pick(undefined) } : group && { name, onPress: () => setGroup(undefined) }}>
             {hotel && <Heart item={hotelItem(hotel)} />}
             {hotel || group ? <Round icon="xmark" label="Close" onPress={() => (hotel ? pick(undefined) : setGroup(undefined))} /> : <>{button}{item && <Heart item={item} />}</>}
           </SheetHead>

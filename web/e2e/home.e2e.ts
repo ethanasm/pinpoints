@@ -137,6 +137,32 @@ const focused = (page: Page) => page.evaluate(() => {
 
 for (const [look, port] of [["", 0], [", in the new look", 2]] as const) {
   const site = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + port}`;
+  test(`the phone reserves the hotel list's place while the data loads${look}`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, "only a phone has one row of programs and the footer inside the list");
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route("**/data/*/places.json", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${site}/?in=tuscany-it`);
+    const results = page.locator(".panel .list");
+    const top = async () => (await results.boundingBox())!.y;
+    let before: number;
+    try {
+      await expect(title(page)).toContainText("Loading hotels");
+      await page.evaluate(() => document.fonts.ready);
+      before = await top();
+      // Don't put links where the first rows are about to appear.
+      await expect(results.locator(".end")).not.toBeInViewport();
+    } finally {
+      release();
+    }
+    await expect(title(page)).toHaveText("36 hotels in Tuscany");
+    expect(Math.abs(await top() - before)).toBeLessThan(2);
+    await expect(results.getByRole("button", { name: "AC Hotel Firenze" })).toBeVisible();
+  });
+
   test(`Tab never goes to what the search hides${look}`, async ({ page, browserName }) => {
     test.skip(browserName === "webkit", "Safari's Tab passes by buttons unless it is told not to");
     await page.route(/openfreemap/, (route) => route.abort());

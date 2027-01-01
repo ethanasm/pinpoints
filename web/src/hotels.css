@@ -9,6 +9,11 @@
 .phone .places { flex-wrap: nowrap; padding: 0 16px 8px; overflow-x: auto; scrollbar-width: none; }
 .phone .places > span { flex: none; }
 
+/* Before the hotels arrive, leave room for the subtitle and the one row of programs.
+   Keep the footer below the first screenful of rows, still reachable by scrolling. */
+.phone .list:has(> .loading-hotels) { margin-top: calc(1lh + 3px + var(--phone-chip) + 14px); }
+.phone .loading-hotels { min-height: 100%; }
+
 /* The pins. Their sizes are MARKS in shared/look.ts. */
 .pin { display: grid; place-items: center; width: 44px; height: 44px; font-family: "Figtree Variable", system-ui, sans-serif; }
 .pin .dot { display: grid; place-items: center; width: 21px; height: 21px; border: 2.5px solid #fff; border-radius: 24px; background: var(--chains); color: #10292d; font-size: 14px; font-weight: 700; line-height: 1; box-shadow: 0 2px 7px rgb(6 35 42 / 0.38); transition: transform 0.15s; animation: pop 0.2s ease-out; }

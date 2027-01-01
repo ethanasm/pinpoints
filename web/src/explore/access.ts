@@ -28,7 +28,7 @@ export interface World {
   other(): void;
 }
 
-/** An answer from around the end may be from before a renewal. It is asked once more this much later. */
+/** Around the end an answer may be from before a renewal, or not come. It is asked once more this much later. */
 const AFTER = 5_000;
 /** How long Pro is believed when nobody said when it ends, as in the app. */
 const DAY = 86_400_000;
@@ -48,8 +48,9 @@ function endOf({ until, bundledUntil }: Answer, now: number): number {
 
 export function makeAccess(first: Access, world: World) {
   let state = first;
-  /** When Pro ends by what was last said, whether or not anyone answers then. */
-  let end = world.now() + DAY;
+  /** When Pro ends by what was last said, whether or not anyone answers then. Never where nobody asks, as without accounts. */
+  let end = Infinity;
+  let begun = false;
   /** Who is signed in. Someone who wasn't and now is stays the same person, with what they had looked for. */
   let owner: string | undefined;
   let asking: AbortController | undefined;
@@ -70,11 +71,20 @@ export function makeAccess(first: Access, world: World) {
     if (asking) become({ pro: false, sure: "asking" });
     else void check();
   }
+  /** Asks once more after a question from around the end that didn't settle it. That one is later, so it is the last. */
+  function again(asked: number): void {
+    if (world.now() < end || asked >= end + AFTER) return;
+    callOff();
+    callOff = world.later(() => void check(), AFTER);
+  }
   async function check(): Promise<void> {
     // Only the last one asked counts, whichever answer is first.
     asking?.abort();
     const own = (asking = new AbortController());
     const asked = world.now();
+    // The page said that there is Pro, and not for how long.
+    if (!begun) end = asked + DAY;
+    begun = true;
     become({ pro: still(), sure: "asking" });
     wait();
     try {
@@ -94,13 +104,14 @@ export function makeAccess(first: Access, world: World) {
       // Access that is over by its own time opens nothing, however late the answer came. Nothing is sold on it either.
       become({ pro: open && now < end, sure: open && now >= end ? "no" : "yes" });
       wait();
-      if (open && now >= end && asked < end + AFTER) callOff = world.later(() => void check(), AFTER);
+      if (open) again(asked);
     } catch (error) {
       if (asking !== own) return;
       asking = undefined;
       console.warn(error);
       // What was last known stays until its end, as for someone who is back without a connection.
       become({ pro: still(), sure: "no" });
+      again(asked);
     }
   }
   return {

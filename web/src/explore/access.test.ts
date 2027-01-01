@@ -105,8 +105,13 @@ test("Pro ends to the second with the last of what gives it, when nobody answers
     if (how === "late timer") { expect(access.now(), name).toEqual(no); continue; }
     expect([access.now(), asked.length], name).toEqual([asking, 2]);
     if (how === "fails") await asked[1]!.fail();
-    await at(end + 90);
+    await at(end + 4);
     expect([access.now(), asked.length], name).toEqual([how === "fails" ? no : asking, 2]);
+    await at(end + 5);
+    // A failure is tried once more, and no more than that.
+    if (how === "fails") await asked[2]!.fail();
+    await at(end + 90);
+    expect([access.now(), asked.length], name).toEqual(how === "fails" ? [no, 3] : [asking, 2]);
   }
 });
 
@@ -185,9 +190,17 @@ test("Pro without an end is believed for a day, and one far away is never asked 
   expect([access.now(), asked.length]).toEqual([yes, 2]);
 });
 
+test("where nobody asks, as on a site without accounts, Pro has no end", async () => {
+  const { access, at, timers } = world({ pro: true, sure: "yes" });
+  await at(NOW + 90 * 86_400);
+  expect(access.now()).toEqual({ pro: true, sure: "yes" });
+  expect(timers).toEqual([]);
+});
+
 test("where there are no accounts the page is right as it came", async () => {
-  const { access, asked } = world({ pro: true, sure: "yes" });
+  const { access, asked, at } = world({ pro: true, sure: "yes" });
   void access.check();
   await asked[0]!.say(null);
+  await at(NOW + 90 * 86_400);
   expect(access.now()).toEqual({ pro: true, sure: "yes" });
 });

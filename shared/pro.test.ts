@@ -12,8 +12,16 @@ it("leaves one thing at a time free", () => {
   expect(needsPro({ from: [SFO, { ...SFO }], chains: ["hyatt", "hyatt"] })).toEqual([]);
 });
 
+it("leaves the Hotels map free with any number of programs, and its links as they are", () => {
+  for (const asked of [{ chains: ["hyatt", "marriott"] }, { from: [], chains: ["hyatt", "marriott", "hilton"] }]) {
+    expect(needsPro(asked)).toEqual([]);
+    expect(freeOf(asked)).toEqual(asked);
+    expect(shownOf([1, 2, 3, 4], asked, false)).toEqual({ shown: [1, 2, 3, 4], more: 0 });
+  }
+});
+
 it("names each part that needs Pro", () => {
-  expect(needsPro({ chains: ["hyatt", "marriott"] })).toEqual(["programs"]);
+  expect(needsPro({ from: [SFO], chains: ["hyatt", "marriott"] })).toEqual(["programs"]);
   expect(needsPro({ from: [SFO, BOS] })).toEqual(["places"]);
   expect(needsPro({ alliance: "STAR_ALLIANCE" })).toEqual(["alliance"]);
   expect(needsPro({ most: 360 })).toEqual(["time"]);

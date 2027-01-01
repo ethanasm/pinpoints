@@ -2036,6 +2036,21 @@ describe("the page", () => {
     d1.sqlite.exec("UPDATE identities SET trusted_email = NULL");
     expect(await (await open())!.text()).not.toContain("map</html>");
   });
+  it("has Pro for as long as someone has paid, once the map is free", async () => {
+    env.FREE_MAP = "on";
+    const marked = async () => (await (await open())!.text()).includes("data-free");
+    expect(await marked()).toBe(true);
+    const purchase = paid();
+    setPurchase("pinpoints_monthly", purchase);
+    await look();
+    expect(await marked()).toBe(false);
+    setPurchase("pinpoints_monthly", { ...purchase, unsubscribe_detected_at: iso(now) });
+    await look();
+    now = Math.floor(Date.parse(String(purchase.expires_date)) / 1000) - 1;
+    expect(await marked()).toBe(false);
+    now += 1;
+    expect(await marked()).toBe(true);
+  });
   it("marks those people in the count of sign-ins", async () => {
     const hooks = () => accountHooks(env, { fetch: fakeFetch, now: () => now });
     expect(await hooks().isTester(userId)).toBe(false);

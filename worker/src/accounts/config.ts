@@ -22,6 +22,11 @@ export interface AccountsEnv {
    */
   OPEN_TO_APP?: string;
   /**
+   * "on" shows the map to everyone, signed in or not, and makes what people pay for Pro (shared/pro.ts). That opens
+   * Pinpoints to the public, so only the maintainer decides it. It doesn't change who may sign in, or who has access.
+   */
+  FREE_MAP?: string;
+  /**
    * Who never has to pay: email addresses with commas between them, a secret like the list above. It goes on
    * counting once Pinpoints is open, and doesn't let anyone sign in by itself.
    */

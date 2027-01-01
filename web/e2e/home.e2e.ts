@@ -155,12 +155,13 @@ for (const [look, port] of [["", 0], [", in the new look", 2]] as const) {
           // Past either end of the page the browser's own buttons come, and the page has no focus.
           if (await page.evaluate(() => document.activeElement === document.body)) continue;
           const { name, seen } = await focused(page);
+          // Open only while the focus is still in it.
+          await expect(field, `${address} ${key} ${i + 1}: ${name}`).toHaveAttribute("aria-expanded", String(name === "Close search"));
           expect(seen, `${address} ${key} ${i + 1}: ${name}`).toBe(true);
           stops.push(name);
         }
         expect(stops.length, `${address} ${key}`).toBeGreaterThan(1);
         if (key === "Tab" && phone(page)) expect(stops[0]).toBe("Close search");
-        await expect(field).toHaveAttribute("aria-expanded", "false");
       }
     }
   });
@@ -182,6 +183,12 @@ for (const [look, port] of [["", 0], [", in the new look", 2]] as const) {
     await page.keyboard.type("maui");
     await close.focus();
     await page.keyboard.press("Enter");
+    await shut();
+    // Also when the page itself has the focus.
+    await page.keyboard.type("maui");
+    await expect(page.getByRole("option").first()).toBeVisible();
+    await field.evaluate((el) => (el as HTMLElement).blur());
+    await page.keyboard.press("Escape");
     await shut();
     // From the list a hotel opens with Enter, and Escape goes back to its row.
     const row = list(page).getByRole("button", { name: "AC Hotel Firenze" });

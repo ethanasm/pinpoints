@@ -18,6 +18,7 @@
     "trains": "NODE_USE_ENV_PROXY=1 node tools/trains/build.ts",
     "tracks": "NODE_USE_ENV_PROXY=1 node --max-old-space-size=10000 tools/trains/tracks.ts",
     "trains:private": "node tools/trains/private.ts",
+    "climate": "NODE_USE_ENV_PROXY=1 node tools/climate/build.ts",
     "thumbs": "NODE_USE_ENV_PROXY=1 node tools/site/thumbs.ts",
     "globes": "NODE_USE_ENV_PROXY=1 node tools/site/globes.ts",
     "dev:worker": "PINPOINTS_PAID=1 vite build web && wrangler d1 migrations apply ACCOUNTS --local -c worker/wrangler.jsonc && wrangler dev -c worker/wrangler.jsonc"

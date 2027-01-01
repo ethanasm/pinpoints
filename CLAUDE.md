@@ -57,6 +57,8 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   border, `gates.ts` holds back a bad file, `known.ts` has routes to check against, `private.ts` fetches the two
   that need a login, `build.ts` runs it all. `tracks.ts` finds the railway between every two stops for the lines on the
   map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, `faults.ts` checks the file before it is written, all pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
+- `tools/climate/` typical weather by month near each airport, from Meteostat: `normals.ts` and `near.ts` are pure functions with tests, `build.ts` runs it all.
+  `shared/climate.ts` looks it up and has the warm and dry filters. The site serves it at the address in `/data/climate.json`, and nothing shows it until the design is approved
 - `tools/ship/` which files the iPhone app is made of (`parts.ts`), and so which simulator run a commit needs (`pull.ts`) and whether main has a
   new version for TestFlight (`plan.ts`, `ship.ts`)
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,
@@ -64,7 +66,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   generated: never edit them. `four-seasons.json`, `rosewood.json`, `auberge.json`, `one-hotels.json`,
   `extra.json` (missing hotels, corrections) and `travel-regions.json` are kept by hand.
   `flights.json`, `airports.json`, `trains/` (one file a source) and `stations.json` (the town of each
-  station) and `tracks.json` (the railways, for the map) are generated too. `airlines.json` is kept by hand: airline names, which ones are
+  station), `tracks.json` (the railways, for the map) and `climate.json` are generated too. `airlines.json` is kept by hand: airline names, which ones are
   sold as another, which codes aren't passenger airlines, and how to tell freight
 - `shared/` code used by both the site and the data build, such as the chain list
 - `docs/` the README's screenshots, 1280x800 and 390x844 at double size, with no hotel open so that none of Google's photos are in them
@@ -120,6 +122,8 @@ there, not into this repo.
   combine two in `data/`. A source that fails keeps its last good file. South Korea's is a file nobody updates: every
   result from it shows its date. Never use a key found in somebody else's code. Austria isn't in yet.
   A place we have no timetable for says so, and never that it has no trains.
+- **Typical weather is an average of 1991 to 2020,** never a forecast. A figure no station near an airport has is unknown, never zero, and never passes
+  a filter. It doesn't refresh itself: run `npm run climate` by hand after airports are added. Hotels, flights and trains must work without it.
 - **Data refreshes itself.** `.github/workflows/data.yml` rebuilds `data/` every Monday and
   pushes to `main` with a deploy key that only the `data-refresh` environment holds. It
   commits nothing if a chain loses more than 10% of its hotels. Don't put that key anywhere
@@ -204,6 +208,7 @@ npm run tracks      # find the railways that new trains run on (about 5 minutes;
 npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
 (cd mobile && npm ci && npm run typecheck && npm run bundle)   # check the iPhone app without a Mac
 (cd mobile && npm run ios)   # run it in a simulator (needs a Mac with Xcode)
+npm run climate     # rebuild the typical weather (about 2 minutes and 700 MB the first time)
 npm run dev:worker  # the paid site with its server at http://localhost:8787 (keys, BILLING_MODE=test, BILLING_SERVER and TEST_PEOPLE=* in worker/.dev.vars)
 scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh login)
 ```

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import { GOOGLE_KEY } from "../shared/google.ts";
 import { appFiles, trainsForApp } from "../tools/site/app.ts";
+import { climateFiles } from "../tools/site/climate.ts";
 import { packCommittedFlights } from "../tools/site/flights.ts";
 import { countryName } from "./src/trains/net.ts";
 import { PAID, paidFiles, WITHOUT_LICENSE } from "../tools/site/paid.ts";
@@ -46,6 +47,8 @@ function packedData(): Plugin {
         // For the payment page.
         this.emitFile({ type: "asset", fileName: "icon.png", source: readFileSync(join(import.meta.dirname, "../mobile/assets/icon.png")) });
       }
+      // Typical weather, which no page asks for yet.
+      for (const [fileName, source] of climateFiles(folder)) this.emitFile({ type: "asset", fileName, source });
       // The iPhone app's own copies.
       for (const [fileName, source] of appFiles({ hotels, flights, trains: trainsForApp(folder, process.env.PINPOINTS_TODAY) })) this.emitFile({ type: "asset", fileName, source });
     },

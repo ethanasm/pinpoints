@@ -51,6 +51,12 @@ the credit, and share changes to them on the same terms.
 freely, keep the credit, and share changes to it on the same terms. `data/airports.json` is kept
 apart because its terms are different.
 
+### Typical weather
+
+| Source | Used for | License | Credit |
+|:--|:--|:--|:--|
+| [Meteostat](https://meteostat.net) and its [data providers](https://meteostat.net/docs/providers), such as NOAA, Deutscher Wetterdienst and Environment Canada | Typical highs, rain and rainy days of each month near an airport, 1991 to 2020 (`data/climate.json`) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | Meteostat and its data providers. Changed: averages of the nearest weather stations, some worked out from at least 10 years of daily figures (15 for rain), rounded. |
+
 ### Trains
 
 Each source has a file of its own in `data/trains/`, on that source's terms. Every one was changed:

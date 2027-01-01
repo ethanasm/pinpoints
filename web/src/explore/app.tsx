@@ -17,7 +17,7 @@ import { Heart } from "../saved/heart.tsx";
 import { getState, openSearch, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, freeView, MONTHS, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
-import { EXAMPLES, getExplore, go, goStart, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
+import { EXAMPLES, getExplore, go, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
 import { MOST_PLACES } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
@@ -95,10 +95,14 @@ function Preview({ page }: { page: ExplorePage }) {
   const needs = `${page.more > 0 || !page.all.length ? "" : "These are all of the matches. "}Part of Pro: ${new Intl.ListFormat("en-US").format(page.parts.map((part) => PART[part]))}.`;
   return (
     <section class="preview" aria-label="Pinpoints Pro">
-      <p>{page.more > 0 && <b>{page.more.toLocaleString("en-US")} more {page.more === 1 ? "matches" : "match"}. </b>}{needs}</p>
+      <p>{page.more > 0 && <b>{page.more.toLocaleString("en-US")} more {page.more === 1 ? "match" : "matches"}. </b>}{needs}</p>
       {sure === "no" ? <p class="sub">We couldn't check whether you have Pro. Reload the page to try again.</p>
-        : sure === "asking" ? <p class="sub">Checking whether you have Pro…</p>
-        : page.more > 0 && <a class="solid" href="/account">Unlock all {page.all.length.toLocaleString("en-US")} matches with Pro</a>}
+        // It stays in its place while that is asked, or the press that brought someone back to the page would be lost.
+        : page.more > 0 && <a class="solid" href="/account" aria-disabled={sure === "asking" || undefined} onClick={async (event) => {
+          if (sure === "yes") return;
+          event.preventDefault();
+          if (await canOffer()) location.assign("/account");
+        }}>{sure === "asking" ? "Checking whether you have Pro…" : `Unlock all ${page.all.length.toLocaleString("en-US")} matches with Pro`}</a>}
       <button type="button" class="text" onClick={() => go(freeView(view))}>Return to Free Atlas</button>
     </section>
   );

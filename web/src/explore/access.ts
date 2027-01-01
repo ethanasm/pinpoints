@@ -43,11 +43,12 @@ export function makeAccess(first: Access, world: World) {
     // Only the last one asked counts, whichever answer is first.
     asking?.abort();
     const own = (asking = new AbortController());
-    callOff();
     become({ ...state, sure: "asking" });
     try {
       const answer = await world.ask(own.signal);
       if (asking !== own) return;
+      // Until there is an answer the timer stays, as access still ends when it was to.
+      callOff();
       if (!answer) return become(first);
       if (owner !== undefined && answer.owner !== owner) return world.other();
       owner = answer.owner;

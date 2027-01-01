@@ -55,6 +55,12 @@ const access = makeAccess({ pro: marks["free"] === undefined, sure: marks["unche
   other: () => location.replace("/?explore"),
 });
 export const pro = access.now;
+/** Whether Pro can be offered, once the question that is out has its answer. */
+export async function canOffer(): Promise<boolean> {
+  if (access.now().sure !== "yes") await access.check();
+  const { pro, sure } = access.now();
+  return !pro && sure === "yes";
+}
 /** Keeps that right for as long as Explore is on show. What it returns ends it. */
 export function watchAccess(): () => void {
   if (!__PAID__) return () => {};

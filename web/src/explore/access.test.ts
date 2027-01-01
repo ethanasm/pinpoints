@@ -62,6 +62,19 @@ test("another account, or none, leaves nothing of the one before", async () => {
   }
 });
 
+test("a question without an answer leaves the timer for the end of access", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { access, asked, timers } = world();
+  void access.check();
+  await asked[0]!.say(ada(true, 60));
+  void access.check();
+  await asked[1]!.fail();
+  expect(timers.map((t) => t.off)).toEqual([false]);
+  timers[0]!.work();
+  await asked[2]!.say(ada(false));
+  expect(access.now()).toEqual({ pro: false, sure: "yes" });
+});
+
 test("someone who signs in keeps what they had looked for", async () => {
   const { access, asked, seen } = world();
   void access.check();

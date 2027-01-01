@@ -20,7 +20,7 @@
   .phone:has(.ride) .trouble .quiet { padding: 0 12px; }
 }
 /* A lower one has no room for the note over the player either, so the sheet gives way a little (layout.ts) and the note says less. */
-@media (max-height: 560px) {
+@media (max-height: 570px) {
   .phone:has(.ride) .trouble { padding: 4px 6px 4px 14px; }
   .phone:has(.ride) .trouble .rest { display: none; }
   /* Two buttons stand side by side, as the player is where the second would be. Beside the note there is room for one. */

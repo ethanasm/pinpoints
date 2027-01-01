@@ -209,3 +209,17 @@ test("Pro that ends or begins is seen on coming back, with the filters as they w
   await back();
   await expect(page).toHaveURL(/\?explore$/);
 });
+
+test("coming back with a press on the offer, or with the focus on it, loses neither", async ({ page }) => {
+  await page.route("**/api/account", async (route) => { await new Promise((done) => setTimeout(done, 300)); await route.fulfill({ json: { signedIn: true, access: false, owner: "a" } }); });
+  await open(page, "?explore=SFO&most=360", { site: PAID });
+  const offer = page.getByRole("link", { name: /Unlock all/ });
+  await offer.focus();
+  await page.evaluate(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); });
+  await expect(page.getByRole("link", { name: "Checking whether you have Pro…" })).toBeFocused();
+  await expect(offer).toBeFocused();
+  // The window comes to the front between the press and its end.
+  await page.evaluate(() => window.addEventListener("mousedown", () => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); }, { once: true }));
+  await offer.click();
+  await expect(page).toHaveURL(/\/account$/);
+});

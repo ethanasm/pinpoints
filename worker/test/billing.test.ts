@@ -2015,8 +2015,13 @@ describe("the page", () => {
   it("is the map for someone with access and the account page for everyone else", async () => {
     expect(await (await open("/", { cookies: "" }))!.text()).toContain("account");
     expect(await (await open("/?in=maui-us-hi"))!.text()).toContain("account");
+    expect(await account()).toMatchObject({ access: false, until: null });
     setPurchase("pinpoints_monthly", paid());
     await look();
+    const told = (await account()) as unknown as { until: number; subscriptions: { expiresAt: number }[] };
+    // Never before what was paid for is over.
+    expect(told.until).toBeGreaterThan(now);
+    expect(told.until).toBeGreaterThanOrEqual(told.subscriptions[0]!.expiresAt);
     const res = (await open("/?in=maui-us-hi"))!;
     expect(await res.text()).toBe('<html lang="en">map</html>');
     expect(res.headers.get("cache-control")).toBe("private, no-store");
@@ -2028,7 +2033,7 @@ describe("the page", () => {
     expect(await (await open())!.text()).not.toContain("map</html>");
     env.FREE_PEOPLE = "someone@example.com, Pal@Gmail.com";
     expect(await (await open())!.text()).toContain("map</html>");
-    expect(await account()).toMatchObject({ access: true, free: true, subscriptions: [] });
+    expect(await account()).toMatchObject({ access: true, free: true, subscriptions: [], until: Number.MAX_SAFE_INTEGER });
     expect((await post("/api/billing/checkout", { plan: "monthly" })).status).toBe(409);
     expect(stripe.calls.filter((c) => c.path === "/checkout/sessions" && c.method === "POST")).toEqual([]);
     expect(d1.sqlite.prepare("SELECT COUNT(*) AS n FROM subscriptions").get()).toEqual({ n: 0 });

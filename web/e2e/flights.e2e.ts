@@ -315,6 +315,7 @@ test("from an origin and a program to one hotel, and Back step by step to the sa
   // Someone else opens the same link, and sees the same hotel with the same others around it.
   const other = await (await browser.newContext({ baseURL: new URL(page.url()).origin })).newPage();
   await other.route(TILES, (route) => route.abort());
+  await other.route("https://maps.googleapis.com/**", (route) => route.abort());
   await other.goto(page.url());
   await expect(card(other).getByRole("heading", { name })).toBeVisible();
   await expect(other.locator(".title h1")).toHaveText(/hotels in the SJD airport area$/);

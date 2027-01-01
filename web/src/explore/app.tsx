@@ -18,7 +18,7 @@ import { getState, openSearch, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, freeView, MONTHS, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
 import { EXAMPLES, getExplore, go, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
-import { MOST_PLACES } from "./view.ts";
+import { MOST_PLACES, writeExplore } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
 
@@ -98,10 +98,12 @@ function Preview({ page }: { page: ExplorePage }) {
       <p>{page.more > 0 && <b>{page.more.toLocaleString("en-US")} more {page.more === 1 ? "match" : "matches"}. </b>}{needs}</p>
       {sure === "no" ? <p class="sub">We couldn't check whether you have Pro. Reload the page to try again.</p>
         // It stays in its place while that is asked, or the press that brought someone back to the page would be lost.
-        : page.more > 0 && <a class="solid" href="/account" aria-disabled={sure === "asking" || undefined} onClick={async (event) => {
+        : page.more > 0 && <a class="solid" href={`/account${writeExplore(view)}`} aria-disabled={sure === "asking" || undefined} onClick={async (event) => {
           if (sure === "yes") return;
           event.preventDefault();
-          if (await canOffer()) location.assign("/account");
+          const { href } = event.currentTarget;
+          // Not for someone who meanwhile looks at something else.
+          if ((await canOffer()) && getExplore().view === view) location.assign(href);
         }}>{sure === "asking" ? "Checking whether you have Pro…" : `Unlock all ${page.all.length.toLocaleString("en-US")} matches with Pro`}</a>}
       <button type="button" class="text" onClick={() => go(freeView(view))}>Return to Free Atlas</button>
     </section>
@@ -118,7 +120,7 @@ function Notes({ know, page }: { know: Know; page: ExplorePage }) {
     <>
       {age(net.to) === "old" && <div class="note" role="note"><WarnIcon /><p><b>These flights are from {span(net.from, net.to)}.</b> The weekly update hasn't come through since.</p></div>}
       {missing && <div class="note" role="note"><WarnIcon /><p><b>{missing.title}</b> {missing.text}</p></div>}
-      {page.ignored.length > 0 && <div class="note" role="note"><WarnIcon /><p><b>Not filtered by {new Intl.ListFormat("en-US", { type: "disjunction" }).format(page.ignored.map((i) => IGNORED[i]))}.</b> That isn't available right now.</p></div>}
+      {page.ignored.length > 0 && <div class="note" role="note"><WarnIcon /><p><b>Not filtered by {new Intl.ListFormat("en-US", { type: "disjunction" }).format(page.ignored.map((i) => IGNORED[i]))}.</b> That isn't available right now. <button type="button" class="text" onClick={retry}>Try again</button></p></div>}
       {!!view.month && know.climate.there && <p class="typical"><SunIcon /><span><b>Typical {MONTHS[view.month - 1]} weather</b><span class="sub">Averages of {know.climate.years?.join("–")}, not a forecast. <a href="https://meteostat.net/">Meteostat</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</span></span></p>}
       {may.length > 0 && <p class="sub may">{may.join(" ")}</p>}
     </>
@@ -135,7 +137,7 @@ function List({ know, page }: { know: Know; page: ExplorePage }) {
         <div class="empty">
           <p role="status">{page.filtered ? "No nonstop routes match every active filter." : "Either no airline flies from here regularly now, or nobody nearby was tracking planes."}</p>
           <div>{page.loosen.filter((l) => l.n).slice(0, 3).map((l, i) => <button type="button" key={l.text} class={i ? "quiet" : "solid"} onClick={() => go(l.view)}>{l.text} ({l.n.toLocaleString("en-US")})</button>)}
-            {page.filtered && !page.preview && <button type="button" class="quiet" onClick={() => go(plainView(view))}>Clear all filters</button>}</div>
+            {page.filtered && !page.preview && writeExplore(plainView(view)) !== writeExplore({ ...view, to: "" }) && <button type="button" class="quiet" onClick={() => go(plainView(view))}>Clear all filters</button>}</div>
         </div>
       )}
       {page.shown.map((place) => <Row key={place.code} know={know} page={page} place={place} most={most} />)}
@@ -220,7 +222,7 @@ export function Explore() {
   const gone = net instanceof Net && age(net.to) === "gone";
   const has = pro().pro;
   useEffect(watchAccess, []);
-  const page = useMemo(() => (ready && !gone ? explorePage(ready, view, has) : null), [ready?.net, ready?.extra, view, has]);
+  const page = useMemo(() => (ready && !gone ? explorePage(ready, view, has) : null), [ready?.net, ready?.extra, ready?.climate, view, has]);
   const first = useMemo(() => { const at = !gone && ready && explorePage(ready, { ...view, ...plainView(view), from: ["SFO"] }, true); return at ? { ...at.scene, key: "start" } : null; }, [ready?.net, gone]);
   // In a look at Pro the matches stand out from the rest of the network.
   const picked = useMemo(() => { const open = page?.shown.find((p) => p.code === view.to); return (open ? [open] : page?.preview ? page.shown : []).flatMap((p) => p.airports.map((a) => a.airport.code)); }, [page]);

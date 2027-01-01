@@ -7,7 +7,7 @@ import { buildFlightIndex, searchFlights, spotHit, type FlightIndex } from "../f
 import { getFlights, loadFlights } from "../flights/store.ts";
 import { START as NO_FLIGHTS } from "../flights/view.ts";
 import { answer, type Found } from "../shell/finds.ts";
-import { focusSoon, getState, redraw, visit, whenAddress } from "../store.ts";
+import { focusSoon, getState, redraw, shutSearch, visit, whenAddress } from "../store.ts";
 import { sideOf } from "../url.ts";
 import { makeAccess, type Answer } from "./access.ts";
 import { settled, spotsOf, type Know, type Unit } from "./page.ts";
@@ -55,7 +55,7 @@ const access = makeAccess({ pro: marks["free"] === undefined, sure: marks["unche
   other: () => location.replace("/?explore"),
 });
 export const pro = access.now;
-/** Whether Pro can be offered, once the question that is out has its answer. */
+/** Whether Pro can be offered, by a fresh answer when that isn't known just now. */
 export async function canOffer(): Promise<boolean> {
   if (access.now().sure !== "yes") await access.check();
   const { pro, sure } = access.now();
@@ -106,11 +106,16 @@ export function settle(net: Net): void {
   setExplore({ view });
 }
 
+/** Until the files for the filters are there. */
+const NOTHING = { extra: new Extra({ codes: [], airlines: [], routes: [] }, null), climate: new Climate(null) };
+/** Whether what is asked can't be told without those files. The rest of the list doesn't wait for them. */
+const waits = ({ most, alliance, month }: View) => !!most || !!alliance || !!month;
+
 let index: { net: Net; list: FlightIndex } | undefined;
 /** Everything it needs, or how far along that is. */
 export function known(): Know | "loading" | "failed" {
   const { net } = getFlights();
-  return !(net instanceof Net) ? net : state.more ? { net, ...state.more } : "loading";
+  return !(net instanceof Net) ? net : state.more ? { net, ...state.more } : waits(state.view) ? "loading" : { net, ...NOTHING };
 }
 
 function find(net: Net, query: string): Found[] {
@@ -118,7 +123,11 @@ function find(net: Net, query: string): Found[] {
   const { adding } = getState();
   const hits = query.trim() ? searchFlights(net, index.list, query, NO_FLIGHTS, 20).filter((h) => h.kind === "airport") : EXAMPLES.flatMap((code) => net.spot(code) ?? []).map((spot) => spotHit(net, spot, ""));
   const beside = adding ? spotsOf(net, state.view) : [];
-  return hits.filter((h) => !beside.some((spot) => overlap(spot, net.spot(h.go.from)!))).map((h) => ({ kind: "airport", title: h.title, sub: h.sub, right: h.right, go: () => setFrom(h.go.from, adding) }));
+  return hits.map((h): Found => {
+    // JFK is already there with New York, and says so.
+    const has = beside.find((spot) => overlap(spot, net.spot(h.go.from)!));
+    return { kind: "airport", title: h.title, sub: has && has.code !== h.go.from ? `${h.sub ? `${h.sub}. ` : ""}${has.airports.length > 1 ? "Part of" : "Includes"} ${has.label}` : h.sub, right: has ? "Added" : h.right, go: has ? shutSearch : () => setFrom(h.go.from, adding) };
+  });
 }
 export const EXAMPLES = ["SFO", "NYC", "ORD", "LON"];
 

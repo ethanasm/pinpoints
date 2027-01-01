@@ -39,11 +39,14 @@ async function read<T>(path: string): Promise<T> {
 const PLACE = "pinpoints-place";
 const keepPlace = () => { try { sessionStorage.setItem(PLACE, mapAddress(location.search)); } catch { /* Then it opens at the start. */ } };
 function mapPlace(): string {
+  // Explore leads here with its own address.
+  const here = mapAddress(location.search);
+  if (here !== "/") return here;
   try {
     const kept = sessionStorage.getItem(PLACE);
     if (location.pathname === "/account" && kept?.startsWith("/?")) return kept;
   } catch { /* The same. */ }
-  return location.pathname === "/" ? mapAddress(location.search) : "/";
+  return "/";
 }
 
 const Logo = ({ of }: { of: Provider }) => of === "google"

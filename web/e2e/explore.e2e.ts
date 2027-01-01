@@ -100,7 +100,7 @@ test("without Pro the count is the real one, and the way back is free", async ({
   await page.goto(`${SITE}/?explore=SFO&most=360`);
   await expect(title(page)).toHaveText("Showing 3 of 4 matches");
   await expect(rows(page)).toHaveCount(3);
-  await expect(pro.getByRole("link", { name: "Unlock all 4 matches with Pro" })).toHaveAttribute("href", "/account");
+  await expect(pro.getByRole("link", { name: "Unlock all 4 matches with Pro" })).toHaveAttribute("href", "/account?explore=SFO&most=360");
   await pro.getByRole("button", { name: "Return to Free Atlas" }).click();
   await expect(title(page)).toHaveText("4 nonstop destinations");
   await expect(page).toHaveURL(/\?explore=SFO$/);
@@ -116,13 +116,15 @@ test("without Pro the count is the real one, and the way back is free", async ({
   await expect(menu(page).getByRole("button", { name: "See 3 of 4 destinations" })).toBeVisible();
 });
 
-test("a second place that is part of the first isn't offered, and clearing the filters keeps both", async ({ page }) => {
+test("a second place that is part of the first says that it is there, and clearing the filters keeps both", async ({ page }) => {
   await open(page, "?explore=ZZZ~SFO&most=360");
   await expect(page).toHaveURL(/\?explore=SFO&most=360$/);
   await page.getByRole("button", { name: /2nd city/ }).click();
   await page.keyboard.type("san francisco");
-  await expect(page.getByText("We couldn't find")).toBeVisible();
-  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(page.getByText("We couldn't find")).toHaveCount(0);
+  await page.getByRole("option", { name: /San Francisco.*Added/ }).click();
+  await expect(page).toHaveURL(/\?explore=SFO&most=360$/);
+  await page.getByRole("button", { name: /2nd city/ }).click();
   await page.getByRole("combobox").fill("boston");
   await page.getByRole("option", { name: /Boston/ }).click();
   await chip(page, "Clear").click();
@@ -221,5 +223,49 @@ test("coming back with a press on the offer, or with the focus on it, loses neit
   // The window comes to the front between the press and its end.
   await page.evaluate(() => window.addEventListener("mousedown", () => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); }, { once: true }));
   await offer.click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL(/\/account\?explore=SFO&most=360$/);
+  // And from there back to the same.
+  await page.unroute("**/api/account");
+  await page.route("**/api/account", (route) => route.fulfill({ json: { signedIn: true, providers: ["google"], identities: [{ provider: "google", email: null }], access: true, free: true, subscriptions: [], trialUsed: false, canSubscribe: false } }));
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Open Pinpoints" })).toHaveAttribute("href", "/?explore=SFO&most=360");
 });
+
+test("a press on the offer goes nowhere once something else is on show", async ({ page }) => {
+  let answered = Promise.resolve();
+  await page.route("**/api/account", async (route) => { await answered; await route.fulfill({ json: { signedIn: true, access: false, owner: "a" } }); });
+  await open(page, "?explore=SFO&most=360", { site: PAID });
+  await expect(page.getByRole("link", { name: /Unlock all/ })).toBeVisible();
+  let say = () => {};
+  answered = new Promise((done) => { say = done; });
+  await page.evaluate(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); });
+  const press = page.waitForRequest("**/api/account");
+  // It is disabled, and a press still counts.
+  await page.getByRole("link", { name: "Checking whether you have Pro…" }).click({ force: true });
+  await press;
+  await page.getByRole("button", { name: "Return to Free Atlas" }).click();
+  const told = page.waitForResponse("**/api/account");
+  say();
+  await told;
+  await page.waitForTimeout(200);
+  await expect(page).toHaveURL(/\/\?explore=SFO$/);
+});
+
+test("the list doesn't wait for the files that only filters need, and the filters join it", async ({ page }) => {
+  await open(page, "?explore=SFO");
+  let come = () => {};
+  const late = new Promise<void>((done) => { come = done; });
+  await page.route(/filters\.json|climate\.json/, async (route) => { await late; await route.fallback(); });
+  await page.reload();
+  await expect(rows(page)).toHaveCount(4);
+  await expect(chip(page, /flight time|month/)).toHaveCount(0);
+  await rows(page).first().focus();
+  come();
+  await expect(chip(page, "Any flight time")).toBeVisible();
+  await expect(chip(page, "Any month")).toBeVisible();
+  await expect(rows(page).first()).toBeFocused();
+  // One that is asked for waits, or the list would show what doesn't fit.
+  await page.goto(`${SITE}/?explore=SFO&most=60`);
+  await expect(title(page)).toHaveText(/fit|match/);
+});
+

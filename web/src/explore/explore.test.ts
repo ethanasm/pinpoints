@@ -135,3 +135,33 @@ test("the same place twice is one, and a city says its airports", () => {
   expect(spotWords(know.net.spot("SFO")!)).toBe("San Francisco · SFO");
   expect([59, 60, 125].map(took)).toEqual(["59m", "1h", "2h 05m"]);
 });
+
+test("a place's card has each airport with its own airlines and hotels, the busiest first", () => {
+  const metro = open("metro");
+  const page = explorePage(metro, view({}), true)!;
+  const { sub, airports } = cardOf(metro, page.all[0]!, page.from, START, "F");
+  expect(sub).toBe("Nonstop from San Francisco");
+  expect(airports.map((a) => [a.code, a.name, a.ways.map((w) => [w.from, w.legs.map((l) => [l.name, l.often])])])).toEqual([
+    ["EWR", "Newark", [["", [["United", "≈20/wk"]]]]], ["JFK", "JFK", [["", [["Delta", "≈14/wk"]]]]],
+  ]);
+  // Two people each have their own flights there, and both what they asked.
+  const both = at(view({ from: ["SFO", "BOS"], most: 360 }));
+  const denver = cardOf(know, both.all.find((p) => p.code === "DEN")!, both.from, view({ from: ["SFO", "BOS"], most: 360 }), "F");
+  expect(denver.sub).toBe("Nonstop from San Francisco and Boston · 6h or less for each");
+  expect(denver.airports.map((a) => [a.name, a.ways.map((w) => w.from)])).toEqual([["Nonstop flights", ["From San Francisco, SFO", "From Boston, BOS"]]]);
+});
+
+test("what was asked is counted and said without where from", () => {
+  const said = (patch: Partial<View>) => { const { on, asked } = at(view(patch)); return [on, asked]; };
+  expect(said({})).toEqual([0, ""]);
+  expect(said({ chains: ["marriott", "hyatt"], most: 360 })).toEqual([2, "6h or less · Marriott or Hyatt"]);
+  expect(said({ month: 4 })).toEqual([1, "Weather in April"]);
+  expect(said({ month: 4, warm: true })).toEqual([1, "warm in April"]);
+});
+
+test("over a phone's list the hotels near one airport are one number", () => {
+  const two = view({ chains: ["marriott", "hyatt"] });
+  const page = at(two);
+  const seattle = page.all.find((p) => p.airports[0]!.hotels > 1)!;
+  expect(rowWords(know, seattle, page.from, two, "F", true).sub).toContain(`${seattle.airports[0]!.hotels} hotels`);
+});

@@ -164,6 +164,8 @@ export interface ResultsProps {
   foot?: ComponentChildren;
   /** A <Card>, for one hotel or one route. A phone shows it in place of the list. */
   card?: ComponentChildren;
+  /** A wide screen shows the card in place of the list too, in the one panel, so that the map keeps its room. */
+  docked?: boolean;
   /** On the map: a way back, what the colours mean, a trip to play. */
   over?: ComponentChildren;
   /** How much of the map's edges `over` takes, so that what the map shows isn't under it. */
@@ -173,35 +175,46 @@ export interface ResultsProps {
   onHome(): void;
 }
 
-export function Results({ look, said, title, sub, save, action, beside, above, chips, children, foot, card, over, clear, about, onHome }: ResultsProps) {
+export function Results({ look, said, title, sub, save, action, beside, above, chips, children, foot, card, docked = false, over, clear, about, onHome }: ResultsProps) {
   const { phone, sheet, theme } = getState();
   const size = useSize();
   const list = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const { style, grab, live } = useSheet(size, false, clear?.bottom);
+  const { style, grab, live } = useSheet(size, docked, clear?.bottom);
+  const away = docked && !phone && !!card;
   // Not only when it is about something else: the same place can be searched for again.
   // Picking something on the start screen or a phone takes away what had the focus.
   useLayoutEffect(() => { if (takesFocus("list") && (!document.activeElement || document.activeElement === document.body)) heading.current?.focus(); });
-  useLayoutEffect(() => { list.current?.scrollTo(0, 0); }, [about]);
+  // Taken away for a card, a list forgets how far it was scrolled in some browsers.
+  const scrolled = useRef(0);
+  useLayoutEffect(() => { if (docked && !card) list.current?.scrollTo(0, scrolled.current); }, [!card]);
+  useLayoutEffect(() => { scrolled.current = 0; list.current?.scrollTo(0, 0); }, [about]);
   // After the list is at its top, which would put a link under it out of sight.
   const screen = useHandOn();
   const home = <button type="button" class="home" aria-label="Pinpoints, start again" onClick={onHome}><Mark size={40} /></button>;
+  const rest = (
+    <>
+      {__SAVED__ && !card && fromSaved() && <div class="from"><BackToSaved /></div>}
+      {above}
+      <div class="title"><div><h1 ref={heading} tabIndex={-1} aria-live="polite">{title}</h1>{sub && <p>{sub}</p>}</div>{action}{__SAVED__ && save && <Heart item={save} />}</div>
+      {chips}
+      <div class="list" ref={list} onScroll={(event) => { if (event.currentTarget.offsetParent) scrolled.current = event.currentTarget.scrollTop; }}>{children}{(phone || size.height <= 620) && <div class="end">{foot ?? <FootNote />}</div>}</div>
+      {!phone && size.height > 620 && <div class="end">{foot ?? <FootNote />}</div>}
+    </>
+  );
+  const panel = (
+    <div class={`panel${live ? " live" : ""}`} style={style} hidden={phone && !!card}>
+      {grab}
+      {!phone && <div class="bar"><Find said={said}>{home}</Find>{beside}<SideTabs /></div>}
+      {docked ? <div class="rest" hidden={away}>{rest}</div> : rest}
+    </div>
+  );
   return (
-    <Frame size={size} cover={coverOf(size, phone, sheet, !!card, clear?.bottom)} look={look} start={false} {...(clear && { clear })}>
+    <Frame size={size} cover={coverOf(size, phone, sheet, docked ? phone : !!card, clear?.bottom)} look={look} start={false} {...(clear && { clear })}>
       {/* The panel comes first for a keyboard and a screen reader. */}
       <main class="results" ref={screen}>
         {phone && <div class="mtop"><Find said={said}>{home}</Find>{beside}</div>}
-        <div class={`panel${live ? " live" : ""}`} style={style} hidden={phone && !!card}>
-          {grab}
-          {!phone && <div class="bar"><Find said={said}>{home}</Find>{beside}<SideTabs /></div>}
-          {__SAVED__ && !card && fromSaved() && <div class="from"><BackToSaved /></div>}
-          {above}
-          <div class="title"><div><h1 ref={heading} tabIndex={-1} aria-live="polite">{title}</h1>{sub && <p>{sub}</p>}</div>{action}{__SAVED__ && save && <Heart item={save} />}</div>
-          {chips}
-          <div class="list" ref={list}>{children}{(phone || size.height <= 620) && <div class="end">{foot ?? <FootNote />}</div>}</div>
-          {!phone && size.height > 620 && <div class="end">{foot ?? <FootNote />}</div>}
-        </div>
-        {card}
+        {docked ? <div class={away ? "dock with" : "dock"}>{panel}{card}</div> : <>{panel}{card}</>}
         <div class="over">{over}</div>
         <div class="tools">
           <AccountButton />
@@ -218,10 +231,12 @@ const zoom = (by: 1 | -1) => { withStage(({ map }) => { if (by > 0) map.zoomIn()
 const BackToSaved = () => <button type="button" class="text back" aria-label="Back to Saved" onClick={backToSaved}><BackIcon /><span>Saved</span></button>;
 
 /** One thing, opened: a hotel or a route. `at` says where it is among the others, "3 of 36". */
-export function Card({ label, list, at, back, save, photo, onPrevious, onNext, onClose, escape = () => true, what, children }: {
+export function Card({ label, list, results, at, back, save, photo, onPrevious, onNext, onClose, escape = () => true, what, children }: {
   label: string;
   /** What the list it was opened from is of, for the way back to it. */
   list?: string | undefined;
+  /** How many that list has, "78 results". The way back says it, and is then the only one. */
+  results?: string;
   at?: string; back?: ComponentChildren; save?: Item | undefined; photo?: ComponentChildren;
   onPrevious?: () => void; onNext?: () => void; onClose: () => void;
   /** Whether Escape shuts it just now. */
@@ -255,12 +270,12 @@ export function Card({ label, list, at, back, save, photo, onPrevious, onNext, o
     <aside class={`card${live ? " live" : ""}`} role="region" aria-label={label} style={style} ref={box}>
       {grab}
       <div class="round-row">
-        {__SAVED__ && fromSaved() ? <BackToSaved /> : __NEXT__ && list && <button type="button" class="text back" aria-label={`Back to ${side}, ${list}`} onClick={onClose}><BackIcon /><span>{side}</span></button>}
+        {__SAVED__ && fromSaved() ? <BackToSaved /> : results ? <button type="button" class="text back all" aria-label={`Back to ${results}${list ? `, ${list}` : ""}`} onClick={onClose}><BackIcon /><span>{results}</span></button> : __NEXT__ && list && <button type="button" class="text back" aria-label={`Back to ${side}, ${list}`} onClick={onClose}><BackIcon /><span>{side}</span></button>}
         {back}{at && <span class="at">{at}</span>}
         {__SAVED__ && save && <Heart item={save} />}
         {onPrevious && <button type="button" class="round" aria-label={`Previous ${what}`} onClick={onPrevious}><PreviousIcon /></button>}
         {onNext && <button type="button" class="round" aria-label={`Next ${what}`} onClick={onNext}><NextIcon /></button>}
-        <button type="button" class="round" aria-label="Close" onClick={onClose}><CloseIcon /></button>
+        {!(results && !(__SAVED__ && fromSaved())) && <button type="button" class="round" aria-label="Close" onClick={onClose}><CloseIcon /></button>}
       </div>
       <div class="in">{photo}{children}</div>
     </aside>

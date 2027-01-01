@@ -4,23 +4,26 @@ import { useRef } from "preact/hooks";
 import { CHAINS } from "../../../shared/chains.ts";
 import { Dialog } from "../dialog.tsx";
 import { count } from "../flights/words.ts";
-import { CloseIcon, TickIcon } from "../icons.tsx";
+import { BackIcon, CloseIcon, NextIcon, TickIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
 import { PickMenu } from "../side/menu.tsx";
 import { getState } from "../store.ts";
-import { dryWords, MONTHS, TIMES, took, warmWords, withProgram, type ExplorePage, type Know } from "./page.ts";
-import { getExplore, pro, setExplore, tweak } from "./store.ts";
+import { anyOf, dryWords, MONTHS, plainView, TIMES, took, warmWords, withProgram, type ExplorePage, type Know } from "./page.ts";
+import { getExplore, pro, setExplore, tweak, type ExploreState } from "./store.ts";
 import { ALLIANCES, type View } from "./view.ts";
 
-const onClose = () => setExplore({ menu: "" });
+const onClose = () => { lately = ""; setExplore({ menu: "" }); };
+/** The filter someone comes back from, on a phone, so that the focus goes back to it. */
+let lately: ExploreState["menu"] = "";
 /** Beside what needs it, for someone without it. */
 const Pro = () => (pro().pro ? null : <span class="pro">Pro</span>);
 
 function Sheet({ title, name = "", children }: { title: string; name?: string; children: ComponentChildren }) {
   const { phone } = getState();
+  const { menu } = getExplore();
   return (
     <Dialog label={title} class={`menu${phone ? " up" : ""} ${name}`} hangs={!phone} onClose={onClose}>
-      <div class="head"><h2 tabIndex={-1} autofocus>{title}</h2><button type="button" class="shut" aria-label="Close" onClick={onClose}><CloseIcon /></button></div>
+      <div class="head">{phone && menu !== "all" && <button type="button" class="shut before" aria-label="All filters" onClick={() => { lately = menu; setExplore({ menu: "all" }); }}><BackIcon /></button>}<h2 tabIndex={-1} autofocus={!lately || menu !== "all"}>{title}</h2><button type="button" class="shut" aria-label="Close" onClick={onClose}><CloseIcon /></button></div>
       {children}
     </Dialog>
   );
@@ -98,13 +101,50 @@ function More({ know, page }: { know: Know; page: ExplorePage }) {
   );
 }
 
+const times = (view: View) => [...new Set([...TIMES, ...(view.most ? [view.most] : [])])].sort((a, b) => a - b);
+const aboutTime = (page: ExplorePage) => `Usual time in the air${page.from.length > 1 ? ", for each of you" : ""}.${pro().pro ? "" : " Part of Pro."}`;
+/** On a phone it stays open like the others, with what it gives at the foot. */
+function Time({ page }: { page: ExplorePage }) {
+  const { view } = getExplore();
+  return (
+    <Sheet title="Longest flight">
+      <p class="hint">{aboutTime(page)}</p>
+      <div class="options" role="radiogroup" aria-label="Longest flight">
+        {[0, ...times(view)].map((m) => <Option key={m} role="radio" on={view.most === m} onClick={() => tweak({ most: m })}><span class={m ? "name" : "name bold"}>{m ? `${took(m)} or less` : "Any flight time"}</span></Option>)}
+      </div>
+      <Done page={page} />
+    </Sheet>
+  );
+}
+
+/** A phone's way to every filter, each with what it is set to. */
+function All({ know, page }: { know: Know; page: ExplorePage }) {
+  const { view } = getExplore();
+  const airline = know.net.airlines.get(view.airline)?.name;
+  const alliance = know.extra.alliances && ALLIANCES.find(([id]) => id === view.alliance)?.[1];
+  const rows: [ExploreState["menu"], string, string, boolean][] = [["chain", "Hotel programs", view.chains.length ? anyOf(view) : "Any", view.chains.length > 0]];
+  if (know.extra.times) rows.push(["time", "Flight time", view.most ? `${took(view.most)} or less` : "Any", !!view.most]);
+  if (know.climate.there) rows.push(["month", "Typical weather", view.month ? [MONTHS[view.month - 1], view.warm && "warm", view.dry && "dry"].filter(Boolean).join(", ") : "Any month", !!view.month]);
+  rows.push(["more", know.extra.alliances ? "Airline and alliance" : "Airline", [airline, alliance].filter(Boolean).join(", ") || "Any", !!(airline || alliance)]);
+  return (
+    <Sheet title="Filters">
+      <div class="options each">
+        {rows.map(([menu, name, now, on]) => <button type="button" key={menu} class="option" autofocus={lately === menu} onClick={() => setExplore({ menu })}><span class="name">{name}</span><span class={on ? "sub on" : "sub"}>{now}</span><NextIcon /></button>)}
+      </div>
+      <div class="both"><button type="button" class="quiet" aria-disabled={!page.on || undefined} onClick={() => { if (page.on) tweak(plainView(view)); }}>Clear all</button><Done page={page} /></div>
+    </Sheet>
+  );
+}
+
 export function ExploreMenu({ know, page }: { know: Know; page: ExplorePage }) {
   const { menu, view } = getExplore();
   if (menu === "chain") return <Programs know={know} page={page} />;
   if (menu === "month") return <Month know={know} page={page} />;
   if (menu === "more") return <More know={know} page={page} />;
+  if (menu === "all") return <All know={know} page={page} />;
+  if (getState().phone) return <Time page={page} />;
   return (
-    <PickMenu title="Longest flight" any="Any flight time" find="" now={view.most ? String(view.most) : ""} choices={[...new Set([...TIMES, ...(view.most ? [view.most] : [])])].sort((a, b) => a - b).map((m) => ({ key: String(m), name: `${took(m)} or less` }))} onClose={onClose}
-      onChoose={(key) => { tweak({ most: Number(key) }); onClose(); }} unit={`Usual time in the air${page.from.length > 1 ? ", for each of you" : ""}.${pro().pro ? "" : " Part of Pro."}`} />
+    <PickMenu title="Longest flight" any="Any flight time" find="" now={view.most ? String(view.most) : ""} choices={times(view).map((m) => ({ key: String(m), name: `${took(m)} or less` }))} onClose={onClose}
+      onChoose={(key) => { tweak({ most: Number(key) }); onClose(); }} unit={aboutTime(page)} />
   );
 }

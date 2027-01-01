@@ -10,6 +10,8 @@ const phone = (page: Page) => page.viewportSize()!.width < 760;
 
 /** The start of the hotels, which is the start of the whole site until there is Explore. */
 const HOME = process.env.PINPOINTS_NEXT === "1" ? "/?hotels" : "/";
+/** The new look gives a tablet held upright a phone's layout. */
+const UPRIGHT = process.env["PINPOINTS_NEXT"] === "1";
 const GOOGLE = "https://maps.googleapis.com/**";
 
 test.beforeEach(async ({ page }) => {
@@ -503,6 +505,7 @@ test("a map still zooming when someone goes back leaves the globe alone, and can
 test("the words of the start screens keep apart on a laptop", async ({ page }) => {
   test.skip(phone(page));
   for (const address of ["/", "/?fly", "/?train"]) for (const [width, height] of [[1280, 720], [1366, 620], [1100, 820], [1024, 560], [760, 700], [760, 900]] as const) {
+    if (UPRIGHT && height > width) continue;
     await page.setViewportSize({ width, height });
     await page.goto(address);
     await expect(page.locator(".tries button").first()).toBeVisible();
@@ -903,7 +906,7 @@ test("a resize leaves the map on a group opened after a hotel", async ({ page })
 });
 
 test("an open hotel's name on the map keeps out from under the list and the card", async ({ page }) => {
-  test.skip(phone(page), "phones have the whole width");
+  test.skip(phone(page) || UPRIGHT, "phones have the whole width, and in the new look so has a tablet held upright");
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto("/?in=tuscany-it");
   await list(page).getByRole("button", { name: "Four Points by Sheraton Siena" }).click();
@@ -1117,9 +1120,11 @@ test("floating map controls never overlap the attribution box at narrow desktop 
   await expect(credit(page)).toBeVisible();
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
   await expect(page.getByRole("region", { name: "AC Hotel Firenze" })).toBeVisible();
+  // Any higher, and the narrowest would be a tablet held upright.
+  const low = UPRIGHT ? 740 : 900;
   const apart = async (what: string) => {
     for (const width of [768, 790, 900, 1024, 1100, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
+      await page.setViewportSize({ width, height: low });
       await expect.poll(() => page.evaluate(() => {
         const panel = document.querySelector(".panel")!.getBoundingClientRect();
         const attrib = document.querySelector(".maplibregl-ctrl-attrib")!.getBoundingClientRect();
@@ -1129,7 +1134,7 @@ test("floating map controls never overlap the attribution box at narrow desktop 
     }
   };
   await apart("a hotel");
-  await page.setViewportSize({ width: 790, height: 900 });
+  await page.setViewportSize({ width: 790, height: low });
   // Opened, the credit is wider than the strip of map, so it has to lie over the panel to be read.
   await page.locator(".maplibregl-ctrl-attrib-button").click();
   await expect(credit(page)).toBeVisible();

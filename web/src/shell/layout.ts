@@ -30,7 +30,7 @@ export function sheetHeight(sheet: Sheet, size: Size, card = false, over = 0): n
   const most = size.height - navHeight(size) - TOP - size.safe.top;
   if (sheet === "peek") return Math.min(PEEK, most);
   const half = over ? Math.max(PEEK, most - over - NOTE) : most;
-  return sheet === "full" ? most : Math.min(half, card ? Math.max(300, Math.min(500, size.height * 0.52)) : Math.max(230, size.height * 0.42));
+  return sheet === "full" ? most : Math.min(half, card ? (size.width >= 760 ? size.height * 0.5 : Math.max(300, Math.min(500, size.height * 0.52))) : Math.max(230, size.height * 0.42));
 }
 
 /** The panel's and the card's widths. */

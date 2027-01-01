@@ -9,6 +9,8 @@ const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 2}`;
 const PAID = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 3}`;
 const atlas = join(import.meta.dirname, "atlas");
 const { files } = packCommittedFlights(join(atlas, "one"))!;
+/** Where New York has two airports with flights from San Francisco. */
+const metro = packCommittedFlights(join(atlas, "metro"))!.files;
 const { april } = (JSON.parse(readFileSync(join(atlas, "expected.json"), "utf8")) as { later: { april: Record<string, { high: number; rain: number } | null> } }).later;
 const year = (value: number) => Array.from({ length: 12 }, () => value);
 const climate = {
@@ -17,9 +19,9 @@ const climate = {
 };
 
 /** `free` is how the server marks the page of someone without Pro. */
-async function open(page: Page, at: string, { free = false, bare = false, site = SITE } = {}): Promise<void> {
+async function open(page: Page, at: string, { free = false, bare = false, site = SITE, from = files } = {}): Promise<void> {
   if (free) await page.route((url) => url.pathname === "/", async (route) => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace("<html", "<html data-free") }); });
-  await page.route(/\/data\/flights-\w+\/(\w+\.json)/, (route) => { const name = route.request().url().split("/").at(-1)!; return bare && name === "filters.json" ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: "application/json", body: files.get(name)! }); });
+  await page.route(/\/data\/flights-\w+\/(\w+\.json)/, (route) => { const name = route.request().url().split("/").at(-1)!; return bare && name === "filters.json" ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: "application/json", body: from.get(name)! }); });
   await page.route("**/data/climate.json", (route) => (bare ? route.fulfill({ status: 404 }) : route.fulfill({ json: { version: "x", built: "", path: "/data/climate-x/climate.json", airports: 2 } })));
   await page.route("**/data/climate-x/climate.json", (route) => route.fulfill({ json: climate }));
   await page.goto(`${site}/${at}`);
@@ -35,6 +37,25 @@ const rows = (page: Page) => page.locator(".panel .list .row");
 const places = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset["place"]).sort());
 const chip = (page: Page, name: string | RegExp) => page.getByRole("group", { name: "Filters" }).getByRole("button", { name });
 const menu = (page: Page) => page.getByRole("dialog");
+const narrow = (page: Page) => page.viewportSize()!.width < 1000;
+const filters = (page: Page) => page.getByRole("button", { name: /^Filters/ });
+type Filter = "Hotel programs" | "Flight time" | "Typical weather";
+const CHIP: Record<Filter, string> = { "Hotel programs": "Any hotel program", "Flight time": "Any flight time", "Typical weather": "Any month" };
+/** Opens one filter: by its chip, or on a phone by way of the list of them all. */
+async function filter(page: Page, name: Filter, chipped: string | RegExp = CHIP[name]): Promise<void> {
+  if (!narrow(page)) return chip(page, chipped).click();
+  await filters(page).click();
+  await menu(page).getByRole("button", { name }).click();
+}
+/** Which of them are offered. */
+async function offers(page: Page, has: Filter[]): Promise<void> {
+  if (narrow(page)) await filters(page).click();
+  for (const name of ["Flight time", "Typical weather"] as const) {
+    const at = narrow(page) ? menu(page).getByRole("button", { name }) : chip(page, CHIP[name]);
+    await (has.includes(name) ? expect(at).toBeVisible() : expect(at).toHaveCount(0));
+  }
+  if (narrow(page)) { await page.keyboard.press("Escape"); await expect(filters(page)).toBeFocused(); }
+}
 const done = (page: Page) => menu(page).getByRole("button", { name: /^See \d/ }).click();
 
 test("the site that people get has no Explore", async ({ page }) => {
@@ -136,20 +157,21 @@ test("from the tab and one tap to everywhere nonstop, and back", async ({ page }
 
 test("two programs, two people, a time and the weather, one after another", async ({ page }) => {
   await open(page, "?explore=SFO");
-  await chip(page, "Any hotel program").click();
+  await filter(page, "Hotel programs");
   for (const name of ["Marriott Bonvoy", "World of Hyatt"]) await menu(page).getByRole("checkbox", { name: new RegExp(name.split(" ").find((w) => /Marriott|Hyatt/.test(w))!) }).click();
   await done(page);
-  await expect(chip(page, "Marriott or Hyatt")).toBeVisible();
+  await (narrow(page) ? expect(page.locator(".title p")).toHaveText("Marriott or Hyatt") : expect(chip(page, "Marriott or Hyatt")).toBeVisible());
   await expect(title(page)).toHaveText("3 destinations fit");
   await page.getByRole("button", { name: /2nd city/ }).click();
   await page.keyboard.type("boston");
   await page.getByRole("option", { name: /Boston/ }).click();
   await expect(page.getByRole("group", { name: "Leaving from" })).toContainText("Boston · BOS");
-  await chip(page, "Any flight time").click();
+  await filter(page, "Flight time");
   await menu(page).getByRole("radio", { name: "6h or less" }).click();
+  if (narrow(page)) await done(page);
   await expect(title(page)).toHaveText("2 destinations fit");
   expect(await places(page)).toEqual(["DEN", "ORD"]);
-  await chip(page, "Any month").click();
+  await filter(page, "Typical weather");
   await menu(page).getByRole("button", { name: "April" }).click();
   await expect(title(page)).toHaveText("2 destinations fit");
   await menu(page).getByRole("checkbox", { name: /^Warm/ }).click();
@@ -183,9 +205,9 @@ test("without Pro the count is the real one, and the way back is free", async ({
   await page.goBack();
   await expect(title(page)).toHaveText("Showing 3 of 4 matches");
   await expect(pro).toContainText("Part of Pro: flight time.");
-  await chip(page, "6h or less").click();
+  await filter(page, "Flight time", "6h or less");
   await page.keyboard.press("Escape");
-  await chip(page, /hotel program/).click();
+  await filter(page, "Hotel programs");
   await expect(menu(page).getByRole("button", { name: "See 3 of 4 destinations" })).toBeVisible();
 });
 
@@ -201,9 +223,10 @@ test("a second place that is part of the first says that it is there, and cleari
   await page.getByRole("button", { name: /2nd city/ }).click();
   await page.getByRole("combobox").fill("boston");
   await page.getByRole("option", { name: /Boston/ }).click();
-  await chip(page, "Clear").click();
+  if (narrow(page)) { await filters(page).click(); await menu(page).getByRole("button", { name: "Clear all" }).click(); await done(page); }
+  else await chip(page, "Clear").click();
   await expect(page).toHaveURL(/\?explore=SFO~BOS$/);
-  await expect(title(page)).toBeFocused();
+  await expect(narrow(page) ? filters(page) : title(page)).toBeFocused();
 });
 
 test("with a place open, choosing one that is there already leads back to the card", async ({ page }) => {
@@ -225,8 +248,7 @@ test("flights that don't come can be tried again, and the filters come with them
   down = false;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(title(page)).toHaveText("4 nonstop destinations");
-  await expect(chip(page, "Any flight time")).toBeVisible();
-  await expect(chip(page, "Any month")).toBeVisible();
+  await offers(page, ["Flight time", "Typical weather"]);
 });
 
 test("when nothing fits, what was asked can be loosened one thing at a time", async ({ page }) => {
@@ -254,14 +276,24 @@ test("without flight times, alliances and weather it offers and claims none of t
   await expect(page.getByRole("note").filter({ hasText: "Not filtered by airline alliance, flight time, or weather." })).toBeVisible();
   await expect(page.getByRole("region", { name: "Pinpoints Pro" })).toHaveCount(0);
   await expect(page.getByText("Meteostat")).toHaveCount(0);
-  await expect(chip(page, /flight time|month/)).toHaveCount(0);
+  await offers(page, []);
 });
 
 test("everything to press on a phone is at least 44 pixels high", async ({ page, isMobile }) => {
   test.skip(!isMobile, "for a phone");
   await open(page, "?explore=SFO~BOS&month=4");
-  await chip(page, /April/).click();
-  for (const button of await page.locator("dialog button, .chips button, .origins button").all()) expect((await button.boundingBox())!.height, (await button.textContent()) ?? "").toBeGreaterThanOrEqual(44);
+  await filter(page, "Typical weather");
+  await expect(menu(page).getByRole("button", { name: "April" })).toBeVisible();
+  const each = async () => { for (const button of await page.locator("dialog button, .filters, .origins button, .card button:not(.source button, .grab), .whole, .last").filter({ visible: true }).all()) expect((await button.boundingBox())!.height, (await button.textContent()) ?? "").toBeGreaterThanOrEqual(44); };
+  await each();
+  await page.keyboard.press("Escape");
+  await filters(page).click();
+  await each();
+  await page.keyboard.press("Escape");
+  await rows(page).first().click();
+  await each();
+  await page.keyboard.press("Escape");
+  await each();
 });
 
 test("Pro that ends or begins is seen on coming back, with the filters as they were, and another account starts afresh", async ({ page }) => {
@@ -288,7 +320,7 @@ test("Pro that ends or begins is seen on coming back, with the filters as they w
   await expect(rows(page)).toHaveCount(4);
   // A filter asks nothing.
   const so = asked;
-  await chip(page, /hour|h /).first().click();
+  await filter(page, "Flight time", /hour|h /);
   await page.keyboard.press("Escape");
   expect(asked).toBe(so);
   answer = { signedIn: true, access: true, owner: "b" };
@@ -381,15 +413,19 @@ test("the list doesn't wait for the files that only filters need, and the filter
   hold();
   await page.reload();
   await expect(rows(page)).toHaveCount(4);
-  await expect(chip(page, /flight time|month/)).toHaveCount(0);
+  await offers(page, []);
   await rows(page).first().focus();
   // Neither waits for the other.
   come.times();
-  await expect(chip(page, "Any flight time")).toBeVisible();
-  await expect(chip(page, "Any month")).toHaveCount(0);
-  come.weather();
-  await expect(chip(page, "Any month")).toBeVisible();
+  await expect(rows(page).first()).toContainText(/\dh|\dm/);
   await expect(rows(page).first()).toBeFocused();
+  await offers(page, ["Flight time"]);
+  await rows(page).first().focus();
+  const weather = page.waitForResponse(/climate-x/);
+  come.weather();
+  await weather;
+  await expect(rows(page).first()).toBeFocused();
+  await offers(page, ["Flight time", "Typical weather"]);
   // One that is asked for waits, or the list would show what doesn't fit.
   hold();
   await page.goto(`${SITE}/?explore=SFO&most=60`);
@@ -402,7 +438,7 @@ test("the list doesn't wait for the files that only filters need, and the filter
   await page.goto(`${SITE}/?explore=SFO&to=DEN`);
   await expect(page.locator(".card")).toContainText("Loading flight time…");
   come.times();
-  await expect(page.locator(".card")).toContainText("in the air");
+  await expect(page.locator(".card .carriers")).toContainText(/\dh \d+m · ≈/);
   await expect(page.locator(".card")).not.toContainText("unknown");
 });
 
@@ -420,25 +456,127 @@ test("trying again for a filter keeps the list and the focus", async ({ page }) 
   await expect(rows(page)).toHaveCount(4);
   down = false;
   await again.click();
-  await expect(chip(page, "6h or less")).toBeVisible();
   await expect(again).toHaveCount(0);
   await expect(title(page)).toBeFocused();
 });
 
-test("a card has a labeled way back to its list, which a narrow phone shows as an arrow", async ({ page, isMobile }) => {
+test("the way back to the list says how many it has, also on a narrow phone", async ({ page, isMobile }) => {
   // This one has the heart too.
   await open(page, "?explore=SFO", { site: PAID });
   await expect(page.getByRole("main")).toHaveCount(1);
   await rows(page).first().click();
-  const back = page.getByRole("button", { name: "Back to Explore, San Francisco" });
+  const back = page.getByRole("button", { name: "Back to 4 results, San Francisco" });
   await expect(back).toBeVisible();
+  // It is the only one.
+  await expect(page.locator(".card").getByRole("button", { name: "Close" })).toHaveCount(0);
   if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
   await page.locator(".round-row .at").evaluate((at) => { at.textContent = "100 of 134"; });
   // None of the buttons beside it is pushed out of the card.
-  const card = (await page.locator(".card").boundingBox())!, close = (await page.getByRole("button", { name: "Close" }).boundingBox())!;
-  expect(close.x + close.width).toBeLessThanOrEqual(card.x + card.width);
+  const card = (await page.locator(".card").boundingBox())!, next = (await page.getByRole("button", { name: "Next place" }).boundingBox())!;
+  expect(next.x + next.width).toBeLessThanOrEqual(card.x + card.width);
   expect((await back.boundingBox())!.width).toBeGreaterThanOrEqual(44);
   await back.click();
   await expect(page.locator(".card")).toHaveCount(0);
   await expect(rows(page).first()).toBeFocused();
+});
+
+/** The open part of the map, beside what stands on it. */
+const mapRoom = (page: Page) => page.evaluate(() => { const { clientWidth, clientHeight } = document.querySelector(".map")!; const at = getComputedStyle(document.querySelector(".shell")!); const px = (name: string) => parseFloat(at.getPropertyValue(name)); return [clientWidth - px("--cover-l") - px("--cover-r"), clientHeight - px("--cover-b")]; });
+const tags = (page: Page) => page.locator(".tag.main").allTextContents();
+const SIZES = [["a tablet upright", 820, 1180, 800, 500], ["a tablet on its side", 1024, 768, 640, 760], ["a phone", 390, 844, 380, 320], ["a desktop", 1440, 960, 1000, 950]] as const;
+for (const [what, width, height, wide, tall] of SIZES) {
+  test(`on ${what} a place leaves the map room for its route, and the way back is to the same row`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, "?explore=SFO&chain=marriott~hyatt&most=360", { from: metro });
+    await rows(page).filter({ hasText: "New York" }).click();
+    await expect(page.locator(".card h2")).toBeFocused();
+    const room = await mapRoom(page);
+    expect(room[0]).toBeGreaterThan(wide);
+    expect(room[1]).toBeGreaterThan(tall);
+    // Each airport has its own airlines and hotels. Side by side only on the tablet held upright.
+    const airports = page.locator(".airports > section");
+    await expect(airports).toHaveCount(2);
+    await expect(airports.nth(0)).toContainText(/Newark.*EWR.*United.*within 40 miles/);
+    await expect(airports.nth(1)).toContainText(/JFK.*Delta.*within 40 miles/);
+    const [one, two] = [(await airports.nth(0).boundingBox())!, (await airports.nth(1).boundingBox())!];
+    expect(one.y === two.y).toBe(width === 820);
+    // The map has both ends by name, in its open part, and nothing else as loud.
+    await expect.poll(() => tags(page)).toEqual(expect.arrayContaining(["SFO", "New York"]));
+    expect(await tags(page)).toHaveLength(2);
+    const panel = (await page.locator(narrow(page) ? ".card" : ".dock").boundingBox())!;
+    for (const tag of await page.locator(".tag.main").all()) {
+      const box = (await tag.boundingBox())!;
+      if (narrow(page)) expect(box.y + box.height).toBeLessThanOrEqual(panel.y);
+      else expect(box.x).toBeGreaterThanOrEqual(panel.x + panel.width);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    }
+    await page.keyboard.press("Escape");
+    await expect(rows(page).filter({ hasText: "New York" })).toBeFocused();
+    await expect(page).toHaveURL(/\?explore=SFO&chain=marriott~hyatt&most=360$/);
+    await expect(rows(page).filter({ hasText: "New York" })).toHaveAttribute("aria-current", "true");
+    // The row with the focus marks its place on the map, which has its name already.
+    await expect.poll(async () => (await tags(page)).sort()).toEqual(["New York", "SFO"]);
+  });
+}
+
+test("All routes shows the rest and goes back, and from the list it lets go of the place", async ({ page }) => {
+  await open(page, "?explore=SFO&to=DEN");
+  const all = page.getByRole("button", { name: "All routes" });
+  await expect(all).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(() => tags(page)).toEqual(expect.arrayContaining(["SFO", "Denver"]));
+  await all.click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  // It stays so from one place to the next.
+  await page.getByRole("button", { name: "Next place" }).click();
+  await expect(page.locator(".card h2")).not.toHaveText("Denver");
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await all.click();
+  await expect(all).toHaveAttribute("aria-pressed", "false");
+  const name = await page.locator(".card h2").textContent();
+  await page.keyboard.press("Escape");
+  const selected = page.locator(".row.last");
+  if (narrow(page)) await expect(selected).toContainText(`${name}`);
+  else await expect(selected).toHaveCount(0);
+  await expect.poll(() => tags(page)).toContain(name);
+  await all.click();
+  await expect(all).toHaveCount(0);
+  await expect(selected).toHaveCount(0);
+  await expect(rows(page).filter({ hasText: name! })).toBeFocused();
+  await expect(rows(page).filter({ hasText: name! })).not.toHaveAttribute("aria-current");
+});
+
+test("a window that changes its size keeps the place, the filters and the focus", async ({ page }) => {
+  await open(page, "?explore=SFO&chain=marriott~hyatt&most=360");
+  await rows(page).filter({ hasText: "Denver" }).click();
+  for (const [width, height] of [[820, 1180], [1024, 768], [390, 844], [1194, 834], [700, 1000], [1440, 960]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator(".card h2")).toHaveText("Denver");
+    await expect(page.locator(".card h2")).toBeFocused();
+    await expect.poll(() => tags(page), `${width}`).toEqual(expect.arrayContaining(["SFO", "Denver"]));
+    await expect(page).toHaveURL(/\?explore=SFO&chain=marriott~hyatt&most=360&to=DEN$/);
+  }
+  await page.keyboard.press("Escape");
+  await expect(title(page)).toHaveText("3 destinations fit");
+  await expect(rows(page).filter({ hasText: "Denver" })).toBeFocused();
+});
+
+test("on a phone one button leads to every filter, and each back to the others", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "for a phone");
+  await open(page, "?explore=SFO&chain=marriott~hyatt&most=360");
+  await expect(page.getByRole("group", { name: "Filters" })).toHaveCount(0);
+  await expect(filters(page)).toHaveText("Filters · 2");
+  await expect(page.locator(".title p")).toHaveText("6h or less · Marriott or Hyatt");
+  await filters(page).click();
+  await expect(menu(page).getByRole("button", { name: "Flight time" })).toContainText("6h or less");
+  await menu(page).getByRole("button", { name: "Flight time" }).click();
+  await menu(page).getByRole("radio", { name: "3h or less" }).click();
+  await menu(page).getByRole("button", { name: "All filters" }).click();
+  await expect(menu(page).getByRole("button", { name: "Flight time" })).toBeFocused();
+  await expect(menu(page).getByRole("button", { name: "Flight time" })).toContainText("3h or less");
+  await menu(page).getByRole("button", { name: "Clear all" }).click();
+  await expect(menu(page).getByRole("button", { name: "Flight time" })).toContainText("Any");
+  await done(page);
+  await expect(filters(page)).toHaveText("Filters");
+  await expect(filters(page)).toBeFocused();
+  await expect(page).toHaveURL(/\?explore=SFO$/);
 });

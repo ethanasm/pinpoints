@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import type { Subscription } from "../../../web/src/account/words.ts";
 import { accountOpen, appleOpen, applePurchases, isOpen, NOTHING, openUntil, readMemory, retrying, type RevenueCatSubscription, subscriptionsOf } from "./pass.ts";
@@ -80,4 +81,13 @@ test("what was kept is read back, and damage counts as nothing", () => {
   const memory = { apple: { at: NOW, subscriptions: [sub()] }, account: null };
   expect(readMemory(JSON.stringify(memory))).toEqual(memory);
   for (const bad of [null, "", "{", "null", "3", '{"apple":{}}', '{"account":{"at":1}}', '{"unpaid":3}']) expect(readMemory(bad)).toEqual(NOTHING);
+});
+
+// Fails today: the day that is added for a late renewal is added here too, though VPT already has. `bundledUntil` is what
+// our server will pass on (web/e2e/atlas/contract.json). Take `.fails` away when the app reads it.
+const { access } = JSON.parse(readFileSync(new URL("../../../web/e2e/atlas/contract.json", import.meta.url), "utf8")) as { access: { case: string; answer: { active: boolean; access_until: number | null; checked_at: number }; open: [at: number, open: boolean][] }[] };
+describe("access that comes with Vacation Price Tracker", () => {
+  const opens = ({ answer, open }: (typeof access)[number]) => open.map(([at]) => [at, accountOpen({ ...NOTHING, account: account({ at: answer.checked_at, access: answer.active, bundledUntil: answer.access_until }) }, at)]);
+  test("none opens nothing", () => expect(opens(access[0]!)).toEqual(access[0]!.open));
+  test.fails.each(access.slice(1))("$case", (one) => expect(opens(one)).toEqual(one.open));
 });

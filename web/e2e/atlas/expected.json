@@ -1,0 +1,24 @@
+{
+  "about": "What searches of these made-up places have to answer, worked out by hand and not by the code. Never write it from the code's own answers.",
+  "now": "2026-12-28T12:00:00Z",
+  "one": {
+    "P04 from SFO": ["DEN", "HNL", "ORD", "SEA"],
+    "from BOS": ["DEN", "ORD", "SEA"],
+    "P05 from SFO with hyatt": ["DEN", "SEA"],
+    "from SFO with marriott": ["DEN", "ORD"],
+    "hotels near": { "DEN": ["hyatt:H1", "marriott:M1"], "ORD": ["marriott:M2"], "SEA": ["hyatt:H2"], "HNL": [] }
+  },
+  "metro": {
+    "hyatt near": { "EWR": ["hyatt:H1"], "JFK": ["hyatt:H1", "hyatt:H3"] }
+  },
+  "later": {
+    "about": "For P2. Nothing reads these yet. Minutes are each way from the origin. Warm is 65 to 85 °F and dry is 5 rainy days at most, both included, in this set only.",
+    "minutes": { "SFO": { "DEN": 150, "ORD": 240, "SEA": 125, "HNL": 330 }, "BOS": { "DEN": 270, "ORD": 150, "SEA": 370 } },
+    "alliances": { "UAL": "STAR_ALLIANCE", "AAL": "ONEWORLD", "ASA": "ONEWORLD", "DAL": "SKYTEAM" },
+    "april": { "DEN": { "high": 72, "rainy": 3 }, "ORD": { "high": 60, "rainy": 9 }, "SEA": null },
+    "P10 SFO, hyatt or marriott": ["DEN", "ORD", "SEA"],
+    "P10 and BOS within 360 minutes": ["DEN", "ORD"],
+    "P10 and Star Alliance from both": ["DEN"],
+    "P13 and April warm and dry, without the alliance": ["DEN"]
+  }
+}

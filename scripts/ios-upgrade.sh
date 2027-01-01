@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Takes an older app with saved places through what can go wrong on a phone, with downloads from the live site: no
+# connection, being ended half way through a download, a damaged file and an update. For .github/workflows/ios-upgrade.yml, on a
+# machine that is thrown away: it changes /etc/hosts and the firewall.
+#
+#   scripts/ios-upgrade.sh <simulator udid> <older Pinpoints.app> <newer Pinpoints.app> <folder for results>
+set -euo pipefail
+
+udid=$1 older=$2 newer=$3 out=$4
+here=$(cd "$(dirname "$0")" && pwd)
+id=me.ethanasm.pinpoints host=pinpoints.ethanasm.me
+mkdir -p "$out"
+hosts=$(mktemp) && cp /etc/hosts "$hosts"
+trap 'sudo cp "$hosts" /etc/hosts; sudo pfctl -d 2> /dev/null || true' EXIT
+
+say() { echo "$*" | tee -a "$out/steps.txt"; }
+fail() { say "FAILED: $*"; exit 1; }
+phone() { xcrun simctl get_app_container "$udid" "$id" data; }
+md5_of() { md5 -q "$1"; }
+packs() { ls "$(phone)/Library/Caches/hotels" 2> /dev/null || true; }
+
+point() { # point <address>: where the site and the map's tiles are, or nothing for their real ones
+  { cat "$hosts"; if [ -n "$1" ]; then echo "$1 $host"; fi; if [ "$1" = 127.0.0.1 ]; then printf '::1 %s\n127.0.0.1 tiles.openfreemap.org\n::1 tiles.openfreemap.org\n' "$host"; fi; } | sudo tee /etc/hosts > /dev/null
+  sudo dscacheutil -flushcache
+  sudo killall -HUP mDNSResponder
+  sleep 1
+}
+offline() { point 127.0.0.1; if curl -s -m 5 -o /dev/null "https://$host/"; then fail "the site can still be reached"; fi; }
+online() { point ""; curl -sf -m 20 -o /dev/null "https://$host/data/app.json" || fail "the site can't be reached"; }
+
+run() { # run <flow> <step>
+  local try
+  for try in 1 2; do
+    if MAESTRO_CLI_NO_ANALYTICS=1 maestro --device "$udid" test -e STEP="$2" --test-output-dir "$out/$2-$try" "$here/ios-upgrade/$1.yaml" > "$out/$2-$try.txt" 2>&1; then return 0; fi
+    tail -5 "$out/$2-$try.txt"
+  done
+  return 1
+}
+kept() { # kept <step>: the saved file is as it was, and the app shows it
+  run kept "$1" || fail "$1: the app doesn't show what was saved"
+  xcrun simctl terminate "$udid" "$id" || true
+  test "$(md5_of "$(phone)/Documents/saved.json")" = "$saved" || fail "$1: the saved file changed"
+  say "ok $1: both are still saved. Downloaded hotels: $(packs | tr '\n' ' ')"
+}
+fetched() { # Opens the app until it has the site's hotels.
+  xcrun simctl launch "$udid" "$id" > /dev/null
+  for _ in $(seq 120); do [ "$(packs)" = "$version.pack" ] && break; sleep 1; done
+  xcrun simctl terminate "$udid" "$id"
+  test "$(packs)" = "$version.pack" || fail "the site's hotels never came"
+  test "$(md5_of "$(phone)/Library/Caches/hotels/$version.pack")" = "$sum" || fail "the hotels aren't the site's"
+}
+
+online
+index=$(curl -sf "https://$host/data/app.json")
+version=$(jq -r .hotels.version <<< "$index") sum=$(jq -r .hotels.md5 <<< "$index")
+say "the live site has hotels $version of $(jq -r .hotels.built <<< "$index")"
+
+offline
+xcrun simctl install "$udid" "$older"
+run save 1-save || fail "couldn't save on the older app"
+xcrun simctl terminate "$udid" "$id" || true
+saved=$(md5_of "$(phone)/Documents/saved.json")
+cp "$(phone)/Documents/saved.json" "$out/"
+test "$(jq length "$out/saved.json")" = 2 || fail "two should be saved"
+test -z "$(packs)" || fail "hotels came without a connection"
+say "ok 1-save: saved on the older app, offline"
+kept 2-offline
+
+# A slow connection to the real site, so that there is time to end the app while the hotels are coming.
+address=$(dig +short "$host" A | grep -Em1 '^[0-9.]+$')
+point "$address"
+sudo dnctl pipe 1 config bw 300Kbit/s
+printf 'dummynet in quick proto tcp from %s to any pipe 1\npass all\n' "$address" | sudo pfctl -q -f - -e || say "note: couldn't slow the connection"
+xcrun simctl launch "$udid" "$id" > /dev/null
+half=""
+for _ in $(seq 600); do
+  half=$(find "$(phone)" -name 'CFNetworkDownload*' -size +16k 2> /dev/null | head -1)
+  if [ -n "$half" ]; then break; fi
+  sleep 0.1
+done
+test -n "$half" || fail "no download was seen under way"
+bytes=$(stat -f %z "$half")
+xcrun simctl terminate "$udid" "$id"
+test -z "$(packs)" || fail "the download was already whole"
+say "ended the app with $bytes bytes of the hotels downloaded"
+sudo pfctl -q -d || true
+sudo dnctl -q flush || true
+offline
+kept 3-ended-half-way
+
+online
+fetched
+say "ok 4-fetched: the whole download came the next time"
+offline
+kept 4-fetched
+
+file="$(phone)/Library/Caches/hotels/$version.pack"
+truncate -s -100 "$file" 2> /dev/null || python3 -c 'import os, sys; os.truncate(sys.argv[1], os.path.getsize(sys.argv[1]) - 100)' "$file"
+kept 5-damaged
+test -z "$(packs)" || fail "the damaged file is still there"
+
+online
+fetched
+offline
+xcrun simctl install "$udid" "$newer"
+kept 6-updated
+
+# And the other way round, to know that all this would notice: without the file, the same look has to fail.
+rm "$(phone)/Documents/saved.json"
+if run kept 7-control; then fail "nothing was saved, and the check didn't notice"; fi
+say "ok 7-control: with the saved file taken away, the check fails as it should"

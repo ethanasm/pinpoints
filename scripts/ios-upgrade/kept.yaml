@@ -1,0 +1,21 @@
+# Opens the app as it was left: both are still saved, and the hotels can be read.
+appId: me.ethanasm.pinpoints
+name: kept
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 90000
+- tapOn: "Saved"
+- extendedWaitUntil:
+    visible: "Maui, .*[0-9]+ hotels"
+    timeout: 60000
+- assertVisible:
+    id: "saved"
+    index: 1
+- takeScreenshot: ${STEP}-saved
+- tapOn: "Maui, .*[0-9]+ hotels"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels in Maui"
+    timeout: 30000
+- takeScreenshot: ${STEP}-maui

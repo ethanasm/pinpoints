@@ -1,0 +1,9 @@
+{
+ "license": "Made up for tests. Not real flights, hotels or counts.",
+ "regions": [
+  {"id": "chicago-us-il", "name": "Chicago", "where": "Illinois, United States", "kind": "city", "alias": [], "pop": 2700000},
+  {"id": "denver-us-co", "name": "Denver", "where": "Colorado, United States", "kind": "city", "alias": [], "pop": 715000},
+  {"id": "seattle-us-wa", "name": "Seattle", "where": "Washington, United States", "kind": "city", "alias": [], "pop": 737000},
+  {"id": "united-states", "name": "United States", "where": "", "kind": "country", "alias": [], "pop": 330000000}
+ ]
+}

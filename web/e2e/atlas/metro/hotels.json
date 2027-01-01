@@ -1,0 +1,7 @@
+{
+ "license": "Made up for tests. Not real flights, hotels or counts.",
+ "hotels": [
+  {"id": "hyatt:H1", "chain": "hyatt", "brand": "Hyatt Place", "name": "Test Hyatt Manhattan", "street": "1 Test Street", "city": "New York", "region": "New York", "country": "US", "lat": 40.75, "lon": -73.98, "web": "https://example.com/h1", "seen": "2026-12-28", "src": "atp"},
+  {"id": "hyatt:H3", "chain": "hyatt", "brand": "Hyatt Place", "name": "Test Hyatt Long Island", "street": "1 Test Street", "city": "Melville", "region": "New York", "country": "US", "lat": 40.75, "lon": -73.3, "web": "https://example.com/h3", "seen": "2026-12-28", "src": "atp"}
+ ]
+}

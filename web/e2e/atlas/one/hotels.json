@@ -1,0 +1,9 @@
+{
+ "license": "Made up for tests. Not real flights, hotels or counts.",
+ "hotels": [
+  {"id": "hyatt:H1", "chain": "hyatt", "brand": "Hyatt Place", "name": "Test Hyatt Denver", "street": "1 Test Street", "city": "Denver", "region": "Colorado", "country": "US", "lat": 39.75, "lon": -104.99, "web": "https://example.com/h1", "seen": "2026-12-28", "src": "atp"},
+  {"id": "hyatt:H2", "chain": "hyatt", "brand": "Hyatt Regency", "name": "Test Hyatt Seattle", "street": "1 Test Street", "city": "Seattle", "region": "Washington", "country": "US", "lat": 47.61, "lon": -122.33, "web": "https://example.com/h2", "seen": "2026-12-28", "src": "atp"},
+  {"id": "marriott:M1", "chain": "marriott", "brand": "Westin", "name": "Test Marriott Denver", "street": "1 Test Street", "city": "Denver", "region": "Colorado", "country": "US", "lat": 39.74, "lon": -104.98, "web": "https://example.com/m1", "seen": "2026-12-28", "src": "atp"},
+  {"id": "marriott:M2", "chain": "marriott", "brand": "Westin", "name": "Test Marriott Chicago", "street": "1 Test Street", "city": "Chicago", "region": "Illinois", "country": "US", "lat": 41.88, "lon": -87.63, "web": "https://example.com/m2", "seen": "2026-12-28", "src": "atp"}
+ ]
+}

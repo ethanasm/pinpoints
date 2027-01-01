@@ -1,0 +1,7 @@
+{
+ "license": "Made up for tests. Not real flights, hotels or counts.",
+ "hotels": [
+  ["hyatt:H1", "new-york-us-ny", "united-states"],
+  ["hyatt:H3", "united-states"]
+ ]
+}

@@ -1,0 +1,115 @@
+name: iPhone upgrade
+
+# Takes an older iPhone app, with older hotels and something saved, through a lost connection, an interrupted download, a
+# damaged file and an update (scripts/ios-upgrade.sh). Only when the code that keeps files on the phone changes, since Macs are scarce.
+# Nothing is compiled: both apps are the one that ios.yml compiled last, with each version's own code and data.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/ios-upgrade.yml
+      - scripts/ios-upgrade.sh
+      - scripts/ios-upgrade/**
+      - mobile/src/files.ts
+      - mobile/src/fresh.ts
+      - mobile/src/keep.ts
+      - mobile/src/source.ts
+      - mobile/src/whole.ts
+      - shared/pack.ts
+      - web/src/saved.ts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-upgrade-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The older app, and a commit with older hotels than any it could find on the site.
+  OLDER: mobile-v0.3.1
+  OLDER_DATA: fca90cb
+
+jobs:
+  apps:
+    name: Make both versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # The newest one that main or this pull request compiled.
+      - uses: actions/cache/restore@v6
+        id: app
+        with:
+          path: compiled/app.tgz
+          key: ios-app-v2-none
+          restore-keys: ios-app-v2-
+      - name: Put each version's code in
+        run: |
+          test -f compiled/app.tgz || { echo "::error::ios.yml has to compile the app first."; exit 1; }
+          git worktree add "$RUNNER_TEMP/older" "$OLDER"
+          git -C "$RUNNER_TEMP/older" checkout "$OLDER_DATA" -- data
+          # Its JavaScript has to go with the native parts that the compiled app has.
+          cp mobile/package.json mobile/package-lock.json "$RUNNER_TEMP/older/mobile/"
+          for version in older newer; do
+            code=$GITHUB_WORKSPACE
+            if [ "$version" = older ]; then code="$RUNNER_TEMP/older"; fi
+            mkdir -p "$RUNNER_TEMP/apps/$version"
+            tar -xzf compiled/app.tgz -C "$RUNNER_TEMP/apps/$version"
+            (cd "$code/mobile" && npm ci --prefer-offline)
+            "$code/scripts/ios-refresh.sh" "$RUNNER_TEMP/apps/$version/Pinpoints.app"
+          done
+          tar -cf - -C "$RUNNER_TEMP/apps" older newer | gzip -1 > "$RUNNER_TEMP/apps.tgz"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios-upgrade-apps
+          path: ${{ runner.temp }}/apps.tgz
+          compression-level: 0
+          retention-days: 3
+
+  upgrade:
+    name: Keep what was saved
+    needs: apps
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: ios-upgrade-apps
+          path: ${{ runner.temp }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.maestro
+          key: maestro-2.14.0-${{ runner.os }}-${{ runner.arch }}
+      - name: Get ready
+        run: |
+          [ -x "$HOME/.maestro/bin/maestro" ] || curl -fsSL "https://get.maestro.mobile.dev" | MAESTRO_VERSION=2.14.0 bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=${JAVA_HOME_17_arm64:-$(/usr/libexec/java_home -v 17+)}" >> "$GITHUB_ENV"
+          tar -xzf "$RUNNER_TEMP/apps.tgz" -C "$RUNNER_TEMP"
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("iOS-27-[0-9]+$")) | .value[] | select(.name | test("^iPhone [0-9]"))] | first | .udid // empty')
+          test -n "$udid" || { echo "::error::No iPhone simulator with iOS 27"; exit 1; }
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          scripts/ios-sim-prep.sh "$udid"
+          xcrun simctl bootstatus "$udid" -b
+      - name: Save, break and update
+        timeout-minutes: 45
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: "330000"
+          MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+        run: scripts/ios-upgrade.sh "$UDID" "$RUNNER_TEMP/older/Pinpoints.app" "$RUNNER_TEMP/newer/Pinpoints.app" "$RUNNER_TEMP/results"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-upgrade-results
+          path: ${{ runner.temp }}/results
+          retention-days: 30

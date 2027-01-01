@@ -163,6 +163,29 @@ for (const [look, port] of [["", 0], [", in the new look", 2]] as const) {
     await expect(results.getByRole("button", { name: "AC Hotel Firenze" })).toBeVisible();
   });
 
+  test(`a footer link with the keyboard's focus stays in sight when the hotels arrive${look}`, async ({ page, browserName }) => {
+    test.skip(browserName === "webkit", "Safari's Tab passes by buttons unless it is told not to");
+    await page.route(/openfreemap/, (route) => route.abort());
+    for (const key of ["Tab", "pointer"]) {
+      let release = () => {};
+      const held = new Promise<void>((done) => (release = done));
+      await page.route("**/data/*/places.json", async (route) => { await held; await route.continue(); });
+      await page.goto(`${site}/?in=tuscany-it`);
+      await expect(title(page)).toContainText("Loading hotels");
+      if (key === "Tab") {
+        await title(page).focus();
+        await page.keyboard.press("Tab");
+        await expect.poll(() => focused(page)).toEqual({ name: "About and credits", seen: true });
+      }
+      release();
+      await expect(title(page)).toHaveText("36 hotels in Tuscany");
+      if (key === "Tab") await expect.poll(() => focused(page)).toEqual({ name: "About and credits", seen: true });
+      // Without it the list starts from its top, as before.
+      else expect(await page.locator(".panel .list").evaluate((list) => list.scrollTop)).toBe(0);
+      await page.unrouteAll();
+    }
+  });
+
   test(`Tab never goes to what the search hides${look}`, async ({ page, browserName }) => {
     test.skip(browserName === "webkit", "Safari's Tab passes by buttons unless it is told not to");
     await page.route(/openfreemap/, (route) => route.abort());

@@ -159,6 +159,11 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
   // Picking something on the start screen or a phone takes away what had the focus.
   useLayoutEffect(() => { if (takesFocus("list") && (!document.activeElement || document.activeElement === document.body)) heading.current?.focus(); });
   useLayoutEffect(() => { list.current?.scrollTo(0, 0); }, [about]);
+  // A list that arrives pushes what is under it away. The keyboard's place there stays in sight, and keeps the focus.
+  useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (at?.matches(":focus-visible") && list.current?.contains(at) && at.closest(".end")) at.scrollIntoView({ block: "nearest" });
+  }, [title]);
   const home = <button type="button" class="home" aria-label="Pinpoints, start again" onClick={onHome}><Mark size={40} /></button>;
   return (
     <Frame size={size} cover={coverOf(size, phone, sheet, !!card, clear?.bottom)} look={look} start={false} {...(clear && { clear })}>

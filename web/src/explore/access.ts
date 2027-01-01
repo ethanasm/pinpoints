@@ -9,7 +9,12 @@ export interface Access {
   sure: "yes" | "asking" | "no";
 }
 /** What the server says of an account, as far as it matters here. */
-export interface Answer { signedIn: boolean; owner?: string; access?: boolean; /** When access ends, in seconds. */ until?: number | null }
+export interface Answer { signedIn: boolean; owner?: string; access?: boolean;
+  /** When access ends, in seconds. Far away for someone who never pays. */
+  until?: number | null;
+  /** When access that comes with Vacation Price Tracker ends, in seconds. Our server doesn't send it yet. */
+  bundledUntil?: unknown;
+}
 
 export interface World {
   /** Null where there are no accounts at all, and it throws when there is no answer. */
@@ -23,13 +28,28 @@ export interface World {
   other(): void;
 }
 
-/** A little after the end, so that the server has passed it too. */
+/** An answer from around the end may be from before a renewal. It is asked once more this much later. */
 const AFTER = 5_000;
+/** How long Pro is believed when nobody said when it ends, as in the app. */
+const DAY = 86_400_000;
 /** The longest a timer can wait in a browser. */
 const LONGEST = 2 ** 31 - 1;
 
+/**
+ * When what was answered ends, in milliseconds: the last of what gives access. To the second, as both times already have
+ * what is allowed for a late renewal. A bundled one that isn't a time in seconds opens nothing, as in the app.
+ */
+function endOf({ until, bundledUntil }: Answer, now: number): number {
+  const none = bundledUntil === undefined || bundledUntil === null;
+  if (none && typeof until !== "number") return now + DAY;
+  const bundled = Number.isSafeInteger(bundledUntil) && (bundledUntil as number) < 1e11 ? (bundledUntil as number) : 0;
+  return Math.max(until ?? 0, bundled) * 1000;
+}
+
 export function makeAccess(first: Access, world: World) {
   let state = first;
+  /** When Pro ends by what was last said, whether or not anyone answers then. */
+  let end = world.now() + DAY;
   /** Who is signed in. Someone who wasn't and now is stays the same person, with what they had looked for. */
   let owner: string | undefined;
   let asking: AbortController | undefined;
@@ -39,29 +59,54 @@ export function makeAccess(first: Access, world: World) {
     state = next;
     world.changed();
   };
+  const still = () => state.pro && world.now() < end;
+  function wait(): void {
+    callOff();
+    callOff = state.pro && end < Infinity ? world.later(ring, Math.min(LONGEST, Math.max(0, Math.ceil(end - world.now())))) : () => {};
+  }
+  function ring(): void {
+    if (still()) return wait();
+    // Pro is over now. Someone who renewed has it back with the answer, and until then nothing is sold.
+    if (asking) become({ pro: false, sure: "asking" });
+    else void check();
+  }
   async function check(): Promise<void> {
     // Only the last one asked counts, whichever answer is first.
     asking?.abort();
     const own = (asking = new AbortController());
-    become({ ...state, sure: "asking" });
+    const asked = world.now();
+    become({ pro: still(), sure: "asking" });
+    wait();
     try {
       const answer = await world.ask(own.signal);
       if (asking !== own) return;
-      // Until there is an answer the timer stays, as access still ends when it was to.
-      callOff();
-      if (!answer) return become(first);
+      asking = undefined;
+      if (!answer) {
+        end = Infinity;
+        become(first);
+        return wait();
+      }
       if (owner !== undefined && answer.owner !== owner) return world.other();
       owner = answer.owner;
-      const pro = answer.signedIn && answer.access === true;
-      const wait = (answer.until ?? 0) * 1000 - world.now();
-      if (pro && wait > 0) callOff = world.later(() => void check(), Math.min(LONGEST, wait + AFTER));
-      become({ pro, sure: "yes" });
+      const open = answer.signedIn && answer.access === true;
+      const now = world.now();
+      end = open ? endOf(answer, now) : 0;
+      // Access that is over by its own time opens nothing, however late the answer came. Nothing is sold on it either.
+      become({ pro: open && now < end, sure: open && now >= end ? "no" : "yes" });
+      wait();
+      if (open && now >= end && asked < end + AFTER) callOff = world.later(() => void check(), AFTER);
     } catch (error) {
       if (asking !== own) return;
+      asking = undefined;
       console.warn(error);
-      // What was last known stays, as for someone who is back without a connection.
-      become({ ...state, sure: "no" });
+      // What was last known stays until its end, as for someone who is back without a connection.
+      become({ pro: still(), sure: "no" });
     }
   }
-  return { now: () => state, check, stop: () => { asking?.abort(); asking = undefined; callOff(); if (state.sure === "asking") state = { ...state, sure: "no" }; } };
+  return {
+    /** A timer can be late, as after the device slept, and Pro is over all the same. */
+    now: (): Access => (state.pro && !still() ? { pro: false, sure: state.sure === "asking" ? "asking" : "no" } : state),
+    check,
+    stop: () => { asking?.abort(); asking = undefined; callOff(); if (state.sure === "asking") state = { ...state, sure: "no" }; },
+  };
 }

@@ -51,6 +51,8 @@ export function makeAccess(first: Access, world: World) {
   /** When Pro ends by what was last said, whether or not anyone answers then. Never where nobody asks, as without accounts. */
   let end = Infinity;
   let begun = false;
+  /** Something was said about the account, so there are accounts here. */
+  let answered = false;
   /** Who is signed in. Someone who wasn't and now is stays the same person, with what they had looked for. */
   let owner: string | undefined;
   let asking: AbortController | undefined;
@@ -90,12 +92,15 @@ export function makeAccess(first: Access, world: World) {
     try {
       const answer = await world.ask(own.signal);
       if (asking !== own) return;
+      // No accounts any more is a fault of the server, and says nothing of what someone has.
+      if (!answer && answered) throw new Error("No accounts, where there were some");
       asking = undefined;
       if (!answer) {
         end = Infinity;
         become(first);
         return wait();
       }
+      answered = true;
       if (owner !== undefined && answer.owner !== owner) return world.other();
       owner = answer.owner;
       const open = answer.signedIn && answer.access === true;

@@ -139,7 +139,7 @@ function find(net: Net, query: string): Found[] {
   return hits.map((h): Found => {
     // JFK is already there with New York, and says so.
     const has = beside.find((spot) => overlap(spot, net.spot(h.go.from)!));
-    return { kind: "airport", title: h.title, sub: has && has.code !== h.go.from ? `${h.sub ? `${h.sub}. ` : ""}${has.airports.length > 1 ? "Part of" : "Includes"} ${has.label}` : h.sub, right: has ? "Added" : h.right, go: has ? () => { focusSoon("list"); shutSearch(); } : () => setFrom(h.go.from, adding) };
+    return { kind: "airport", title: h.title, sub: has && has.code !== h.go.from ? `${h.sub ? `${h.sub}. ` : ""}${has.airports.length > 1 ? "Part of" : "Includes"} ${has.label}` : h.sub, right: has ? "Added" : h.right, go: has ? () => { focusSoon(state.view.to ? "card" : "list"); shutSearch(); } : () => setFrom(h.go.from, adding) };
   });
 }
 export const EXAMPLES = ["SFO", "NYC", "ORD", "LON"];

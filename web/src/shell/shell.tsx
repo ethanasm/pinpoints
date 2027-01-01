@@ -220,6 +220,8 @@ export function Card({ label, list, at, back, save, photo, onPrevious, onNext, o
     box.current?.querySelector(".in")?.scrollTo(0, 0);
     if (takesFocus("card")) box.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   }, [label]);
+  // Asked for again, as when a search is shut over a card that stays.
+  useLayoutEffect(() => { if (takesFocus("card") && (!document.activeElement || document.activeElement === document.body)) box.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true }); });
   return (
     <aside class={`card${live ? " live" : ""}`} role="region" aria-label={label} style={style} ref={box}>
       {grab}

@@ -196,7 +196,7 @@ function RouteCard({ net, from, to, page, order }: { net: Net; from: Spot; to: S
   const step = (by: number) => tweak({ to: order[(at + by + order.length) % order.length]! });
   const most = Math.max(1, ...page.pairs.flatMap((p) => p.legs.map((l) => l.n)));
   return (
-    <Card label={`${from.label} to ${to.label}`} what="route" save={__SAVED__ ? flightItem(view, `${from.label} to ${to.label}`, net.airlines.get(view.airline)?.name) : undefined} onClose={shutRoute} {...(at >= 0 && order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
+    <Card label={`${from.label} to ${to.label}`} list={from.label} what="route" save={__SAVED__ ? flightItem(view, `${from.label} to ${to.label}`, net.airlines.get(view.airline)?.name) : undefined} onClose={shutRoute} {...(at >= 0 && order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
       <h2 tabIndex={-1}>{from.label} to {to.label}</h2>
       <p class="who">{page.brief}</p>
       {!page.city && <Gap airports={page.mains} />}

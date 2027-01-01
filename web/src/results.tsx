@@ -102,7 +102,7 @@ function leaveCard(): void {
 }
 
 function HotelCard({ hotel }: { hotel: Hotel }) {
-  const { back, phone } = getState();
+  const { back, phone, active, followed } = getState();
   /** The hotel that Google showed nothing for, or not yet. Its panel has a link to Google Maps, so the card's own is only for then. */
   const [without, setWithout] = useState("");
   const all = placeHotels();
@@ -118,7 +118,7 @@ function HotelCard({ hotel }: { hotel: Hotel }) {
   const step = (by: number) => openHotel(order[(at + by + order.length) % order.length]!);
   const near = useMemo(() => list.filter((h) => h !== hotel && km(h, hotel) < 40).sort((a, b) => km(a, hotel) - km(b, hotel)).slice(0, 3), [hotel, list]);
   return (
-    <Card label={hotel.name} what="hotel" save={__SAVED__ ? hotelItem(hotel) : undefined} onClose={leaveCard} escape={() => !photosOpen()} {...(order.length > 1 && at >= 0 && !back && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}
+    <Card label={hotel.name} list={back ? undefined : followed || active.startsWith("@") ? "this area" : placeOf(active)?.name ?? "this area"} what="hotel" save={__SAVED__ ? hotelItem(hotel) : undefined} onClose={leaveCard} escape={() => !photosOpen()} {...(order.length > 1 && at >= 0 && !back && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}
       back={back && <button type="button" class="text" onClick={() => openGroup(back)}><BackIcon />All {hotels(back.length)} here</button>}
       photo={first && photo}>
       <h2 tabIndex={-1}>{hotel.name}</h2>
@@ -129,7 +129,7 @@ function HotelCard({ hotel }: { hotel: Hotel }) {
       </div>
       {!first && photo}
       {!!near.length && <><h3>Closest to it</h3>{near.map((h) => <button type="button" class="row" key={h.id} onClick={() => openHotel(h)} {...lights(h)}><Swatch chain={h.chain} /><span class="two"><b>{h.name}</b></span><span class="sub">{distance(h, hotel)}</span></button>)}</>}
-      <p class="fine">{[hotel.street, hotel.area].filter(Boolean).join(", ")}<br />{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
+      <p class="fine facts">{[hotel.street, hotel.area].filter(Boolean).join(", ")}<br />{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
     </Card>
   );
 }

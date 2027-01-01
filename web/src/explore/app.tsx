@@ -165,7 +165,7 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
   const at = order.indexOf(place.code);
   const step = (by: number) => { const to = order[(at + by + order.length) % order.length]!; tweak({ to }); };
   return (
-    <Card label={place.label} what="place" save={__SAVED__ && words.trips.length === 1 ? saves(words.trips[0]!.from, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
+    <Card label={place.label} list={page.from.map((f) => f.label).join(" and ")} what="place" save={__SAVED__ && words.trips.length === 1 ? saves(words.trips[0]!.from, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
       <h2 tabIndex={-1}>{place.label}</h2>
       <p class="who">{rowWords(know, place, page.from, view, unit).tag}, {place.airports[0]!.airport.country}</p>
       {words.weather && <dl class="typical"><dt>{words.weather.title}</dt><dd><span>Afternoon high</span> <b>{words.weather.high}</b></dd><dd><span>Rain and snow in the month</span> <b>{words.weather.rain}</b></dd></dl>}

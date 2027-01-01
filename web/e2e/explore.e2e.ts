@@ -269,3 +269,18 @@ test("the list doesn't wait for the files that only filters need, and the filter
   await expect(title(page)).toHaveText(/fit|match/);
 });
 
+
+test("a card has a labeled way back to its list, which a narrow phone shows as an arrow", async ({ page, isMobile }) => {
+  await open(page, "?explore=SFO");
+  await rows(page).first().click();
+  const back = page.getByRole("button", { name: "Back to Explore, San Francisco" });
+  await expect(back).toBeVisible();
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  // None of the buttons beside it is pushed out of the card.
+  const card = (await page.locator(".card").boundingBox())!, close = (await page.getByRole("button", { name: "Close" }).boundingBox())!;
+  expect(close.x + close.width).toBeLessThanOrEqual(card.x + card.width);
+  expect((await back.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  await back.click();
+  await expect(page.locator(".card")).toHaveCount(0);
+  await expect(rows(page).first()).toBeFocused();
+});

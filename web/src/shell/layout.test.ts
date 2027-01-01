@@ -96,3 +96,8 @@ test("a tablet held upright has half its height for the map over a card", () => 
   expect(s.height - top - bottom).toBeGreaterThan(400);
   expect(sheetHeight("half", s, true)).toBe(590);
 });
+
+test("in the new look a tablet held upright has a phone's layout", () => {
+  expect([[820, 1180], [768, 1024]].map(([width, height]) => [isPhone({ width: width!, height: height! }, true), isPhone({ width: width!, height: height! }, false)])).toEqual([[true, false], [true, false]]);
+  expect([[1180, 820], [1024, 1366], [844, 390]].some(([width, height]) => isPhone({ width: width!, height: height! }, true))).toBe(false);
+});

@@ -186,9 +186,12 @@ export function timeOf(extra: Extra, ways: Way[]): number | undefined {
   return known.length ? Math.min(...known) : undefined;
 }
 
+/** "27 Hyatt", and "1 × 1 Hotels" where the name has a number of its own. */
+export const ofChain = (n: number, chain: View["chains"][number]) => `${n.toLocaleString("en-US")} ${/^\d/.test(shortChain(chain)) ? "× " : ""}${shortChain(chain)}`;
+
 /** "159 Marriott, 27 Hyatt", of the programs picked. */
 export const hotelsNear = (airport: Airport, { chains }: Pick<View, "chains">) =>
-  chains.length ? chains.filter((c) => nearOf(airport, c)).map((c) => `${nearOf(airport, c).toLocaleString("en-US")} ${shortChain(c)}`).join(", ") : count(nearOf(airport, ""), "hotel");
+  chains.length ? chains.filter((c) => nearOf(airport, c)).map((c) => ofChain(nearOf(airport, c), c)).join(", ") : count(nearOf(airport, ""), "hotel");
 
 /** "Avg 70°F", and "Weather unknown" when no station near it has any. Nothing when no month is picked, or this copy has no weather. */
 export function weatherOf(know: Know, place: Place, { month }: Pick<View, "month">, unit: Unit): string {

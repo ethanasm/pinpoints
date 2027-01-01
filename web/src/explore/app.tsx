@@ -1,7 +1,6 @@
 // Explore: everywhere nonstop from one place or two, by hotel program, time in the air, alliance and typical weather.
 import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { FootNote } from "../about.tsx";
-import { shortChain } from "../filter.ts";
 import type { Place } from "../flights/explore.ts";
 import { Net, type Spot } from "../flights/net.ts";
 import { getFlights, go as goFlights } from "../flights/store.ts";
@@ -16,7 +15,7 @@ import { flightItem } from "../saved.ts";
 import { Heart } from "../saved/heart.tsx";
 import { getState, openSearch, set, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
-import { anyOf, cardOf, explorePage, freeView, MONTHS, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
+import { anyOf, cardOf, explorePage, freeView, MONTHS, ofChain, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
 import { getExplore, go, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
 import { EXAMPLES, LEAD, MOST_PLACES, OVER, writeExplore } from "./view.ts";
 import "../flights/flights.css";
@@ -43,19 +42,20 @@ function ExploreStart({ net, lost = "", children }: { net: Net | null; lost?: st
 
 // --- What was asked ---
 
-const Drop = ({ menu, text, on = false, icon, end = true }: { menu: ExploreState["menu"]; text: string; on?: boolean; icon?: preact.ComponentChildren; end?: boolean }) => (
-  <button type="button" class={on ? "opens on" : "opens"} aria-haspopup="dialog" aria-expanded={getExplore().menu === menu} onClick={() => setExplore({ menu })}>{icon}<span>{text}</span>{end && <DownIcon />}</button>
+/** `also` is for the phone's list of filters, when its window has become a wide one. */
+const Drop = ({ menu, also = false, text, on = false, icon, end = true }: { menu: ExploreState["menu"]; also?: boolean; text: string; on?: boolean; icon?: preact.ComponentChildren; end?: boolean }) => (
+  <button type="button" class={on ? "opens on" : "opens"} aria-haspopup="dialog" aria-expanded={also || getExplore().menu === menu} onClick={() => setExplore({ menu })}>{icon}<span>{text}</span>{end && <DownIcon />}</button>
 );
 
 function Asked({ know, page }: { know: Know; page: ExplorePage }) {
-  const { view } = getExplore();
+  const { view, menu } = getExplore();
   const others = Number(!!view.airline) + Number(!!view.alliance && know.extra.alliances);
   return (
     <Chips label="Filters">
       <Drop menu="chain" text={view.chains.length ? anyOf(view) : "Any hotel program"} on={view.chains.length > 0} />
       {know.extra.times && <Drop menu="time" text={view.most ? `${took(view.most)} or less` : "Any flight time"} on={!!view.most} />}
       {know.climate.there && <Drop menu="month" icon={<CalendarIcon />} text={view.month ? `${MONTHS[view.month - 1]}${[view.warm && ", warm", view.dry && ", dry"].filter(Boolean).join("")}` : "Any month"} on={!!view.month} />}
-      <Drop menu="more" icon={<SlidersIcon />} end={false} text={others ? `More filters (${others})` : "More filters"} on={others > 0} />
+      <Drop menu="more" also={menu === "all"} icon={<SlidersIcon />} end={false} text={others ? `More filters (${others})` : "More filters"} on={others > 0} />
       {(view.chains.length > 0 || !!view.most || !!view.month || others > 0) && <button type="button" class="text" onClick={() => go(plainView(view))}>Clear</button>}
     </Chips>
   );
@@ -146,7 +146,10 @@ function Again() {
 }
 
 /** What is never counted as fitting. */
-const mayFit = (page: ExplorePage) => [page.untimed && `${page.untimed.toLocaleString("en-US")} more ${page.untimed === 1 ? "has an unknown flight time" : "have unknown flight times"}.`, page.unknown && `${page.unknown.toLocaleString("en-US")} more ${page.unknown === 1 ? "has" : "have"} unknown weather.`].filter(Boolean).join(" ");
+const mayFit = ({ all, untimed, unknown }: ExplorePage) => {
+  const more = (n: number) => (all.length ? `${n.toLocaleString("en-US")} more` : count(n, "place"));
+  return [untimed && `${more(untimed)} ${untimed === 1 ? "has an unknown flight time" : "have unknown flight times"}.`, unknown && `${more(unknown)} ${unknown === 1 ? "has" : "have"} unknown weather.`].filter(Boolean).join(" ");
+};
 
 const IGNORED = { alliance: "airline alliance", most: "flight time", weather: "weather" };
 function Notes({ know, page }: { know: Know; page: ExplorePage }) {
@@ -221,7 +224,7 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
             ))}
             <div class="near">
               <p class="sub">{a.chains.length ? "Hotels within 40 miles" : `No ${view.chains.length ? `${anyOf(view)} hotels` : "hotels"} within 40 miles`}</p>
-              {a.chains.length > 0 && <div>{a.chains.map((c) => <button type="button" key={c.id} aria-label={`${c.n.toLocaleString("en-US")} ${shortChain(c.id)}, hotels near ${a.code}`} onClick={() => visitHotels(a.area, c.id)}><Swatch chain={c.id} />{c.n.toLocaleString("en-US")} {shortChain(c.id)}</button>)}</div>}
+              {a.chains.length > 0 && <div>{a.chains.map((c) => <button type="button" key={c.id} aria-label={`${ofChain(c.n, c.id)}, hotels near ${a.code}`} onClick={() => visitHotels(a.area, c.id)}><Swatch chain={c.id} />{ofChain(c.n, c.id)}</button>)}</div>}
             </div>
           </section>
         ))}
@@ -249,7 +252,13 @@ function Found({ know, page, picked }: { know: Know; page: ExplorePage; picked: 
   const open = view.to ? picked : undefined;
   useEffect(() => { document.title = `${open ? `${open.label} · ` : ""}${page.tab} · Pinpoints`; }, [page.tab, open]);
   const before = useRef("");
-  useEffect(() => { rowOf(view.to || before.current)?.scrollIntoView({ block: "nearest" }); before.current = view.to; }, [view.to]);
+  useEffect(() => {
+    const row = rowOf(view.to || before.current);
+    row?.scrollIntoView({ block: "nearest" });
+    // The browser's own Back shuts a place too, and then nothing has the focus.
+    if (!view.to && before.current && (!document.activeElement || document.activeElement === document.body)) row?.focus({ preventScroll: true });
+    before.current = view.to;
+  }, [view.to]);
   /** With a place open it can be pressed again. From the list it lets go of the place, and the focus goes to its row. */
   const all = () => {
     if (open) return setExplore({ whole: !whole });
@@ -289,6 +298,8 @@ export function Explore() {
   // In a look at Pro the matches stand out from the rest of the network.
   const at = page?.shown.find((p) => p.code === (view.to || last));
   const picked = useMemo(() => (at ? [at] : page?.preview ? page.shown : []).flatMap((p) => p.airports.map((a) => a.airport.code)), [page, at]);
+  // A filter that takes the place away lets go of it for good.
+  useEffect(() => { if (page && last && !at) setExplore({ last: "" }); }, [page, last, at]);
   const focus = useMemo(() => at && { all: whole, ends: [...page!.from.map((f) => ({ name: f.airports.length > 1 ? f.label : f.code, ids: f.airports.map((a) => a.code) })), { name: at.label, ids: picked }] }, [page, at, whole, picked]);
   useLines({
     scene: page?.scene ?? first, ground: "night", look: LINES, picked, focus, move: !!page,

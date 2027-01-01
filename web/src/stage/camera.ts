@@ -37,3 +37,30 @@ export function zoomOfGlobe(look: number, lat: number, height: number): number {
   const radius = (look * look + look * Math.hypot(look, far)) / far;
   return Math.log2((radius * 2 * Math.PI * Math.cos(lat * RAD)) / 512);
 }
+
+/** Where to stand for all of these points to be on the near side of the globe, no further than `half` from the middle, and how large it then looks: at most `most` pixels from its middle to its edge. */
+export function globeAround(points: [lon: number, lat: number][], half: { width: number; height: number }, height: number, most: number): { lon: number; lat: number; look: number } {
+  const at = points.map(([lon, lat]) => [Math.cos(lat * RAD) * Math.cos(lon * RAD), Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD)] as const);
+  const [x, y, z] = [0, 1, 2].map((i) => at.reduce((sum, p) => sum + p[i]!, 0)) as [number, number, number];
+  const lon = Math.atan2(y, x) / RAD;
+  const lat = Math.max(-75, Math.min(75, Math.atan2(z, Math.hypot(x, y)) / RAD));
+  const far = 1.5 * height;
+  const seen = points.map(([on, up]) => {
+    const across = (on - lon) * RAD;
+    return {
+      right: Math.cos(up * RAD) * Math.sin(across),
+      over: Math.cos(lat * RAD) * Math.sin(up * RAD) - Math.sin(lat * RAD) * Math.cos(up * RAD) * Math.cos(across),
+      near: Math.sin(lat * RAD) * Math.sin(up * RAD) + Math.cos(lat * RAD) * Math.cos(up * RAD) * Math.cos(across),
+    };
+  });
+  let look = most;
+  for (; look > 60; look *= 0.95) {
+    const radius = (look * look + look * Math.hypot(look, far)) / far;
+    // The larger it looks, the less of it is on this side of its edge.
+    if (seen.every(({ right, over, near }) => {
+      const scale = (radius * far) / (far + radius * (1 - near));
+      return near > radius / (radius + far) + 0.03 && Math.abs(right) * scale <= half.width && Math.abs(over) * scale <= half.height;
+    })) break;
+  }
+  return { lon, lat, look };
+}

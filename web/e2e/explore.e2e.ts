@@ -284,7 +284,7 @@ test("everything to press on a phone is at least 44 pixels high", async ({ page,
   await open(page, "?explore=SFO~BOS&month=4");
   await filter(page, "Typical weather");
   await expect(menu(page).getByRole("button", { name: "April" })).toBeVisible();
-  const each = async () => { for (const button of await page.locator("dialog button, .filters, .origins button, .card button:not(.source button, .grab), .whole, .last").filter({ visible: true }).all()) expect((await button.boundingBox())!.height, (await button.textContent()) ?? "").toBeGreaterThanOrEqual(44); };
+  const each = async () => { for (const button of await page.locator("dialog button, .filters, .origins button, .card button:not(.grab), .whole, .last").filter({ visible: true }).all()) expect((await button.boundingBox())!.height, (await button.textContent()) ?? "").toBeGreaterThanOrEqual(44); };
   await each();
   await page.keyboard.press("Escape");
   await filters(page).click();
@@ -519,6 +519,17 @@ for (const [what, width, height, wide, tall] of SIZES) {
   });
 }
 
+for (const [width, height] of [[1440, 960], [1024, 768], [820, 1180], [390, 844]] as const) test(`a place on the far side of the world has both its ends on the map at ${width} by ${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  // The site's own small data, in which Tokyo has two airports.
+  for (const [from, names] of [["SFO", ["SFO", "Tokyo"]], ["SFO~JFK", ["JFK", "SFO", "Tokyo"]]] as const) {
+    await page.goto(`${SITE}/?explore=${from}`);
+    await rows(page).filter({ hasText: "Tokyo" }).click();
+    await expect(page.locator(".airports > section")).toHaveCount(2);
+    await expect.poll(async () => (await tags(page)).sort()).toEqual(names);
+  }
+});
+
 test("All routes shows the rest and goes back, and from the list it lets go of the place", async ({ page }) => {
   await open(page, "?explore=SFO&to=DEN");
   const all = page.getByRole("button", { name: "All routes" });
@@ -558,6 +569,40 @@ test("a window that changes its size keeps the place, the filters and the focus"
   await page.keyboard.press("Escape");
   await expect(title(page)).toHaveText("3 destinations fit");
   await expect(rows(page).filter({ hasText: "Denver" })).toBeFocused();
+});
+
+test("turning a tablet with a menu open keeps the menu in its place, and the focus has somewhere to go", async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await open(page, "?explore=SFO");
+  await chip(page, "Any flight time").click();
+  await page.setViewportSize({ width: 820, height: 1180 });
+  const sheet = async () => { const box = await menu(page).boundingBox(); return box && [Math.round(box.y + box.height), Math.round(box.x + box.width / 2)]; };
+  await expect.poll(sheet).toEqual([1180, 410]);
+  await page.keyboard.press("Escape");
+  await expect(filters(page)).toBeFocused();
+  await filters(page).click();
+  await menu(page).getByRole("button", { name: "Flight time" }).click();
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect.poll(async () => (await menu(page).boundingBox())?.x ?? 999).toBeLessThan(400);
+  await page.keyboard.press("Escape");
+  await expect(chip(page, "Any flight time")).toBeFocused();
+});
+
+test("a filter that takes the chosen place away lets go of it, and the browser's Back leads to its row", async ({ page }) => {
+  await open(page, "?explore=SFO");
+  await rows(page).filter({ hasText: "Honolulu" }).click();
+  await expect(page.locator(".card h2")).toHaveText("Honolulu");
+  await page.goBack();
+  const row = rows(page).filter({ hasText: "Honolulu" });
+  await expect(row).toBeFocused();
+  await expect(row).toHaveAttribute("aria-current", "true");
+  await filter(page, "Flight time");
+  await menu(page).getByRole("radio", { name: "3h or less" }).click();
+  await expect(row).toHaveCount(0);
+  await menu(page).getByRole("radio", { name: /^Any/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(row).toHaveCount(1);
+  await expect(row).not.toHaveAttribute("aria-current");
 });
 
 test("on a phone one button leads to every filter, and each back to the others", async ({ page, isMobile }) => {

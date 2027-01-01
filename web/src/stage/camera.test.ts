@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { viewOf, zoomOfGlobe } from "./camera.ts";
+import { globeAround, viewOf, zoomOfGlobe } from "./camera.ts";
 
 const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
 const RAD = Math.PI / 180;
@@ -49,5 +49,24 @@ test("the globe is as wide on the screen as it was asked to be", () => {
     const far = 1.5 * height + radius;
     // The edge of a ball, seen from outside it.
     expect((1.5 * height * radius) / Math.sqrt(far * far - radius * radius)).toBeCloseTo(look, 4);
+  }
+});
+
+test("places far apart are all on the near side of the globe and in the open, whatever their number", () => {
+  const SFO: [number, number] = [-122.4, 37.6], BOS: [number, number] = [-71, 42.4], CDG: [number, number] = [2.5, 49], HND: [number, number] = [139.8, 35.5], SYD: [number, number] = [151.2, -33.9];
+  for (const [points, size] of [[[SFO, CDG], [984, 900]], [[SFO, HND], [984, 900]], [[SFO, BOS, HND], [592, 768]], [[SFO, SYD], [390, 420]]] as const) {
+    const half = { width: size[0] / 2 - 80, height: size[1] / 2 - 80 };
+    const { lon, lat, look } = globeAround(points as unknown as [number, number][], half, size[1], 600);
+    expect(look).toBeGreaterThan(90);
+    const eye = 1.5 * size[1], radius = (look * look + look * Math.hypot(look, eye)) / eye;
+    const turn = (x: number, y: number) => [Math.cos(y * RAD) * Math.cos(x * RAD), Math.cos(y * RAD) * Math.sin(x * RAD), Math.sin(y * RAD)];
+    const middle = turn(lon, lat);
+    for (const [x, y] of points) {
+      const near = turn(x, y).reduce((sum, v, i) => sum + v * middle[i]!, 0);
+      // Nearer than the edge that someone at that height can see.
+      expect(near).toBeGreaterThan(radius / (radius + eye));
+      const off = (Math.sqrt(1 - near * near) * radius * eye) / (eye + radius * (1 - near));
+      expect(off).toBeLessThanOrEqual(Math.hypot(half.width, half.height));
+    }
   }
 });

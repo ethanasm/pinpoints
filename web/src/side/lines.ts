@@ -3,7 +3,7 @@ import { Marker, type ExpressionSpecification, type GeoJSONSource, type MapMouse
 import { boundsOf, type Box } from "../../../shared/geo.ts";
 import { BRAND, MARKS } from "../../../shared/look.ts";
 import type { Ground } from "../basemap.ts";
-import { lookOfGlobe } from "../stage/camera.ts";
+import { globeAround, lookOfGlobe } from "../stage/camera.ts";
 import { calm, type Stage } from "../stage/stage.ts";
 import { getState } from "../store.ts";
 import { arc, drawable } from "./arcs.ts";
@@ -227,18 +227,11 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
     }
     const box = boundsOf(way.map(([lon, lat]) => ({ lat, lon })))!;
     if (box[2] - box[0] < 75 && box[3] - box[1] < 50) return stage.fit(box, room, look.closest);
-    // Too far for a flat map: the globe from above the middle, as large as keeps both ends in the open.
-    const [lon, lat] = way[Math.floor(way.length / 2)]!;
-    const up = Math.max(-75, Math.min(75, lat));
-    const RAD = Math.PI / 180;
-    const [wide, tall] = [(open.width - room.left - room.right) / 2, (open.height - room.top - room.bottom) / 2];
-    const most = Math.min(...way.map(([x, y]) => {
-      const across = (x - lon) * RAD;
-      const dx = Math.abs(Math.cos(y * RAD) * Math.sin(across));
-      const dy = Math.abs(Math.cos(up * RAD) * Math.sin(y * RAD) - Math.sin(up * RAD) * Math.cos(y * RAD) * Math.cos(across));
-      return Math.min(wide / Math.max(dx, 1e-6), tall / Math.max(dy, 1e-6));
-    }));
-    stage.globe(lon, up, Math.max(60, Math.min(most, Math.max(open.width, open.height) * 0.6)));
+    // Too far for a flat map: the globe from above the middle of its ends, as large as keeps them all in the open.
+    const middle = focus!.ends.map(({ ids }) => ends.find((p) => ids.includes(p.id))).flatMap((p): [number, number][] => (p ? [[p.lon, p.lat]] : []));
+    const half = { width: open.width / 2 - Math.max(room.left, room.right), height: open.height / 2 - Math.max(room.top, room.bottom) };
+    const { lon, lat, look: large } = globeAround(middle, half, container.clientHeight, Math.max(open.width, open.height) * 0.6);
+    stage.globe(lon, lat, large);
   }
   /** Everything, or when that's more than the map can hold, the busiest part around the main places. */
   function fit(before = false): void {

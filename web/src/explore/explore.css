@@ -67,14 +67,14 @@
 .near { margin-top: auto; }
 .near::before { content: ""; display: block; height: 1px; margin: 9px 0; background: var(--edge); opacity: 0.35; }
 .near > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
-.near button { display: flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; border-radius: 13px; background: var(--panel); font-size: 15px; font-weight: 600; }
+.near button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border-radius: 13px; background: var(--panel); font-size: 15px; font-weight: 600; }
 .near button:hover { background: var(--hover); }
-.phone .near button { min-height: 44px; }
 .card .flights { display: grid; gap: 8px; margin-top: 14px; }
 .flights > div { display: flex; align-items: center; gap: 8px; }
 .flights .solid { flex: 1; }
 .source { margin-top: 12px; color: var(--soft); font-size: 13px; line-height: 1.45; }
-.source button { min-height: 24px; text-decoration: underline; text-underline-offset: 2px; }
+/* Room for a finger, without moving the lines apart. */
+.source button { min-height: 44px; margin: -13px 0; text-decoration: underline; text-underline-offset: 2px; }
 
 /* How often is a number, and the same width for all of them. */
 .list .row .right, .last .right { width: auto; }

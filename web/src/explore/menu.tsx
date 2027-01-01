@@ -1,6 +1,6 @@
 // Explore's four menus: hotel programs, time in the air, the month with its weather, and the rest.
 import type { ComponentChildren } from "preact";
-import { useRef } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { CHAINS } from "../../../shared/chains.ts";
 import { Dialog } from "../dialog.tsx";
 import { count } from "../flights/words.ts";
@@ -12,7 +12,7 @@ import { anyOf, dryWords, MONTHS, plainView, TIMES, took, warmWords, withProgram
 import { getExplore, pro, setExplore, tweak, type ExploreState } from "./store.ts";
 import { ALLIANCES, type View } from "./view.ts";
 
-const onClose = () => { lately = ""; setExplore({ menu: "" }); };
+const onClose = () => setExplore({ menu: "" });
 /** The filter someone comes back from, on a phone, so that the focus goes back to it. */
 let lately: ExploreState["menu"] = "";
 /** Beside what needs it, for someone without it. */
@@ -119,6 +119,7 @@ function Time({ page }: { page: ExplorePage }) {
 
 /** A phone's way to every filter, each with what it is set to. */
 function All({ know, page }: { know: Know; page: ExplorePage }) {
+  useEffect(() => () => { lately = ""; }, []);
   const { view } = getExplore();
   const airline = know.net.airlines.get(view.airline)?.name;
   const alliance = know.extra.alliances && ALLIANCES.find(([id]) => id === view.alliance)?.[1];

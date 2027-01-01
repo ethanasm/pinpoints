@@ -123,6 +123,7 @@ test("a second place that is part of the first says that it is there, and cleari
   await page.keyboard.type("san francisco");
   await expect(page.getByText("We couldn't find")).toHaveCount(0);
   await page.getByRole("option", { name: /San Francisco.*Added/ }).click();
+  await expect(title(page)).toBeFocused();
   await expect(page).toHaveURL(/\?explore=SFO&most=360$/);
   await page.getByRole("button", { name: /2nd city/ }).click();
   await page.getByRole("combobox").fill("boston");
@@ -229,6 +230,12 @@ test("coming back with a press on the offer, or with the focus on it, loses neit
   await page.route("**/api/account", (route) => route.fulfill({ json: { signedIn: true, providers: ["google"], identities: [{ provider: "google", email: null }], access: true, free: true, subscriptions: [], trialUsed: false, canSubscribe: false } }));
   await page.reload();
   await expect(page.getByRole("link", { name: "Open Pinpoints" })).toHaveAttribute("href", "/?explore=SFO&most=360");
+  // Only Explore's address counts for more than the one kept on the way to paying.
+  await page.evaluate(() => sessionStorage.setItem("pinpoints-place", "/?in=maui-us-hi"));
+  for (const [at, to] of [["?explore=SFO", "/?explore=SFO"], ["?utm_source=x", "/?in=maui-us-hi"]]) {
+    await page.goto(`${PAID}/account${at}`);
+    await expect(page.getByRole("link", { name: "Open Pinpoints" })).toHaveAttribute("href", to!);
+  }
 });
 
 test("a press on the offer goes nowhere once something else is on show", async ({ page }) => {
@@ -253,29 +260,67 @@ test("a press on the offer goes nowhere once something else is on show", async (
 
 test("the list doesn't wait for the files that only filters need, and the filters join it", async ({ page }) => {
   await open(page, "?explore=SFO");
-  let come = () => {};
-  const late = new Promise<void>((done) => { come = done; });
-  await page.route(/filters\.json|climate\.json/, async (route) => { await late; await route.fallback(); });
+  const come = { times: () => {}, weather: () => {} };
+  let late = { times: Promise.resolve(), weather: Promise.resolve() };
+  const hold = () => { late = { times: new Promise((done) => { come.times = done; }), weather: new Promise((done) => { come.weather = done; }) }; };
+  await page.route(/filters\.json/, async (route) => { await late.times; await route.fallback(); });
+  await page.route(/climate\.json/, async (route) => { await late.weather; await route.fallback(); });
+  hold();
   await page.reload();
   await expect(rows(page)).toHaveCount(4);
   await expect(chip(page, /flight time|month/)).toHaveCount(0);
   await rows(page).first().focus();
-  come();
+  // Neither waits for the other.
+  come.times();
   await expect(chip(page, "Any flight time")).toBeVisible();
+  await expect(chip(page, "Any month")).toHaveCount(0);
+  come.weather();
   await expect(chip(page, "Any month")).toBeVisible();
   await expect(rows(page).first()).toBeFocused();
   // One that is asked for waits, or the list would show what doesn't fit.
+  hold();
   await page.goto(`${SITE}/?explore=SFO&most=60`);
+  await expect(page.getByText("Loading flights…")).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+  come.times();
   await expect(title(page)).toHaveText(/fit|match/);
+  // And an open place doesn't say that a time is unknown before it can be.
+  hold();
+  await page.goto(`${SITE}/?explore=SFO&to=DEN`);
+  await expect(page.locator(".card")).toContainText("Loading flight time…");
+  come.times();
+  await expect(page.locator(".card")).toContainText("in the air");
+  await expect(page.locator(".card")).not.toContainText("unknown");
 });
 
+test("trying again for a filter keeps the list and the focus", async ({ page }) => {
+  let down = true, asked = 0;
+  await open(page, "?explore=SFO");
+  await page.route(/filters\.json/, (route) => { asked++; return down ? route.abort() : route.fallback(); });
+  await page.goto(`${SITE}/?explore=SFO&most=360`);
+  const again = page.locator(".list").getByRole("button", { name: /^Try/ });
+  await expect(rows(page)).toHaveCount(4);
+  asked = 0;
+  await again.click();
+  await expect.poll(() => asked).toBe(1);
+  await expect(again).toBeFocused();
+  await expect(rows(page)).toHaveCount(4);
+  down = false;
+  await again.click();
+  await expect(chip(page, "6h or less")).toBeVisible();
+  await expect(again).toHaveCount(0);
+  await expect(title(page)).toBeFocused();
+});
 
 test("a card has a labeled way back to its list, which a narrow phone shows as an arrow", async ({ page, isMobile }) => {
-  await open(page, "?explore=SFO");
+  // This one has the heart too.
+  await open(page, "?explore=SFO", { site: PAID });
+  await expect(page.getByRole("main")).toHaveCount(1);
   await rows(page).first().click();
   const back = page.getByRole("button", { name: "Back to Explore, San Francisco" });
   await expect(back).toBeVisible();
   if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  await page.locator(".round-row .at").evaluate((at) => { at.textContent = "100 of 134"; });
   // None of the buttons beside it is pushed out of the card.
   const card = (await page.locator(".card").boundingBox())!, close = (await page.getByRole("button", { name: "Close" }).boundingBox())!;
   expect(close.x + close.width).toBeLessThanOrEqual(card.x + card.width);

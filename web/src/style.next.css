@@ -91,7 +91,8 @@ body { font-variant-numeric: tabular-nums lining-nums; }
 /* The way back to the list. The word goes, and the arrow stays, where a card has no room beside its other buttons. */
 .round-row .back { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-content: flex-start; gap: 0 6px; min-width: 44px; height: 44px; margin-left: -14px; padding: 0 8px 0 14px; overflow: hidden; }
 .round-row .back > * { display: flex; align-items: center; height: 44px; }
-.round-row .at { flex: none; }
+.round-row .back { flex-shrink: 1000; }
+.round-row .at { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .round-row .back span { font-size: 15px; }
 .round-row .back { text-decoration: none; }
 /* On the dark fill of an active tab the heart takes the other color of the two, as the design asks. */

@@ -110,6 +110,17 @@ function Preview({ page }: { page: ExplorePage }) {
   );
 }
 
+/** When it worked it goes, and the focus with it, so that moves to the title. */
+function Again() {
+  const button = useRef<HTMLButtonElement>(null);
+  const { again } = getExplore();
+  useLayoutEffect(() => {
+    const own = button.current;
+    return () => { if (own && own === document.activeElement) document.querySelector<HTMLElement>(".title h1")?.focus({ preventScroll: true }); };
+  }, []);
+  return <button type="button" class="text" ref={button} aria-disabled={again || undefined} onClick={retry}>{again ? "Trying again…" : "Try again"}</button>;
+}
+
 const IGNORED = { alliance: "airline alliance", most: "flight time", weather: "weather" };
 function Notes({ know, page }: { know: Know; page: ExplorePage }) {
   const { net } = know;
@@ -120,7 +131,7 @@ function Notes({ know, page }: { know: Know; page: ExplorePage }) {
     <>
       {age(net.to) === "old" && <div class="note" role="note"><WarnIcon /><p><b>These flights are from {span(net.from, net.to)}.</b> The weekly update hasn't come through since.</p></div>}
       {missing && <div class="note" role="note"><WarnIcon /><p><b>{missing.title}</b> {missing.text}</p></div>}
-      {page.ignored.length > 0 && <div class="note" role="note"><WarnIcon /><p><b>Not filtered by {new Intl.ListFormat("en-US", { type: "disjunction" }).format(page.ignored.map((i) => IGNORED[i]))}.</b> That isn't available right now. <button type="button" class="text" onClick={retry}>Try again</button></p></div>}
+      {page.ignored.length > 0 && <div class="note" role="note"><WarnIcon /><p><b>Not filtered by {new Intl.ListFormat("en-US", { type: "disjunction" }).format(page.ignored.map((i) => IGNORED[i]))}.</b> That isn't available right now. <Again /></p></div>}
       {!!view.month && know.climate.there && <p class="typical"><SunIcon /><span><b>Typical {MONTHS[view.month - 1]} weather</b><span class="sub">Averages of {know.climate.years?.join("–")}, not a forecast. <a href="https://meteostat.net/">Meteostat</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</span></span></p>}
       {may.length > 0 && <p class="sub may">{may.join(" ")}</p>}
     </>

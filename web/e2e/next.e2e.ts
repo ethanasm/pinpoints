@@ -31,12 +31,13 @@ test("the line around what the keyboard is on stands out from the panel, also ov
     expect(seen.outlineColor).toBe(dark);
     expect(seen.boxShadow).toContain("rgb(255, 107, 74)");
     // One that is picked is as dark as the line, which is outside it, on the panel.
-    await page.goto(`${SITE}/?in=tuscany-it&chain=marriott`);
-    await page.locator(".chips.small button").first().click();
+    await page.goto(`${SITE}/?in=tuscany-it&chain=marriott&brand=marriott/Autograph+Collection`);
     for (const row of [".chips:not(.small)", ".chips.small"]) {
+      await page.locator(".panel .home").focus();
       await page.keyboard.press("Shift");
       await page.locator(`${row} [aria-pressed=true]`).first().focus();
       const picked = await line(page);
+      expect(picked.outlineStyle, row).toBe("solid");
       expect(picked.outlineColor, row).toBe(dark);
       expect(picked.boxShadow, row).toContain("rgb(255, 107, 74)");
     }
@@ -76,4 +77,31 @@ test("a phone's search is dark in the dark once it has the whole screen", async 
   expect(await ground()).toBe("rgb(255, 255, 255)");
   await field.locator("input").click();
   await expect.poll(ground).toBe("rgb(20, 50, 58)");
+});
+
+test("on a low phone without a map, the player, the buttons and the note are clear of each other", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "for a phone");
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`${SITE}/?rail=amtrak&line=california-zephyr`);
+  await expect(page.locator(".ride")).toBeVisible();
+  await expect(page.locator(".trouble")).toBeVisible();
+  await expect(async () => {
+    const boxes = await Promise.all([".ride", ".tools", ".trouble", ".mtop"].map(async (of) => ({ of, ...(await page.locator(of).first().boundingBox())! })));
+    for (const a of boxes) for (const b of boxes) if (a.of < b.of) expect(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.of} and ${b.of}`).toBe(true);
+  }).toPass({ timeout: 8000 });
+});
+
+test("the line around the player's slider has both colors", async ({ page }) => {
+  for (const [scheme, outer] of [["light", "rgb(8, 56, 62)"], ["dark", "rgb(245, 243, 236)"]] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`${SITE}/?rail=amtrak&line=california-zephyr`);
+    const slider = page.locator(".ride input");
+    await expect(slider).toBeVisible();
+    await page.locator(".home").focus();
+    await page.keyboard.press("Shift");
+    await slider.focus();
+    const seen = await line(page);
+    expect(seen.outlineColor).toBe(outer);
+    expect(seen.boxShadow).toContain("rgb(255, 107, 74)");
+  }
 });

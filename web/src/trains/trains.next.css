@@ -1,5 +1,5 @@
 .ride button, .train { color: var(--on-coral); }
-.ride input:focus-visible { border-radius: 8px; }
+.ride input:focus-visible { outline: 2px solid var(--focus-outer); outline-offset: 2px; border-radius: 8px; box-shadow: 0 0 0 2px var(--coral); }
 .riding .now { background: var(--tint); box-shadow: inset 3.5px 0 var(--coral-mark); }
 .riding .now .two button { color: var(--ink); font-weight: 600; }
 .riding .now time { color: var(--deep); }
@@ -13,3 +13,9 @@
 .phone:has(.ride) .trouble { top: calc(80px + var(--safe-top)); max-width: calc(100% - 24px); }
 .phone .map:has(.trouble) ~ .results:has(.ride) .tools { top: calc(160px + var(--safe-top)); }
 .phone:has(.ride) .map .maplibregl-ctrl-bottom-right { bottom: calc(var(--cover-b) + 82px); }
+/* A low phone has no room for them under each other, so the map's note makes room for the buttons beside it. */
+@media (max-height: 640px) {
+  .phone .map:has(.trouble) ~ .results:has(.ride) .tools { top: calc(78px + var(--safe-top)); }
+  .phone:has(.ride) .trouble { left: 12px; max-width: calc(100% - 82px); gap: 8px; padding: 8px 8px 8px 14px; font-size: 14px; line-height: 1.25; transform: none; }
+  .phone:has(.ride) .trouble .quiet { padding: 0 12px; }
+}

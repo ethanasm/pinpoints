@@ -26,7 +26,7 @@ body { font-variant-numeric: tabular-nums lining-nums; }
 :root[data-theme="dark"] :is(.panel, .card, .drop, .menu, .about, .ride, .legend, .trouble, .tools > button) { border: 1px solid var(--line); }
 /* Its buttons are as wide as the ones over it, so its edge is drawn inside. */
 :root[data-theme="dark"] .tools > div { outline: 1px solid var(--line); outline-offset: -1px; }
-.wide .find.big .drop { border: 0; }
+.wide .find.big .drop, :root .phone .find.open .drop { border: 0; }
 
 /* One of the sides */
 .panel .tabs { gap: 2px; padding: 4px; border-radius: 18px; background: var(--tint); }

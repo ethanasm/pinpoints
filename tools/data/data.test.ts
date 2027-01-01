@@ -47,9 +47,10 @@ test("the Marriott brands the scraper skips are filled in", () => {
 
 test("region ids are unique, and every region has a hotel", () => {
   const used = new Set([...places.values()].flat());
-  expect(new Set(regions.map((r) => r.id)).size).toBe(regions.length);
+  const ids = new Set(regions.map((r) => r.id));
+  expect(ids.size).toBe(regions.length);
   expect(regions.filter((r) => !used.has(r.id))).toEqual([]);
-  expect([...used].filter((id) => !regions.some((r) => r.id === id))).toEqual([]);
+  expect([...used].filter((id) => !ids.has(id))).toEqual([]);
 });
 
 test("Maui is Maui, and has its beach hotels", () => {

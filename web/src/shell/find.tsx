@@ -7,7 +7,7 @@ import type { Side } from "../url.ts";
 import { groups, wakeSearch, type Group, type Kind } from "./finds.ts";
 
 const ICON: Record<Kind, () => preact.JSX.Element> = { place: BedIcon, airport: PlaneIcon, airline: PlaneIcon, route: RouteIcon, city: CityIcon, station: TrainIcon, train: TrainIcon, company: TrainIcon, missing: CityIcon };
-const NAME: Record<Side, string> = { hotels: "Hotels", flights: "Flights", trains: "Trains" };
+const NAME: Record<Side, string> = { explore: "Explore from here", hotels: "Hotels", flights: "Flights", trains: "Trains" };
 const HINT = "Place, airport, airline or train";
 
 function onKeyDown(event: KeyboardEvent): void {
@@ -93,7 +93,7 @@ function Answers({ all }: { all: Group[] }) {
 
 /** `said` is what's on show, in the field until someone types. The start screen's is `big`, and its list waits for a letter. */
 export function Find({ said = "", big = false, children }: { said?: string; big?: boolean; children?: preact.ComponentChildren }) {
-  const { finding, query, row, phone, adding } = getState();
+  const { finding, query, row, phone, adding, side } = getState();
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
@@ -115,7 +115,7 @@ export function Find({ said = "", big = false, children }: { said?: string; big?
       <div class="box" onClick={(event) => { if (event.target === event.currentTarget) input.current?.focus(); }}>
         {(big || (finding && phone)) ? <SearchIcon /> : children}
         <input ref={input} id="find" type="text" role="combobox" autocomplete="off" autocapitalize="off" spellcheck={false} enterkeyhint="search" aria-label="Search hotels, flights and trains" aria-autocomplete="list"
-          aria-expanded={open} aria-controls={open ? "hits" : undefined} aria-activedescendant={active ? `hit-${row}` : undefined} placeholder={adding ? "Add another place" : finding && said ? said : HINT} value={finding ? query : said}
+          aria-expanded={open} aria-controls={open ? "hits" : undefined} aria-activedescendant={active ? `hit-${row}` : undefined} placeholder={adding ? (side === "explore" ? "Add a second city or airport" : "Add another place") : finding && said ? said : HINT} value={finding ? query : said}
           onFocus={() => { if (!getState().finding) openSearch(); }} onClick={() => { if (!getState().finding) openSearch(); }}
           onInput={(event) => { wakeSearch(); set({ query: event.currentTarget.value, finding: true, menu: "", row: event.currentTarget.value.trim() ? 0 : -1 }); }} onKeyDown={onKeyDown} />
         {finding && (phone || !!query) && <button type="button" class="round" aria-label="Close search" onMouseDown={(event) => event.preventDefault()} onClick={() => { input.current?.blur(); shutSearch(); }}><CloseIcon /></button>}

@@ -1,0 +1,177 @@
+// Explore, which only the new look has and no site that is deployed (tools/site/next.ts). It is shown the small made-up map whose answers were worked out by hand.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+import { packCommittedFlights } from "../../tools/site/flights.ts";
+
+const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 2}`;
+const atlas = join(import.meta.dirname, "atlas");
+const { files } = packCommittedFlights(join(atlas, "one"))!;
+const { april } = (JSON.parse(readFileSync(join(atlas, "expected.json"), "utf8")) as { later: { april: Record<string, { high: number; rain: number } | null> } }).later;
+const year = (value: number) => Array.from({ length: 12 }, () => value);
+const climate = {
+  format: 1, license: "", source: "", years: [1991, 2020], built: "2027-01-01",
+  airports: Object.entries(april).flatMap(([code, m]) => (m ? [[code, year(Math.round(((m.high - 32) / 1.8) * 10)), year(m.rain), null]] : [])),
+};
+
+/** `free` is how the server marks the page of someone without Pro. */
+async function open(page: Page, at: string, { free = false, bare = false } = {}): Promise<void> {
+  if (free) await page.route((url) => url.pathname === "/", async (route) => { const response = await route.fetch(); await route.fulfill({ response, body: (await response.text()).replace("<html", "<html data-free") }); });
+  await page.route(/\/data\/flights-\w+\/(\w+\.json)/, (route) => { const name = route.request().url().split("/").at(-1)!; return bare && name === "filters.json" ? route.fulfill({ status: 404 }) : route.fulfill({ contentType: "application/json", body: files.get(name)! }); });
+  await page.route("**/data/climate.json", (route) => (bare ? route.fulfill({ status: 404 }) : route.fulfill({ json: { version: "x", built: "", path: "/data/climate-x/climate.json", airports: 2 } })));
+  await page.route("**/data/climate-x/climate.json", (route) => route.fulfill({ json: climate }));
+  await page.goto(`${SITE}/${at}`);
+}
+test.use({ locale: "en-US" });
+test.beforeEach(async ({ page }) => {
+  await page.route(/openfreemap/, (route) => route.abort());
+  await page.clock.setFixedTime("2026-12-28T12:00:00Z");
+});
+
+const title = (page: Page) => page.locator(".title h1");
+const rows = (page: Page) => page.locator(".panel .list .row");
+const places = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset["place"]).sort());
+const chip = (page: Page, name: string | RegExp) => page.getByRole("group", { name: "Filters" }).getByRole("button", { name });
+const menu = (page: Page) => page.getByRole("dialog");
+const done = (page: Page) => menu(page).getByRole("button", { name: /^See \d/ }).click();
+
+test("the site that people get has no Explore", async ({ page }) => {
+  test.skip(process.env.PINPOINTS_NEXT === "1", "every site has it then");
+  await page.goto("/?explore=SFO");
+  await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Explore" })).toHaveCount(0);
+});
+
+test("from the tab and one tap to everywhere nonstop, and back", async ({ page }) => {
+  await open(page, "");
+  await page.getByLabel("What to look for").getByRole("button", { name: "Explore" }).click();
+  await expect(page.getByRole("heading", { name: "Where can you go?" })).toBeVisible();
+  await page.getByRole("button", { name: "San Francisco · SFO" }).click();
+  await expect(title(page)).toHaveText("4 nonstop destinations");
+  expect(await places(page)).toEqual(["DEN", "HNL", "ORD", "SEA"]);
+  await rows(page).filter({ hasText: "Denver" }).click();
+  await expect(page.locator(".card h2")).toBeFocused();
+  await expect(page).toHaveURL(/\?explore=SFO&to=DEN$/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".card")).toHaveCount(0);
+  await expect(rows(page).filter({ hasText: "Denver" })).toBeFocused();
+  await page.goBack();
+  await expect(page.locator(".card h2")).toHaveText("Denver");
+});
+
+test("two programs, two people, a time and the weather, one after another", async ({ page }) => {
+  await open(page, "?explore=SFO");
+  await chip(page, "Any hotel program").click();
+  for (const name of ["Marriott Bonvoy", "World of Hyatt"]) await menu(page).getByRole("checkbox", { name: new RegExp(name.split(" ").find((w) => /Marriott|Hyatt/.test(w))!) }).click();
+  await done(page);
+  await expect(chip(page, "Marriott or Hyatt")).toBeVisible();
+  await expect(title(page)).toHaveText("3 destinations fit");
+  await page.getByRole("button", { name: /2nd city/ }).click();
+  await page.keyboard.type("boston");
+  await page.getByRole("option", { name: /Boston/ }).click();
+  await expect(page.getByRole("group", { name: "Leaving from" })).toContainText("Boston · BOS");
+  await chip(page, "Any flight time").click();
+  await menu(page).getByRole("radio", { name: "6h or less" }).click();
+  await expect(title(page)).toHaveText("2 destinations fit");
+  expect(await places(page)).toEqual(["DEN", "ORD"]);
+  await chip(page, "Any month").click();
+  await menu(page).getByRole("button", { name: "April" }).click();
+  await expect(title(page)).toHaveText("2 destinations fit");
+  await menu(page).getByRole("checkbox", { name: /^Warm/ }).click();
+  await menu(page).getByRole("checkbox", { name: /^Dry/ }).click();
+  await done(page);
+  expect(await places(page)).toEqual(["DEN"]);
+  await expect(page).toHaveURL(/\?explore=SFO~BOS&chain=marriott~hyatt&most=360&month=4&warm&dry$/);
+  await expect(rows(page)).toContainText("Avg 72°F");
+  await expect(page.locator(".list .typical")).toContainText("Averages of 1991–2020, not a forecast. Meteostat (CC BY 4.0)");
+  await page.reload();
+  await expect(title(page)).toHaveText("1 destination fits");
+  await page.getByRole("button", { name: "Remove Boston" }).click();
+  await expect(page.getByRole("group", { name: "Leaving from" })).toHaveCount(0);
+});
+
+test("without Pro the count is the real one, and the way back is free", async ({ page }) => {
+  await open(page, "?explore=SFO&chain=hyatt&most=360", { free: true });
+  await expect(title(page)).toHaveText("2 destinations match (showing all 2)");
+  const pro = page.getByRole("region", { name: "Pinpoints Pro" });
+  await expect(pro.getByRole("link")).toHaveCount(0);
+  await page.goto(`${SITE}/?explore=SFO&most=360`);
+  await expect(title(page)).toHaveText("Showing 3 of 4 matches");
+  await expect(rows(page)).toHaveCount(3);
+  await expect(pro.getByRole("link", { name: "Unlock all 4 matches with Pro" })).toHaveAttribute("href", "/account");
+  await pro.getByRole("button", { name: "Return to Free Atlas" }).click();
+  await expect(title(page)).toHaveText("4 nonstop destinations");
+  await expect(page).toHaveURL(/\?explore=SFO$/);
+  await expect(pro).toHaveCount(0);
+  // What was pressed has gone, so the focus is on the title, and Back brings the search back.
+  await expect(title(page)).toBeFocused();
+  await page.goBack();
+  await expect(title(page)).toHaveText("Showing 3 of 4 matches");
+  await expect(pro).toContainText("Part of Pro: flight time.");
+  await chip(page, "6h or less").click();
+  await page.keyboard.press("Escape");
+  await chip(page, /hotel program/).click();
+  await expect(menu(page).getByRole("button", { name: "See 3 of 4 destinations" })).toBeVisible();
+});
+
+test("a second place that is part of the first isn't offered, and clearing the filters keeps both", async ({ page }) => {
+  await open(page, "?explore=ZZZ~SFO&most=360");
+  await expect(page).toHaveURL(/\?explore=SFO&most=360$/);
+  await page.getByRole("button", { name: /2nd city/ }).click();
+  await page.keyboard.type("san francisco");
+  await expect(page.getByText("We couldn't find")).toBeVisible();
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await page.getByRole("combobox").fill("boston");
+  await page.getByRole("option", { name: /Boston/ }).click();
+  await chip(page, "Clear").click();
+  await expect(page).toHaveURL(/\?explore=SFO~BOS$/);
+  await expect(title(page)).toBeFocused();
+});
+
+test("flights that don't come can be tried again, and the filters come with them", async ({ page }) => {
+  await open(page, "?explore=SFO");
+  let down = true;
+  await page.route(/\/data\/(flights-\w+\/|climate)/, (route) => (down ? route.abort() : route.fallback()));
+  await page.reload();
+  await expect(page.getByText("We couldn't load the flights.")).toBeVisible();
+  down = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(title(page)).toHaveText("4 nonstop destinations");
+  await expect(chip(page, "Any flight time")).toBeVisible();
+  await expect(chip(page, "Any month")).toBeVisible();
+});
+
+test("when nothing fits, what was asked can be loosened one thing at a time", async ({ page }) => {
+  await open(page, "?explore=SFO~BOS&chain=hyatt&most=10");
+  await expect(title(page)).toHaveText("0 destinations match these filters");
+  await page.getByRole("button", { name: "Any flight time (2)" }).click();
+  await expect(title(page)).toHaveText("2 destinations fit");
+  await expect(page).toHaveURL(/\?explore=SFO~BOS&chain=hyatt$/);
+});
+
+test("the months go by the arrow keys, and Escape goes back to what opened them", async ({ page, isMobile }) => {
+  test.skip(isMobile, "for a keyboard");
+  await open(page, "?explore=SFO&month=1");
+  await chip(page, "January").click();
+  await menu(page).getByRole("button", { name: "January" }).focus();
+  for (const key of ["ArrowDown", "ArrowRight", "ArrowUp", "Enter"]) await page.keyboard.press(key);
+  await expect(menu(page).getByRole("button", { name: "February" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(chip(page, "February")).toBeFocused();
+});
+
+test("without flight times, alliances and weather it offers and claims none of them", async ({ page }) => {
+  await open(page, "?explore=SFO&most=60&alliance=skyteam&month=4&dry", { free: true, bare: true });
+  await expect(title(page)).toHaveText("4 nonstop destinations");
+  await expect(page.getByRole("note").filter({ hasText: "Not filtered by airline alliance, flight time, or weather." })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Pinpoints Pro" })).toHaveCount(0);
+  await expect(page.getByText("Meteostat")).toHaveCount(0);
+  await expect(chip(page, /flight time|month/)).toHaveCount(0);
+});
+
+test("everything to press on a phone is at least 44 pixels high", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "for a phone");
+  await open(page, "?explore=SFO~BOS&month=4");
+  await chip(page, /April/).click();
+  for (const button of await page.locator("dialog button, .chips button, .origins button").all()) expect((await button.boundingBox())!.height, (await button.textContent()) ?? "").toBeGreaterThanOrEqual(44);
+});

@@ -1,5 +1,5 @@
 // Typical weather by month, as averages of 1991 to 2020. tools/climate/ writes data/climate.json and
-// tools/site/climate.ts the copy that the site serves. Nothing shows it yet.
+// tools/site/climate.ts the copy that the site serves. Only Explore (web/src/explore/) shows it.
 //
 // What a place has no figure for is unknown: it never counts as zero, and never passes a filter.
 
@@ -48,7 +48,8 @@ export const fahrenheit = (celsius: number) => Math.round(celsius * 1.8 + 32);
 
 /** The filters. Whole °F whatever unit someone reads, so that changing the unit never changes the places. */
 export const WARM = { from: 65, to: 85 };
-export const DRY = { days: 5 };
+/** By how much falls, and not on how many days: that is known near far more airports. */
+export const DRY = { rain: 40 };
 
 /** What to look up. Made from null when the file is missing, is from another version or didn't load, and then everything is unknown. */
 export class Climate {
@@ -75,7 +76,7 @@ export class Climate {
 
 /** Null when there is no figure to tell by. */
 export const isWarm = ({ high }: Typical): boolean | null => (high === null ? null : fahrenheit(high) >= WARM.from && fahrenheit(high) <= WARM.to);
-export const isDry = ({ rainy }: Typical): boolean | null => (rainy === null ? null : rainy <= DRY.days);
+export const isDry = ({ rain }: Typical): boolean | null => (rain === null ? null : Math.round(rain) <= DRY.rain);
 
 /** Sorts places by what was asked of their weather. With nothing asked every one fits, so that picking a month alone changes nothing. */
 export function byWeather<T>(places: T[], typical: (place: T) => Typical, asked: { warm?: boolean; dry?: boolean }): { fits: T[]; not: T[]; unknown: T[] } {

@@ -1,7 +1,7 @@
 // The new look's icons, in place of icons.tsx (tools/site/next.ts): one grid of 24 and one thickness of line, from the approved design.
 import type { ComponentChildren } from "preact";
 
-export { CityIcon, Mark, SwapIcon, WarnIcon } from "./icons.tsx";
+export { CalendarIcon, CityIcon, ExploreIcon, Mark, SlidersIcon, SwapIcon, WarnIcon } from "./icons.tsx";
 
 const Line = ({ size, children }: { size: number; children: ComponentChildren }) => (
   <svg class="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden>{children}</svg>

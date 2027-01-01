@@ -32,8 +32,9 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `web/account.html` and `web/src/account/` the page that sells, signs in and shows the account. Only in the paid build. `front.tsx` is what someone who isn't signed in sees: the start screen's globe, from `web/src/shell/frame.tsx`, without the search or any hotels. `web/src/shell/account.tsx` is the button on the map that leads there and signs out
 - `web/src/flights/` and `web/src/trains/` the other two sides, each loaded when someone opens it or types in the search, with the
   same split: `store.ts` for state, and `net.ts`, `view.ts`, `search.ts` and `words.ts` as pure functions. `page.ts` in each decides what a search shows, for the site and the app.
-  Flights also has `explore.ts`, several filters at once from one or two places, which nothing uses until its design is approved.
+  Flights also has `explore.ts`, several filters at once from one or two places, for Explore.
   Trains also has `service.ts`, which turns trains into the routes a company runs and says which have real names.
+  `web/src/explore/` is Explore, only in the new look: `page.ts` and `view.ts` are pure, and what needs Pro is asked of `shared/pro.ts`.
   `web/src/side/` is what those two share: the lines and dots on the map (`lines.ts`, `onmap.tsx`), the menus that pick one thing, and rows
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build, and
   `lights.ts` the hotels into lights; `globes.ts` draws the globes behind the app's start screens. `thumbs.ts` drew the still maps from before them, which nothing shows any more
@@ -61,7 +62,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   that need a login, `build.ts` runs it all. `tracks.ts` finds the railway between every two stops for the lines on the
   map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, `faults.ts` checks the file before it is written, all pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
 - `tools/climate/` typical weather by month near each airport, from Meteostat: `normals.ts` and `near.ts` are pure functions with tests, `build.ts` runs it all.
-  `shared/climate.ts` looks it up and has the warm and dry filters. The site serves it at the address in `/data/climate.json`, and nothing shows it until the design is approved
+  `shared/climate.ts` looks it up and has the warm and dry filters. The site serves it at the address in `/data/climate.json`, and only Explore shows it
 - `tools/ship/` which files the iPhone app is made of (`parts.ts`), and so which simulator run a commit needs (`pull.ts`) and whether main has a
   new version for TestFlight (`plan.ts`, `ship.ts`)
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,

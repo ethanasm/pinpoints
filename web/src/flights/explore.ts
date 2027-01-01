@@ -1,5 +1,5 @@
 // Where to go by several things at once: hotel programs, an airline or an alliance, time in the air, and from one or
-// two places. Pure. No page uses it yet.
+// two places. Pure. web/src/explore/ shows it.
 //
 // Any of the programs will do, and everything else asked has to hold, for the flights of each traveler by themselves.
 // What the data can't say is never taken for a yes: a place that only may fit is counted apart.

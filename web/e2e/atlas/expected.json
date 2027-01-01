@@ -11,10 +11,10 @@
     "hyatt near": { "EWR": ["hyatt:H1"], "JFK": ["hyatt:H1", "hyatt:H3"] }
   },
   "later": {
-    "about": "For P2. Minutes are each way from the origin, and are in one/flights.json too, as the alliances are in one/airlines.json. Warm is 65 to 85 °F and dry is 5 rainy days at most, both included, in this set only.",
+    "about": "For P2. Minutes are each way from the origin, and are in one/flights.json too, as the alliances are in one/airlines.json. Warm is 65 to 85 °F and dry is 40 millimetres of rain in the month at most, both included.",
     "minutes": { "SFO": { "DEN": 150, "ORD": 240, "SEA": 125, "HNL": 330 }, "BOS": { "DEN": 270, "ORD": 150, "SEA": 370 } },
     "alliances": { "UAL": "STAR_ALLIANCE", "AAL": "ONEWORLD", "ASA": "ONEWORLD", "DAL": "SKYTEAM" },
-    "april": { "DEN": { "high": 72, "rainy": 3 }, "ORD": { "high": 60, "rainy": 9 }, "SEA": null },
+    "april": { "DEN": { "high": 72, "rain": 30, "rainy": 3 }, "ORD": { "high": 60, "rain": 90, "rainy": 9 }, "SEA": null },
     "P10 SFO, hyatt or marriott": ["DEN", "ORD", "SEA"],
     "P10 and BOS within 360 minutes": ["DEN", "ORD"],
     "P10 and Star Alliance from both": ["DEN"],

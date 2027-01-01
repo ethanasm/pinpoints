@@ -21,6 +21,7 @@
   --night-rule: #1e5057;
   --field: #fffdf9;
   --head: Gabarito, "Figtree Variable", "Segoe UI", sans-serif;
+  --phone-chip: 42px;
   --slide: cubic-bezier(0.2, 0.8, 0.2, 1);
   color-scheme: light;
   /* A phone keeps its camera, rounded corners and home bar clear here. Zero everywhere else. */
@@ -343,7 +344,7 @@ a.option { color: inherit; text-decoration: none; }
 .phone .title { padding: 2px 20px 10px; }
 .phone .title h1 { font-size: 22px; }
 .phone .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.phone .chips button { flex: none; min-height: 42px; }
+.phone .chips button { flex: none; min-height: var(--phone-chip); }
 .phone .chips.small button { min-height: 38px; }
 .phone .round-row { padding-top: 0; }
 .phone .card h2 { font-size: 23px; }

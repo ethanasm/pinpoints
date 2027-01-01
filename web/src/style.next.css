@@ -76,7 +76,8 @@ body { font-variant-numeric: tabular-nums lining-nums; }
 .shell[data-ground="night"] .tag { text-shadow: 0 0 3px #04161b, 0 0 3px #04161b, 0 0 5px #04161b; }
 
 @media (max-height: 500px) { .wide .panel .tabs { padding: 2px; } .wide .panel .tabs button { min-height: 44px; } }
-.phone .chips button, .phone .chips.small button { min-height: 44px; }
+.phone { --phone-chip: 44px; }
+.phone .chips.small button { min-height: var(--phone-chip); }
 
 /* The button that saves something, and what is said when it couldn't. Its heart is on a panel or on --tint, never on --deep. */
 .title > .heart { align-self: center; }

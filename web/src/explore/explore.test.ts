@@ -1,0 +1,103 @@
+// What Explore shows, against the small made-up map whose answers were worked out by hand (web/e2e/atlas/).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test } from "vitest";
+import { Climate, CLIMATE_FORMAT, type ClimateRow } from "../../../shared/climate.ts";
+import type { AirportSpots, FiltersFile, NearFile, RoutesFile } from "../../../shared/packed.ts";
+import { packCommittedFlights } from "../../../tools/site/flights.ts";
+import { Extra } from "../flights/explore.ts";
+import { Net } from "../flights/net.ts";
+import { sideOf } from "../url.ts";
+import { cardOf, explorePage, freeView, rowWords, spotWords, took, type Know } from "./page.ts";
+import { readExplore, START, writeExplore, type View } from "./view.ts";
+
+const atlas = join(import.meta.dirname, "../../e2e/atlas");
+const { later, one: free } = JSON.parse(readFileSync(join(atlas, "expected.json"), "utf8")) as { one: Record<string, string[]>; later: Record<string, string[]> & { april: Record<string, { high: number; rain: number } | null> } };
+
+function open(folder: string): Know {
+  const { files } = packCommittedFlights(join(atlas, folder))!;
+  const read = <T>(name: string) => JSON.parse(files.get(name)!) as T;
+  const routes = read<RoutesFile>("routes.json");
+  const april = (value: number) => Array.from({ length: 12 }, (_, i) => (i === 3 ? value : 999));
+  const airports = Object.entries(later.april).flatMap(([code, m]): ClimateRow[] => (m ? [[code, april(Math.round(((m.high - 32) / 1.8) * 10)), april(m.rain), null]] : []));
+  return {
+    net: new Net(routes, read<AirportSpots>("airports.json"), read<NearFile>("near.json")), extra: new Extra(routes, read<FiltersFile>("filters.json")),
+    climate: new Climate({ format: CLIMATE_FORMAT, license: "", source: "", years: [1991, 2020], built: "2027-01-01", airports }),
+  };
+}
+const know = open("one");
+const nothing: Know = { net: know.net, extra: new Extra({ codes: [], airlines: [], routes: [] }, null), climate: new Climate(null) };
+const view = (patch: Partial<View>): View => ({ ...START, from: ["SFO"], ...patch });
+const BOTH = view({ chains: ["hyatt", "marriott"] });
+const at = (v: View, pro = true, k = know) => explorePage(k, v, pro)!;
+const codes = (list: readonly { code: string }[]) => list.map((p) => p.code).sort();
+
+test("an address and what it shows are the same both ways, and nonsense is left out", () => {
+  for (const at of ["?explore", "?explore=SFO", "?explore=SFO~BOS&chain=marriott~hyatt&airline=UAL&alliance=star_alliance&most=360&month=4&warm&dry&to=DEN"]) expect(writeExplore(readExplore(at))).toBe(at);
+  expect(readExplore("?explore=SFO~sfo~BOS~JFK&chain=x&alliance=y&most=9x&month=13&warm&to=DENV")).toEqual(view({ from: ["SFO", "BOS"] }));
+  expect(sideOf("?explore=SFO&airline=UAL")).toBe("explore");
+});
+
+test("each filter gives what was worked out by hand, with Pro", () => {
+  expect(codes(at(view({})).all)).toEqual(free["P04 from SFO"]);
+  expect(codes(at(BOTH).all)).toEqual(later["P10 SFO, hyatt or marriott"]);
+  const two = { ...BOTH, from: ["SFO", "BOS"], most: 360 };
+  expect(codes(at(two).all)).toEqual(later["P10 and BOS within 360 minutes"]);
+  expect(codes(at({ ...two, alliance: "STAR_ALLIANCE" }).all)).toEqual(later["P10 and Star Alliance from both"]);
+  expect(codes(at({ ...two, month: 4, warm: true, dry: true }).all)).toEqual(later["P13 and April warm and dry, without the alliance"]);
+  expect(at(two).sub).toBe("Reached nonstop from both SFO and BOS · 6h or less for each · Hyatt or Marriott");
+});
+
+test("a month by itself changes no place, and needs no Pro", () => {
+  const page = at(view({ month: 4 }), false);
+  expect(codes(page.shown)).toEqual(free["P04 from SFO"]);
+  expect([page.preview, page.filtered, page.title]).toEqual([false, false, "4 nonstop destinations"]);
+});
+
+test("a place without weather is unknown, and is counted apart", () => {
+  const page = at({ ...BOTH, month: 4, warm: true });
+  expect([codes(page.all), page.unknown]).toEqual([["DEN"], 1]);
+  const seattle = at({ ...BOTH, month: 4 }).all.find((p) => p.code === "SEA")!;
+  expect(rowWords(know, seattle, page.from, { ...BOTH, month: 4 }, "F").sub).toBe("2h 05m · 1 Hyatt · Weather unknown");
+  expect(cardOf(know, seattle, page.from, { ...BOTH, month: 4 }, "C").weather).toEqual({ title: "Typical April weather", high: "Unknown", rain: "Unknown" });
+});
+
+test("what is free shows everything, and what needs Pro shows three with the real count", () => {
+  const hyatt = at(view({ chains: ["hyatt"], airline: "UAL" }), false);
+  expect([hyatt.preview, hyatt.more]).toEqual([false, 0]);
+  const three = at(BOTH, false);
+  expect([three.title, three.shown.length, three.more, three.preview]).toEqual(["3 destinations match (showing all 3)", 3, 0, true]);
+  const four = at(view({ most: 360 }), false);
+  expect([four.title, four.shown.length, four.more]).toEqual(["Showing 3 of 4 matches", 3, 1]);
+  expect(codes(four.all)).toEqual(codes(at(view({ most: 360 })).all));
+  expect(at({ ...BOTH, from: ["SFO", "BOS"], most: 360 }, false).title).toBe("2 destinations match (showing all 2)");
+  expect(at({ ...BOTH, month: 4, warm: true, dry: true }, false).title).toBe("1 destination matches (showing 1 of 1)");
+  expect(at(view({ most: 10 }), false).title).toBe("0 destinations match these filters");
+});
+
+test("a filter that this copy of the data can't do is said, and neither sells nor cuts", () => {
+  const page = at(view({ most: 60, alliance: "SKYTEAM", month: 4, warm: true }), false, nothing);
+  expect(page.ignored).toEqual(["alliance", "most", "weather"]);
+  expect([codes(page.shown), page.preview, page.filtered]).toEqual([free["P04 from SFO"], false, false]);
+  expect(page.sub).toBe("Nonstop from SFO");
+});
+
+test("when nothing fits, each thing asked can be taken off alone, with what that gives", () => {
+  const { loosen } = at(view({ from: ["SFO", "BOS"], chains: ["hyatt"], most: 10 }));
+  expect(loosen.map((l) => [l.text, l.n])).toEqual([["Any flight time", 2], ["Any hotel program", 0], ["Only from San Francisco", 0]]);
+  expect(loosen[0]!.view.chains).toEqual(["hyatt"]);
+});
+
+test("back to what is free keeps the first place, the first program, the airline and the month", () => {
+  expect(freeView(view({ from: ["SFO", "BOS"], chains: ["hyatt", "marriott"], airline: "UAL", alliance: "ONEWORLD", most: 360, month: 4, warm: true, dry: true, to: "DEN" })))
+    .toEqual(view({ chains: ["hyatt"], airline: "UAL", month: 4 }));
+});
+
+test("the same place twice is one, and a city says its airports", () => {
+  expect(at(view({ from: ["SFO", "QBA"] })).from.map((f) => f.code)).toEqual(["SFO"]);
+  const metro = open("metro");
+  const city = metro.net.spot("NYC");
+  if (city) expect(spotWords(city)).toMatch(/^New York area · /);
+  expect(spotWords(know.net.spot("SFO")!)).toBe("San Francisco · SFO");
+  expect([59, 60, 125].map(took)).toEqual(["59m", "1h", "2h 05m"]);
+});

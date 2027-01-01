@@ -46,7 +46,7 @@ const answers: Partial<Record<Side, Finds>> = { hotels: places };
 /** Each side says what it finds once its data is asked for. */
 export const answer = (side: Side, finds: Finds) => { answers[side] = finds; };
 
-const LOAD: Record<Side, () => Promise<unknown>> = { hotels: async () => {}, flights: () => import("../flights/store.ts"), trains: () => import("../trains/store.ts") };
+const LOAD: Record<Side, () => Promise<unknown>> = { explore: async () => {}, hotels: async () => {}, flights: () => import("../flights/store.ts"), trains: () => import("../trains/store.ts") };
 const asked = new Set<Side>();
 const broken = new Set<Side>();
 /** Gets every side ready to be searched, the first time someone goes to the search box. */
@@ -61,11 +61,11 @@ export function wakeSearch(): void {
 /** The most rows from each side: more from the one on show. */
 const MOST = { own: 6, other: 3 };
 
-/** The answers of every side, the one on show first. While a place is being added, places alone. */
+/** The answers of every side, the one on show first. While a place is being added, places alone. Explore answers only on its own side. */
 export function groups(): Group[] {
   const { side, query, adding } = getState();
   const typed = !!query.trim();
-  const order = adding ? (["hotels"] as const) : [side, ...(["hotels", "flights", "trains"] as const).filter((s) => s !== side && (s === "hotels" || (s === "flights" ? HAS_FLIGHTS : HAS_TRAINS)))];
+  const order: Side[] = adding ? [side === "explore" ? "explore" : "hotels"] : [side, ...(["hotels", "flights", "trains"] as const).filter((s) => s !== side && (s === "hotels" || (s === "flights" ? HAS_FLIGHTS : HAS_TRAINS)))];
   return order.flatMap((s): Group[] => {
     const own = s === order[0];
     // The other sides wait for a letter.
@@ -73,6 +73,6 @@ export function groups(): Group[] {
     const finds = answers[s];
     const status = finds?.status() ?? (broken.has(s) ? "failed" : "loading");
     const known = finds && (status === "ready" || (!typed && s === "hotels"));
-    return [{ side: s, status: known ? "ready" : status, found: known ? finds.find(query).slice(0, own ? MOST.own : MOST.other).map((f) => ({ ...f, go: () => { f.go(); shutSearch(); } })) : [], retry: () => { wakeSearch(); finds?.retry(); } }];
+    return [{ side: s, status: known ? "ready" : status, found: known ? finds.find(query).filter((f) => own || side !== "explore" || f.kind !== "airport").slice(0, own ? MOST.own : MOST.other).map((f) => ({ ...f, go: () => { f.go(); shutSearch(); } })) : [], retry: () => { wakeSearch(); finds?.retry(); } }];
   });
 }

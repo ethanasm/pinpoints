@@ -5,15 +5,20 @@ import { Results } from "./results.tsx";
 import { Start } from "./shell/shell.tsx";
 import { HotelStart } from "./start.tsx";
 import { getState, placeOf } from "./store.ts";
+import type { Side } from "./url.ts";
 
-const SIDES: Record<"flights" | "trains", () => Promise<ComponentType>> = {
+declare const __NEXT__: boolean;
+type Other = Exclude<Side, "hotels">;
+const SIDES: Record<Other, () => Promise<ComponentType>> = {
+  // Left out of the download of a site without it.
+  explore: __NEXT__ ? () => import("./explore/app.tsx").then((m) => m.Explore) : () => Promise.reject(new Error("no Explore")),
   flights: () => import("./flights/app.tsx").then((m) => m.Flights),
   trains: () => import("./trains/app.tsx").then((m) => m.Trains),
 };
-const TITLE = { flights: "Where can you fly nonstop?", trains: "Where can you go by train?" };
+const TITLE = { explore: "Where can you go?", flights: "Where can you fly nonstop?", trains: "Where can you go by train?" };
 
-/** The Flights and Trains sides are downloads of their own, for people who go there. */
-function OtherSide({ side }: { side: "flights" | "trains" }) {
+/** The other sides are downloads of their own, for people who go there. */
+function OtherSide({ side }: { side: Other }) {
   const [{ View, failed }, set] = useState<{ View?: ComponentType; failed?: boolean }>({});
   const load = () => {
     set({});
@@ -23,7 +28,7 @@ function OtherSide({ side }: { side: "flights" | "trains" }) {
   if (View) return <View />;
   return (
     <Start title={TITLE[side]} lead="" tries={[]} over={[-98, 36]} look={{ credit: "", label: "The world" }}>
-      {failed ? <div class="say" role="status"><p>We couldn't load the {side}. Check your connection and try again.</p><button type="button" class="quiet" onClick={load}>Try again</button></div> : <p class="say" role="status">Loading {side}…</p>}
+      {failed ? <div class="say" role="status"><p>We couldn't load {side === "explore" ? "Explore" : `the ${side}`}. Check your connection and try again.</p><button type="button" class="quiet" onClick={load}>Try again</button></div> : <p class="say" role="status">Loading {side === "explore" ? "Explore" : side}…</p>}
     </Start>
   );
 }

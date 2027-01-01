@@ -1,0 +1,45 @@
+/* Only what Explore adds. It is only in the new look, so its colors are that look's. */
+.panel .bar:has(.second) { display: grid; grid-template-columns: 1fr auto; gap: 10px 8px; }
+.panel .bar:has(.second) .tabs { grid-column: 1 / -1; }
+.bar:has(.second) .find { min-width: 0; }
+.second { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 12px 0 8px; border-radius: 15px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--edge); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.second .icon { width: 16px; }
+.phone .mtop .second { position: absolute; right: 8px; top: 50%; z-index: 21; min-height: 44px; background: var(--tint); box-shadow: none; transform: translateY(-50%); }
+.phone .mtop:has(.second) .find:not(.open) .box { padding-right: 84px; }
+.phone .mtop:has(.find.open) .second { display: none; }
+.origins { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 16px 0; }
+.origins span { display: flex; align-items: center; min-height: 44px; padding-left: 12px; border-radius: 13px; background: var(--tint); font-size: 14px; }
+.origins button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; }
+.origins b { font-weight: 600; }
+
+/* The weather, and what Pro would show, on ivory */
+.list p.typical, .card .typical, .preview { border: 1px solid var(--ivory-line); border-radius: 16px; background: var(--ivory); }
+.list p.typical { display: flex; gap: 10px; margin: 12px 4px 6px; padding: 10px 14px; font-size: 14px; }
+.list p.typical .icon { flex: none; margin-top: 2px; }
+.list p.typical b { display: block; font-weight: 600; }
+.card .typical { margin: 14px 0 4px; padding: 12px 14px; font-size: 14px; }
+.card .typical dt { font-weight: 600; }
+.card .typical dd { display: flex; justify-content: space-between; margin: 6px 0 0; }
+.card .typical dd span { color: var(--soft); }
+.may { padding: 10px 12px 4px; }
+.preview { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 12px 4px; padding: 14px; }
+.preview .solid { width: 100%; }
+.leg-line { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 7px 0; }
+.leg-line b { font-weight: 600; }
+.leg-line .sub { grid-column: 1 / -1; }
+.card p.pair { margin-top: 8px; }
+
+/* The menus */
+.pro { padding: 1px 7px; border-radius: 7px; background: var(--ivory); box-shadow: inset 0 0 0 1px var(--ivory-line); color: var(--ink); font-size: 12px; font-weight: 600; }
+.done { flex: none; padding: 10px 14px 14px; border-top: 1px solid var(--line); }
+.done .solid { width: 100%; }
+.about-month { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 6px 20px 8px; }
+.about-month .text { margin-top: -10px; }
+.months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 16px 10px; }
+.months button { min-height: 46px; text-align: center; border-radius: 13px; background: var(--tint); font-weight: 600; }
+.months button:hover { background: var(--hover); }
+.months button[aria-pressed="true"] { background: var(--deep); color: var(--on); }
+.menu.month .options { flex: 0 0 auto; }
+.menu.month .pick { margin: 0 16px 12px; }
+.menu.month .pick button { min-height: 44px; }
+.menu.month { overflow-y: auto; }

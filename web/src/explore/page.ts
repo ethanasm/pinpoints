@@ -1,0 +1,210 @@
+// What Explore shows for a search, and in which words, but not how. Pure, for the site and later the iPhone app.
+import { ringId, NEAR_AIRPORT } from "../../../shared/geo.ts";
+import type { Typical } from "../../../shared/climate.ts";
+import { byWeather, DRY, fahrenheit, WARM, type Climate } from "../../../shared/climate.ts";
+import { freeOf, needsPro, shownOf, type Asked as Paid } from "../../../shared/pro.ts";
+import { CHAINS } from "../../../shared/chains.ts";
+import { shortChain } from "../filter.ts";
+import { explore, type Asked, type Extra, type Place, type Way } from "../flights/explore.ts";
+import { nearOf, overlap, type Airport, type Leg, type Net, type Spot } from "../flights/net.ts";
+import { aWeek, count, weekly } from "../flights/words.ts";
+import type { Dot, Place as Mark, Scene } from "../side/scene.ts";
+import { ALLIANCES, type View } from "./view.ts";
+
+export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** The times offered, in minutes. */
+export const TIMES = [120, 180, 240, 360, 480, 600, 840];
+export type Unit = "F" | "C";
+
+/** "6h 05m". */
+export const took = (minutes: number) => (minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h${minutes % 60 ? ` ${String(minutes % 60).padStart(2, "0")}m` : ""}`);
+export const degrees = (celsius: number, unit: Unit) => (unit === "F" ? `${fahrenheit(celsius)}°F` : `${Math.round(celsius)}°C`);
+export const warmWords = (unit: Unit) => (unit === "F" ? `Warm ${WARM.from}–${WARM.to}°F` : `Warm ${Math.round((WARM.from - 32) / 1.8)}–${Math.round((WARM.to - 32) / 1.8)}°C`);
+export const dryWords = (unit: Unit) => (unit === "F" ? `Dry, ${(DRY.rain / 25.4).toFixed(1)} in of rain or less` : `Dry, ${DRY.rain} mm of rain or less`);
+/** "Marriott or Hyatt": any of them will do. */
+export const anyOf = (view: Pick<View, "chains">) => new Intl.ListFormat("en-US", { type: "disjunction" }).format(view.chains.map(shortChain));
+/** "San Francisco · SFO", and "New York area · JFK, LGA, EWR" for a city with several. */
+export const spotWords = ({ label, airports }: Spot) => (airports.length > 1 ? `${label.replace(/ Area$/, "")} area · ${airports.map((a) => a.code).join(", ")}` : `${label} · ${airports[0]!.code}`);
+/** "SFO", or "New York" for a city with several airports. */
+const short = ({ label, airports }: Spot) => (airports.length > 1 ? label : airports[0]!.code);
+
+/** Where someone leaves from. A second place that shares an airport with the first is no second place. */
+export function spotsOf(net: Net, { from }: Pick<View, "from">): Spot[] {
+  const [first, second] = from.flatMap((code) => net.spot(code) ?? []);
+  return !first ? [] : second && !overlap(first, second) ? [first, second] : [first];
+}
+
+export interface Know { net: Net; extra: Extra; climate: Climate }
+
+/** One thing asked, as a way to take it off again when nothing fits. */
+export interface Loosen { text: string; view: View; n: number }
+
+export interface ExplorePage {
+  from: Spot[];
+  /** Every match, in order, and the ones to show. */
+  all: Place[];
+  shown: readonly Place[];
+  /** More that Pro would show. None when all of them are on show. */
+  more: number;
+  /** Whether it is a look at what needs Pro, by someone without it. */
+  preview: boolean;
+  title: string;
+  sub: string;
+  tab: string;
+  /** Places that may fit: no flight time is known, or no weather. Never counted as fitting. */
+  untimed: number;
+  unknown: number;
+  /** Asked for, and not done because this copy of the data can't tell. */
+  ignored: ("alliance" | "most" | "weather")[];
+  filtered: boolean;
+  loosen: Loosen[];
+  scene: Scene;
+}
+
+interface Found { all: Place[]; untimed: number; unknown: number; ignored: ExplorePage["ignored"]; asked: Paid }
+
+/** The airport whose hotels and weather stand for the place. */
+export const mainOf = (place: Place): Airport => place.airports[0]!.airport;
+const typicalOf = ({ climate }: Know, place: Place, month: number): Typical => climate.at(mainOf(place).code, month);
+
+function find(know: Know, from: Spot[], view: View): Found {
+  const { chains, airline, alliance, most, month } = view;
+  const asked: Asked = { from, chains, ...(airline && { airline }), ...(alliance && { alliance }), ...(most && { most }) };
+  const found = explore(know.net, know.extra, asked);
+  const weather = !!month && (view.warm || view.dry);
+  const tells = weather && know.climate.there;
+  const { fits, unknown } = byWeather(found.places, (place) => typicalOf(know, place, month), tells ? { warm: view.warm, dry: view.dry } : {});
+  const ignored: Found["ignored"] = [...found.ignored, ...(weather && !tells ? (["weather"] as const) : [])];
+  // What did nothing needs no Pro.
+  return {
+    all: fits, untimed: found.untimed.length, unknown: unknown.length, ignored,
+    asked: { from, chains, ...(alliance && !ignored.includes("alliance") && { alliance }), ...(most && !ignored.includes("most") && { most }), ...(tells && { warm: view.warm, dry: view.dry }) },
+  };
+}
+
+/** The same search with only what is free. The month stays, which filters nothing by itself. */
+export function freeView(view: View): View {
+  const { from, chains } = freeOf({ from: view.from.map((code) => ({ code })), chains: view.chains });
+  return { ...view, from: from.map((f) => f.code), chains, alliance: "", most: 0, warm: false, dry: false, to: "" };
+}
+/** Everything from the first place. */
+export const plainView = (view: View): View => ({ ...freeView(view), chains: [], airline: "", month: 0 });
+
+/** Each thing asked, taken off alone, with how many places that gives. Those that help come first. */
+function loosenings(know: Know, from: Spot[], view: View): Loosen[] {
+  const ways: [string, Partial<View>, boolean][] = [
+    ["Any flight time", { most: 0 }, !!view.most], ["Any weather", { warm: false, dry: false }, view.warm || view.dry], ["Any alliance", { alliance: "" }, !!view.alliance],
+    ["Any airline", { airline: "" }, !!view.airline], ["Any hotel program", { chains: [] }, view.chains.length > 0], [`Only from ${from[0]!.label}`, { from: view.from.slice(0, 1) }, from.length > 1],
+  ];
+  return ways.filter(([, , on]) => on).map(([text, patch]) => { const less = { ...view, ...patch, to: "" }; return { text, view: less, n: find(know, spotsOf(know.net, less), less).all.length }; }).sort((a, b) => b.n - a.n);
+}
+
+const markOf = ({ code, label, city, lat, lon }: Airport): Mark => ({ id: code, label, city, lat, lon });
+const flights = (place: Place) => Math.min(...place.ways.map((ways) => ways.reduce((n, way) => n + way.n, 0)));
+
+/** The places on the map, each at one airport of its own. In a preview the rest of what is free is behind them. */
+function sceneOf(net: Net, from: Spot[], shown: readonly Place[], behind: Place[]): Scene {
+  const homes = from.flatMap((spot) => spot.airports);
+  const shownAt = new Set(shown.map((p) => p.code));
+  const all = [...shown, ...behind.filter((p) => !shownAt.has(p.code))];
+  const top = Math.max(1, ...all.map(flights));
+  const dots = new Map<Airport, Dot>();
+  for (const place of all) for (const way of place.ways.flat()) if (!dots.has(way.to)) dots.set(way.to, { place: markOf(way.to), weight: Math.sqrt(flights(place) / top) });
+  for (const home of homes) dots.set(home, { place: markOf(home), weight: 1, main: true });
+  return { key: `explore ${from.map((f) => f.code).join()} ${all.length}`, routes: all.flatMap((p) => p.ways.flat().map((way): [Mark, Mark] => [markOf(way.from), markOf(way.to)])), dots: [...dots.values()] };
+}
+
+/** What was asked, in a line: "Nonstop from SFO · 6h or less · Marriott or Hyatt". */
+function said(know: Know, from: Spot[], view: View, ignored: Found["ignored"]): string {
+  const limit = view.most && !ignored.includes("most") ? took(view.most) : "";
+  const both = from.length > 1;
+  const parts = [
+    both ? `Reached nonstop from both ${short(from[0]!)} and ${short(from[1]!)}` : `Nonstop from ${short(from[0]!)}`,
+    limit && (both ? `${limit} or less for each` : `${limit} or less`), view.chains.length && anyOf(view),
+    know.net.airlines.get(view.airline)?.name, !ignored.includes("alliance") && ALLIANCES.find(([id]) => id === view.alliance)?.[1],
+    !ignored.includes("weather") && view.month && (view.warm || view.dry) && `${[view.warm && "warm", view.dry && "dry"].filter(Boolean).join(" and ")} in ${MONTHS[view.month - 1]}`,
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
+
+function titleOf(n: number, shown: number, preview: boolean, filtered: boolean): string {
+  if (!filtered) return count(n, "nonstop destination");
+  if (!n) return "0 destinations match these filters";
+  if (!preview) return n === 1 ? "1 destination fits" : `${n.toLocaleString("en-US")} destinations fit`;
+  if (n > shown) return `Showing ${shown} of ${n.toLocaleString("en-US")} matches`;
+  return n === 1 ? "1 destination matches (showing 1 of 1)" : `${n} destinations match (showing all ${n})`;
+}
+
+/** Null when no place to leave from is known. */
+export function explorePage(know: Know, view: View, pro: boolean): ExplorePage | null {
+  const from = spotsOf(know.net, view);
+  if (!from.length) return null;
+  const { all, untimed, unknown, ignored, asked } = find(know, from, view);
+  const preview = !pro && needsPro(asked).length > 0;
+  const { shown, more } = shownOf(all, asked, pro);
+  const filtered = from.length > 1 || !!(view.chains.length || view.airline || asked.alliance || asked.most || asked.warm || asked.dry);
+  const free = freeView(view);
+  return {
+    from, all, shown, more, preview, untimed, unknown, ignored, filtered,
+    title: titleOf(all.length, shown.length, preview, filtered), sub: said(know, from, view, ignored),
+    tab: `From ${from.map((f) => f.label).join(" and ")}`,
+    loosen: all.length ? [] : loosenings(know, from, view),
+    scene: sceneOf(know.net, from, shown, preview || !all.length ? find(know, spotsOf(know.net, free), free).all : []),
+  };
+}
+
+// --- The rows and the card ---
+
+/** The shortest time anyone's flights there take, or nothing when none is known. */
+export function timeOf(extra: Extra, ways: Way[]): number | undefined {
+  const known = ways.flatMap((w) => w.legs.flatMap((leg) => extra.minutes(leg) ?? []));
+  return known.length ? Math.min(...known) : undefined;
+}
+
+/** "159 Marriott, 27 Hyatt", of the programs picked. */
+export const hotelsNear = (airport: Airport, { chains }: Pick<View, "chains">) =>
+  chains.length ? chains.filter((c) => nearOf(airport, c)).map((c) => `${nearOf(airport, c).toLocaleString("en-US")} ${shortChain(c)}`).join(", ") : count(nearOf(airport, ""), "hotel");
+
+/** "Avg 70°F", and "Weather unknown" when no station near it has any. Nothing when no month is picked, or this copy has no weather. */
+export function weatherOf(know: Know, place: Place, { month }: Pick<View, "month">, unit: Unit): string {
+  if (!month || !know.climate.there) return "";
+  const { high } = typicalOf(know, place, month);
+  return high === null ? "Weather unknown" : `Avg ${degrees(high, unit)}`;
+}
+
+export function rowWords(know: Know, place: Place, from: Spot[], view: View, unit: Unit) {
+  const main = mainOf(place);
+  const times = place.ways.map((ways, i) => { const t = timeOf(know.extra, ways); return t === undefined ? "" : from.length > 1 ? `${short(from[i]!)} ${took(t)}` : took(t); });
+  const near = hotelsNear(main, view);
+  return {
+    name: place.label, tag: place.airports.map((a) => a.airport.code).join(", "),
+    sub: [times.filter(Boolean).join(", "), near && place.airports.length > 1 ? `${near} near ${main.code}` : near, weatherOf(know, place, view, unit)].filter(Boolean).join(" · "),
+    right: weekly(flights(place)), n: flights(place),
+  };
+}
+
+export interface CardWords {
+  /** For each traveler, the airports and airlines. */
+  trips: { from: Spot; ways: { key: string; name: string; legs: { leg: Leg; name: string; sub: string; right: string }[] }[] }[];
+  hotels: { code: string; label: string; area: string; chains: { id: (typeof CHAINS)[number]["id"]; name: string; n: number }[] }[];
+  weather: { title: string; high: string; rain: string } | null;
+}
+
+/** One place, opened. Hotels are by airport, since one near two of them would be counted twice. */
+export function cardOf(know: Know, place: Place, from: Spot[], view: View, unit: Unit): CardWords {
+  const typical = typicalOf(know, place, view.month);
+  return {
+    trips: place.ways.map((ways, i) => ({ from: from[i]!, ways: ways.map((way) => ({
+      key: way.from.code + way.to.code, name: `${way.from.code} to ${way.to.code}`,
+      legs: way.legs.map((leg) => { const t = know.extra.minutes(leg); return { leg, name: leg.airline.name, sub: t === undefined ? "Time in the air unknown" : `${took(t)} in the air`, right: aWeek(leg.n) }; }),
+    })) })),
+    hotels: place.airports.map(({ airport }) => ({
+      code: airport.code, label: airport.label, area: ringId({ ...airport, reach: NEAR_AIRPORT }),
+      chains: CHAINS.filter((c) => nearOf(airport, c.id) && (!view.chains.length || view.chains.includes(c.id))).map((c) => ({ id: c.id, name: c.name, n: nearOf(airport, c.id) })),
+    })).filter((h) => h.chains.length),
+    weather: view.month && know.climate.there ? {
+      title: `Typical ${MONTHS[view.month - 1]} weather`, high: typical.high === null ? "Unknown" : degrees(typical.high, unit),
+      rain: typical.rain === null ? "Unknown" : unit === "F" ? `${(typical.rain / 25.4).toFixed(1)} in` : `${Math.round(typical.rain)} mm`,
+    } : null,
+  };
+}

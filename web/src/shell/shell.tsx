@@ -1,9 +1,9 @@
 // The frame every screen stands in: the map to every edge, and on top of it either the start screen or a panel with a card.
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BedIcon, CloseIcon, Mark, MinusIcon, MoonIcon, NextIcon, PlaneIcon, PlusIcon, PreviousIcon, SunIcon, TrainIcon } from "../icons.tsx";
+import { BedIcon, CloseIcon, ExploreIcon, Mark, MinusIcon, MoonIcon, NextIcon, PlaneIcon, PlusIcon, PreviousIcon, SunIcon, TrainIcon } from "../icons.tsx";
 import { withStage } from "../stage/view.tsx";
-import { getState, HAS_FLIGHTS, HAS_TRAINS, set, setTheme, switchTo, takesFocus, type Sheet } from "../store.ts";
+import { getState, HAS_EXPLORE, HAS_FLIGHTS, HAS_TRAINS, set, setTheme, switchTo, takesFocus, type Sheet } from "../store.ts";
 import type { Side } from "../url.ts";
 import { FootNote } from "../about.tsx";
 import { AccountButton } from "./account.tsx";
@@ -16,7 +16,7 @@ import { coverOf, sheetHeight, type Size } from "./layout.ts";
 
 /** Set while switching: the button pressed is drawn again on the other side, and should keep the focus. */
 let pressed = false;
-const SIDES: [Side, string, () => preact.JSX.Element, boolean][] = [["hotels", "Hotels", BedIcon, true], ["flights", "Flights", PlaneIcon, HAS_FLIGHTS], ["trains", "Trains", TrainIcon, HAS_TRAINS]];
+const SIDES: [Side, string, () => preact.JSX.Element, boolean][] = [["explore", "Explore", ExploreIcon, HAS_EXPLORE], ["hotels", "Hotels", BedIcon, true], ["flights", "Flights", PlaneIcon, HAS_FLIGHTS], ["trains", "Trains", TrainIcon, HAS_TRAINS]];
 export function SideTabs({ nav = false }: { nav?: boolean }) {
   const { side } = getState();
   const box = useRef<HTMLDivElement>(null);
@@ -121,6 +121,8 @@ export interface ResultsProps {
   sub?: ComponentChildren;
   /** Beside the title, such as "Show all". */
   action?: ComponentChildren;
+  /** Beside the search, such as a second place to leave from. */
+  beside?: ComponentChildren;
   /** Over the title: tabs, or the way back to a wider list. */
   above?: ComponentChildren;
   /** Under the title: filters, and choices such as the day. They stay when the list is scrolled. */
@@ -140,7 +142,7 @@ export interface ResultsProps {
   onHome(): void;
 }
 
-export function Results({ look, said, title, sub, action, above, chips, children, foot, card, over, clear, about, onHome }: ResultsProps) {
+export function Results({ look, said, title, sub, action, beside, above, chips, children, foot, card, over, clear, about, onHome }: ResultsProps) {
   const { phone, sheet, theme } = getState();
   const size = useSize();
   const list = useRef<HTMLDivElement>(null);
@@ -155,10 +157,10 @@ export function Results({ look, said, title, sub, action, above, chips, children
     <Frame size={size} cover={coverOf(size, phone, sheet, !!card)} look={look} start={false} {...(clear && { clear })}>
       {/* The panel comes first for a keyboard and a screen reader. */}
       <main class="results">
-        {phone && <div class="mtop"><Find said={said}>{home}</Find></div>}
+        {phone && <div class="mtop"><Find said={said}>{home}</Find>{beside}</div>}
         <div class={`panel${live ? " live" : ""}`} style={style} hidden={phone && !!card}>
           {grab}
-          {!phone && <div class="bar"><Find said={said}>{home}</Find><SideTabs /></div>}
+          {!phone && <div class="bar"><Find said={said}>{home}</Find>{beside}<SideTabs /></div>}
           {above}
           <div class="title"><div><h1 ref={heading} tabIndex={-1} aria-live="polite">{title}</h1>{sub && <p>{sub}</p>}</div>{action}</div>
           {chips}

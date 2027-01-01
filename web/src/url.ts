@@ -29,7 +29,8 @@ export function writeView(view: View): string {
   return text ? `?${text}` : "/";
 }
 
-export type Side = "hotels" | "flights" | "trains";
+/** Explore is only in the new look (tools/site/next.ts). Without it, its address is the hotels'. */
+export type Side = "explore" | "hotels" | "flights" | "trains";
 /** The words in an address that say which side it is for. */
-const MARKS: [Side, string[]][] = [["flights", ["fly", "airline"]], ["trains", ["train", "rail"]]];
+const MARKS: [Side, string[]][] = [["explore", ["explore"]], ["flights", ["fly", "airline"]], ["trains", ["train", "rail"]]];
 export const sideOf = (query: string): Side => MARKS.find(([, names]) => names.some((name) => new URLSearchParams(query).has(name)))?.[0] ?? "hotels";

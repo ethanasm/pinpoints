@@ -1,5 +1,6 @@
 // Counts a week's flights by airline and route, leaving out everything that isn't an airline's
 // passenger flight. Pure.
+import type { Alliance } from "../../shared/flights.ts";
 import type { Flight, Pair } from "./ends.ts";
 import { REGIONAL, type Sales } from "./sold.ts";
 import { dayIn } from "./weeks.ts";
@@ -16,6 +17,8 @@ export interface Airlines {
   freight: Record<string, { numbers?: string; types?: string }>;
   /** Routes the tracking gets wrong, as "SFO-VIE AIC". */
   wrong: string[];
+  /** Who is in which alliance now, from the alliances' own sites on 2027-01-01. Airlines they have suspended or only announced aren't. */
+  alliances: Record<Alliance, string[]>;
 }
 
 export interface Tally {

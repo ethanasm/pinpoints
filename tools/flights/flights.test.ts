@@ -373,6 +373,15 @@ test("every code in airlines.json is in one list, and stands for an airline that
   for (const { numbers } of Object.values(airlines.freight)) if (numbers) new RegExp(numbers);
 });
 
+test("each airline is in one alliance at most, and each alliance has all its members", () => {
+  const { STAR_ALLIANCE, ONEWORLD, SKYTEAM } = airlines.alliances;
+  const all = [STAR_ALLIANCE, ONEWORLD, SKYTEAM].flat();
+  expect(new Set(all).size).toBe(all.length);
+  expect(all.filter((code) => !airlines.airlines[code])).toEqual([]);
+  // What they say themselves: 26 less Asiana, which left on December 17, 2026. SkyTeam's 18, and Shanghai Airlines, which is in it through China Eastern.
+  expect([STAR_ALLIANCE.length, ONEWORLD.length, SKYTEAM.length]).toEqual([25, 16, 19]);
+});
+
 test("a plane lost on the way down goes to the big airport, one seen on the ground to the one it's at", () => {
   const nairobi = [{ code: "NBO", lat: -1.319, lon: 36.928, busy: 834 }, { code: "WIL", lat: -1.322, lon: 36.815, busy: 150 }];
   const { near } = finder(nairobi);

@@ -11,7 +11,7 @@
     "hyatt near": { "EWR": ["hyatt:H1"], "JFK": ["hyatt:H1", "hyatt:H3"] }
   },
   "later": {
-    "about": "For P2. Nothing reads these yet. Minutes are each way from the origin. Warm is 65 to 85 °F and dry is 5 rainy days at most, both included, in this set only.",
+    "about": "For P2. Minutes are each way from the origin, and are in one/flights.json too, as the alliances are in one/airlines.json. Warm is 65 to 85 °F and dry is 5 rainy days at most, both included, in this set only.",
     "minutes": { "SFO": { "DEN": 150, "ORD": 240, "SEA": 125, "HNL": 330 }, "BOS": { "DEN": 270, "ORD": 150, "SEA": 370 } },
     "alliances": { "UAL": "STAR_ALLIANCE", "AAL": "ONEWORLD", "ASA": "ONEWORLD", "DAL": "SKYTEAM" },
     "april": { "DEN": { "high": 72, "rainy": 3 }, "ORD": { "high": 60, "rainy": 9 }, "SEA": null },

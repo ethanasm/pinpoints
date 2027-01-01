@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import type { Hotel } from "../../shared/data.ts";
 import type { AirportsFile, FlightsFile, Week } from "../../shared/flights.ts";
-import type { AirportSpots, NearFile, RoutesFile } from "../../shared/packed.ts";
+import type { AirportSpots, FiltersFile, NearFile, RoutesFile } from "../../shared/packed.ts";
 import { named } from "../../shared/airports.ts";
 import { packCommittedFlights, packFlights } from "./flights.ts";
 
@@ -29,8 +29,22 @@ test("each airport says how much of its flying was tracked, unless it has too li
   expect(airports.map((a) => [a[0], a[6]])).toEqual([["AAA", 25], ["BBB", -1]]);
 });
 
+test("each route's time is in the same place as the route, 0 when it isn't known", () => {
+  const timed: FlightsFile = { ...flights, routes: flights.routes.map((r, i): FlightsFile["routes"][number] => (i ? r : ["AAA", "BBB", "UAL", [7, 7, 7, 6], 0, [0, 0, 0, [95, 6]]])) };
+  const packed = packFlights(timed, airports, { UAL: ["United", "UA"] }, [], { ONEWORLD: ["AAL"] });
+  expect(JSON.parse(packed.get("filters.json")!)).toMatchObject({ minutes: [[[95]], [[0]]], alliances: { ONEWORLD: ["AAL"] } });
+  expect(packed.get("routes.json")).toBe(files.get("routes.json"));
+});
+
 test("hotels within 40 miles are counted by chain, and no others", () => {
   expect(read<NearFile>("near.json")).toEqual({ BBB: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0] });
+});
+
+test("40 miles is in and 40.1 is out", () => {
+  // Due north of Beta, where a mile is 1.609344 of the 111.195 km in a degree.
+  const at = (miles: number) => hotel(`hyatt:${miles}`, 45 + (miles * 1.609344) / 111.195, -90);
+  const counted = (miles: number) => (JSON.parse(packFlights(flights, airports, { UAL: ["United", "UA"] }, [at(miles)]).get("near.json")!) as NearFile)["BBB"]?.[2] ?? 0;
+  expect([39.9, 40, 40.1].map(counted)).toEqual([1, 1, 0]);
 });
 
 test("the files keep the credit their licences ask for", () => {

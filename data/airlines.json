@@ -850,5 +850,10 @@
     "UAE": {"numbers": "9\\d{3}"},
     "YZR": {"types": "B744 B77L"}
   },
-  "wrong": ["KUL-XIY CES"]
+  "wrong": ["KUL-XIY CES"],
+  "alliances": {
+    "STAR_ALLIANCE": ["ACA", "AEE", "AIC", "ANA", "ANZ", "AUA", "AVA", "BEL", "CCA", "CMP", "CSZ", "CTN", "DLH", "ETH", "EVA", "ITY", "LOT", "MSR", "SAA", "SIA", "SWR", "TAP", "THA", "THY", "UAL"],
+    "ONEWORLD": ["AAL", "ALK", "ASA", "BAW", "CPA", "FIN", "FJI", "HAL", "IBE", "JAL", "MAS", "OMA", "QFA", "QTR", "RAM", "RJA"],
+    "SKYTEAM": ["AEA", "AFR", "AMX", "ARG", "CAL", "CES", "CSH", "CXA", "DAL", "GIA", "HVN", "KAL", "KLM", "KQA", "MEA", "ROT", "SAS", "SVA", "VIR"]
+  }
 }

@@ -16,5 +16,17 @@
    "United",
    "UA"
   ]
+ },
+ "alliances": {
+  "STAR_ALLIANCE": [
+   "UAL"
+  ],
+  "ONEWORLD": [
+   "AAL",
+   "ASA"
+  ],
+  "SKYTEAM": [
+   "DAL"
+  ]
  }
 }

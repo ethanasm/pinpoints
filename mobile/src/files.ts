@@ -25,6 +25,19 @@ function open(file: File): Pack {
   return pack;
 }
 
+/** What a download is kept as: its name holds the site's checksum, so that damage shows however long ago it was checked. */
+const nameOf = (version: string, md5: string) => `${version}.${md5}.pack`;
+
+/** Opens a download that was kept, if it is still what came from the site. */
+function reopen(file: File): Pack {
+  const [, md5] = /\.([0-9a-f]{32})\.pack$/.exec(file.name) ?? [];
+  if (md5 && file.md5 !== md5) throw new Error(`${file.name} is damaged`);
+  const pack = open(file);
+  // Up to 0.3.3 the name had no checksum. All of such a file is read instead, until the next download takes its place.
+  if (!md5) for (const name of pack.names) JSON.parse(pack.read(name)!);
+  return pack;
+}
+
 /** Drops what was downloaded, leaving the copy inside the app. */
 export function forget(kind: Kind): void {
   const folder = folderOf(kind);
@@ -41,7 +54,7 @@ export async function newest(kind: Kind): Promise<Pack> {
     if (!(file instanceof File)) continue;
     let pack: Pack | undefined;
     try {
-      pack = open(file);
+      pack = reopen(file);
     } catch (error) {
       console.warn(error);
     }
@@ -73,7 +86,7 @@ export async function fetchNewer(kind: Kind, index: AppIndex, now: Pack): Promis
   await File.downloadFileAsync(`${SITE}${site.path}`, part);
   const pack = open(part);
   if (pack.version !== site.version || part.md5 !== site.md5) throw new Error("The download isn't what the site said");
-  const file = new File(folder, `${pack.version}.pack`);
+  const file = new File(folder, nameOf(pack.version, site.md5));
   if (file.exists) file.delete();
   await part.move(file);
   return open(file);

@@ -104,7 +104,22 @@ if cmp -s "$older/main.jsbundle" "$newer/main.jsbundle"; then fail "both apps ar
 kept 6-updated
 test "$(packs)" = "$version.pack" || fail "the update lost the newest hotels"
 
+# A file damaged without changing its size. First as the older app named it, then under the name the newer one gives it, which
+# holds its checksum. That one is put there by hand, since the newer app may already have the site's hotels inside.
+whole=$(mktemp) && cp "$file" "$whole"
+flip() { python3 -c 'import sys; f = open(sys.argv[1], "r+b"); f.seek(-int(sys.argv[2]), 2); f.write(b" " * int(sys.argv[2]))' "$1" "$2"; }
+flip "$file" 12
+kept 7-damaged-same-size
+test -z "$(packs)" || fail "the older app's damaged file is still there"
+file="$(phone)/Library/Caches/hotels/$version.$sum.pack"
+mkdir -p "$(dirname "$file")" && cp "$whole" "$file"
+kept 8-whole
+test "$(packs)" = "$version.$sum.pack" || fail "a whole file was dropped"
+flip "$file" 1
+kept 9-damaged-same-size
+test -z "$(packs)" || fail "the damaged file is still there"
+
 # And the other way round, to know that all this would notice: without the file, the Saved tab has to be empty.
 rm "$(phone)/Documents/saved.json"
-run empty 7-control || fail "nothing was saved, and the app still shows something"
-say "ok 7-control: with the saved file taken away, nothing is saved"
+run empty 10-control || fail "nothing was saved, and the app still shows something"
+say "ok 10-control: with the saved file taken away, nothing is saved"

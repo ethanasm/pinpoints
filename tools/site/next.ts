@@ -18,8 +18,8 @@ export function colorRules(script: boolean): string {
   const dark = block(next.DARK);
   return `:root {\n${block({ ...next.LIGHT, ...next.BRAND, ...next.OVER_NIGHT })}\n}\n`
     + (script ? `:root[data-theme="dark"] {\n${dark}\n}\n` : `@media (prefers-color-scheme: dark) { :root {\n${dark}\n} }\n`)
-    // The start screen's search is on white in dark mode too.
-    + `.wide .find.big .drop, .find.big .box {\n${block(next.LIGHT)}\n}\n`;
+    // The start screen's search is on white in dark mode too, until a phone gives it the whole screen.
+    + `.wide .find.big .drop, .wide .find.big .box, .phone .find.big:not(.open) .box {\n${block(next.LIGHT)}\n}\n`;
 }
 
 /** What goes at the end of a style sheet, or nothing. page.css brings style.css along by itself, out of a plugin's reach. */

@@ -10,6 +10,6 @@
 /* On a phone the player stands on the sheet, by the thumb, and the map above it is in one piece. */
 .phone .ride { top: auto; bottom: 8px; min-height: 66px; padding: 8px 16px 8px 8px; border-radius: 20px; }
 .phone:has(.ride) .tools { top: calc(78px + var(--safe-top)); }
-.phone:has(.ride) .trouble { top: calc(80px + var(--safe-top)); }
+.phone:has(.ride) .trouble { top: calc(80px + var(--safe-top)); max-width: calc(100% - 24px); }
 .phone .map:has(.trouble) ~ .results:has(.ride) .tools { top: calc(160px + var(--safe-top)); }
 .phone:has(.ride) .map .maplibregl-ctrl-bottom-right { bottom: calc(var(--cover-b) + 82px); }

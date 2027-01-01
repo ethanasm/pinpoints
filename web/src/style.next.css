@@ -6,22 +6,26 @@
 .shell[data-ground="light"] { --focus-outer: #08383e; }
 .shell[data-ground="dark"] { --focus-outer: #f5f3ec; }
 .shell[data-ground="night"], .start, .starting .nav, header { --focus-outer: #f6f4ee; }
-:is(.panel, .card, .mtop, .tools, .ride, .legend, .trouble, dialog, .drop, .phone .find.open), .shell:not(.starting) > .nav { --focus-outer: var(--focus-surface); }
-.find.big .box, .wide .find.big .drop { --focus-outer: #08383e; }
-.phone .find.open .box { --focus-outer: var(--focus-surface); }
+:is(.panel, .card, .mtop, .tools, .ride, .legend, .trouble, dialog, .drop, .phone .find.open, .shell:not(.starting) .maplibregl-ctrl-attrib), .shell:not(.starting) > .nav { --focus-outer: var(--focus-surface); }
+.wide .find.big .box, .phone .find.big:not(.open) .box, .wide .find.big .drop { --focus-outer: #08383e; }
 .pill button { --focus-outer: var(--on); }
 :is(button, a, select, summary, input[type="range"]):focus-visible { outline: 2px solid var(--focus-outer); outline-offset: 2px; box-shadow: 0 0 0 2px var(--coral); }
 /* Inside what would cut the line off. */
 :is(.row, .tools > button, .tools > div button, .grab, .option, .hit, .phone .chips button, .phone .tries button, .places button):focus-visible { outline: 2px solid var(--focus-outer); outline-offset: -2px; box-shadow: inset 0 0 0 4px var(--coral); }
-:is(.chips button[aria-pressed="true"], .chips button.on, .places > span:has([aria-pressed="true"]) button):focus-visible { outline-color: var(--on); }
+:is(.phone .chips button[aria-pressed="true"], .phone .chips button.on, .places > span:has([aria-pressed="true"]) button):focus-visible { outline-color: var(--on); }
+/* These have a shadow of their own when picked. */
+.wide .chips.small button[aria-pressed="true"]:focus-visible, .pick button[aria-pressed="true"]:focus-visible { box-shadow: 0 0 0 2px var(--coral); }
+.phone .chips.small button[aria-pressed="true"]:focus-visible { box-shadow: inset 0 0 0 4px var(--coral); }
 .find .box:focus-within { box-shadow: 0 0 0 2px var(--focus-outer), 0 0 0 4px var(--coral); }
-.find.big .box:focus-within { box-shadow: 0 0 0 3px var(--coral), 0 16px 50px rgb(3 20 24 / 0.4); }
+.wide .find.big .box:focus-within { box-shadow: 0 0 0 3px var(--coral), 0 16px 50px rgb(3 20 24 / 0.4); }
 
 /* Numbers of one width, so that columns of them line up and a count that changes doesn't shift. */
 body { font-variant-numeric: tabular-nums lining-nums; }
 
 .drop, .panel, .card { border: 1px solid transparent; }
-:root[data-theme="dark"] :is(.panel, .card, .drop, .menu, .about, .ride, .legend, .trouble, .tools > :not(dialog)) { border: 1px solid var(--line); }
+:root[data-theme="dark"] :is(.panel, .card, .drop, .menu, .about, .ride, .legend, .trouble, .tools > button) { border: 1px solid var(--line); }
+/* Its buttons are as wide as the ones over it, so its edge is drawn inside. */
+:root[data-theme="dark"] .tools > div { outline: 1px solid var(--line); outline-offset: -1px; }
 .wide .find.big .drop { border: 0; }
 
 /* One of the sides */
@@ -51,13 +55,19 @@ body { font-variant-numeric: tabular-nums lining-nums; }
 /* Filters that are off can be read as well as the ones that are on. */
 .chips:has([aria-pressed="true"]) [aria-pressed="false"] { opacity: 1; }
 .chips .dot, .places .dot { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.75); }
-.pick button[aria-pressed="true"] { box-shadow: 0 1px 4px rgb(6 30 36 / 0.16); }
+.pick button[aria-pressed="true"]:not(:focus-visible) { box-shadow: 0 1px 4px rgb(6 30 36 / 0.16); }
 .grab::before { background: var(--edge); }
 
 /* The start screen */
 .starting .nav button[aria-pressed="true"] { background: rgb(246 244 238 / 0.2); }
 .find.big .box { border-radius: 20px; }
+.find.big .box { color: var(--ink); }
 .find.big input::placeholder { color: var(--soft); }
+.find.big .round:hover { background: var(--hover); }
+.start > .you { background: rgb(246 244 238 / 0.14); }
+.start > .you:hover, .tries button:hover { background: rgb(246 244 238 / 0.24); }
+.hero .tabs button:hover, .tries button { background: rgb(246 244 238 / 0.12); }
+.hero .tabs button[aria-pressed="true"] { background: rgb(246 244 238 / 0.2); }
 .halo { background: radial-gradient(circle at 32% 30%, #0c343a, #04161b); box-shadow: 0 0 calc(var(--r) * 0.24) rgb(126 200 200 / 0.26); }
 
 .shell[data-ground="light"] { background: #d6e4e7; }

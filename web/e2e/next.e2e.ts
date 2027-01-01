@@ -7,6 +7,7 @@ test.beforeEach(({ page }) => page.route(/openfreemap/, (route) => route.abort()
 const line = (page: Page) => page.evaluate(() => { const { outlineColor, outlineStyle, boxShadow } = getComputedStyle(document.activeElement!); return { outlineColor, outlineStyle, boxShadow }; });
 
 test("the site that people get has none of it", async ({ page }) => {
+  test.skip(process.env.PINPOINTS_NEXT === "1", "every site has it then");
   const color = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--deep").trim());
   await page.goto("/");
   expect(await color()).toBe("#0b3f45");
@@ -29,6 +30,18 @@ test("the line around what the keyboard is on stands out from the panel, also ov
     expect(seen.outlineStyle).toBe("solid");
     expect(seen.outlineColor).toBe(dark);
     expect(seen.boxShadow).toContain("rgb(255, 107, 74)");
+    // One that is picked is as dark as the line, which is outside it, on the panel.
+    await page.goto(`${SITE}/?in=tuscany-it&chain=marriott`);
+    for (const chip of [page.locator(".chips:not(.small) [aria-pressed=true]").first(), page.locator(".chips.small button").first()]) {
+      await chip.click();
+      const again = page.locator(".chips [aria-pressed=true]").last();
+      await page.keyboard.press("Shift");
+      await again.focus();
+      const picked = await line(page);
+      expect(picked.outlineColor).toBe(dark);
+      expect(picked.boxShadow).toContain("rgb(255, 107, 74)");
+      await page.goto(`${SITE}/?in=tuscany-it&chain=marriott`);
+    }
   }
 });
 
@@ -54,4 +67,15 @@ test("several hotels in one pin are dark on a dark map", async ({ page }) => {
   await expect(pin).toBeVisible();
   expect(await pin.evaluate((e) => getComputedStyle(e).backgroundImage)).toContain("rgb(12, 33, 38)");
   expect(await pin.evaluate((e) => getComputedStyle(e).color)).toBe("rgb(242, 246, 246)");
+});
+
+test("a phone's search is dark in the dark once it has the whole screen", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "for a phone");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(SITE);
+  const field = page.locator(".find .box");
+  const ground = () => field.evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await ground()).toBe("rgb(255, 255, 255)");
+  await field.locator("input").click();
+  await expect.poll(ground).toBe("rgb(20, 50, 58)");
 });

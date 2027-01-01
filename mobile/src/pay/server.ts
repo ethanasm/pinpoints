@@ -52,6 +52,7 @@ export function makeServer(site: string, fetcher: typeof fetch, clock: () => num
       if (typeof data["id"] !== "string" || typeof data["access"] !== "boolean" || !Array.isArray(data["subscriptions"])) throw new Error("Not an account");
       return {
         at: clock(), id: data["id"], access: data["access"], free: data["free"] === true,
+        ...(typeof data["bundledUntil"] === "number" && { bundledUntil: data["bundledUntil"] }),
         subscriptions: data["subscriptions"] as Subscription[], identities: (data["identities"] ?? []) as Identity[],
       };
     },

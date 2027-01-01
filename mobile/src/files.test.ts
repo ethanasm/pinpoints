@@ -57,13 +57,16 @@ const inside = registerHooks({
 });
 afterAll(() => inside.deregister());
 
+const md5 = (body: Uint8Array) => createHash("md5").update(body).digest("hex");
 const pack = (version: string, built: string, hotels = version) => writePack(version, built, new Map([["places.json", JSON.stringify({ built })], ["us.json", JSON.stringify({ hotels })]]));
 const OLD = pack("old", "2026-12-24");
 const WEEK = pack("week", "2026-12-31");
 const NEXT = pack("next", "2027-01-07");
-const indexOf = (version: string, built: string, body: Uint8Array): AppIndex => ({ format: FORMAT, hotels: { version, built, path: `/data/${version}/app.txt`, md5: createHash("md5").update(body).digest("hex") } });
+const indexOf = (version: string, built: string, body: Uint8Array): AppIndex => ({ format: FORMAT, hotels: { version, built, path: `/data/${version}/app.txt`, md5: md5(body) } });
 const next = indexOf("next", "2027-01-07", NEXT);
 
+/** What a download is kept as. */
+const as = (version: string, body: Uint8Array) => `${version}.${md5(body)}.pack`;
 const cache = (...names: string[]) => join(phone.root, "cache", ...names);
 const kept = () => (existsSync(cache("hotels")) ? readdirSync(cache("hotels")) : []);
 const hotels = (from: Pack) => (JSON.parse(from.read("us.json")!) as { hotels: string }).hotels;
@@ -86,7 +89,7 @@ beforeEach(async () => {
   phone.download = () => WEEK;
   await app.fetchNewer("hotels", indexOf("week", "2026-12-31", WEEK), await app.newest("hotels"));
   phone.download = () => { throw new Error("no connection"); };
-  expect(kept()).toEqual(["week.pack"]);
+  expect(kept()).toEqual([as("week", WEEK)]);
 });
 afterEach(() => { vi.restoreAllMocks(); rmSync(phone.root, { recursive: true }); });
 
@@ -104,7 +107,7 @@ test("ended half way through a download, it opens with the last whole one and fe
   phone.download = () => NEXT;
   expect(hotels((await app.fetchNewer("hotels", next, now))!)).toBe("next");
   expect(hotels(await (await launch()).newest("hotels"))).toBe("next");
-  expect(kept()).toEqual(["next.pack"]);
+  expect(kept()).toEqual([as("next", NEXT)]);
   expect(existsSync(cache("hotels.part"))).toBe(false);
 });
 
@@ -120,7 +123,7 @@ test("a download that is cut short or changed on the way never takes the place o
 });
 
 test("a kept file that was cut short is dropped for the copy inside the app", async () => {
-  writeFileSync(cache("hotels", "week.pack"), WEEK.subarray(0, -5));
+  writeFileSync(cache("hotels", as("week", WEEK)), WEEK.subarray(0, -5));
   expect(hotels(await (await launch()).newest("hotels"))).toBe("old");
   expect(kept()).toEqual([]);
 });
@@ -132,7 +135,7 @@ test("an update of the app keeps a newer download, and drops an older one or one
   const other = new TextDecoder().decode(pack("before", "2027-01-20")).replace(`"format":${FORMAT}`, `"format":${FORMAT - 1}`);
   writeFileSync(cache("hotels", "before.pack"), other);
   expect(hotels(await (await launch()).newest("hotels"))).toBe("week");
-  expect(kept()).toEqual(["week.pack"]);
+  expect(kept()).toEqual([as("week", WEEK)]);
   update(NEXT);
   expect(hotels(await (await launch()).newest("hotels"))).toBe("next");
   expect(kept()).toEqual([]);
@@ -159,12 +162,37 @@ test("what someone saved, old addresses too, outlives all of it", async () => {
   expect(readWhole(slot("saved.json"), slot("saved.new.json"), readSaved)).toEqual(list);
 });
 
-// Known gap, found while writing these down: only the length of a kept file is looked at again, so one that was
-// damaged without changing its length is used. Take `.fails` away with the fix.
-test.fails("a kept file that was damaged at the same length is dropped too", async () => {
-  const damaged = new Uint8Array(WEEK);
-  damaged.fill(32, damaged.length - 12);
-  writeFileSync(cache("hotels", "week.pack"), damaged);
+test("a kept file that was damaged at the same length is dropped too, wherever it is", async () => {
+  const end = new Uint8Array(WEEK).fill(32, WEEK.length - 12);
+  // Still whole as JSON, so only the checksum tells.
+  const letter = new TextEncoder().encode(new TextDecoder().decode(WEEK).replace('"hotels":"week"', '"hotels":"weak"'));
+  for (const damaged of [end, letter]) {
+    expect(damaged.length).toBe(WEEK.length);
+    mkdirSync(cache("hotels"), { recursive: true });
+    writeFileSync(cache("hotels", as("week", WEEK)), damaged);
+    expect(hotels(await (await launch()).newest("hotels"))).toBe("old");
+    expect(kept()).toEqual([]);
+  }
+  // And the site's copy is fetched again.
   const app = await launch();
-  expect(hotels(await app.newest("hotels"))).toBe("old");
+  phone.download = () => WEEK;
+  await app.fetchNewer("hotels", indexOf("week", "2026-12-31", WEEK), await app.newest("hotels"));
+  expect(hotels(await (await launch()).newest("hotels"))).toBe("week");
+});
+
+test("a file kept by an older app, whose name has no checksum, is used while all of it can be read", async () => {
+  rmSync(cache("hotels", as("week", WEEK)));
+  writeFileSync(cache("hotels", "week.pack"), WEEK);
+  const app = await launch();
+  const now = await app.newest("hotels");
+  expect(hotels(now)).toBe("week");
+  phone.download = () => NEXT;
+  await app.fetchNewer("hotels", next, now);
+  expect(hotels(await (await launch()).newest("hotels"))).toBe("next");
+  expect(kept()).toEqual([as("next", NEXT)]);
+
+  rmSync(cache("hotels", as("next", NEXT)));
+  writeFileSync(cache("hotels", "week.pack"), new Uint8Array(WEEK).fill(32, WEEK.length - 12));
+  expect(hotels(await (await launch()).newest("hotels"))).toBe("old");
+  expect(kept()).toEqual([]);
 });

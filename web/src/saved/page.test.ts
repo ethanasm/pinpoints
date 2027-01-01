@@ -74,6 +74,17 @@ test("a saved airport that is also the end of a saved route is one dot, and open
   }
 });
 
+test("two saved hotels on one spot each have a dot", () => {
+  const two = sceneOf("k", [at("?hotel=accor:a"), at("?hotel=accor:b")], { said: () => undefined, spot: (s) => s.spot, tracks: undefined });
+  expect(two.dots.map((d) => d.place.id)).toEqual(["?hotel=accor:a", "?hotel=accor:b"]);
+});
+
+test("routes that end in one place share its dot, which lights them all", () => {
+  const { dots, ready } = sceneOf("k", [at("?fly=SFO~LHR"), at("?fly=LHR~SFO")], { said: (a) => sayFlight(flights, a, now), spot: () => undefined, tracks: undefined });
+  expect(dots).toHaveLength(2);
+  for (const { on } of ready!) expect(on).toEqual(expect.arrayContaining(dots.map((d) => d.place.id)));
+});
+
 test("what is shown is in the address", () => {
   expect([readGroup("?saved"), readGroup("?saved=hotels"), readGroup("?saved=x")]).toEqual(["", "hotels", ""]);
   expect([writeGroup(""), writeGroup("routes")]).toEqual(["?saved", "?saved=routes"]);

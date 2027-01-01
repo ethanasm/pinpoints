@@ -67,11 +67,11 @@ export function sayTrain(net: Trains, at: string): Said {
 
 /** A hotel's own address says nothing of where it is, so it opens with the part of the map around it. */
 const AROUND = 3;
+export const openHotelAt = (at: string, spot: readonly [number, number]): string => { const area = areaAround({ lat: spot[0], lon: spot[1] }, AROUND); return writeView({ places: [area], active: area, chains: [], brands: [], hotel: hotelOf(at) }); };
+
 /** The list and what of it is shown, in its address so that Back comes to the same. */
 export const readGroup = (query: string): Group | "" => GROUPS.find(([key]) => key === new URLSearchParams(query).get("saved"))?.[0] ?? "";
 export const writeGroup = (group: Group | "") => (group ? `?saved=${group}` : "?saved");
-
-export const openHotelAt = (at: string, spot: readonly [number, number]): string => { const area = areaAround({ lat: spot[0], lon: spot[1] }, AROUND); return writeView({ places: [area], active: area, chains: [], brands: [], hotel: hotelOf(at) }); };
 
 /** `hotel` is null once it isn't on our list any more, and undefined until that is known. So is `place`. */
 export function rowOf({ at, name, note, spot }: Saved, known: { hotel?: Hotel | null | undefined; place?: Place | null | undefined; said?: Said | undefined }): Row {
@@ -109,28 +109,30 @@ export const opens = (id: string): string => id.split(" ")[0]!;
 
 /** Everything on one map: hotels in their program's color, flights curved over the globe, and trains along their railways. */
 export function sceneOf(key: string, items: Saved[], about: { said(at: string): Said | undefined; spot(item: Saved): readonly [number, number] | undefined; tracks: Tracks | "loading" | undefined }): Scene {
-  /** One for each spot, and a saved place or hotel before the end of a route, so that a tap opens what is named. */
-  const dots = new Map<string, Dot>();
-  const put = (dot: Dot, first: boolean) => { const key = `${dot.place.lat.toFixed(3)},${dot.place.lon.toFixed(3)}`; if (first || !dots.has(key)) dots.set(key, dot); };
-  const ready: NonNullable<Scene["ready"]> = [];
+  /** Everything saved has its own dot. An end of a route has one only where nothing saved is, and routes that end there share it. */
+  const own: Dot[] = [];
+  const ends = new Map<string, Dot>();
+  const spotOf = ({ place }: Dot) => `${place.lat.toFixed(3)},${place.lon.toFixed(3)}`;
+  const ready: (Omit<NonNullable<Scene["ready"]>[number], "on"> & { at: string; ends: string[] })[] = [];
   const routes: Scene["routes"] = [];
   for (const item of items) {
     const { at, name } = item;
     const kind = kindOf(at);
     if (kind === "hotels" || kind === "places") {
       const spot = about.spot(item);
-      if (spot) put({ place: { id: at, label: name, city: at, lat: spot[0], lon: spot[1] }, weight: kind === "hotels" ? 0.8 : 1, ...(kind === "hotels" ? { color: chainColor(chainOf(hotelOf(at))) } : { ring: true }) }, true);
+      if (spot) own.push({ place: { id: at, label: name, city: at, lat: spot[0], lon: spot[1] }, weight: kind === "hotels" ? 0.8 : 1, ...(kind === "hotels" ? { color: chainColor(chainOf(hotelOf(at))) } : { ring: true }) });
       continue;
     }
     const scene = about.said(at)?.scene;
     if (!scene) continue;
-    const own = groupOf(at) === "places";
-    scene.dots.forEach(({ place, weight }, i) => put({ place: { ...place, id: own ? at : `${at} ${i}` }, weight, ...(own && { ring: true }) }, own));
-    const on = [{ id: at, name }];
-    const ends = [at, ...scene.dots.map((_, i) => `${at} ${i}`)];
-    for (const [a, b] of scene.routes) routes.push([a, b, on]);
-    if (kind === "flights") for (const [a, b] of scene.routes) for (const points of drawable(arc(a, b))) ready.push({ points, on: ends });
-    else for (const { points } of drawn({ routes: scene.routes, ...(scene.fast && { fast: scene.fast }) }, false, about.tracks)) ready.push({ points, on: ends });
+    if (groupOf(at) === "places") own.push(...scene.dots.map((d) => ({ ...d, ring: true })));
+    else scene.dots.forEach(({ place, weight }, i) => { const dot = { place: { ...place, id: `${at} ${i}` }, weight }; if (!ends.has(spotOf(dot))) ends.set(spotOf(dot), dot); });
+    const way = { at, ends: scene.dots.map(spotOf) };
+    for (const [a, b] of scene.routes) routes.push([a, b, [{ id: at, name }]]);
+    if (kind === "flights") for (const [a, b] of scene.routes) for (const points of drawable(arc(a, b))) ready.push({ points, ...way });
+    else for (const { points } of drawn({ routes: scene.routes, ...(scene.fast && { fast: scene.fast }) }, false, about.tracks)) ready.push({ points, ...way });
   }
-  return { key, routes, ready, dots: [...dots.values()] };
+  for (const dot of own) ends.delete(spotOf(dot));
+  const ids = new Map([...ends.values(), ...own].map((d) => [spotOf(d), d.place.id]));
+  return { key, routes, ready: ready.map(({ points, at, ends }) => ({ points, on: [at, ...ends.flatMap((spot) => ids.get(spot) ?? [])] })), dots: [...own, ...ends.values()] };
 }

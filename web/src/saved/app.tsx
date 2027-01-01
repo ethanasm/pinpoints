@@ -169,11 +169,13 @@ export function SavedList() {
   const ats = on.map((s) => s.at).join(" ");
   // Said once, when all that can be known is, or the map would move for each.
   const whole = data !== "loading" && !waiting && items.every((s) => said[s.at] || !/^(flights|trains)$/.test(kindOf(s.at)!) || (kindOf(s.at) === "flights" ? broken.has("flights") || planes?.net === "failed" : broken.has("trains") || trains?.net === "failed"));
+  const settled = useRef(false);
+  settled.current ||= whole;
   const scene = useMemo(() => ({ ...sceneOf(`saved ${group}`, on, {
     said: (at) => said[at],
     spot: ({ at, spot }) => { const hotel = hotels.get(at); return hotel ? [hotel.lat, hotel.lon] : hotel === null ? undefined : spot ?? spots.get(at); },
     tracks: trains?.tracks,
-  }), more: String(whole) }), [group, ats, Object.keys(said).length, hotels, spots, trains?.tracks, whole]);
+  }), more: String(settled.current) }), [group, ats, Object.keys(said).length, hotels, spots, trains?.tracks, settled.current]);
   useLines({ scene, ground: theme, look: LINES, onPick: (id) => { const item = items.find((s) => s.at === opens(id)); const open = item && row(item).open; if (open) show(item.at, open); } });
   useEffect(() => { document.title = "Saved · Pinpoints"; }, []);
 

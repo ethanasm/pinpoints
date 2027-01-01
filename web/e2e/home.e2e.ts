@@ -109,10 +109,22 @@ test("a place can be found with the keyboard alone", async ({ page }) => {
 test("a search that finds nothing says so, and Escape leaves", async ({ page }) => {
   await page.goto("/?in=tuscany-it");
   await page.getByRole("button", { name: "Add another place" }).click();
+  const field = page.getByRole("combobox");
+  await expect(field).toHaveAttribute("aria-controls", "hits");
   await page.keyboard.type("zzzz");
+  await expect(page.getByText("We couldn't find “zzzz”.")).toBeVisible();
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(field).not.toHaveAttribute("aria-activedescendant");
+  await field.fill("maui");
+  await expect(page.getByRole("option", { selected: true })).toHaveAttribute("id", "hit-0");
+  await expect(field).toHaveAttribute("aria-activedescendant", "hit-0");
+  await field.fill("zzzz");
   await expect(page.getByText("We couldn't find “zzzz”.")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText("We couldn't find")).toHaveCount(0);
+  await expect(field).toHaveAttribute("aria-expanded", "false");
+  await expect(field).not.toHaveAttribute("aria-controls");
+  await expect(field).not.toHaveAttribute("aria-activedescendant");
 });
 
 test("a search takes the place of what is on show, and Back returns to it", async ({ page }) => {

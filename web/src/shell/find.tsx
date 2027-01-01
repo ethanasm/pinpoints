@@ -4,7 +4,7 @@ import { BedIcon, CityIcon, CloseIcon, PlaneIcon, RouteIcon, SearchIcon, TrainIc
 import { mark } from "../search.ts";
 import { getState, openSearch, set, shutSearch } from "../store.ts";
 import type { Side } from "../url.ts";
-import { groups, wakeSearch, type Kind } from "./finds.ts";
+import { groups, wakeSearch, type Group, type Kind } from "./finds.ts";
 
 const ICON: Record<Kind, () => preact.JSX.Element> = { place: BedIcon, airport: PlaneIcon, airline: PlaneIcon, route: RouteIcon, city: CityIcon, station: TrainIcon, train: TrainIcon, company: TrainIcon, missing: CityIcon };
 const NAME: Record<Side, string> = { hotels: "Hotels", flights: "Flights", trains: "Trains" };
@@ -13,7 +13,9 @@ const HINT = "Place, airport, airline or train";
 function onKeyDown(event: KeyboardEvent): void {
   const { finding, query, row, phone } = getState();
   if (event.isComposing) return;
-  const found = groups().flatMap((g) => g.found);
+  // Typing will search the new query on input. Only navigation needs the current results.
+  const found = event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter"
+    ? groups().flatMap((g) => g.found) : [];
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
     event.preventDefault();
     const count = found.length;
@@ -43,19 +45,18 @@ function Marked({ text, query }: { text: string; query: string }) {
 }
 
 /** The list under the box. It ends inside the window, however low the box is, so that its last rows can be reached. */
-function Drop() {
+function Drop({ all }: { all: Group[] }) {
   const drop = useRef<HTMLDivElement>(null);
   const { phone } = getState();
   useLayoutEffect(() => {
     const el = drop.current!;
     el.style.maxHeight = phone ? "" : `${Math.max(140, Math.min(520, window.innerHeight - el.parentElement!.getBoundingClientRect().bottom - 26))}px`;
   });
-  return <div class="drop" ref={drop}><Answers /></div>;
+  return <div class="drop" ref={drop}><Answers all={all} /></div>;
 }
 
-function Answers() {
+function Answers({ all }: { all: Group[] }) {
   const { query, row } = getState();
-  const all = groups();
   const typed = query.trim();
   // Only the last name typed is marked: "tok" in "sfo to tok".
   const word = /\s(?:to\s+|[-–—→>/]\s*)(.+)$/i.exec(` ${typed}`)?.[1] ?? typed;
@@ -106,17 +107,20 @@ export function Find({ said = "", big = false, children }: { said?: string; big?
     return () => document.removeEventListener("pointerdown", outside);
   }, [finding]);
   const open = finding && (phone || !big || !!query.trim() || row >= 0);
+  // Reuse the exact rows we render, including while each side loads independently.
+  const all = open ? groups() : [];
+  const active = row >= 0 && row < all.reduce((count, group) => count + group.found.length, 0);
   return (
     <div class={`find${big ? " big" : ""}${open ? " open" : ""}`} ref={box}>
       <div class="box" onClick={(event) => { if (event.target === event.currentTarget) input.current?.focus(); }}>
         {(big || (finding && phone)) ? <SearchIcon /> : children}
         <input ref={input} id="find" type="text" role="combobox" autocomplete="off" autocapitalize="off" spellcheck={false} enterkeyhint="search" aria-label="Search hotels, flights and trains" aria-autocomplete="list"
-          aria-expanded={open} aria-controls="hits" aria-activedescendant={open && row >= 0 ? `hit-${row}` : undefined} placeholder={adding ? "Add another place" : finding && said ? said : HINT} value={finding ? query : said}
+          aria-expanded={open} aria-controls={open ? "hits" : undefined} aria-activedescendant={active ? `hit-${row}` : undefined} placeholder={adding ? "Add another place" : finding && said ? said : HINT} value={finding ? query : said}
           onFocus={() => { if (!getState().finding) openSearch(); }} onClick={() => { if (!getState().finding) openSearch(); }}
           onInput={(event) => { wakeSearch(); set({ query: event.currentTarget.value, finding: true, menu: "", row: event.currentTarget.value.trim() ? 0 : -1 }); }} onKeyDown={onKeyDown} />
         {finding && (phone || !!query) && <button type="button" class="round" aria-label="Close search" onMouseDown={(event) => event.preventDefault()} onClick={() => { input.current?.blur(); shutSearch(); }}><CloseIcon /></button>}
       </div>
-      {open && <Drop />}
+      {open && <Drop all={all} />}
     </div>
   );
 }

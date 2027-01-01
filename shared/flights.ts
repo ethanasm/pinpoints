@@ -1,6 +1,9 @@
 // The flight data in data/, and the rule for what is shown from it.
 import { cityOf } from "./airports.ts";
 
+/** As Vacation Price Tracker spells them too. */
+export type Alliance = "STAR_ALLIANCE" | "ONEWORLD" | "SKYTEAM";
+
 /** A week of tracked flights, Monday to Sunday. `days` is how many of its days the archive had. `short` is set when a day beside it is missing, so a few of its flights are. */
 export interface Week {
   from: string;

@@ -1,6 +1,7 @@
 // The files the site downloads. tools/site/pack.ts writes them from data/, web/src/data.ts reads
 // them. Rows are arrays because the keys would be most of the download.
 import type { RegionKind } from "./data.ts";
+import type { Alliance } from "./flights.ts";
 import type { Box } from "./geo.ts";
 
 export const KINDS: RegionKind[] = ["country", "region", "county", "city", "area", "travel"];
@@ -27,7 +28,7 @@ export interface ShardFile {
 }
 
 // --- Flights ---
-// Three files, because their terms differ. tools/site/flights.ts writes them, web/src/flights/net.ts reads them.
+// Three files, because their terms differ, and one that only filters need. tools/site/flights.ts writes them, web/src/flights/net.ts reads them.
 
 /** An airline's flights from one airport: its index in airlines, then for each destination the step to its index in codes from the one before, flights a week, and days since it was last seen. */
 export type FlightRow = number[];
@@ -55,6 +56,15 @@ export interface AirportSpots {
 
 /** For each airport with any: the hotels of each chain within reach, in the order of CHAINS. Until 2027 it could end in the place to open for them. */
 export type NearFile = Record<string, (number | string)[]>;
+
+/** What filters need besides, which no page asks for yet. Older copies of the data have none. */
+export interface FiltersFile {
+  license: string;
+  source: string;
+  /** Minutes in the air, in the order of `routes` in routes.json: for each of its codes, each airline, each destination. 0 when that isn't known. */
+  minutes: number[][][];
+  alliances: Partial<Record<Alliance, string[]>>;
+}
 
 // --- Trains ---
 // One file per source, on that source's terms, and one for the towns. tools/site/trains.ts writes them, web/src/trains/net.ts reads them.

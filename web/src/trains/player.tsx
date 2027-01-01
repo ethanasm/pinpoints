@@ -74,14 +74,34 @@ export function useRide(trip: Trip | undefined, lines: Lines, tracks: Tracks | "
 
 const still = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-export function RideBar({ riding: { ride, spot, t, playing, seek, toggle } }: { riding: Riding }) {
+export function RideBar({ riding }: { riding: Riding }) {
+  const { ride, spot, t, playing, seek, toggle } = riding;
+  // Read once on mount. Polling matches on every playback frame can preempt the change event.
+  const [reduced, setReduced] = useState(() => still.matches);
+  const button = useRef<HTMLButtonElement>(null);
+  const slider = useRef<HTMLInputElement>(null);
+  const current = useRef(riding);
+  current.current = riding;
+  useLayoutEffect(() => {
+    const change = () => {
+      if (still.matches) {
+        // Seeking pauses the trip. Keep the last position and never restart it on a settings change.
+        const at = current.current;
+        if (at.playing) at.seek(at.t);
+        if (document.activeElement === button.current) slider.current?.focus({ preventScroll: true });
+      }
+      setReduced(still.matches);
+    };
+    still.addEventListener("change", change);
+    return () => still.removeEventListener("change", change);
+  }, []);
   const { where, time } = rideWords(ride, spot, t);
   return (
     <div class="ride" role="group" aria-label="The trip on the map">
       {/* Someone who asked for less movement moves the train by hand. */}
-      {!still.matches && <button type="button" aria-label={playing ? "Pause the trip" : "Play the trip"} onClick={toggle}>{playing ? <PauseIcon /> : <PlayIcon />}</button>}
+      {!reduced && <button ref={button} type="button" aria-label={playing ? "Pause the trip" : "Play the trip"} onClick={toggle}>{playing ? <PauseIcon /> : <PlayIcon />}</button>}
       <label><span><span>{where}</span><span>{time}</span></span>
-        <input type="range" min={0} max={ride.minutes} step={1} value={Math.round(t)} aria-label="Where the train is" aria-valuetext={`${where}, ${time}`} style={{ "--p": `${((t / ride.minutes) * 100).toFixed(2)}%` }} onInput={(event) => seek(event.currentTarget.valueAsNumber)} />
+        <input ref={slider} type="range" min={0} max={ride.minutes} step={1} value={Math.round(t)} aria-label="Where the train is" aria-valuetext={`${where}, ${time}`} style={{ "--p": `${((t / ride.minutes) * 100).toFixed(2)}%` }} onInput={(event) => seek(event.currentTarget.valueAsNumber)} />
       </label>
     </div>
   );

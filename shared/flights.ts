@@ -9,8 +9,11 @@ export interface Week {
   short?: true;
 }
 
-/** One airline one way between two airports: flights in each week of `weeks`, and how long before the end of the last one it was last seen, in days. */
-export type RouteRow = [from: string, to: string, airline: string, counts: number[], quiet: number];
+/** The middle time in the air of one week's flights, in minutes, and how many were timed. 0 for a week with none, or from before they were timed. */
+export type Timed = [minutes: number, flights: number] | 0;
+
+/** One airline one way between two airports: flights in each week of `weeks`, how long before the end of the last one it was last seen, in days, and how long they took. */
+export type RouteRow = [from: string, to: string, airline: string, counts: number[], quiet: number, times?: Timed[]];
 
 export interface FlightsFile {
   license: string;
@@ -35,6 +38,25 @@ const ENOUGH = 6;
 const RECENT = 7;
 /** Flights in four weeks that make a route nobody was tracked flying back on: five a week. */
 const ONE_WAY = 20;
+
+/** Flights timed in four weeks before their time says anything. One alone may have circled for an hour. */
+const TIMED = 3;
+
+/** The middle of a list, each number counted as often as it weighs. */
+function middle(list: [value: number, weight: number][]): number {
+  const sorted = [...list].sort((a, b) => a[0] - b[0]);
+  let left = sorted.reduce((sum, [, weight]) => sum + weight, 0) / 2;
+  return sorted.find(([, weight]) => (left -= weight) <= 0)![0];
+}
+
+/**
+ * How long an airline usually takes on a route, in minutes, from leaving the ground to touching down. Nothing when
+ * too few of its flights were seen at both ends. A timetable says more, because it counts the taxiing: 34 minutes on a usual US flight.
+ */
+export function minutesOf([, , , , , times = []]: RouteRow): number | undefined {
+  const timed = times.filter((t) => t !== 0);
+  return timed.reduce((sum, [, n]) => sum + n, 0) < TIMED ? undefined : middle(timed);
+}
 
 /** One airline one way, as shown. `n` is flights a week. */
 export interface Shown {

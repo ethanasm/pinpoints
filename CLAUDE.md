@@ -115,7 +115,7 @@ there, not into this repo.
   adding them on 2026-12-29.
 - **Flights are ones that were tracked,** never a schedule. Show a route only by the rule in
   `shared/flights.ts`, count regional airlines as the airline that sells the flight, and never fill gaps with
-  older government data. Hotels must work whatever state the flight data is in.
+  older government data. A flight time is the time in the air of flights seen at both ends, so never call it a scheduled one. Hotels must work whatever state the flight data is in.
 - **Trains are the published timetable** of one ordinary week. Each source keeps its own file and terms, so never
   combine two in `data/`. A source that fails keeps its last good file. South Korea's is a file nobody updates: every
   result from it shows its date. Never use a key found in somebody else's code. Austria isn't in yet.
@@ -201,7 +201,7 @@ npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads int
 npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
 npm run trains      # rebuild the train data (about 5 minutes and 1.5 GB; --only de,fr for some of it)
 npm run tracks      # find the railways that new trains run on (about 5 minutes; -- --all for every train)
-npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs)
+npm run flights     # rebuild the flight data from those days (--plan lists the ones it needs, --again all four weeks)
 (cd mobile && npm ci && npm run typecheck && npm run bundle)   # check the iPhone app without a Mac
 (cd mobile && npm run ios)   # run it in a simulator (needs a Mac with Xcode)
 npm run dev:worker  # the paid site with its server at http://localhost:8787 (keys, BILLING_MODE=test, BILLING_SERVER and TEST_PEOPLE=* in worker/.dev.vars)

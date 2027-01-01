@@ -25,6 +25,8 @@ export interface Flight {
   reg: string;
   type: string;
   at: number;
+  /** From leaving the ground to touching down, when both were seen. A timetable says about half an hour more, for the taxiing. */
+  minutes?: number;
 }
 
 export type Pair = readonly [from: string, to: string];
@@ -105,7 +107,7 @@ export function join(legs: Leg[]): Leg[] {
       const speed = (far / Math.max(gap, 1)) * HOUR;
       const cruising = last.alt1 > LOW && leg.alt0 > LOW;
       if ((gap < 900 && far < 300) || (cruising && gap < 14 * HOUR && speed > 450 && speed < TOO_FAST)) {
-        out[out.length - 1] = { ...last, t1: leg.t1, lat1: leg.lat1, lon1: leg.lon1, alt1: leg.alt1, ground1: leg.ground1, top: Math.max(last.top, leg.top), callsign: last.callsign || leg.callsign };
+        out[out.length - 1] = { ...last, t1: leg.t1, down: leg.down, lat1: leg.lat1, lon1: leg.lon1, alt1: leg.alt1, ground1: leg.ground1, top: Math.max(last.top, leg.top), callsign: last.callsign || leg.callsign };
         continue;
       }
     }
@@ -159,9 +161,9 @@ export function findEnds(legs: Leg[], airports: Iterable<Airport>, list: Map<str
 
   const flights: Flight[] = [];
   rows.forEach(({ leg, from, to }, i) => {
-    const { callsign, hex, reg, type, t0, t1 } = leg;
+    const { callsign, hex, reg, type, t0, t1, up, down } = leg;
     if (!callsign) return;
-    const add = ([a, b]: Pair, how: How) => { if (a !== b) flights.push({ callsign, from: a, to: b, how, hex, reg, type, at: t0 }); };
+    const add = ([a, b]: Pair, how: How) => { if (a !== b) flights.push({ callsign, from: a, to: b, how, hex, reg, type, at: t0, ...(how === "seen" && { minutes: Math.round((down - up) / 60) }) }); };
     if (from && to) {
       if (impossible(leg, from, to)) return;
       return add([from, to], "seen");

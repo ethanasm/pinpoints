@@ -1,4 +1,6 @@
 // The new look, which is off in every site that is deployed (tools/site/next.ts). What it does differently, in the build that has it.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 /** The same look, paid. */
@@ -15,6 +17,14 @@ test("the site that people get has none of it", async ({ page }) => {
   expect(await color()).toBe("#0b3f45");
   await page.goto(SITE);
   expect(await color()).toBe("#08383e");
+});
+
+test("the icon in the tab and on a home screen is the new one", async ({ request }) => {
+  const own = (file: string) => readFileSync(join(import.meta.dirname, "..", file));
+  for (const name of ["favicon.svg", "apple-touch-icon.png"]) {
+    expect((await (await request.get(`${SITE}/${name}`)).body()).equals(own(`next/${name}`)), name).toBe(true);
+    if (process.env.PINPOINTS_NEXT !== "1") expect((await (await request.get(`/${name}`)).body()).equals(own(`public/${name}`)), name).toBe(true);
+  }
 });
 
 test("the line around what the keyboard is on stands out from the panel, also over the night of Flights", async ({ page, isMobile }) => {

@@ -6,7 +6,7 @@ import { Data, type Hotel, type Place } from "./data.ts";
 import { matches, type Filters } from "./filter.ts";
 import { buildIndex, search, type Index } from "./search.ts";
 import type { ChainId } from "../../shared/chains.ts";
-import { readView, sideOf, writeView, type Side } from "./url.ts";
+import { asksNothing, readView, sideOf, writeView, type Side } from "./url.ts";
 
 declare const __FEATURED__: FeaturedPlace[];
 declare const __FLIGHTS__: string;
@@ -21,6 +21,8 @@ export const HAS_EXPLORE = __NEXT__ && HAS_FLIGHTS;
 /** Keeping things in this browser, which has to be in the privacy policy first. */
 export const HAS_SAVED = __SAVED__;
 const HAS: Record<Side, boolean> = { explore: HAS_EXPLORE, hotels: true, flights: HAS_FLIGHTS, trains: HAS_TRAINS, saved: HAS_SAVED };
+/** Where the hotels' start is. With Explore, an address that asks for nothing is Explore's. */
+const HOTELS = HAS_EXPLORE ? "?hotels" : "/";
 export const FEATURED = __FEATURED__;
 
 export type Loaded = Hotel[] | "loading" | "failed";
@@ -94,14 +96,15 @@ export const redraw = () => draw();
 const onAddress: Partial<Record<Side, () => void>> = {};
 export const whenAddress = (side: Side, work: () => void) => { onAddress[side] = work; };
 /** Where each side was left, so that switching back returns to it. */
-const left: Record<Side, string> = { explore: "?explore", hotels: "/", flights: "?fly", trains: "?train", saved: "?saved" };
+const left: Record<Side, string> = { explore: "?explore", hotels: HOTELS, flights: "?fly", trains: "?train", saved: "?saved" };
 
 /** `quiet` changes the address without a step for Back. */
 export function set(patch: Partial<State>, quiet = false): void {
   const before = state;
   state = { ...state, ...patch };
   if (before.places !== state.places || before.active !== state.active || before.filters !== state.filters || before.hotel !== state.hotel) {
-    const url = writeView({ places: state.places, active: state.active, chains: [...state.filters.chains], brands: [...state.filters.brands], hotel: state.hotel });
+    const view = writeView({ places: state.places, active: state.active, chains: [...state.filters.chains], brands: [...state.filters.brands], hotel: state.hotel });
+    const url = view === "/" ? HOTELS : view;
     // Back undoes adding or removing a place. It doesn't step through every tick and tap.
     if (before.places !== state.places && !quiet) history.pushState(null, "", url);
     else rewrite(url, before.hotel === state.hotel);
@@ -114,7 +117,7 @@ export function set(patch: Partial<State>, quiet = false): void {
  * arriving doesn't: someone may already be typing.
  */
 function readAddress(back: boolean): void {
-  const asked = sideOf(location.search);
+  const asked = HAS_EXPLORE && asksNothing(location.search) ? "explore" : sideOf(location.search);
   const side = HAS[asked] ? asked : "hotels";
   if (side !== "hotels") {
     state = { ...state, side, menu: "", ...(back && { ...SEARCH_SHUT, about: false, sheet: "half" }) };

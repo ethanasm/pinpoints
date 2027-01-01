@@ -7,6 +7,7 @@ import { examples } from "../../../../web/src/trains/search.ts";
 import { servicesOf } from "../../../../web/src/trains/service.ts";
 import { START } from "../../../../web/src/trains/view.ts";
 import { count } from "../../../../web/src/trains/words.ts";
+import { GLOBES } from "../../../src/globes.ts";
 import { SideStart } from "../../../src/side/start.tsx";
 import { outOfDate, showing, trainSource } from "../../../src/trains/store.ts";
 import { HINT, KIND_ICON } from "../../../src/trains/words.ts";
@@ -28,7 +29,7 @@ export default function Start() {
     return [{ view, name: spot?.label ?? company!.name, right }];
   })], [net]);
   return (
-    <SideStart globe={require("../../../assets/globes/trains.webp") as number} title="Where can you go by train?" text="Search a train such as the Coast Starlight, a company for its routes, a city for everywhere it goes, or two cities for who runs between them." hint={HINT}
+    <SideStart globe={GLOBES.trains} title="Where can you go by train?" text="Search a train such as the Coast Starlight, a company for its routes, a city for everywhere it goes, or two cities for who runs between them." hint={HINT}
       onFind={() => router.push("/trains/find")} onAbout={() => router.push("/trains/about")}
       say={now === "failed" ? <Say title="We couldn't read the trains."><Button quiet onPress={() => void trainSource.load()}>Try again</Button></Say>
         : net && outOfDate(net) ? <Say title="Trains are out of date. The timetables on this phone are too old to go by. Newer ones download by themselves when you're online." /> : undefined}

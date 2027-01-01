@@ -1,15 +1,17 @@
 import type { ComponentType } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { About } from "./about.tsx";
+import { LEAD, readExplore, writeExplore } from "./explore/view.ts";
 import { Unkept } from "./saved/heart.tsx";
 import { Results } from "./results.tsx";
 import { Start } from "./shell/shell.tsx";
 import { HotelStart } from "./start.tsx";
-import { getState, placeOf } from "./store.ts";
+import { focusSoon, getState, placeOf, visit } from "./store.ts";
 import type { Side } from "./url.ts";
 
 declare const __NEXT__: boolean;
 declare const __SAVED__: boolean;
+declare const __ORIGINS__: [code: string, name: string][];
 type Other = Exclude<Side, "hotels">;
 const SIDES: Record<Other, () => Promise<ComponentType>> = {
   // Left out of the download of a site without it.
@@ -30,9 +32,12 @@ function OtherSide({ side }: { side: Other }) {
   };
   useEffect(load, []);
   if (View) return <View />;
+  // The first thing most people see, so its start screen is whole before the rest of it is here.
+  const start = __NEXT__ && side === "explore" && !failed && !readExplore(location.search).from.length;
+  const tries = start ? __ORIGINS__.map(([code, name]) => ({ name, go: () => { focusSoon("list"); visit(writeExplore({ ...readExplore(location.search), from: [code] })); } })) : [];
   return (
-    <Start title={TITLE[side]} lead="" tries={[]} over={[-98, 36]} look={{ credit: "", label: "The world" }}>
-      {failed ? <div class="say" role="status"><p>We couldn't load {CALLED[side]}. Check your connection and try again.</p><button type="button" class="quiet" onClick={load}>Try again</button></div> : <p class="say" role="status">Loading {CALLED[side].replace("the ", "")}…</p>}
+    <Start title={TITLE[side]} lead={__NEXT__ && side === "explore" ? LEAD : ""} tries={tries} over={[-98, 36]} look={{ credit: "", label: "The world" }}>
+      {failed ? <div class="say" role="status"><p>We couldn't load {CALLED[side]}. Check your connection and try again.</p><button type="button" class="quiet" onClick={load}>Try again</button></div> : !tries.length && <p class="say" role="status">Loading {CALLED[side].replace("the ", "")}…</p>}
     </Start>
   );
 }

@@ -8,6 +8,8 @@ const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 const CREDITS = '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://www.openmaptiles.org/">© OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const phone = (page: Page) => page.viewportSize()!.width < 760;
 
+/** The start of the hotels, which is the start of the whole site until there is Explore. */
+const HOME = process.env.PINPOINTS_NEXT === "1" ? "/?hotels" : "/";
 const GOOGLE = "https://maps.googleapis.com/**";
 
 test.beforeEach(async ({ page }) => {
@@ -60,7 +62,7 @@ async function zoomOut(page: Page): Promise<void> {
 }
 
 test("the start screen asks where, and stays out of search engines", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(HOME);
   await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
   await expect(page.getByText("Not affiliated")).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
@@ -73,7 +75,7 @@ test("the start screen asks where, and stays out of search engines", async ({ pa
 test("the map goes from the globe to a place in one flight", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await mapWorks(page);
-  await page.goto("/");
+  await page.goto(HOME);
   await expect(page.locator(".ground.here")).toBeAttached();
   await page.getByRole("button", { name: /^Tuscany/ }).click();
   // The map is the same one, not a new one.
@@ -372,7 +374,7 @@ for (const [side, address] of [["Hotels", "/"], ["Flights", "/?fly"], ["Trains",
 
 test("a map still zooming when someone goes back leaves the globe alone, and can be zoomed again after", async ({ page, browserName, isMobile }) => {
   test.skip(browserName === "webkit" && isMobile, "Playwright has no mouse wheel there");
-  await page.goto("/");
+  await page.goto(HOME);
   await page.getByRole("button", { name: /^Tuscany/ }).click();
   await expect(title(page)).toHaveText("36 hotels in Tuscany");
   await expect(page.locator(".pin").first()).toBeVisible();
@@ -382,7 +384,7 @@ test("a map still zooming when someone goes back leaves the globe alone, and can
   await page.evaluate(() => history.back());
   await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
   await page.mouse.move(5, 5);
-  await sameGlobe(page, "/");
+  await sameGlobe(page, HOME);
   await page.getByRole("button", { name: /^Tuscany/ }).click();
   await expect(page.locator(".pin").first()).toBeVisible();
   await page.mouse.move(x!, y!);
@@ -434,7 +436,7 @@ test("without WebGL the list still works", async ({ page }) => {
 
 test("the start screen keeps quiet about a map that doesn't come", async ({ page }) => {
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
-  await page.goto("/");
+  await page.goto(HOME);
   await page.waitForTimeout(500);
   await expect(page.getByText(/isn't loading/)).toHaveCount(0);
   await page.getByRole("button", { name: /^Tuscany/ }).click();
@@ -519,7 +521,7 @@ test("a link to a place that is gone lands on the start screen and says why", as
 });
 
 test("the credits the sources ask for are on the site", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(HOME);
   await page.getByRole("button", { name: "About and credits" }).click();
   const about = page.getByRole("dialog");
   for (const credit of ["OpenStreetMap contributors", "Overture Maps Foundation", "Foursquare Labs", "OpenFreeMap", "OpenMapTiles", "All The Places", "Land Information New Zealand"]) await expect(about.getByText(credit).first()).toBeVisible();
@@ -528,7 +530,7 @@ test("the credits the sources ask for are on the site", async ({ page }) => {
 });
 
 test("the support page opens from the credits, and says how to reach us", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(HOME);
   await page.getByRole("button", { name: "About and credits" }).click();
   await page.getByRole("dialog").getByRole("link", { name: "Support" }).click();
   await expect(page).toHaveURL("/support");
@@ -537,12 +539,12 @@ test("the support page opens from the credits, and says how to reach us", async 
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await page.getByRole("link", { name: "Open Pinpoints" }).click();
-  await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Where (are you headed|can you go)\?$/ })).toBeVisible();
 });
 
 for (const [link, path] of [["Privacy policy", "/privacy"], ["Terms", "/terms"]] as const) {
   test(`${path} opens from the start screen, and shows only a name and an email address`, async ({ page }) => {
-    await page.goto("/");
+    await page.goto(HOME);
     await page.getByRole("link", { name: link, exact: true }).click();
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("heading", { level: 1, name: link })).toBeVisible();
@@ -613,7 +615,7 @@ test("typing before the list of places arrives is kept", async ({ page }) => {
     await held;
     await route.continue();
   });
-  await page.goto("/");
+  await page.goto(HOME);
   await look(page, "maui");
   await expect(page.getByText("Loading places…")).toBeVisible();
   arrive();
@@ -637,7 +639,7 @@ test("a crowded pin never zooms out", async ({ page }) => {
 });
 
 test("focus goes to an opened hotel and back to its row", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(HOME);
   await page.getByRole("button", { name: /^Tuscany/ }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await list(page).getByRole("button", { name: "AC Hotel Pisa" }).press("Enter");
@@ -751,7 +753,7 @@ test("a phone on its side keeps everything clear of its camera and corners", asy
     // A row of chips that slides is cut off by its own edge.
     return width && !el.closest(".chips, .tries") && (left < from! || right > to!);
   }).map((el) => el.className || el.textContent), [inset, width - inset]);
-  await page.goto("/");
+  await page.goto(HOME);
   await expect(page.locator(".tries button")).toHaveCount(5);
   expect(await hidden(".start :is(h1, p, button, .box, .tries), .maplibregl-ctrl-attrib")).toEqual([]);
   for (const place of ["tuscany-it", "maui-us-hi"]) {
@@ -809,7 +811,7 @@ test("an open hotel's name on the map keeps out from under the list and the card
 });
 
 test("a page pushed off to the side comes back, but a zoomed one stays put", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(HOME);
   await expect(page.locator(".tries button")).toHaveCount(5);
   // Only Safari does either, so this stands in for it.
   const moves = await page.evaluate(() => {
@@ -827,7 +829,7 @@ test("a page pushed off to the side comes back, but a zoomed one stays put", asy
 });
 
 test("nothing behind a dialog has a color that Safari would leave behind the clock", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(HOME);
   await page.getByRole("button", { name: "About and credits" }).click();
   const behind = (what: "backgroundColor" | "backgroundImage") => page.locator("dialog").evaluate((el, what) => getComputedStyle(el, "::backdrop")[what as "backgroundColor"], what);
   expect(await behind("backgroundColor")).toBe("rgba(0, 0, 0, 0)");
@@ -1316,7 +1318,7 @@ test("once Google refuses the key, other hotels don't wait for it", async ({ pag
 });
 
 test("the page says whose ratings and photos they are", async ({ page }) => {
-  await page.goto("/");
+  await page.goto(HOME);
   await page.getByRole("button", { name: "About and credits" }).click();
   const about = page.getByRole("dialog", { name: "About Pinpoints" });
   await expect(about.getByRole("link", { name: "Google Maps terms" })).toHaveAttribute("href", "https://maps.google.com/help/terms_maps/");
@@ -1326,7 +1328,7 @@ test("the page says whose ratings and photos they are", async ({ page }) => {
 test("the search's list ends inside the window, however low the box is", async ({ page }) => {
   for (const height of [900, 640, 390]) {
     await page.setViewportSize({ width: height === 390 ? 844 : 1280, height });
-    await page.goto("/");
+    await page.goto(HOME);
     await page.getByRole("combobox").fill("a");
     const drop = page.locator(".drop");
     await expect(drop.getByRole("option").first()).toBeVisible();
@@ -1389,7 +1391,7 @@ test("searching for the place on show again puts the focus on its list", async (
 test("other sides are downloaded for the search only once something is typed", async ({ page }) => {
   const got: string[] = [];
   page.on("request", (r) => got.push(r.url()));
-  await page.goto("/");
+  await page.goto(HOME);
   await page.getByRole("combobox").click();
   await page.waitForTimeout(500);
   expect(got.filter((url) => /flights-|trains-/.test(url) && url.includes("/data/"))).toEqual([]);
@@ -1403,7 +1405,7 @@ test.describe("with things moving", () => {
     // GitHub's computers draw a moving map slowly.
     test.setTimeout(120_000);
     await mapWorks(page);
-    await page.goto("/");
+    await page.goto(HOME);
     await look(page, "tuscany");
     await expect(page.getByRole("option").first()).toContainText("Tuscany");
     await page.keyboard.press("Enter");

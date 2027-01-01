@@ -31,6 +31,12 @@ export function writeView(view: View): string {
 
 /** Explore and Saved are only in the new look (tools/site/next.ts). Without it, their addresses are the hotels'. */
 export type Side = "explore" | "hotels" | "flights" | "trains" | "saved";
-/** The words in an address that say which side it is for. */
+/** The words in an address that say which side it is for. The hotels' are what `readView` reads, and "hotels" for their start. */
+const OF_HOTELS = ["hotels", "in", "at", "chain", "brand", "hotel"];
 const MARKS: [Side, string[]][] = [["explore", ["explore"]], ["flights", ["fly", "airline"]], ["trains", ["train", "rail"]], ["saved", ["saved"]]];
 export const sideOf = (query: string): Side => MARKS.find(([, names]) => names.some((name) => new URLSearchParams(query).has(name)))?.[0] ?? "hotels";
+/** Whether it asks for nothing of the map, as on a first visit. What someone else added, such as where a link was shared, doesn't count. */
+export const asksNothing = (query: string): boolean => {
+  const params = new URLSearchParams(query);
+  return ![...OF_HOTELS, ...MARKS.flatMap(([, names]) => names)].some((name) => params.has(name));
+};

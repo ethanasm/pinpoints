@@ -17,12 +17,13 @@ import { Heart } from "../saved/heart.tsx";
 import { getState, openSearch, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, freeView, MONTHS, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
-import { EXAMPLES, getExplore, go, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
-import { MOST_PLACES, writeExplore } from "./view.ts";
+import { getExplore, go, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
+import { EXAMPLES, LEAD, MOST_PLACES, writeExplore } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
 
 declare const __SAVED__: boolean;
+declare const __ORIGINS__: [code: string, name: string][];
 
 const LINES = { curved: true, closest: 5.5 };
 const FLIGHTS = 'Flights: <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL)';
@@ -30,9 +31,9 @@ const WEATHER = 'Weather: <a href="https://meteostat.net/">Meteostat</a> (<a hre
 const look = (label: string, weather = false): MapLook => ({ ground: "night", credit: weather ? `${FLIGHTS} | ${WEATHER}` : FLIGHTS, label });
 
 function ExploreStart({ net, lost = "", children }: { net: Net | null; lost?: string; children?: preact.ComponentChildren }) {
-  const tries = useMemo(() => (net ? EXAMPLES.flatMap((code) => net.spot(code) ?? []).map((spot) => ({ name: spotWords(spot), go: () => go({ from: [spot.code], to: "" }) })) : []), [net]);
+  const tries = useMemo(() => (net ? EXAMPLES.flatMap((code) => net.spot(code) ?? []).map((spot): [string, string] => [spot.code, spotWords(spot)]) : __ORIGINS__).map(([code, name]) => ({ name, go: () => go({ from: [code], to: "" }) })), [net]);
   return (
-    <Start title="Where can you go?" lead="Start from your city. See every nonstop destination, then narrow it down by hotel program, flight time and weather." over={[-110, 34]} tries={children ? [] : tries}
+    <Start title="Where can you go?" lead={LEAD} over={[-110, 34]} tries={children ? [] : tries}
       look={{ credit: FLIGHTS, label: "The world, with the flights from San Francisco" }} {...(lost && { lost })}
       credit={<p>{net && `Flights tracked ${span(net.from, net.to)}. `}Contains information from <a href="https://www.adsb.lol/">adsb.lol</a>, made available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>.</p>}>
       {children}

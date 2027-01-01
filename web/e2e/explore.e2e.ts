@@ -1,7 +1,7 @@
 // Explore, which only the new look has and no site that is deployed (tools/site/next.ts). It is shown the small made-up map whose answers were worked out by hand.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { packCommittedFlights } from "../../tools/site/flights.ts";
 
 const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 2}`;
@@ -44,8 +44,56 @@ test("the site that people get has no Explore", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Explore" })).toHaveCount(0);
 });
 
-test("from the tab and one tap to everywhere nonstop, and back", async ({ page }) => {
+test("a first visit starts in Explore, and the hotels have a start of their own", async ({ page }) => {
+  const [explore, hotels] = ["Where can you go?", "Where are you headed?"].map((name) => page.getByRole("heading", { name })) as [Locator, Locator];
+  const tab = (name: string) => page.getByLabel("What to look for").getByRole("button", { name });
   await open(page, "");
+  await expect(explore).toBeVisible();
+  await expect(tab("Explore")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "San Francisco · SFO" }).click();
+  await expect(title(page)).toHaveText("4 nonstop destinations");
+  await page.goBack();
+  await expect(explore).toBeVisible();
+  await expect(page).toHaveURL(`${SITE}/`);
+  await tab("Hotels").click();
+  await expect(hotels).toBeVisible();
+  await page.reload();
+  await expect(hotels).toBeVisible();
+  await page.getByRole("button", { name: /^Tuscany/ }).click();
+  await expect(title(page)).toContainText("hotels in Tuscany");
+  await page.getByRole("button", { name: "Pinpoints, start again" }).click();
+  await expect(hotels).toBeVisible();
+  await expect(page).toHaveURL(`${SITE}/?hotels`);
+  for (let i = 0; i < 3; i++) await page.goBack();
+  await expect(explore).toBeVisible();
+});
+
+test("a link from before Explore opens what it always did", async ({ page }) => {
+  await open(page, "?in=tuscany-it&chain=hilton");
+  await expect(title(page)).toContainText("in Tuscany");
+  for (const [at, heading] of [["?chain=hyatt", "Where are you headed?"], ["?in=gone", "Where are you headed?"], ["?fly", "Where can you fly nonstop?"], ["?train", "Where can you go by train?"], ["?utm_source=mail", "Where can you go?"]] as const) {
+    await page.goto(`${SITE}/${at}`);
+    await expect(page.getByRole("heading", { name: heading }), at).toBeVisible();
+  }
+});
+
+test("the first screen can be used before the flights are here", async ({ page }) => {
+  let send = () => {};
+  const held = new Promise<void>((ready) => { send = ready; });
+  // Asked last, so this one is asked first and then hands on to the made-up map.
+  await open(page, "?in=tuscany-it");
+  await page.route(/\/data\/flights-\w+\/routes\.json/, async (route) => { await held; await route.fallback(); });
+  await page.goto(SITE);
+  await page.getByRole("button", { name: "San Francisco · SFO" }).click();
+  await expect(page.getByText("Loading flights…")).toBeVisible();
+  await expect(page).toHaveURL(`${SITE}/?explore=SFO`);
+  send();
+  await expect(title(page)).toHaveText("4 nonstop destinations");
+  await expect(title(page)).toBeFocused();
+});
+
+test("from the tab and one tap to everywhere nonstop, and back", async ({ page }) => {
+  await open(page, "?hotels");
   await page.getByLabel("What to look for").getByRole("button", { name: "Explore" }).click();
   await expect(page.getByRole("heading", { name: "Where can you go?" })).toBeVisible();
   await page.getByRole("button", { name: "San Francisco · SFO" }).click();

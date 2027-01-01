@@ -26,6 +26,13 @@ function paying() {
 }
 const pay = paying();
 
+/**
+ * The icon and the launch picture of the new look, which PINPOINTS_NEXT=1 builds and no build that people get has
+ * (metro.config.js does the same for the code). They are in the native app, so putting new code in one doesn't change them.
+ */
+const NEXT = process.env.PINPOINTS_NEXT === "1";
+if (NEXT && process.env.BUILD_NUMBER) throw new Error("The new look can't go to TestFlight until the maintainer says so");
+
 /** expo-apple-authentication asks for this just by being installed. */
 const withoutAppleSignIn: ConfigPlugin = (config) => withEntitlementsPlist(config, (made) => {
   delete made.modResults["com.apple.developer.applesignin"];
@@ -41,13 +48,15 @@ const config: ExpoConfig = {
   platforms: ["ios"],
   orientation: "portrait",
   scheme: "pinpoints",
-  icon: "./assets/icon.png",
+  icon: NEXT ? "./assets/icon.next.png" : "./assets/icon.png",
   userInterfaceStyle: "automatic",
   ios: {
     bundleIdentifier: "me.ethanasm.pinpoints",
     // testflight.yml sets the real one.
     buildNumber: process.env.BUILD_NUMBER ?? "1",
     supportsTablet: false,
+    // For a phone in dark mode, and one whose icons all have one color.
+    ...(NEXT && { icon: { light: "./assets/icon.next.png", dark: "./assets/icon-dark.next.png", tinted: "./assets/icon-tinted.next.png" } }),
     // Only standard HTTPS, so App Store Connect needn't ask about encryption for each build.
     config: { usesNonExemptEncryption: false },
     // Google's sign-in ends on a page of the site, which iOS hands only to the app that the site names.
@@ -64,7 +73,7 @@ const config: ExpoConfig = {
       locationFullAccuracyPermission: false,
       motionUsagePermission: false,
     }],
-    ["expo-splash-screen", { image: "./assets/splash.png", imageWidth: 96, backgroundColor: "#0b3f45" }],
+    ["expo-splash-screen", { image: NEXT ? "./assets/splash.next.png" : "./assets/splash.png", imageWidth: 96, backgroundColor: NEXT ? "#061e24" : "#0b3f45" }],
     ["expo-font", {
       fonts: [
         "node_modules/@expo-google-fonts/figtree/500Medium/Figtree_500Medium.ttf",

@@ -6,7 +6,7 @@ import { aChain, brandChoices, byChain, chainChoices, hotelsOf, noneOf, matches,
 import { areaBox, areaId, boundsOf, boxAround, holds, km, overlap, ringId, ringOf, within } from "../../shared/geo.ts";
 import { buildIndex, mark, search } from "./search.ts";
 import { brandAndChain, confirmed, googleMaps, inside, missingBrand, placeLine, shortName, website } from "./text.ts";
-import { readView, writeView, type View } from "./url.ts";
+import { asksNothing, readView, writeView, type View } from "./url.ts";
 
 const hotel = (id: string, brand: string, more: Partial<Hotel> = {}): Hotel => ({ id, chain: chainOf(id), brand, brandKey: `${chainOf(id)}/${brand}`, name: id, street: "", area: "Siena, Italy", lat: 43, lon: 11, web: "https://example.com", seen: "2026-12-12", approx: false, ...more });
 const place = (id: string, name: string, where: string, more: Partial<Place> = {}): Place => ({ id, name, where, kind: "city", alias: [], pop: 0, count: 1, index: 0, shards: [], ...more });
@@ -175,4 +175,9 @@ test("a program whose name starts with a number or ends in Hotels still reads ri
   expect([ofChain(3, "hyatt"), ofChain(3, "onehotels")]).toEqual(["3 Hyatt", "1 Hotels: 3"]);
   expect([hotelsOf("Hyatt"), hotelsOf("1 Hotels")]).toEqual(["Hyatt hotels", "1 Hotels"]);
   expect([noneOf("Hyatt"), noneOf("Conrad Hotels"), noneOf("1 Hotels"), noneOf("25hours")]).toEqual(["No Hyatt hotels", "No Conrad hotels", "There is no 1 Hotel", "No 25hours hotels"]);
+});
+
+test("an address asks for nothing when no word in it is the map's own", () => {
+  for (const query of ["", "?", "?utm_source=mail", "?subscribe=done"]) expect(asksNothing(query), query).toBe(true);
+  for (const query of ["?hotels", "?in=tuscany-it", "?in=", "?chain=hyatt", "?brand=hyatt/Andaz", "?hotel=hyatt:x", "?explore", "?fly=SFO", "?airline=UAL", "?train", "?rail=amtrak", "?saved"]) expect(asksNothing(query), query).toBe(false);
 });

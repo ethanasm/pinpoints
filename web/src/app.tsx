@@ -1,7 +1,7 @@
 import type { ComponentType } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { About } from "./about.tsx";
-import { LEAD, readExplore, writeExplore } from "./explore/view.ts";
+import { LEAD, OVER, readExplore, writeExplore } from "./explore/view.ts";
 import { Unkept } from "./saved/heart.tsx";
 import { Results } from "./results.tsx";
 import { Start } from "./shell/shell.tsx";
@@ -36,7 +36,7 @@ function OtherSide({ side }: { side: Other }) {
   const start = __NEXT__ && side === "explore" && !failed && !readExplore(location.search).from.length;
   const tries = start ? __ORIGINS__.map(([code, name]) => ({ name, go: () => { focusSoon("list"); visit(writeExplore({ ...readExplore(location.search), from: [code] })); } })) : [];
   return (
-    <Start title={TITLE[side]} lead={__NEXT__ && side === "explore" ? LEAD : ""} tries={tries} over={[-98, 36]} look={{ credit: "", label: "The world" }}>
+    <Start title={TITLE[side]} lead={__NEXT__ && side === "explore" ? LEAD : ""} tries={tries} over={__NEXT__ && side === "explore" ? OVER : [-98, 36]} look={{ credit: "", label: "The world" }}>
       {failed ? <div class="say" role="status"><p>We couldn't load {CALLED[side]}. Check your connection and try again.</p><button type="button" class="quiet" onClick={load}>Try again</button></div> : !tries.length && <p class="say" role="status">Loading {CALLED[side].replace("the ", "")}…</p>}
     </Start>
   );

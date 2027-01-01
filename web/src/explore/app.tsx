@@ -18,7 +18,7 @@ import { getState, openSearch, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, freeView, MONTHS, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
 import { getExplore, go, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
-import { EXAMPLES, LEAD, MOST_PLACES, writeExplore } from "./view.ts";
+import { EXAMPLES, LEAD, MOST_PLACES, OVER, writeExplore } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
 
@@ -33,7 +33,7 @@ const look = (label: string, weather = false): MapLook => ({ ground: "night", cr
 function ExploreStart({ net, lost = "", children }: { net: Net | null; lost?: string; children?: preact.ComponentChildren }) {
   const tries = useMemo(() => (net ? EXAMPLES.flatMap((code) => net.spot(code) ?? []).map((spot): [string, string] => [spot.code, spotWords(spot)]) : __ORIGINS__).map(([code, name]) => ({ name, go: () => go({ from: [code], to: "" }) })), [net]);
   return (
-    <Start title="Where can you go?" lead={LEAD} over={[-110, 34]} tries={children ? [] : tries}
+    <Start title="Where can you go?" lead={LEAD} over={OVER} tries={children ? [] : tries}
       look={{ credit: FLIGHTS, label: "The world, with the flights from San Francisco" }} {...(lost && { lost })}
       credit={<p>{net && `Flights tracked ${span(net.from, net.to)}. `}Contains information from <a href="https://www.adsb.lol/">adsb.lol</a>, made available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL</a>.</p>}>
       {children}

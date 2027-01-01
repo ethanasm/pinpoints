@@ -4,12 +4,15 @@ import type { FeaturedPlace } from "../../shared/featured.ts";
 import { areaId, type Box } from "../../shared/geo.ts";
 import { Data, type Hotel, type Place } from "./data.ts";
 import { matches, type Filters } from "./filter.ts";
+import { age } from "./flights/words.ts";
 import { buildIndex, search, type Index } from "./search.ts";
 import type { ChainId } from "../../shared/chains.ts";
 import { asksNothing, readView, sideOf, writeView, type Side } from "./url.ts";
 
 declare const __FEATURED__: FeaturedPlace[];
 declare const __FLIGHTS__: string;
+/** The last day they are from. */
+declare const __FLIGHTS_TO__: string;
 declare const __TRAINS__: string;
 declare const __NEXT__: boolean;
 declare const __SAVED__: boolean;
@@ -21,8 +24,10 @@ export const HAS_EXPLORE = __NEXT__ && HAS_FLIGHTS;
 /** Keeping things in this browser, which has to be in the privacy policy first. */
 export const HAS_SAVED = __SAVED__;
 const HAS: Record<Side, boolean> = { explore: HAS_EXPLORE, hotels: true, flights: HAS_FLIGHTS, trains: HAS_TRAINS, saved: HAS_SAVED };
-/** Where the hotels' start is. With Explore, an address that asks for nothing is Explore's. */
-const HOTELS = HAS_EXPLORE ? "?hotels" : "/";
+/** An address that asks for nothing is Explore's, unless the flights are too old for it to have an answer. */
+const EXPLORE_FIRST = HAS_EXPLORE && age(__FLIGHTS_TO__) !== "gone";
+/** Where the hotels' start is. */
+const HOTELS = EXPLORE_FIRST ? "?hotels" : "/";
 export const FEATURED = __FEATURED__;
 
 export type Loaded = Hotel[] | "loading" | "failed";
@@ -117,7 +122,7 @@ export function set(patch: Partial<State>, quiet = false): void {
  * arriving doesn't: someone may already be typing.
  */
 function readAddress(back: boolean): void {
-  const asked = HAS_EXPLORE && asksNothing(location.search) ? "explore" : sideOf(location.search);
+  const asked = EXPLORE_FIRST && asksNothing(location.search) ? "explore" : sideOf(location.search);
   const side = HAS[asked] ? asked : "hotels";
   if (side !== "hotels") {
     state = { ...state, side, menu: "", ...(back && { ...SEARCH_SHUT, about: false, sheet: "half" }) };

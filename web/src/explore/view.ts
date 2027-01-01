@@ -22,6 +22,8 @@ export interface View {
 export const START: View = { from: [], chains: [], airline: "", alliance: "", most: 0, month: 0, warm: false, dry: false, to: "" };
 /** What its start screen says, which is there before the rest of Explore. */
 export const LEAD = "Start from your city. See every nonstop destination, then narrow it down by hotel program, flight time and weather.";
+/** Where the globe behind it is seen from. */
+export const OVER: [lon: number, lat: number] = [-110, 34];
 /** Places to leave from, to start with. */
 export const EXAMPLES = ["SFO", "NYC", "ORD", "LON"];
 export const MOST_PLACES = 2;

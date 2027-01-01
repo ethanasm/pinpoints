@@ -92,6 +92,31 @@ test("the first screen can be used before the flights are here", async ({ page }
   await expect(title(page)).toBeFocused();
 });
 
+test("the focus stays on an example when the rest of Explore comes", async ({ page }) => {
+  let send = () => {};
+  const held = new Promise<void>((ready) => { send = ready; });
+  await open(page, "?in=tuscany-it");
+  // All code but what the page starts with.
+  await page.route(/\/assets\/app-[^/]+\.js$/, async (route) => { await held; await route.fallback(); });
+  await page.goto(SITE);
+  const example = page.getByRole("button", { name: "San Francisco · SFO" });
+  await example.focus();
+  await expect(page.getByText("Flights tracked")).toHaveCount(0);
+  send();
+  await expect(page.getByText("Flights tracked")).toBeVisible();
+  await expect(example).toBeFocused();
+});
+
+test("with flights too old to go by, the hotels come first again", async ({ page }) => {
+  await open(page, "");
+  await expect(page.getByRole("heading", { name: "Where can you go?" })).toBeVisible();
+  await page.clock.setFixedTime("2027-06-01T12:00:00Z");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
+  await page.goto(`${SITE}/?explore`);
+  await expect(page.getByText("Flights are out of date.")).toBeVisible();
+});
+
 test("from the tab and one tap to everywhere nonstop, and back", async ({ page }) => {
   await open(page, "?hotels");
   await page.getByLabel("What to look for").getByRole("button", { name: "Explore" }).click();

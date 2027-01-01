@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
+import type { RoutesFile } from "../shared/packed.ts";
 import { GOOGLE_KEY } from "../shared/google.ts";
 import { appFiles, trainsForApp } from "../tools/site/app.ts";
 import { climateFiles } from "../tools/site/climate.ts";
@@ -25,7 +26,7 @@ function packedData(): Plugin {
   const sets = [{ version: hotels.version, files: new Map([...hotels.files, ["lights.json", hotels.lights] as const]) }, ...(flights ? [flights] : []), ...(trains ? [{ version: trains.version, files: new Map([...trains.files, ...(trains.tracks ? [[trains.tracks.name, trains.tracks.body] as const] : [])]) }] : [])];
   return {
     name: "packed-data",
-    config: () => ({ define: { __DATA__: JSON.stringify(`/data/${hotels.version}`), __FEATURED__: JSON.stringify(featured(hotels.files)), __FLIGHTS__: JSON.stringify(flights ? `/data/${flights.version}` : ""), __ORIGINS__: JSON.stringify(NEXT && flights ? origins(flights.files) : []), __TRAINS__: JSON.stringify(trains ? `/data/${trains.version}` : ""), __TRAIN_FILES__: JSON.stringify([...(trains?.files.keys() ?? [])].filter((name) => name !== "towns.json")), __TRACKS__: JSON.stringify(trains?.tracks?.name ?? ""), __TRAIN_CREDITS__: JSON.stringify((trains?.credits ?? []).map(([cc, ...rest]) => [countryName(cc), ...rest])) } }),
+    config: () => ({ define: { __DATA__: JSON.stringify(`/data/${hotels.version}`), __FEATURED__: JSON.stringify(featured(hotels.files)), __FLIGHTS__: JSON.stringify(flights ? `/data/${flights.version}` : ""), __FLIGHTS_TO__: JSON.stringify(flights ? (JSON.parse(flights.files.get("routes.json")!) as RoutesFile).week[1] : ""), __ORIGINS__: JSON.stringify(NEXT && flights ? origins(flights.files) : []), __TRAINS__: JSON.stringify(trains ? `/data/${trains.version}` : ""), __TRAIN_FILES__: JSON.stringify([...(trains?.files.keys() ?? [])].filter((name) => name !== "towns.json")), __TRACKS__: JSON.stringify(trains?.tracks?.name ?? ""), __TRAIN_CREDITS__: JSON.stringify((trains?.credits ?? []).map(([cc, ...rest]) => [countryName(cc), ...rest])) } }),
     transformIndexHtml: (html, { bundle }) => ({
       html,
       // The two fonts every page starts with, which the browser would otherwise find only after the styles.

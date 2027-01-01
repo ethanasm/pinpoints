@@ -57,3 +57,26 @@ export function areaBox(id: string): Box | null {
   const [west, south, east, north] = box;
   return Math.abs(west) <= 180 && west < east && east - west <= 360 && south >= -90 && south < north && north <= 90 ? box : null;
 }
+
+/** Everything up to `reach` kilometres from a point, such as an airport. */
+export interface Ring extends Point {
+  reach: number;
+  /** The airport in the middle, if it is one. */
+  code: string;
+}
+
+/** How far from its airport a hotel still counts: 40 miles. And from its station: one. */
+export const NEAR_AIRPORT = 64.4;
+export const NEAR_STATION = 1.61;
+/** The widest that an address can ask for. */
+const WIDEST_RING = 100;
+
+/** The id of what is around a point, "near:DEN,39.862,-104.673,64.4", which is all there is to know about it. */
+export const ringId = ({ lat, lon, reach, code }: Ring): string => `near:${[...(code ? [code] : []), lat, lon, reach].join()}`;
+export function ringOf(id: string): Ring | null {
+  const [, code = "", ...numbers] = /^near:(?:([A-Z]{3}),)?(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(\d+(?:\.\d+)?)$/.exec(id) ?? [];
+  const [lat, lon, reach] = numbers.map(Number);
+  return lat !== undefined && lon !== undefined && reach !== undefined && Math.abs(lat) < 90 && Math.abs(lon) <= 180 && reach > 0 && reach <= WIDEST_RING ? { lat, lon, reach, code } : null;
+}
+/** The one test of what is near, for the counts and for the lists that they open. */
+export const within = (ring: Point & { reach: number }, point: Point) => km(ring, point) <= ring.reach;

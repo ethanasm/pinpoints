@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHAINS } from "../../shared/chains.ts";
 import type { Hotel } from "../../shared/data.ts";
-import { km } from "../../shared/geo.ts";
+import { km, NEAR_STATION, within } from "../../shared/geo.ts";
 import type { LineRow, LinesFile, StopRow, TownRow, TownsFile } from "../../shared/packed.ts";
 import { fold, slug, townId } from "../../shared/text.ts";
 import { stretchesOf, trackFinder, type SiteTracks, type TracksFile } from "../../shared/tracks.ts";
@@ -13,8 +13,6 @@ import { spotKey, tooOld, type StationsFile, type TrainsFile } from "../../share
 import { WITHOUT_LICENSE } from "./paid.ts";
 import { merge, spotOf, type Place } from "../trains/merge.ts";
 
-/** A mile, in kilometres: how far from its station a hotel still counts. */
-const WALK = 1.61;
 /** Towns with the same name further apart than this, in kilometres, are two towns. */
 const APART = 60;
 /** The file for trains put together from two sources. */
@@ -109,9 +107,9 @@ export function packTrains(all: Map<string, TrainsFile>, stations: StationsFile,
   const lats = sorted.map((h) => h.lat);
   const first = (lat: number) => { let [low, high] = [0, lats.length]; while (low < high) { const mid = (low + high) >> 1; if (lats[mid]! < lat) low = mid + 1; else high = mid; } return low; };
   for (const { row } of towns) for (const stop of row[5]) {
-    const spot = { lat: stop[1], lon: stop[2] };
+    const spot = { lat: stop[1], lon: stop[2], reach: NEAR_STATION };
     const counts = CHAINS.map(() => 0);
-    for (let i = first(spot.lat - 0.02); i < sorted.length && lats[i]! < spot.lat + 0.02; i++) if (km(spot, sorted[i]!) <= WALK) counts[CHAINS.findIndex((c) => c.id === sorted[i]!.chain)]!++;
+    for (let i = first(spot.lat - 0.02); i < sorted.length && lats[i]! < spot.lat + 0.02; i++) if (within(spot, sorted[i]!)) counts[CHAINS.findIndex((c) => c.id === sorted[i]!.chain)]!++;
     if (counts.some(Boolean)) stop[4] = counts;
   }
 

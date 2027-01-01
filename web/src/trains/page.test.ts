@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
-import { areaBox } from "../../../shared/geo.ts";
+import { ringOf } from "../../../shared/geo.ts";
 import { packCommittedTrains } from "../../../tools/site/trains.ts";
 import { Net } from "./net.ts";
 import { companyPage, hotelsAt, keyOf, lostOf, lostPage, placePage, placeWords, routePage, servicePage, stopsOf, tripWords } from "./page.ts";
@@ -63,7 +63,7 @@ test("hotels are the area around the station that has some", () => {
   expect(hotelsAt([none], "")).toBeNull();
   const near = hotelsAt([none, some], "hilton")!;
   expect(near.station.label).toBe("Here");
-  expect(areaBox(near.area)).toBeTruthy();
+  expect(ringOf(near.area)).toMatchObject({ lat: some.lat, lon: some.lon, reach: 1.61 });
 });
 
 test("a place without trains here is never said to have none", () => {

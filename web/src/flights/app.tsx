@@ -155,7 +155,7 @@ function Hotels({ to }: { to: Spot }) {
   const near = hotelsAt(to);
   if (!near) return null;
   const { airport } = near;
-  const open = (chain: ChainId | "") => visitHotels(near.place || near.area, chain);
+  const open = (chain: ChainId | "") => visitHotels(near.area, chain);
   const picked = chain && nearOf(airport, chain) ? chain : "";
   return (
     <section class="hotels">

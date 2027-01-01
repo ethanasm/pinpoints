@@ -1,7 +1,7 @@
 // What each search on the Trains side shows, but not how: the site and the iPhone app draw it their own way. Pure.
 import type { ChainId } from "../../../shared/chains.ts";
 import { pixelOn, STILL, TRAIN_STILLS } from "../../../shared/featured.ts";
-import { areaId, boxAround } from "../../../shared/geo.ts";
+import { NEAR_STATION, ringId } from "../../../shared/geo.ts";
 import { BRITISH_WHOLE } from "../../../shared/trains.ts";
 import { aChain, ofChain } from "../filter.ts";
 import { colored, type Dot, type Place, type Scene } from "../side/scene.ts";
@@ -133,8 +133,7 @@ export function changeWords({ first, then, wait, total }: Change) {
 /** The station whose hotels to show where a route ends, and the area on the hotel side that has them. */
 export function hotelsAt(stations: Station[], chain: View["chain"]): { station: Station; area: string } | null {
   const station = stations.find((s) => nearOf(s, chain)) ?? stations.find((s) => nearOf(s, ""));
-  // The square around a mile's circle, so a count here is never more than the list it opens.
-  return station ? { station, area: areaId(boxAround(station, 1.62)) } : null;
+  return station ? { station, area: ringId({ ...station, reach: NEAR_STATION, code: "" }) } : null;
 }
 
 /** The countries whose trains are here, in words. */

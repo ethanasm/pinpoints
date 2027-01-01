@@ -88,7 +88,7 @@ function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, hotels 
   const { stops } = page;
   const near = hotelsAt(to);
   const picked = near && view.chain && nearOf(near.airport, view.chain) ? view.chain : "";
-  const open = (chain: ChainId | "") => hotels(near!.place || near!.area, chain);
+  const open = (chain: ChainId | "") => hotels(near!.area, chain);
   return {
     page,
     onPick: (code) => { if (stops.some((stop) => stop.hub.code === code)) go({ to: code, airline: "" }); },

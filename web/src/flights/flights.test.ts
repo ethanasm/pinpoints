@@ -22,7 +22,7 @@ const madeUp = (routes: RouteRow[]) => {
   const plan = packFlights(
     { license: "", source: "", weeks: [{ from: "2026-12-21", days: 7, flights: 1000 }], maybe: [], routes },
     { license: "", source: "", airports: [...new Set(routes.flatMap((r) => [r[0], r[1]]))].map((code) => [code, code, code, "MX", 20, -100, 100, `K${code}`, 0]) },
-    { AMX: ["Aeromexico", "AM"] }, [], [], new Map(),
+    { AMX: ["Aeromexico", "AM"] }, [],
   );
   const read = <T>(name: string) => JSON.parse(plan.get(name)!) as T;
   return new Net(read<RoutesFile>("routes.json"), read<AirportSpots>("airports.json"), read<NearFile>("near.json"));
@@ -85,7 +85,7 @@ const TOWNS: [code: string, town: string][] = [["RDU", ""], ["BOS", "Boston"], [
 const made = packFlights(
   { license: "", source: "", maybe: [], weeks: ["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21"].map((from) => ({ from, days: 7, flights: 1000 })), routes: TOWNS.flatMap(([a]) => TOWNS.flatMap(([b]): RouteRow[] => (a === b ? [] : [[a, b, "UAL", [7, 7, 7, 7], 0], [a, b, "CUA", [1, 1, 1, 1], 0]]))) },
   { license: "", source: "", airports: TOWNS.map(([code, town], i) => [code, town, town, "US", 30, -120 + i, 100, `K${code}`, 0]) },
-  { UAL: ["United", "UA"], CUA: ["China United Airlines", "KN"] }, [], [], new Map(),
+  { UAL: ["United", "UA"], CUA: ["China United Airlines", "KN"] }, [],
 );
 const part = <T>(name: string) => JSON.parse(made.get(name)!) as T;
 const small = new Net(part<RoutesFile>("routes.json"), part<AirportSpots>("airports.json"), part<NearFile>("near.json"));
@@ -163,9 +163,9 @@ test("two airports of one city have no flights between them, nor a way round thr
   expect([sharedCity(spot("HND"), spot("NRT")), sharedCity(spot("SFO"), spot("ATH")), sharedCity(spot("HND"), spot("SFO"))]).toEqual(["Tokyo", undefined, undefined]);
 });
 
-test("airports know their hotels and the place to open for them", () => {
+test("airports know their hotels", () => {
   const cabo = net.airports.get("SJD")!;
-  expect([cabo.label, cabo.place]).toEqual(["Los Cabos", "los-cabos-mx-bcs"]);
+  expect(cabo.label).toBe("Los Cabos");
   expect(nearOf(cabo, "")).toBeGreaterThan(20);
   expect(nearOf(net.airports.get("LOS")!, "hyatt")).toBe(0);
 });

@@ -1,7 +1,7 @@
 // Loading the packed data. See shared/packed.ts for the format.
 import type { ChainId } from "../../shared/chains.ts";
 import { chainOf, type RegionKind } from "../../shared/data.ts";
-import { areaBox, holds, overlap, type Box } from "../../shared/geo.ts";
+import { areaBox, boxAround, holds, overlap, ringOf, within, type Box, type Ring } from "../../shared/geo.ts";
 import { KINDS, type PlacesFile, type ShardFile } from "../../shared/packed.ts";
 
 declare const __DATA__: string;
@@ -16,8 +16,10 @@ export interface Place {
   count: number;
   index: number;
   shards: number[];
-  /** Only on a searched part of the map, which isn't in the data. */
+  /** Only on a part of the map that isn't in the data: one that was searched, or what is near an airport or a station. */
   box?: Box;
+  /** Only on the second of those, which is round. */
+  ring?: Ring;
 }
 
 export interface Hotel {
@@ -64,8 +66,13 @@ export class Data {
   place(id: string): Place | undefined {
     const known = this.byId.get(id);
     if (known) return known;
-    const box = areaBox(id);
-    return box ? { id, name: "Map area", where: "", kind: "area", alias: [], pop: 0, count: 0, index: -1, shards: [], box } : undefined;
+    const ring = ringOf(id);
+    const box = ring ? boxAround(ring, ring.reach) : areaBox(id);
+    if (!box) return undefined;
+    const blank = { id, kind: "area" as const, alias: [], pop: 0, count: 0, index: -1, shards: [], box };
+    if (!ring) return { ...blank, name: "Map area", where: "" };
+    const miles = Math.round(ring.reach / 1.609344);
+    return { ...blank, name: ring.code ? `${ring.code} airport area` : "Station area", where: `Within ${miles} ${miles === 1 ? "mile" : "miles"}`, ring };
   }
 
   /** A hotel, if what it is in has been downloaded. */
@@ -76,10 +83,10 @@ export class Data {
 
   /** Every hotel in the place. Downloads the countries or states it covers, once each. */
   async hotelsIn(place: Place): Promise<Hotel[]> {
-    const { box } = place;
+    const { box, ring } = place;
     const shards = box ? this.boxes.flatMap((b, shard) => (overlap(b, box) ? [shard] : [])) : place.shards;
     await Promise.all(shards.map((shard) => this.loadShard(shard)));
-    const list = box ? shards.flatMap((shard) => this.byShard.get(shard)!.filter((h) => holds(box, h))) : [...(this.hotels.get(place.index) ?? [])];
+    const list = box ? shards.flatMap((shard) => this.byShard.get(shard)!.filter((h) => (ring ? within(ring, h) : holds(box, h)))) : [...(this.hotels.get(place.index) ?? [])];
     return list.sort((a, b) => a.name.localeCompare(b.name));
   }
 

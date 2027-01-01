@@ -162,6 +162,8 @@ test("bundled access that was renewed opens again at once, also when it ended du
     until = now + 1000;
     ring();
     await new Promise((done) => setTimeout(done));
+    // Something slow doesn't keep it open.
+    if (busy) expect(pay.get()).toMatchObject({ status: "shut", doing: "restoring" });
     answer();
     await restoring;
     await vi.waitFor(() => expect([pay.get().status, pay.get().memory.account?.bundledUntil]).toEqual(["open", until]));

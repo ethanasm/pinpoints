@@ -1,8 +1,8 @@
 // What each search on the Flights side shows, but not how: the site and the iPhone app draw it their own way. Pure.
-import type { ChainId } from "../../../shared/chains.ts";
+import { CHAINS, type ChainId } from "../../../shared/chains.ts";
 import { FLIGHT_STILLS, pixelOn, STILL } from "../../../shared/featured.ts";
 import { NEAR_AIRPORT, ringId } from "../../../shared/geo.ts";
-import { aChain, ofChain } from "../filter.ts";
+import { aChain, chainName, ofChain } from "../filter.ts";
 import { arc } from "../side/arcs.ts";
 import { colored, type Dot, type Place, type Scene } from "../side/scene.ts";
 import { bestNear, nearOf, sharedCity, type Airline, type Airport, type Destination, type Leg, type Net, type OneStop, type Spot } from "./net.ts";
@@ -181,6 +181,14 @@ export function hotelsAt(to: Spot): { airport: Airport; area: string; where: str
   const airport = bestNear(to);
   if (!nearOf(airport, "")) return null;
   return { airport, area: ringId({ ...airport, reach: NEAR_AIRPORT }), where: `near ${airport.city.split(" (")[0]}` };
+}
+
+/** How many hotels those are: of the program picked, and of all. */
+export function hotelCount(airport: Airport, chain: ChainId | ""): string {
+  const number = (n: number) => n.toLocaleString("en-US");
+  const [all, own, programs] = [nearOf(airport, ""), chain ? nearOf(airport, chain) : 0, CHAINS.filter((c) => nearOf(airport, c.id)).length];
+  const total = `${count(all, "hotel")}${programs > 1 ? ` across ${programs} programs` : ""}`;
+  return `${own && programs > 1 ? `${number(own)} in ${chainName(chain as ChainId)}, of ${total}` : total}, within ${HOTEL} miles of the airport.`;
 }
 
 /** The routes to draw over a still on the start screen, in its pixels, and the airport they are from, if it is one airport's. */

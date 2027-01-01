@@ -124,3 +124,17 @@ test("the line around the player's slider has both colors", async ({ page }) => 
     expect(seen.boxShadow).toContain("rgb(255, 107, 74)");
   }
 });
+
+test("a flight route keeps its trains shut until they are asked for, and counts its hotels by program", async ({ page }) => {
+  await page.goto(`${SITE}/?fly=SFO~ORD`);
+  const card = page.locator(".card");
+  const trains = card.locator("summary");
+  const zephyr = card.getByRole("button", { name: /^California Zephyr/ });
+  await expect(trains).toContainText(/Trains from San Francisco to Chicago.*California Zephyr/);
+  await expect(zephyr).toBeHidden();
+  await trains.focus();
+  await page.keyboard.press("Enter");
+  await expect(zephyr).toBeVisible();
+  await page.goto(`${SITE}/?fly=SFO~SJD&chain=hyatt`);
+  await expect(card.locator(".hotels .fine")).toHaveText(/^\d+ in Hyatt, of [\d,]+ hotels across \d+ programs, within 40 miles of the airport\.$/);
+});

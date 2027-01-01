@@ -111,7 +111,7 @@ const lights = (id: string) => ({ onMouseEnter: () => hoverPlace(id), onMouseLea
 /** Opens it, with the focus on its card or its list. */
 function show(at: string, open: string): void {
   focusSoon(groupOf(at) === "hotels" || readFlights(at).to || readTrains(at).to ? "card" : "list");
-  visit(open);
+  visit(open, "saved");
 }
 
 function Line({ item, row: { name, sub, open } }: { item: Saved; row: Row }) {

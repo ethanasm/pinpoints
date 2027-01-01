@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CHAINS, type ChainId } from "../../../../shared/chains.ts";
 import { aChain, chainName, hotelsOf, shortChain } from "../../../../web/src/filter.ts";
 import { nearOf, overlap, type Airport, type Net, type Spot } from "../../../../web/src/flights/net.ts";
-import { airlinePage, airportPage, airportWords, HOTEL, hotelsAt, legWords, placeWords, routePage, stopWords, type Page } from "../../../../web/src/flights/page.ts";
+import { airlinePage, airportPage, airportWords, HOTEL, hotelCount, hotelsAt, legWords, placeWords, routePage, stopWords, type Page } from "../../../../web/src/flights/page.ts";
 import { START, type View as Shown } from "../../../../web/src/flights/view.ts";
 import { age, aWeek, count, gap, holiday, span } from "../../../../web/src/flights/words.ts";
 import { flightItem } from "../../../../web/src/saved.ts";
@@ -16,7 +16,7 @@ import { PickMenu, type Picking } from "../../../src/menu.tsx";
 import { Results, type Section } from "../../../src/side/results.tsx";
 import { Empty, Nearby, Note, Segments } from "../../../src/side/rows.tsx";
 import { openHotels } from "../../../src/store.ts";
-import { C, T } from "../../../src/theme.ts";
+import { C, NEXT, T } from "../../../src/theme.ts";
 import { Button, Pill, Say } from "../../../src/ui.tsx";
 
 export default function Show() {
@@ -101,7 +101,7 @@ function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, hotels 
         {!page.pairs.length && <Empty text={page.why}>{page.others && <Button onPress={() => tweak({ airline: "" })}>See airlines that fly nonstop</Button>}</Empty>}
       </>
     ),
-    after: near && <Nearby title={`Hotels near ${to.label}`} near={near.airport.near} chain={picked} button={`See ${picked ? hotelsOf(chainName(picked)) : "hotels"} ${near.where}`} foot={`Counts are hotels within ${HOTEL} miles of the airport.`} onOpen={open} />,
+    after: near && <Nearby title={`Hotels near ${to.label}`} near={near.airport.near} chain={picked} button={`See ${picked ? hotelsOf(chainName(picked)) : "hotels"} ${near.where}`} foot={NEXT ? hotelCount(near.airport, picked) : `Counts are hotels within ${HOTEL} miles of the airport.`} onOpen={open} />,
   };
 }
 

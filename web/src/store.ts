@@ -104,7 +104,7 @@ export function set(patch: Partial<State>, quiet = false): void {
     const url = writeView({ places: state.places, active: state.active, chains: [...state.filters.chains], brands: [...state.filters.brands], hotel: state.hotel });
     // Back undoes adding or removing a place. It doesn't step through every tick and tap.
     if (before.places !== state.places && !quiet) history.pushState(null, "", url);
-    else history.replaceState(null, "", url);
+    else history.replaceState(before.hotel === state.hotel ? history.state : null, "", url);
   }
   draw();
 }
@@ -146,10 +146,16 @@ export function start(render: () => void): void {
 }
 
 /** Goes to an address on any side, as a step that Back undoes. */
-export function visit(url: string): void {
+export function visit(url: string, from: Side | null = null): void {
   left[state.side] = location.search || "/";
-  history.pushState(null, "", url);
+  history.pushState(from && { from }, "", url);
   readAddress(true);
+}
+/** Whether what is on show was opened from the Saved list, which is then one step back. */
+export const fromSaved = (): boolean => (history.state as { from?: Side } | null)?.from === "saved";
+export function backToSaved(): void {
+  focusNext = "list";
+  history.back();
 }
 export const switchTo = (side: State["side"]) => { if (side !== state.side) visit(left[side]); };
 /** The hotel side, at one place. */

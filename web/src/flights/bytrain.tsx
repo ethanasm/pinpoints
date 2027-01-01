@@ -2,7 +2,10 @@
 import { useEffect, useState } from "preact/hooks";
 import { HAS_TRAINS } from "../store.ts";
 import type { TrainRow, TrainsThere } from "../trains/there.ts";
+import { DownIcon } from "../icons.tsx";
 import type { Spot } from "./net.ts";
+
+declare const __NEXT__: boolean;
 
 const load = () => Promise.all([import("../trains/store.ts"), import("../trains/there.ts"), import("../trains/words.ts")]).then(([store, there, words]) => ({ ...store, ...there, ...words }));
 type Side = Awaited<ReturnType<typeof load>>;
@@ -37,13 +40,21 @@ const Row = ({ row }: { row: TrainRow }) => (
 /** The trains between the same two cities. */
 export function ByTrain({ trains }: { trains: TrainsThere | null }) {
   if (!trains || !(trains.rows.length || trains.notes.length)) return null;
-  return (
-    <section class="bytrain">
-      <h3>{trains.heading}</h3>
+  const all = (
+    <>
       {trains.rows.map((row) => <Row key={row.key} row={row} />)}
       {trains.notes.map((n) => <p class="fine" key={n.title}>{n.title} {n.text}</p>)}
-    </section>
+    </>
   );
+  const [first] = trains.rows;
+  // The new look keeps them shut, under the first of them. With only a note there is nothing to open.
+  if (__NEXT__ && first) return (
+    <details class="bytrain" key={trains.heading}>
+      <summary><span class="two"><h3>{trains.heading}</h3><span class="sub">{[first.name, first.right].filter(Boolean).join(" · ")}</span></span><DownIcon /></summary>
+      {all}
+    </details>
+  );
+  return <section class="bytrain"><h3>{trains.heading}</h3>{all}</section>;
 }
 /** Whose timetables those are, for the end of the card. */
 export const TrainsFoot = ({ trains }: { trains: TrainsThere | null }) => (trains?.foot ? <p class="fine">{trains.foot}</p> : null);

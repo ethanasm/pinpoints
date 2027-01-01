@@ -1,6 +1,6 @@
 // Paying, signing in and what each changes. Everything outside is handed in, so the tests can run all of it.
 import { type Plan, type Provider, SIGN_IN_RESULT } from "../../../web/src/account/words.ts";
-import { type AppleAnswer, appleOpen, endOf, isOpen, type Memory, NOTHING, readMemory, retrying, unpaid } from "./pass.ts";
+import { type AppleAnswer, appleOpen, isOpen, type Memory, NOTHING, readMemory, retrying, shutsAt, unpaid } from "./pass.ts";
 import type { Server } from "./server.ts";
 import { NOT_OPEN, type Offer } from "./words.ts";
 
@@ -81,8 +81,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
   let lastTry = -Infinity;
   /** Bought here and not thanked for yet. Apple may let it through only later. */
   let ordered = false;
-  /** The end of bundled access that is being waited for. */
-  let ends = 0;
+  /** The end of access that is being waited for. */
+  let ends: number | null = null;
   /** It ended while something else was being done. */
   let ended = false;
   const listeners = new Set<() => void>();
@@ -102,20 +102,18 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     const thank = ordered && appleOpen(state.memory, now());
     if (thank) ordered = false;
     set({ status, ...(status === "open" && state.status === "shut" && { said: "" }), ...(thank && { thanks: state.memory.account ? "done" : "offer" }) });
-    // Bundled access ends to the second, in an app that stays open too.
-    const until = endOf(state.memory.account?.bundledUntil);
-    if (status === "open" && until > now() && until !== ends) {
-      ends = until;
-      // Timers can't wait longer than 24 days. This looks again then.
-      void wait(Math.min((until - now()) * 1000, 2 ** 31 - 1)).then(() => {
-        if (ends !== until) return;
-        ends = 0;
-        // Shuts it, and asks whether it was renewed since. Whatever is being done is left to finish before asking, but not before shutting.
-        // It only shuts here: opening is for whatever is being done, such as signing in to another account.
-        if (!state.doing) void refresh();
-        else { ended = true; if (state.status === "open") decide(); }
-      });
-    }
+    // Access ends on time in an app that stays open too, whichever part of it lasts longest.
+    const until = status === "open" ? shutsAt(state.memory, now()) : null;
+    if (until === ends) return;
+    ends = until;
+    // Timers can't wait longer than 24 days. This looks again then.
+    if (until !== null) void wait(Math.min((until - now()) * 1000, 2 ** 31 - 1)).then(() => {
+      if (ends !== until) return;
+      ends = null;
+      // Shuts it, and asks whether it was renewed since. Whatever is being done is left to finish before asking, but not before shutting.
+      if (!state.doing) void refresh();
+      else { ended = true; decide(); }
+    });
   };
 
   /** Signed out, with a website payment that failed and is still being tried. */
@@ -230,7 +228,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     start() {
       return (started ??= (async () => {
         set({ memory: readMemory(keep.memory()) });
-        if (isOpen(state.memory, now())) set({ status: "open" });
+        if (isOpen(state.memory, now())) decide();
         shop.start(state.memory.customer ?? null, (apple) => {
           if (state.doing || refreshing) return;
           remember({ apple });

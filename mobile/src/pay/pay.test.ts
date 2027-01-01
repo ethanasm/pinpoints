@@ -191,6 +191,46 @@ test("a subscription of their own keeps the app open when bundled access ends du
   expect(pay.get().status).toBe("open");
 });
 
+test("an app that stays open shuts when the last of what opened it ends, also during something else", async () => {
+  const T = 1_800_000_100;
+  const own = (over: Partial<Subscription>) => sub({ expiresAt: T + 30, willRenew: false, ...over });
+  const cases: [name: string, bundled: number | undefined, web: Subscription[], apple: Subscription[], shuts: number][] = [
+    ["website after bundled", T, [own({ store: "stripe" })], [], T + 30],
+    ["Apple after bundled", T, [], [own({})], T + 30],
+    ["failed payment after bundled", T, [own({ store: "stripe", willRenew: true, paymentProblem: true })], [], T + 30],
+    ["bundled after website", T + 60, [own({ store: "stripe" })], [], T + 60],
+    ["both at once", T + 30, [own({ store: "stripe" })], [], T + 30],
+    ["one that should renew", T, [own({ store: "stripe", willRenew: true })], [], T + 30 + 86_400],
+    ["only Apple", undefined, [], [own({})], T + 30],
+  ];
+  for (const busy of [false, true]) for (const [name, bundledUntil, web, apple, shuts] of cases) {
+    now = 1_800_000_000;
+    online = true;
+    world = new World();
+    world.web = web;
+    world.owned.set("a", apple);
+    if (bundledUntil !== undefined) { world.kept.token = "t"; const { account } = world.server; world.server.account = async (token) => ({ ...(await account(token))!, access: true, bundledUntil }); }
+    else world.owned.set(null, apple);
+    let answer = () => {};
+    world.shop.restore = () => new Promise((_, fail) => { answer = () => fail(new Error("no")); });
+    const alarms: { at: number; ring: () => void }[] = [];
+    const pay = makePay({ shop: world.shop, server: world.server, login: async () => "cancelled", keep: world.keep, now: () => now, wait: (ms) => new Promise((ring) => { if (ms !== 10_000) alarms.push({ at: now + ms / 1000, ring }); }) });
+    const turn = () => new Promise((done) => setTimeout(done));
+    await pay.start();
+    online = false;
+    const restoring = busy ? pay.restore() : undefined;
+    for (const [at, status] of [[T - 1, "open"], [shuts - 1, "open"], [shuts, "shut"], [shuts + 60, "shut"]] as const) {
+      now = at;
+      for (const alarm of alarms.splice(0)) if (alarm.at <= now) alarm.ring(); else alarms.push(alarm);
+      await turn();
+      expect(pay.get().status, `${name}${busy ? ", busy" : ""}, ${at - T}`).toBe(status);
+    }
+    answer();
+    await restoring;
+    expect(pay.get().status, name).toBe("shut");
+  }
+});
+
 test("someone who isn't invited yet is told so, whichever way they sign in", async () => {
   const pay = world.open();
   await pay.start();

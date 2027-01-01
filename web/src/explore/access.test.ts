@@ -190,6 +190,37 @@ test("Pro without an end is believed for a day, and one far away is never asked 
   expect([access.now(), asked.length]).toEqual([yes, 2]);
 });
 
+test("no accounts any more, after there were some, is no answer", async () => {
+  quiet();
+  for (const pro of [true, false]) for (const end of [T, T + 30]) {
+    const { access, asked, at } = world({ pro, sure: "yes" });
+    void access.check();
+    await asked[0]!.say(has(end, T));
+    await at(T - 1);
+    void access.check();
+    await asked[1]!.say(null);
+    expect(access.now()).toEqual({ pro: true, sure: "no" });
+    await at(end - 1);
+    expect(access.now()).toEqual({ pro: true, sure: "no" });
+    await at(end);
+    await asked[2]!.say(null);
+    expect(access.now()).toEqual(no);
+    await at(end + 5);
+    await asked[3]!.say(null);
+    await at(end + 90);
+    expect([access.now(), asked.length]).toEqual([no, 4]);
+  }
+  // Someone without Pro isn't sold anything either, and someone signed out is an answer too.
+  for (const answer of [ada(false), { signedIn: false }]) {
+    const { access, asked } = world({ pro: true, sure: "yes" });
+    void access.check();
+    await asked[0]!.say(answer);
+    void access.check();
+    await asked[1]!.say(null);
+    expect(access.now()).toEqual(no);
+  }
+});
+
 test("where nobody asks, as on a site without accounts, Pro has no end", async () => {
   const { access, at, timers } = world({ pro: true, sure: "yes" });
   await at(NOW + 90 * 86_400);

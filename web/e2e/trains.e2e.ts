@@ -154,6 +154,17 @@ test("places can be narrowed to those with a hotel chain near the station, and b
   await expect(page.getByRole("button", { name: "Hotels near the station" })).toBeVisible();
 });
 
+test("the hotels around a station stay listed once the map has settled on them", async ({ page }) => {
+  // The fixed trains have no hotels by their stations, so this is the address that one in Florence would open.
+  const address = "/?in=near:43.776,11.248,1.61";
+  await page.goto(address);
+  await expect(title(page)).toHaveText(/^[1-9]\d* hotels in the station area$/);
+  const said = await title(page).textContent();
+  await page.waitForTimeout(3000);
+  await expect(title(page)).toHaveText(said!);
+  await expect(page).toHaveURL(address);
+});
+
 test("a train company lists its routes, and each opens to its line and every stop", async ({ page }) => {
   await page.goto("/?train");
   await look(page, "amtr");

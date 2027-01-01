@@ -38,8 +38,8 @@ export function kindOf(at: string): Kind | undefined {
 
 const address = (view: Partial<ReturnType<typeof readView>>) => writeView({ places: [], active: "", chains: [], brands: [], hotel: "", ...view });
 
-/** A part of the map that was only searched has no name to keep it by. */
-export const placeItem = (p: Place): Item | undefined => (p.box ? undefined : { at: address({ places: [p.id] }), name: p.name, note: p.where });
+/** A part of the map that was only searched has no name to keep it by, and neither has what is around a station. */
+export const placeItem = (p: Place): Item | undefined => (p.box && !p.ring?.code ? undefined : { at: address({ places: [p.id] }), name: p.name, note: p.where });
 export const hotelItem = (h: Hotel): Item => ({ at: address({ hotel: h.id }), name: h.name, note: brandAndChain(h), spot: [h.lat, h.lon] });
 
 /** `name` is what the page is called, and `where` a train town's state or country, since many share a name. With an airline picked it is about that airline there. */

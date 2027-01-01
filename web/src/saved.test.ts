@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import type { AirportSpots, LinesFile, NearFile, RoutesFile, TownsFile } from "../../shared/packed.ts";
 import { packCommittedFlights } from "../../tools/site/flights.ts";
+import { packCommitted } from "../../tools/site/pack.ts";
 import { packCommittedTrains } from "../../tools/site/trains.ts";
-import type { Hotel, Place } from "./data.ts";
+import { Data, type Hotel, type Place } from "./data.ts";
 import { Net as Flights } from "./flights/net.ts";
 import { readFlights } from "./flights/view.ts";
 import { both, flightItem, flightLine, has, hotelItem, hotelOf, kindOf, placeItem, placeOf, readSaved, trainItem, trainLine, withItem, without, writeSaved, type Saved } from "./saved.ts";
@@ -14,7 +15,7 @@ const tuscany = { id: "tuscany-it", name: "Tuscany", where: "Italy" } as Place;
 const hotel = { id: "marriott:FLRWH", name: "W Florence", chain: "marriott", brand: "W Hotels", lat: 43.77, lon: 11.25 } as Hotel;
 const at = (address: string, when: number): Saved => ({ at: address, name: address, note: "", when });
 
-test("each is kept by its address on the site, without what only narrows the page", () => {
+test("each is kept by its address on the site, without what only narrows the page", async () => {
   expect(placeItem(tuscany)).toEqual({ at: "?in=tuscany-it", name: "Tuscany", note: "Italy" });
   expect(hotelItem(hotel)).toEqual({ at: "?hotel=marriott:FLRWH", name: "W Florence", note: "W Hotels, Marriott Bonvoy", spot: [43.77, 11.25] });
   expect(flightItem(readFlights("?fly=SFO~TYO&chain=hyatt"), "San Francisco to Tokyo")).toEqual({ at: "?fly=SFO~TYO", name: "San Francisco to Tokyo", note: "Nonstop route" });
@@ -24,6 +25,12 @@ test("each is kept by its address on the site, without what only narrows the pag
   expect(trainItem(readTrains("?rail=amtrak&line=coast-starlight&back&day=tue"), "Coast Starlight", "Amtrak")).toEqual({ at: "?rail=amtrak&line=coast-starlight", name: "Coast Starlight", note: "Amtrak" });
   // A part of the map has no name to keep it by.
   expect(placeItem({ ...tuscany, box: [0, 0, 1, 1] })).toBeUndefined();
+  // What is around an airport has one, and what is around a station doesn't.
+  const files = packCommitted("web/e2e/data").files;
+  const data = await Data.load(async (name) => JSON.parse(files.get(name)!));
+  const around = (id: string) => placeItem(data.place(id)!);
+  expect(around("near:SJD,23.152,-109.721,64.4")).toEqual({ at: "?in=near:SJD,23.152,-109.721,64.4", name: "SJD airport area", note: "Within 40 miles" });
+  expect(around("near:43.776,11.248,1.61")).toBeUndefined();
 });
 
 test("with an airline or a company picked, it is about that one there", () => {

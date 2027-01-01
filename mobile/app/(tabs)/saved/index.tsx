@@ -69,7 +69,7 @@ function useLines(items: Saved[]) {
     if (kind === "places") {
       const place = data instanceof Data ? data.place(placeOf(at)) : undefined;
       if (data instanceof Data && !place) return { icon: "mappin.and.ellipse", sub: "We have no hotels here any more" };
-      return { icon: "mappin.and.ellipse", sub: [note, place && count(place.count)].filter(Boolean).join(", "), open: () => openPlace(router, placeOf(at), yours(own)) };
+      return { icon: "mappin.and.ellipse", sub: [note, place && !place.box && count(place.count)].filter(Boolean).join(", "), open: () => openPlace(router, placeOf(at), yours(own)) };
     }
     if (kind === "hotels") {
       const hotel = found === "failed" ? undefined : found.get(at);

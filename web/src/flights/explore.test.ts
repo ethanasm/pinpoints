@@ -3,6 +3,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import type { AirportSpots, FiltersFile, NearFile, RoutesFile } from "../../../shared/packed.ts";
+import { isOpen, readMemory } from "../../../mobile/src/pay/pass.ts";
+import { makeServer } from "../../../mobile/src/pay/server.ts";
+import { freeOf, needsPro, shownOf } from "../../../shared/pro.ts";
+import { access, links } from "../../e2e/atlas/contract.json";
+import { readFlights } from "./view.ts";
 import { CHAINS } from "../../../shared/chains.ts";
 import { packCommittedFlights } from "../../../tools/site/flights.ts";
 import { explore, Extra, type Asked } from "./explore.ts";
@@ -20,7 +25,7 @@ function open(folder?: string) {
 const one = open(join(atlas, "one"));
 const extra = new Extra(one.routes, one.filters);
 type Short = Omit<Asked, "from">;
-const codes = (list: { airports: { airport: { code: string } }[] }[]) => list.flatMap((p) => p.airports.map((a) => a.airport.code)).sort();
+const codes = (list: readonly { airports: { airport: { code: string } }[] }[]) => list.flatMap((p) => p.airports.map((a) => a.airport.code)).sort();
 const ask = (from: string, asked: Short = {}, more = extra) => {
   const { places, untimed, ignored } = explore(one.net, more, { from: from.split("+").map((code) => one.net.spot(code)!), ...asked });
   return { places: codes(places), untimed: codes(untimed), ...(ignored.length && { ignored }) };
@@ -119,4 +124,68 @@ test("the real data answers in time, with times and alliances that make sense", 
   expect(places.filter((p) => !net.spot(p.code))).toEqual([]);
   const all = star.places.flatMap((p) => p.ways.flat().flatMap((w) => w.legs));
   expect(all.filter((leg) => !(real.minutes(leg)! <= 360) || !real.isIn(leg.airline.code, "STAR_ALLIANCE"))).toEqual([]);
+});
+
+// These are the inputs to the future handoff. No screen or live account is needed.
+test.each(["SFO+BOS", "BOS+SFO"])("the Boston choice matches the VPT draft in either order: %s", (order) => {
+  const draft = links.find(({ draft }) => draft.origin === "BOS")!.draft;
+  const asked: Asked = { ...BOTH, from: order.split("+").map((code) => one.net.spot(code)!), alliance: "STAR_ALLIANCE", most: 360 };
+  expect(needsPro(asked)).toEqual(["programs", "places", "alliance", "time"]);
+  const result = explore(one.net, extra, asked);
+  expect(result.ignored).toEqual([]);
+  const preview = shownOf(result.places, asked, false);
+  expect(codes(preview.shown)).toEqual(["DEN"]);
+  expect(preview.more).toBe(0);
+  const [denver] = preview.shown;
+  const chosen = denver!.ways.flat().find((way) => way.from.code === "BOS")!;
+  expect(draft).toMatchObject({ origin: chosen.from.code, dest: chosen.to.code, alliance: asked.alliance, nonstop: true });
+  expect(draft).not.toHaveProperty("airline");
+  expect(draft).not.toHaveProperty("hotel_program");
+
+  // A downgrade changes the available search, never the user's earlier choice.
+  const reduced = freeOf(asked);
+  expect(needsPro(reduced)).toEqual([]);
+  expect(reduced.from.map((spot) => spot.code)).toEqual([order.split("+")[0]]);
+  expect(reduced.chains).toEqual(["hyatt"]);
+  expect(asked.from.map((spot) => spot.code)).toEqual(order.split("+"));
+  expect(asked.chains).toEqual(["hyatt", "marriott"]);
+  const freePlaces = explore(one.net, extra, reduced).places;
+  expect(new Set(freePlaces.flatMap((p) => p.ways.flat().map((way) => way.from.code)))).toEqual(new Set([order.split("+")[0]]));
+});
+
+test("the free carrier choice and the VPT return refer to the same route", () => {
+  const draft = links.find(({ draft }) => draft.source === "pinpoints_ios" && draft.airline === "UA")!.draft;
+  const back = links.find(({ draft }) => draft.return_to)!.draft.return_to!;
+  const view = readFlights(new URL(back).search);
+  const asked = { from: [one.net.spot(view.from)!], airline: "UAL", month: 4 };
+  expect(needsPro(asked)).toEqual([]);
+  const { places } = explore(one.net, extra, asked);
+  // Seattle is served only by Alaska. An unfiltered search would still find Denver.
+  expect(codes(places)).toEqual(["DEN", "HNL", "ORD"]);
+  const denver = places.find((place) => place.code === "DEN")!;
+  const flight = denver.ways[0]![0]!.legs[0]!;
+  expect(flight.airline.code).toBe("UAL");
+  expect(draft).toMatchObject({ origin: flight.from.code, dest: flight.to.code, airline: flight.airline.iata });
+});
+
+test.each(access)("the timed search follows the cached VPT answer: $case", async ({ answer, open }) => {
+  const asked = { from: [one.net.spot("SFO")!], most: 360 };
+  const { places } = explore(one.net, extra, asked);
+  expect(places.map((p) => p.code)).toEqual(["DEN", "ORD", "SEA", "HNL"]);
+  const server = makeServer("", async () => Response.json({
+    id: "traveler", access: answer.active, bundledUntil: answer.access_until, subscriptions: [],
+  }), () => answer.checked_at);
+  const account = await server.account("fixture");
+  expect(account).not.toBeNull();
+  const memory = readMemory(JSON.stringify({ apple: null, account }));
+  const freeSearch = freeOf(asked);
+  const all = explore(one.net, extra, freeSearch).places;
+  for (const [at, pro] of open) {
+    const allowed = isOpen(memory, Number(at));
+    expect(allowed).toBe(pro);
+    const { shown, more } = shownOf(places, asked, allowed);
+    expect(shown.map((p) => p.code)).toEqual(pro ? ["DEN", "ORD", "SEA", "HNL"] : ["DEN", "ORD", "SEA"]);
+    expect(more).toBe(pro ? 0 : 1);
+    expect(codes(shownOf(all, freeSearch, allowed).shown)).toEqual(free["P04 from SFO"]);
+  }
 });

@@ -9,7 +9,11 @@ export type Months = number[];
 /** Averages for one airport, each null when no weather station near it has them: afternoon highs in tenths of a °C, millimetres of rain and melted snow, and days with at least 1 mm of it. */
 export type ClimateRow = [airport: string, high: Months | null, rain: Months | null, rainy: Months | null];
 
+/** Raised when older code could no longer read the file. */
+export const CLIMATE_FORMAT = 1;
+
 export interface ClimateFile {
+  format: number;
   license: string;
   source: string;
   /** The years averaged, first and last. */
@@ -54,8 +58,8 @@ export class Climate {
   private readonly rows: Map<string, ClimateRow>;
 
   constructor(file: ClimateFile | null) {
-    const good = Array.isArray(file?.airports) && Array.isArray(file.years) ? file : null;
-    this.rows = new Map(good?.airports.map((row) => [row[0], row]));
+    const good = file?.format === CLIMATE_FORMAT && Array.isArray(file.airports) && Array.isArray(file.years) ? file : null;
+    this.rows = new Map(good?.airports.filter(Array.isArray).map((row) => [row[0], row]));
     this.there = this.rows.size > 0;
     this.years = good?.years ?? null;
   }

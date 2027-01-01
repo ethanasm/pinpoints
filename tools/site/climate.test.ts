@@ -1,10 +1,9 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { expect, test, vi } from "vitest";
 import { Climate, fahrenheit, type ClimateFile, type ClimateIndex } from "../../shared/climate.ts";
-import type { AirportsFile } from "../../shared/flights.ts";
 import { climateFiles } from "./climate.ts";
 
 const served = climateFiles();
@@ -19,11 +18,8 @@ test("the index leads to the file, and says how much is in it", () => {
   expect(gzipSync(body).length).toBeLessThan(150_000);
 });
 
-test("every row is of a real airport, and every figure is possible", () => {
-  const { airports } = JSON.parse(readFileSync(join(import.meta.dirname, "../../data/airports.json"), "utf8")) as AirportsFile;
-  // An airport that the weekly flights drop keeps its weather until the next build.
-  const known = new Set(airports.map((a) => a[0]));
-  expect(file.airports.filter(([code]) => !known.has(code)).length).toBeLessThan(50);
+// Not checked against the airports, which change every week: one that is gone must not hold up the site.
+test("every airport is there once, and every figure is possible", () => {
   expect(new Set(file.airports.map(([code]) => code)).size).toBe(file.airports.length);
   const fine = (months: number[] | null, low: number, high: number) => months === null || (months.length === 12 && months.every((n) => Number.isInteger(n) && n >= low && n <= high));
   expect(file.airports.filter(([, high, rain, rainy]) => (!high && !rain) || !fine(high, -450, 480) || !fine(rain, 0, 3000) || !fine(rainy, 0, 31) || (rainy && !rain)).map(([code]) => code)).toEqual([]);

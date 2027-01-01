@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { byWeather, Climate, isDry, isWarm, type ClimateFile, type Typical } from "./climate.ts";
+import { byWeather, Climate, CLIMATE_FORMAT, isDry, isWarm, type ClimateFile, type Typical } from "./climate.ts";
 
 const atlas = JSON.parse(readFileSync(join(import.meta.dirname, "../web/e2e/atlas/expected.json"), "utf8")).later as { april: Record<string, { high: number; rainy: number } | null> } & Record<string, string[]>;
 const only = (month: number, value: number) => Array.from({ length: 12 }, (_, i) => (i === month - 1 ? value : 999));
 const file: ClimateFile = {
-  license: "", source: "", years: [1991, 2020], built: "2027-01-01",
+  format: CLIMATE_FORMAT, license: "", source: "", years: [1991, 2020], built: "2027-01-01",
   airports: Object.entries(atlas.april).flatMap(([code, april]) => (april ? [[code, only(4, Math.round(((april.high - 32) / 1.8) * 10)), null, only(4, april.rainy)] as ClimateFile["airports"][number]] : [])),
 };
 const climate = new Climate(file);
@@ -51,9 +51,9 @@ test("one clear no settles it, though the other figure is unknown", () => {
 });
 
 test("without a file, or with one of another shape, everything is unknown and nothing breaks", () => {
-  for (const broken of [null, {}, { airports: {} }, { airports: [] }]) {
+  for (const broken of [null, {}, { airports: {} }, { airports: [] }, { ...file, airports: [null] }, { ...file, format: CLIMATE_FORMAT + 1 }]) {
     const none = new Climate(broken as ClimateFile | null);
-    expect([none.there, none.years, none.at("DEN", 4)]).toEqual([false, null, month({})]);
+    expect([none.there, none.at("DEN", 4)]).toEqual([false, month({})]);
   }
   expect([climate.there, climate.years]).toEqual([true, [1991, 2020]]);
 });

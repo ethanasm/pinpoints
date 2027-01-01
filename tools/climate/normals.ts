@@ -16,6 +16,8 @@ export interface Station {
   high: Months | null;
   rain: Months | null;
   rainy: Months | null;
+  /** The rain is what a weather service published, and not added up from days. */
+  proven: boolean;
 }
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -23,14 +25,16 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const whole = (months: (number | null)[]): Months | null => (months.length === 12 && months.every((n) => n !== null && Number.isFinite(n)) ? (months as Months) : null);
 const number = (text: string | undefined) => (text?.trim() ? Number(text) : null);
 
+type Normals = Pick<Station, "high" | "rain">;
+
 /** The normals a station already has: first year, last year, month, low, high, rain, and more. */
-export function fromNormals(csv: string): Pick<Station, "high" | "rain"> {
+export function fromNormals(csv: string): Normals {
   const rows = new Map(csv.split("\n").map((line) => line.split(",")).filter(([from, to]) => Number(from) === YEARS[0] && Number(to) === YEARS[1]).map((row) => [Number(row[2]), row]));
   return { high: whole(MONTHS.map((m) => number(rows.get(m)?.[4]))), rain: whole(MONTHS.map((m) => number(rows.get(m)?.[5]))) };
 }
 
 /** The same worked out from its days: date, mean, low, high, rain, and more. An empty figure is a day nobody measured, and not a dry one. */
-export function fromDays(csv: string): Station {
+export function fromDays(csv: string): Omit<Station, "proven"> {
   type Sum = { days: number; sum: number; rainy: number };
   const highs = new Map<string, Sum>();
   const rains = new Map<string, Sum>();
@@ -63,9 +67,15 @@ export function fromDays(csv: string): Station {
 
 const year = (months: Months) => months.reduce((sum, n) => sum + n, 0);
 
+/** Whether two amounts of rain can both be right for one place. None at all only agrees with none. */
+export function agree(a: Months, b: Months): boolean {
+  const [less, more] = [year(a), year(b)].sort((x, y) => x - y) as [number, number];
+  return less === more || (less > 0 && more - less <= Math.max(50, 0.3 * more));
+}
+
 /** Its own normals first, and its days for what those lack. */
-export function station(normals: Pick<Station, "high" | "rain">, days: Station): Station {
+export function station(normals: Normals, days: Omit<Station, "proven">): Station {
   // Some days say 0 where nobody measured. Then they add up to far less than the normals, and the rainy days are wrong too.
-  const agree = !normals.rain || !days.rain || Math.abs(year(days.rain) - year(normals.rain)) <= Math.max(50, 0.3 * year(normals.rain));
-  return { high: normals.high ?? days.high, rain: normals.rain ?? days.rain, rainy: agree ? days.rainy : null };
+  const right = !normals.rain || !days.rain || agree(days.rain, normals.rain);
+  return { high: normals.high ?? days.high, rain: normals.rain ?? days.rain, rainy: right ? days.rainy : null, proven: !!normals.rain };
 }

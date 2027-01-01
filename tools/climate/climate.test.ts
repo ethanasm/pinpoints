@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { choose, gap } from "./near.ts";
-import { fromDays, fromNormals, station, type Station } from "./normals.ts";
+import { choose, gap, heightOf } from "./near.ts";
+import { fromDays, fromNormals, station } from "./normals.ts";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const two = (n: number) => String(n).padStart(2, "0");
@@ -47,12 +47,15 @@ test("too few years say nothing, and years outside the thirty don't count", () =
   expect(years(2012, 2030).high).toBeNull();
 });
 
+const flat = (n: number) => MONTHS.map(() => n);
+
 test("rainy days are dropped when the days add up to far less than the normals", () => {
-  const flat = (n: number) => MONTHS.map(() => n);
-  const of = (rain: number): Station => ({ high: flat(9), rain: flat(rain), rainy: flat(3) });
-  expect(station({ high: flat(20), rain: flat(100) }, of(10))).toEqual({ high: flat(20), rain: flat(100), rainy: null });
-  expect(station({ high: null, rain: flat(100) }, of(90))).toEqual({ high: flat(9), rain: flat(100), rainy: flat(3) });
-  expect(station({ high: null, rain: null }, of(10))).toEqual(of(10));
+  const of = (rain: number) => ({ high: flat(9), rain: flat(rain), rainy: flat(3) });
+  expect(station({ high: flat(20), rain: flat(100) }, of(10))).toEqual({ high: flat(20), rain: flat(100), rainy: null, proven: true });
+  expect(station({ high: null, rain: flat(100) }, of(90))).toEqual({ high: flat(9), rain: flat(100), rainy: flat(3), proven: true });
+  expect(station({ high: null, rain: null }, of(10))).toEqual({ ...of(10), proven: false });
+  // In a desert the difference is small, but none at all is still wrong.
+  expect(station({ high: null, rain: flat(2) }, of(0)).rainy).toBeNull();
 });
 
 test("a station far away, or much higher, can't speak for an airport", () => {
@@ -65,10 +68,30 @@ test("a station far away, or much higher, can't speak for an airport", () => {
   expect(gap({ lat: 0, lon: 179.9, height: 0 }, { lat: 0, lon: -179.9, height: 0 })).toBeCloseTo(22.24);
 });
 
-test("the nearest station with a figure is used, and both on rain come from one", () => {
-  const some = (high: boolean, rain: boolean, rainy: boolean): Station => ({ high: high ? [1] : null, rain: rain ? [1] : null, rainy: rainy ? [1] : null });
-  const [a, b, c] = [some(false, true, false), some(true, true, true), some(true, true, true)];
-  expect(choose([{ gap: 30, station: c }, { gap: 10, station: a }, { gap: 20, station: b }])).toEqual({ heat: b, rain: b });
-  expect(choose([{ gap: 10, station: a }]).rain).toBe(a);
-  expect(choose([])).toEqual({ heat: null, rain: null });
+test("a height of 0 among hills is one that nobody knows", () => {
+  const at = (height: number, lat = 40): { lat: number; lon: number; height: number } => ({ lat, lon: 0, height });
+  const hills = [at(1400), at(1500), at(1700), at(0), at(5, 41)];
+  expect([heightOf(at(0), hills), heightOf(at(20), hills), heightOf(at(0), [at(5), at(60), at(900)]), heightOf(at(0), [])]).toEqual([1500, 20, 0, 0]);
+});
+
+const some = (high: number | null, rain: number | null, rainy: number | null, proven = true) => ({ high: high === null ? null : flat(high), rain: rain === null ? null : flat(rain), rainy: rainy === null ? null : flat(rainy), proven });
+const pick = (...stations: ReturnType<typeof some>[]) => {
+  const { high, rain, rainy } = choose(stations.map((s, i) => ({ gap: i, station: s })).reverse());
+  return [high?.[0], rain?.[0], rainy?.[0]];
+};
+
+test("each figure is from the nearest station that has it", () => {
+  expect(pick(some(null, 100, 9), some(20, 100, 8))).toEqual([20, 100, 9]);
+  expect(pick()).toEqual([undefined, undefined, undefined]);
+});
+
+test("rainy days come from the next station only if it gets about as much rain", () => {
+  expect(pick(some(20, 100, null), some(20, 200, 15), some(20, 90, 8))).toEqual([20, 100, 8]);
+  expect(pick(some(20, 100, null), some(20, 200, 15))).toEqual([20, 100, undefined]);
+});
+
+test("rain added up from days counts only if a published normal nearby agrees", () => {
+  expect(pick(some(20, 0, 0, false))).toEqual([20, undefined, undefined]);
+  expect(pick(some(20, 0, 0, false), some(20, 100, 9))).toEqual([20, 100, 9]);
+  expect(pick(some(20, 95, 8, false), some(20, 100, 9))).toEqual([20, 95, 8]);
 });

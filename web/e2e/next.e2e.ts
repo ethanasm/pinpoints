@@ -32,15 +32,13 @@ test("the line around what the keyboard is on stands out from the panel, also ov
     expect(seen.boxShadow).toContain("rgb(255, 107, 74)");
     // One that is picked is as dark as the line, which is outside it, on the panel.
     await page.goto(`${SITE}/?in=tuscany-it&chain=marriott`);
-    for (const chip of [page.locator(".chips:not(.small) [aria-pressed=true]").first(), page.locator(".chips.small button").first()]) {
-      await chip.click();
-      const again = page.locator(".chips [aria-pressed=true]").last();
+    await page.locator(".chips.small button").first().click();
+    for (const row of [".chips:not(.small)", ".chips.small"]) {
       await page.keyboard.press("Shift");
-      await again.focus();
+      await page.locator(`${row} [aria-pressed=true]`).first().focus();
       const picked = await line(page);
-      expect(picked.outlineColor).toBe(dark);
-      expect(picked.boxShadow).toContain("rgb(255, 107, 74)");
-      await page.goto(`${SITE}/?in=tuscany-it&chain=marriott`);
+      expect(picked.outlineColor, row).toBe(dark);
+      expect(picked.boxShadow, row).toContain("rgb(255, 107, 74)");
     }
   }
 });

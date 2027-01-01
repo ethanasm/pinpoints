@@ -8,7 +8,14 @@ export interface Identity { provider: Provider; email: string | null }
 export interface AppleAnswer { at: number; subscriptions: Subscription[] }
 
 /** The account someone is signed in to. The server decides about everything it lists. */
-export interface AccountAnswer extends AppleAnswer { id: string; identities: Identity[]; access: boolean; free: boolean }
+export interface AccountAnswer extends AppleAnswer {
+  id: string;
+  identities: Identity[];
+  access: boolean;
+  free: boolean;
+  /** When access that comes with Vacation Price Tracker ends. Missing or null without any. Our server doesn't send it yet. */
+  bundledUntil?: number | null;
+}
 
 export interface Memory {
   apple: AppleAnswer | null;
@@ -41,6 +48,8 @@ export function accountOpen({ account }: Memory, now: number): boolean {
   if (!account?.access) return false;
   const { free, at, subscriptions } = account;
   if (free || subscriptions.some((s) => openUntil(s) > now)) return true;
+  // To the second: VPT has already added what it allows for a late renewal.
+  if (typeof account.bundledUntil === "number") return account.bundledUntil > now;
   // What the server said holds for a day, whatever its reasons were, but not past a failed payment.
   return at + LATE > now && !subscriptions.some((s) => s.paymentProblem);
 }

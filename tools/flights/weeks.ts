@@ -30,6 +30,16 @@ export function daysHeld(monday: string, has: (day: string) => boolean): { days:
   return { days: held.slice(1, 8).filter(Boolean).length, short: !held[0] || !held[8] };
 }
 
+/** A route's numbers moved from one list of weeks to another: each week it still has keeps its own, and the others get `none`. */
+export const moveTo = <T>(from: string[], to: string[], list: T[] | undefined, none: T): T[] => to.map((monday) => list?.[from.indexOf(monday)] ?? none);
+
+/** Whether a week read now should take the place of the one there is: never one with more of it missing. */
+export function better(now: { days: number; short?: boolean }, before: { days: number; short?: boolean } | undefined, again: boolean): boolean {
+  if (!before || now.days > before.days) return true;
+  if (now.days < before.days || (now.short && !before.short)) return false;
+  return again || (!now.short && !!before.short);
+}
+
 /** The day of the week a flight belongs to, 0 to 6 from Monday, or nothing if it is in another week. */
 export function dayIn(monday: string, at: number, lon: number): number | undefined {
   const local = at + (lon / 15) * 3600 - TURN;

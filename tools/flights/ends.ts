@@ -25,7 +25,7 @@ export interface Flight {
   reg: string;
   type: string;
   at: number;
-  /** From leaving the ground to touching down, when both were seen. A timetable says about half an hour more, for the taxiing. */
+  /** From leaving the ground to touching down, or from first to last seen where no receiver hears it on the ground. That is a minute short as a rule, and three where it was last heard at 3,000 feet or more. A timetable says about half an hour more, for the taxiing. */
   minutes?: number;
 }
 
@@ -165,7 +165,11 @@ export function findEnds(legs: Leg[], airports: Iterable<Airport>, list: Map<str
   rows.forEach(({ leg, from, to }, i) => {
     const { callsign, hex, reg, type, t0, t1, up, down } = leg;
     if (!callsign) return;
-    const add = ([a, b]: Pair, how: How) => { if (a !== b) flights.push({ callsign, from: a, to: b, how, hex, reg, type, at: t0, ...(how === "seen" && up - t0 <= QUIET && t1 - down <= QUIET && { minutes: Math.round((down - up) / 60) }) }); };
+    const add = ([a, b]: Pair, how: How) => {
+      if (a === b) return;
+      const whole = how === "seen" && up - t0 <= QUIET && t1 - down <= QUIET;
+      flights.push({ callsign, from: a, to: b, how, hex, reg, type, at: t0, ...(whole && { minutes: Math.round((down - up) / 60) }) });
+    };
     if (from && to) {
       if (impossible(leg, from, to)) return;
       return add([from, to], "seen");

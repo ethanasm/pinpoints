@@ -9,7 +9,7 @@ import { cut, fromLine, legsOf, toLine, type Leg } from "./legs.ts";
 import { fields, Sales } from "./sold.ts";
 import { cityOf } from "./sources.ts";
 import { freighters, tally, type Airlines } from "./tally.ts";
-import { dayIn, daysHeld, daysOf, lastWeeks } from "./weeks.ts";
+import { better, dayIn, daysHeld, daysOf, lastWeeks, moveTo } from "./weeks.ts";
 
 const airlines = JSON.parse(readFileSync(new URL("../../data/airlines.json", import.meta.url), "utf8")) as Airlines;
 
@@ -106,6 +106,7 @@ test("military aircraft and private callsigns are left out, and a flight survive
   const [leg] = legsOf(plane("AAL1"));
   expect(leg).toMatchObject({ callsign: "AAL1", t0: 1000, reg: "N1" });
   expect(fromLine(toLine(leg!))).toEqual(leg);
+  expect(() => fromLine(toLine(leg!).split(",").slice(0, 15).join())).toThrow("older version");
 });
 
 // --- Finding the ends ---
@@ -179,6 +180,23 @@ test("a week isn't whole without the day on either side of it", () => {
   expect(without("2026-12-28")).toEqual({ days: 7, short: true });
   expect(without("2026-12-20")).toEqual({ days: 7, short: true });
   expect(without("2026-12-23")).toEqual({ days: 6, short: false });
+});
+
+test("a route's weeks move up by one, and a row from before flights were timed has no times", () => {
+  const [old, now] = [lastWeeks("2026-12-29"), lastWeeks("2027-01-05")];
+  expect(moveTo(old, now, [1, 2, 3, 4], 0)).toEqual([2, 3, 4, 0]);
+  expect(moveTo(old, now, [0, [300, 2], [301, 7], [302, 7]], 0)).toEqual([[300, 2], [301, 7], [302, 7], 0]);
+  expect(moveTo(old, now, undefined, 0)).toEqual([0, 0, 0, 0]);
+  // One read again is left for the new numbers.
+  expect(moveTo(["", ...old.slice(1)], old, [1, 2, 3, 4], 0)).toEqual([0, 2, 3, 4]);
+});
+
+test("a week is never replaced by one with more missing", () => {
+  const [whole, short, six] = [{ days: 7 }, { days: 7, short: true }, { days: 6 }];
+  expect(better(six, undefined, false)).toBe(true);
+  expect([better(whole, whole, false), better(whole, short, false), better(short, short, false), better(whole, six, false)]).toEqual([false, true, false, true]);
+  // Reading all weeks again replaces equals, and still not a better one.
+  expect([better(whole, whole, true), better(short, short, true), better(short, whole, true), better(six, whole, true)]).toEqual([true, true, false, false]);
 });
 
 test("a day with hours missing isn't a whole day, and a quiet one is", () => {

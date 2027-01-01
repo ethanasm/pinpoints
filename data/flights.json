@@ -1,4 +1,4 @@
-{"license":"ODbL-1.0, https://opendatacommons.org/licenses/odbl/1-0/","source":"Contains information from adsb.lol, which is made available under the ODbL. See NOTICE.md.","weeks":[{"from":"2026-11-30","days":7,"flights":517832},{"from":"2026-12-07","days":7,"flights":521636},{"from":"2026-12-14","days":6,"flights":458979},{"from":"2026-12-21","days":7,"flights":523336}],"routes":[
+{"license":"ODbL-1.0, https://opendatacommons.org/licenses/odbl/1-0/","source":"Contains information from adsb.lol, which is made available under the ODbL. See NOTICE.md.","weeks":[{"from":"2026-11-30","days":7,"flights":517825},{"from":"2026-12-07","days":7,"flights":521629},{"from":"2026-12-14","days":6,"flights":458973},{"from":"2026-12-21","days":7,"flights":523329}],"routes":[
 ["AAE","ALG","DAH",[11,10,12,15],0,[0,0,0,[34,1]]],
 ["AAE","ALG","DTH",[2,2,2,2],1,[0,0,0,[36,1]]],
 ["AAE","CDG","DAH",[3,3,3,3],3],
@@ -29418,7 +29418,6 @@
 ["KUL","WUH","CES",[2,3,3,3],1],
 ["KUL","WUX","DKH",[3,3,3,3],1],
 ["KUL","XIY","AXM",[4,4,3,4],0,[[277,4],[277,4],[282,3],[275,4]]],
-["KUL","XIY","CES",[7,7,6,7],0,[[433,7],[424,6],[431,6],[416,7]]],
 ["KUL","XMN","CXA",[20,21,18,20],0,[[230,1],0,0,0]],
 ["KUL","XMN","MAS",[4,4,4,4],0],
 ["KUL","XMN","MXD",[3,3,2,3],2],

@@ -135,5 +135,7 @@ const flag = (b: boolean) => (b ? "1" : "0");
 export const toLine = (l: Leg): string => [l.hex, l.reg.replaceAll(",", " "), l.type, l.callsign, l.t0, l.lat0, l.lon0, l.alt0, flag(l.ground0), l.t1, l.lat1, l.lon1, l.alt1, flag(l.ground1), l.top, l.up, l.down].join();
 export function fromLine(line: string): Leg {
   const f = line.split(",");
+  // A file from before flights were timed would quietly leave a whole week without times.
+  if (f.length !== 17) throw new Error("This day was read by an older version. Delete its file and read it again with day.ts.");
   return { hex: f[0]!, reg: f[1]!, type: f[2]!, callsign: f[3]!, t0: +f[4]!, lat0: +f[5]!, lon0: +f[6]!, alt0: +f[7]!, ground0: f[8] === "1", t1: +f[9]!, lat1: +f[10]!, lon1: +f[11]!, alt1: +f[12]!, ground1: f[13] === "1", top: +f[14]!, up: +f[15]!, down: +f[16]! };
 }

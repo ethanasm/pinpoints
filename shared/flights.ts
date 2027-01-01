@@ -52,7 +52,7 @@ function middle(list: [value: number, weight: number][]): number {
 }
 
 /**
- * How long an airline usually takes on a route, in minutes, from leaving the ground to touching down. Nothing when
+ * How long an airline usually takes on a route, in minutes, from leaving the ground to touching down, or a few minutes less where no receiver hears them on the ground. Nothing when
  * too few of its flights were seen at both ends. A timetable says more, because it counts the taxiing: 34 minutes on a usual US flight.
  */
 export function minutesOf([, , , counts, , times = []]: RouteRow): number | undefined {

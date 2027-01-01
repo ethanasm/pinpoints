@@ -15,7 +15,7 @@ import { changes, FEWEST_DAYS, median, problems, wholeDay } from "./gates.ts";
 import { fromLine } from "./legs.ts";
 import { getAirports, getCallsigns, getSales } from "./sources.ts";
 import { tally, type Airlines, type Tally } from "./tally.ts";
-import { daysHeld, daysOf, KEPT, lastWeeks } from "./weeks.ts";
+import { better, daysHeld, daysOf, KEPT, lastWeeks, moveTo } from "./weeks.ts";
 
 const DATA = join(import.meta.dirname, "../../data");
 /** More flights a week than this under a callsign code nobody has classed, and the build stops. */
@@ -65,8 +65,7 @@ const info = new Map<string, Week>((old?.weeks ?? []).map((w) => [w.from, w]));
 for (const monday of missing) {
   const days = daysOf(monday).filter((day) => have.has(day));
   const { days: whole, short } = daysHeld(monday, (day) => have.has(day));
-  const before = info.get(monday);
-  if (before && (whole < before.days || (!again && whole === before.days && (short || !before.short)))) continue;
+  if (!better({ days: whole, short }, info.get(monday), again)) continue;
   const flights = findEnds(days.flatMap(legsOn), places, list);
   const week = tally(monday, flights, (code) => lon.get(code)!, lists, sales, list);
   const total = [...week.routes.values()].flat().reduce((a, b) => a + b, 0);
@@ -84,16 +83,15 @@ const at = (key: string) => {
   return row;
 };
 const wrong = new Set(lists.wrong);
+/** The old file's weeks, without those just read. */
+const oldWeeks = (old?.weeks ?? []).map((w) => (fresh.has(w.from) ? "" : w.from));
 for (const [from, to, airline, counts, quiet, times] of [...(old?.routes ?? []), ...(old?.maybe ?? [])]) {
   const key = `${from}-${to} ${airline}`;
   // Dropped since: an airline or a route that turned out not to belong.
   if (!lists.airlines[airline] || wrong.has(key)) continue;
   const row = at(key);
-  old!.weeks.forEach((w, i) => {
-    if (!weeks.includes(w.from) || fresh.has(w.from)) return;
-    row.counts[weeks.indexOf(w.from)] = counts[i]!;
-    row.times[weeks.indexOf(w.from)] = times?.[i] ?? 0;
-  });
+  row.counts = moveTo(oldWeeks, weeks, counts, 0);
+  row.times = moveTo(oldWeeks, weeks, times, 0);
   row.quiet = quiet + (Date.parse(weeks.at(-1)!) - Date.parse(old!.weeks.at(-1)!.from)) / 86_400_000;
 }
 for (const [monday, week] of fresh) {

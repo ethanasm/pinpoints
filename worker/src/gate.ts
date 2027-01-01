@@ -1,5 +1,7 @@
 // Who sees the map at / and who sees the page that sells it. Only the page is checked: its scripts and
 // data are open, since the data is public in the repository and its licenses ask for that.
+//
+// With FREE_MAP on, everyone sees the map, and having access is having Pro: shared/pro.ts has what that adds.
 import { accountsConfig } from "./accounts/config.ts";
 import { cookie, reason, SESSION, sessionCookie } from "./accounts/http.ts";
 import { AccountStore } from "./accounts/store.ts";
@@ -38,19 +40,30 @@ function page(body: string, status: number, cookies: string[]): Response {
 export async function handlePage(request: Request, env: BillingEnv, deps: GateDeps): Promise<Response | null> {
   const url = new URL(request.url);
   if ((url.pathname !== "/" && url.pathname !== "/index.html") || (request.method !== "GET" && request.method !== "HEAD")) return null;
+  const everyone = env.FREE_MAP === "on";
+  let open = false;
+  let cookies: string[] = [];
   try {
     const accounts = accountsConfig(env);
     if (!accounts) return null;
     const now = deps.now();
     const token = cookie(request, SESSION);
     const session = token ? await new AccountStore(accounts.db).session(token, now) : null;
-    const open = session !== null && (await new Billing(accounts, billingConfig(env, accounts), deps).access(session.userId, now)).until !== null;
-    if (session && open) await noteActivity(accounts.db, session.userId, now, deps.log);
-    const cookies = session?.extended ? [sessionCookie(token!)] : [];
-    const file = await deps.file(open ? "/" : "/account");
+    if (session?.extended) cookies = [sessionCookie(token!)];
+    open = session !== null && (await new Billing(accounts, billingConfig(env, accounts), deps).access(session.userId, now)).until !== null;
+    if (session && (open || everyone)) await noteActivity(accounts.db, session.userId, now, deps.log);
+  } catch (err) {
+    deps.log(JSON.stringify({ event: "page_failed", error: reason(err) }));
+    // The free map needs nothing from accounts or payment, so it stays when they fail.
+    if (!everyone) return page(SORRY, 503, []);
+  }
+  try {
+    const map = open || everyone;
+    const file = await deps.file(map ? "/" : "/account");
     if (!file.ok) throw new Error(`the page answered ${file.status}`);
     const html = await file.text();
-    return page(open && asksFirst(countryOf(request)) ? html.replace("<html ", "<html data-ask-google ") : html, 200, cookies);
+    const marks = map ? `${open ? "" : "data-free "}${asksFirst(countryOf(request)) ? "data-ask-google " : ""}` : "";
+    return page(html.replace("<html ", `<html ${marks}`), 200, cookies);
   } catch (err) {
     deps.log(JSON.stringify({ event: "page_failed", error: reason(err) }));
     return page(SORRY, 503, []);

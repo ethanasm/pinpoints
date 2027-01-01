@@ -1,0 +1,12 @@
+{
+ "license": "Made up for tests. Not real flights, hotels or counts.",
+ "source": "Made up for tests. Not real flights, hotels or counts.",
+ "weeks": [{"from": "2026-11-30", "days": 7, "flights": 1000}, {"from": "2026-12-07", "days": 7, "flights": 1000}, {"from": "2026-12-14", "days": 7, "flights": 1000}, {"from": "2026-12-21", "days": 7, "flights": 1000}],
+ "maybe": [],
+ "routes": [
+  ["EWR", "SFO", "UAL", [21, 21, 21, 21], 0],
+  ["JFK", "SFO", "DAL", [14, 14, 14, 14], 0],
+  ["SFO", "EWR", "UAL", [21, 21, 21, 21], 0],
+  ["SFO", "JFK", "DAL", [14, 14, 14, 14], 0]
+ ]
+}

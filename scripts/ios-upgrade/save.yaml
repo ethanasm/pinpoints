@@ -1,0 +1,23 @@
+# On the older app: keeps Maui and one of its hotels.
+appId: me.ethanasm.pinpoints
+name: save
+---
+- runFlow: ../../mobile/e2e/parts/start.yaml
+- extendedWaitUntil:
+    visible: "Maui, [0-9]+ hotels"
+    timeout: 20000
+- tapOn: "Maui, [0-9]+ hotels"
+- extendedWaitUntil:
+    visible: "Save Maui"
+    timeout: 30000
+- tapOn: "Save Maui"
+- assertVisible: "Remove Maui from Saved"
+- tapOn:
+    id: "row"
+    index: 0
+- extendedWaitUntil:
+    visible: "Directions"
+    timeout: 20000
+- tapOn:
+    id: "heart"
+- assertVisible: "Remove .* from Saved"

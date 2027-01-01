@@ -1,0 +1,14 @@
+# The control: nothing is saved.
+appId: me.ethanasm.pinpoints
+name: empty
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Where are you headed.*"
+    timeout: 90000
+- tapOn: "Saved"
+- extendedWaitUntil:
+    visible: "Keep what you find"
+    timeout: 20000
+- assertNotVisible: "Maui, .*[0-9]+ hotels"
+- takeScreenshot: ${STEP}-saved

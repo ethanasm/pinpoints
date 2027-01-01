@@ -1,0 +1,9 @@
+{
+ "license": "Made up for tests. Not real flights, hotels or counts.",
+ "source": "Made up for tests. Not real flights, hotels or counts.",
+ "airports": [
+  ["EWR", "Newark", "Newark Liberty International Airport", "US", 40.6894, -74.1705, 1000, "KEWR", 0],
+  ["JFK", "New York", "John F. Kennedy International Airport", "US", 40.6394, -73.7793, 1000, "KJFK", 0],
+  ["SFO", "San Francisco", "San Francisco International Airport", "US", 37.6198, -122.3748, 1000, "KSFO", 0]
+ ]
+}

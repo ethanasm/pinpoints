@@ -1,0 +1,9 @@
+{
+ "license": "Made up for tests. Not real flights, hotels or counts.",
+ "hotels": [
+  ["hyatt:H1", "denver-us-co", "united-states"],
+  ["hyatt:H2", "seattle-us-wa", "united-states"],
+  ["marriott:M1", "denver-us-co", "united-states"],
+  ["marriott:M2", "chicago-us-il", "united-states"]
+ ]
+}

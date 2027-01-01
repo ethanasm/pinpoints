@@ -104,6 +104,8 @@ there, not into this repo.
 - **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one. `WITHOUT_LICENSE` in `tools/site/paid.ts` lists them, for the app and the paid site.
 - **An open hotel never depends on Google.** Its card has to be whole when the panel is blocked or the
   day's limit is used up.
+- **`web/e2e/atlas/` is a made-up map with answers worked out by hand** (`expected.json`), and proposed examples of what Pinpoints and Vacation Price Tracker will send each other
+  (`contract.json`, for both apps' tests). Never write either from the code's own answers.
 - **Browser tests use `web/e2e/data/`,** a small fixed copy of the data, and never the network.
 - **Keep the `noindex` tag** in `web/index.html`, `web/support.html`, `web/privacy.html`, `web/terms.html` and `web/404.html` until the maintainer says the
   site is ready to share.
@@ -193,6 +195,7 @@ npm run typecheck
 npm test            # Vitest
 npm run e2e         # Playwright, against the built site: Chromium, WebKit (Safari) and Firefox
 npm run build       # web/dist
+node tools/site/baseline.ts   # how much a first visit downloads and how long its first answer takes, after a build
 npm run globes      # redraw the globes of the app's start screens, after a build (needs the network)
 npm run data        # rebuild data/ (about 5 minutes and 700 MB of downloads into .cache/)
 npm run flights:day -- 2026-12-20 .cache/flights/legs   # read one day of flights (4 GB, not stored)
@@ -206,6 +209,7 @@ scripts/setup-repo.sh --check   # print the GitHub settings (needs an admin gh l
 ```
 
 `.github/workflows/ios.yml` opens the app in a simulator and keeps screenshots. A PR that changes the app gets one look at each tab, and one that changes the tests every flow. The flows (`mobile/e2e/`) are shared out over six simulators, one more than GitHub runs at once for a free account: a new one needs a part in `tools/ship/parts.ts`. The app is compiled only when its native parts change; otherwise `scripts/ios-refresh.sh` puts the new code in the last one.
+`ios-upgrade.yml` takes an older app with something saved through a lost connection, an interrupted download, a damaged file and an update, when the code that keeps files on the phone changes.
 `testflight.yml` sends a build to TestFlight, to the internal group only, whenever a merge to `main` changes the app, CI has passed and so has every simulator flow. It
 raises the version from the commit subjects, and its `mobile-v*` tag is the record of it. `tools/ship/` decides. Set a version by hand, such as 1.0.0,
 in `mobile/package.json`. It can still be started from the Actions tab, and only there with subscriptions on. `dry_run` signs without uploading.

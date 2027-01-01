@@ -1,0 +1,20 @@
+{
+ "airlines": {
+  "AAL": [
+   "American",
+   "AA"
+  ],
+  "ASA": [
+   "Alaska",
+   "AS"
+  ],
+  "DAL": [
+   "Delta",
+   "DL"
+  ],
+  "UAL": [
+   "United",
+   "UA"
+  ]
+ }
+}

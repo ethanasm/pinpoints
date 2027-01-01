@@ -1,0 +1,12 @@
+{
+ "license": "Made up for tests. Not real flights, hotels or counts.",
+ "source": "Made up for tests. Not real flights, hotels or counts.",
+ "airports": [
+  ["BOS", "Boston", "Boston Logan International Airport", "US", 42.362, -71.0079, 1000, "KBOS", 0],
+  ["DEN", "Denver", "Denver International Airport", "US", 39.86, -104.6738, 1000, "KDEN", 0],
+  ["HNL", "Honolulu", "Daniel K. Inouye International Airport", "US", 21.3184, -157.9257, 1000, "PHNL", 0],
+  ["ORD", "Chicago", "Chicago O'Hare International Airport", "US", 41.9786, -87.9048, 1000, "KORD", 0],
+  ["SEA", "Seattle", "Seattle–Tacoma International Airport", "US", 47.4479, -122.3103, 1000, "KSEA", 0],
+  ["SFO", "San Francisco", "San Francisco International Airport", "US", 37.6198, -122.3748, 1000, "KSFO", 0]
+ ]
+}

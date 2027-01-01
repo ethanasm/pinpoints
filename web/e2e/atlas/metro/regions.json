@@ -1,0 +1,7 @@
+{
+ "license": "Made up for tests. Not real flights, hotels or counts.",
+ "regions": [
+  {"id": "new-york-us-ny", "name": "New York", "where": "United States", "kind": "city", "alias": [], "pop": 8800000},
+  {"id": "united-states", "name": "United States", "where": "", "kind": "country", "alias": [], "pop": 330000000}
+ ]
+}

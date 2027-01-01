@@ -5,7 +5,7 @@ import { CHAINS, chainColor, type ChainId } from "../../../shared/chains.ts";
 import { shortChain } from "../../../web/src/filter.ts";
 import { Icon } from "../icons.tsx";
 import { RADIUS } from "../../../shared/look.ts";
-import { BIG, C, GROW, T } from "../theme.ts";
+import { BIG, C, FACTS, GROW, T } from "../theme.ts";
 import { Button, Swatch } from "../ui.tsx";
 
 export interface RowWords {
@@ -53,16 +53,18 @@ export const Segments = <K extends string>({ now, all, onPick }: { now: K; all: 
 /** The hotels where a route ends, by chain, each a way to them. */
 export const Nearby = ({ title, near, chain, button, foot, onOpen }: { title: string; near: number[]; chain: ChainId | ""; button: string; foot?: string; onOpen: (chain: ChainId | "") => void }) => (
   <View style={s.nearby}>
-    <Text accessibilityRole="header" style={[T.head, s.nearbyTitle]}>{title}</Text>
-    <View style={s.chips}>
-      {CHAINS.map((c, i) => !!near[i] && (
-        <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${c.name}, ${near[i]} ${near[i] === 1 ? "hotel" : "hotels"}`} onPress={() => onOpen(c.id)} style={({ pressed }) => [s.chip, c.id === chain && { borderColor: chainColor(c.id) }, pressed && { opacity: 0.6 }]}>
-          <Swatch chain={c.id} /><Text style={T.text}>{shortChain(c.id)}</Text><Text style={T.bold}>{near[i]!.toLocaleString("en-US")}</Text>
-        </Pressable>
-      ))}
+    <View style={[s.nearbyBox, FACTS]}>
+      <Text accessibilityRole="header" style={[T.head, s.nearbyTitle]}>{title}</Text>
+      <View style={s.chips}>
+        {CHAINS.map((c, i) => !!near[i] && (
+          <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${c.name}, ${near[i]} ${near[i] === 1 ? "hotel" : "hotels"}`} onPress={() => onOpen(c.id)} style={({ pressed }) => [s.chip, c.id === chain && { borderColor: chainColor(c.id) }, pressed && { opacity: 0.6 }]}>
+            <Swatch chain={c.id} /><Text style={T.text}>{shortChain(c.id)}</Text><Text style={T.bold}>{near[i]!.toLocaleString("en-US")}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <Button onPress={() => onOpen(chain)}>{button}</Button>
+      {!!foot && <Text style={T.sub}>{foot}</Text>}
     </View>
-    <Button onPress={() => onOpen(chain)}>{button}</Button>
-    {!!foot && <Text style={T.sub}>{foot}</Text>}
   </View>
 );
 
@@ -82,7 +84,8 @@ const s = StyleSheet.create({
   segment: { flex: 1, minHeight: 40, alignItems: "center", justifyContent: "center", borderRadius: 12 },
   on: { backgroundColor: C.panel, ...T.shadow, shadowOpacity: 0.12, shadowRadius: 4 },
   segmentText: { fontSize: 15 },
-  nearby: { gap: 12, paddingHorizontal: 20, paddingTop: 22 },
+  nearby: { paddingHorizontal: 20, paddingTop: 22 },
+  nearbyBox: { gap: 12 },
   nearbyTitle: { fontSize: 19 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { flexDirection: "row", alignItems: "center", gap: 7, minHeight: 44, paddingHorizontal: 14, borderRadius: RADIUS.chip, borderWidth: 1.5, borderColor: C.tint, backgroundColor: C.tint },

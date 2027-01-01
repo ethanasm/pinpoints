@@ -269,6 +269,20 @@ jobs:
           key: maestro-${{ env.MAESTRO_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Unpack the app
         run: tar -xzf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP"
+      # The same app in the new look, which no build that people get has (mobile/metro.config.js).
+      - if: startsWith(matrix.part, 'the new look')
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Put the new look in the app
+        if: startsWith(matrix.part, 'the new look')
+        env:
+          PINPOINTS_NEXT: "1"
+        run: |
+          npm ci --prefer-offline --prefix mobile
+          scripts/ios-refresh.sh "$RUNNER_TEMP/Pinpoints.app"
       # The same app, asking people to subscribe, with the pretend store in mobile/src/pay/demo.ts.
       # Only its settings differ (mobile/app.config.ts), so there is nothing to build again.
       - name: Ask people to subscribe

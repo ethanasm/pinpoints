@@ -145,8 +145,11 @@ test("a hotel chain narrows the places, and a route ends at its hotels", async (
 test("a route shows the trains between its two cities, and they open in Trains", async ({ page }) => {
   await page.goto("/?fly=SFO~ORD");
   const zephyr = card(page).getByRole("button", { name: /^California Zephyr.*Amtrak, direct from Emeryville/ });
+  const heading = card(page).getByRole("heading", { name: "Trains from San Francisco to Chicago" });
+  await expect(heading).toBeVisible();
+  // The new look keeps them shut.
+  if (process.env.PINPOINTS_NEXT === "1") await heading.click();
   await expect(zephyr).toBeVisible();
-  await expect(card(page).getByRole("heading", { name: "Trains from San Francisco to Chicago" })).toBeVisible();
   await zephyr.click();
   await expect(page).toHaveURL("/?train=emeryville-us~chicago-us");
   await expect(side(page).getByRole("button", { name: "Trains" })).toHaveAttribute("aria-pressed", "true");

@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BackIcon, BedIcon, CloseIcon, ExploreIcon, FullHeartIcon, HeartIcon, Mark, MinusIcon, MoonIcon, NextIcon, PlaneIcon, PlusIcon, PreviousIcon, SunIcon, TrainIcon } from "../icons.tsx";
 import { withStage } from "../stage/view.tsx";
-import { getState, HAS_EXPLORE, HAS_FLIGHTS, HAS_SAVED, HAS_TRAINS, set, setTheme, switchTo, takesFocus, type Sheet } from "../store.ts";
+import { backToSaved, fromSaved, getState, HAS_EXPLORE, HAS_FLIGHTS, HAS_SAVED, HAS_TRAINS, set, setTheme, switchTo, takesFocus, type Sheet } from "../store.ts";
 import type { Side } from "../url.ts";
 import { FootNote } from "../about.tsx";
 import type { Item } from "../saved.ts";
@@ -168,6 +168,7 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
         <div class={`panel${live ? " live" : ""}`} style={style} hidden={phone && !!card}>
           {grab}
           {!phone && <div class="bar"><Find said={said}>{home}</Find>{beside}<SideTabs /></div>}
+          {__SAVED__ && !card && fromSaved() && <div class="from"><BackToSaved /></div>}
           {above}
           <div class="title"><div><h1 ref={heading} tabIndex={-1} aria-live="polite">{title}</h1>{sub && <p>{sub}</p>}</div>{action}{__SAVED__ && save && <Heart item={save} />}</div>
           {chips}
@@ -187,6 +188,8 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
   );
 }
 const zoom = (by: 1 | -1) => { withStage(({ map }) => { if (by > 0) map.zoomIn(); else map.zoomOut(); })(); };
+
+const BackToSaved = () => <button type="button" class="text back" aria-label="Back to Saved" onClick={backToSaved}><BackIcon /><span>Saved</span></button>;
 
 /** One thing, opened: a hotel or a route. `at` says where it is among the others, "3 of 36". */
 export function Card({ label, list, at, back, save, photo, onPrevious, onNext, onClose, escape = () => true, what, children }: {
@@ -220,11 +223,13 @@ export function Card({ label, list, at, back, save, photo, onPrevious, onNext, o
     box.current?.querySelector(".in")?.scrollTo(0, 0);
     if (takesFocus("card")) box.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
   }, [label]);
+  // Asked for again, as when a search is shut over a card that stays.
+  useLayoutEffect(() => { if (takesFocus("card") && (!document.activeElement || document.activeElement === document.body)) box.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true }); });
   return (
     <aside class={`card${live ? " live" : ""}`} role="region" aria-label={label} style={style} ref={box}>
       {grab}
       <div class="round-row">
-        {__NEXT__ && list && <button type="button" class="text back" aria-label={`Back to ${side}, ${list}`} onClick={onClose}><BackIcon /><span>{side}</span></button>}
+        {__SAVED__ && fromSaved() ? <BackToSaved /> : __NEXT__ && list && <button type="button" class="text back" aria-label={`Back to ${side}, ${list}`} onClick={onClose}><BackIcon /><span>{side}</span></button>}
         {back}{at && <span class="at">{at}</span>}
         {__SAVED__ && save && <Heart item={save} />}
         {onPrevious && <button type="button" class="round" aria-label={`Previous ${what}`} onClick={onPrevious}><PreviousIcon /></button>}

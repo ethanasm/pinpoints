@@ -1,5 +1,5 @@
 // The app's colours and type, from the values it shares with the site (shared/look.ts).
-import { DynamicColorIOS, StyleSheet, useColorScheme, type ColorValue } from "react-native";
+import { DynamicColorIOS, StyleSheet, useColorScheme, type ColorValue, type ViewStyle } from "react-native";
 import { BRAND, DARK, LIGHT, NIGHT, RADIUS, SHADOW, TYPE, type Colors } from "../../shared/look.ts";
 
 /** One that iOS changes by itself when the phone goes dark. */
@@ -42,6 +42,11 @@ export const T = StyleSheet.create({
   part: { fontFamily: FONT.bold, color: C.soft, fontSize: TYPE.small, lineHeight: 19 },
   shadow: { shadowColor: SHADOW.color, shadowOpacity: SHADOW.opacity, shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
 });
+
+/** Whether this is the new look (theme.next.ts), for what differs in more than color. */
+export const NEXT: boolean = false;
+/** Around what is known about one place. Only the new look has a box for it. */
+export const FACTS: ViewStyle = {};
 
 /** The start screens, which are always dark teal. */
 export const N = StyleSheet.create({

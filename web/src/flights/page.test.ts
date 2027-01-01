@@ -4,7 +4,7 @@ import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.
 import { FLIGHT_STILLS } from "../../../shared/featured.ts";
 import { ringOf } from "../../../shared/geo.ts";
 import { Net } from "./net.ts";
-import { airlinePage, airportPage, chipsOf, hotelsAt, legWords, opened, placeWords, routePage, stillOf } from "./page.ts";
+import { airlinePage, airportPage, chipsOf, hotelCount, hotelsAt, legWords, opened, placeWords, routePage, stillOf } from "./page.ts";
 import { readFlights } from "./view.ts";
 
 // The browser tests' small fixed set.
@@ -57,6 +57,14 @@ test("hotels where a route ends open what is around the airport", () => {
   expect(near.where).toBe("near Tokyo");
   expect(ringOf(near.area)).toEqual({ lat: airport.lat, lon: airport.lon, reach: 64.4, code: "HND" });
   expect(hotelsAt({ code: "X", label: "X", airports: [{ ...airport, near: airport.near.map(() => 0) }] })).toBeNull();
+});
+
+test("the hotels near an airport are counted for the program picked, and for all", () => {
+  const airport = spot("HND").airports[0]!;
+  const near = (...some: number[]) => ({ ...airport, near: airport.near.map((_, i) => some[i] ?? 0) });
+  expect(hotelCount(near(1200, 3), "marriott")).toBe("1,200 in Marriott Bonvoy, of 1,203 hotels across 2 programs, within 40 miles of the airport.");
+  expect(hotelCount(near(1200, 3), "")).toBe("1,203 hotels across 2 programs, within 40 miles of the airport.");
+  expect(hotelCount(near(1), "marriott")).toBe("1 hotel, within 40 miles of the airport.");
 });
 
 test("an airline's page has its whole map, and the stills have something on them", () => {

@@ -57,6 +57,47 @@ test("a place, a hotel, a flight and a train are all in the list the next time, 
   await expect(page.locator(".card .heart")).toHaveAttribute("aria-pressed", "true");
 });
 
+test("what was opened from Saved has a way back to it, and what is opened after that doesn't", async ({ page }) => {
+  await page.goto(`${SITE}/?in=tuscany-it`);
+  await page.getByRole("button", { name: "Save Tuscany" }).click();
+  await page.goto(`${SITE}/?fly=SFO~LHR`);
+  const back = page.getByRole("button", { name: "Back to Saved" });
+  await expect(page.locator(".card h2")).toBeVisible();
+  await expect(back).toHaveCount(0);
+  await page.locator(".card .heart").click();
+  await tab(page).click();
+  // A route, on its card.
+  await rows(page).filter({ hasText: "Flight" }).locator(".row").click();
+  await expect(page.locator(".card").getByRole("button", { name: "Back to Saved" })).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\?saved$/);
+  await expect(page.locator(".title h1")).toBeFocused();
+  // A place, over its list. It stays after a reload, and goes when a hotel is opened.
+  await rows(page).filter({ hasText: "Tuscany" }).locator(".row").click();
+  await expect(back).toBeVisible();
+  await page.reload();
+  await expect(back).toBeVisible();
+  await page.locator(".list .row").first().click();
+  await expect(page.locator(".card h2")).toBeVisible();
+  await expect(back).toHaveCount(0);
+});
+
+test("the way back to Saved stays on another day of the same trains, and two taps are one step", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("saved:?train=paris-fr~barcelona-es", JSON.stringify([{ at: "?train=paris-fr~barcelona-es", name: "Paris to Barcelona", note: "", when: 1 }])));
+  await page.goto(`${SITE}/?in=tuscany-it`);
+  await tab(page).click();
+  await rows(page).first().locator(".row").click();
+  const back = page.getByRole("button", { name: "Back to Saved" });
+  await expect(back).toBeVisible();
+  await page.getByRole("group", { name: "Day" }).getByRole("button", { name: "Saturday" }).click();
+  await expect(page).toHaveURL(/day=sat/);
+  await expect(back).toBeVisible();
+  await back.evaluate((button: HTMLElement) => { button.click(); button.click(); });
+  await expect(page).toHaveURL(/\?saved$/);
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\?saved$/);
+});
+
 test("one taken off can be put back until the list is left, and only the kind asked for is listed", async ({ page }) => {
   await page.addInitScript(() => {
     if (sessionStorage.getItem("seeded")) return;

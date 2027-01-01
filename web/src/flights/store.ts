@@ -1,7 +1,7 @@
 // The Flights side's state. Like the hotel side's in ../store.ts, and drawn by it. What all sides share, such as the search, is kept there.
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 import { answer } from "../shell/finds.ts";
-import { focusSoon, getState, redraw, visit, whenAddress } from "../store.ts";
+import { focusSoon, getState, redraw, rewrite, visit, whenAddress } from "../store.ts";
 import { sideOf } from "../url.ts";
 import { Net, overlap, type Destination, type Spot } from "./net.ts";
 import { buildFlightIndex, offersFor, type FlightIndex } from "./search.ts";
@@ -73,7 +73,7 @@ export function go(patch: Partial<View>): void {
 /** Changes that Back doesn't step through. */
 export function tweak(patch: Partial<View>): void {
   const view = { ...state.view, ...patch };
-  history.replaceState(null, "", writeFlights(view));
+  rewrite(writeFlights(view), view.from === state.view.from && view.to === state.view.to && view.airline === state.view.airline);
   setFlights({ view });
 }
 export const goStart = () => go(START);

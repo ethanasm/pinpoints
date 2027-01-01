@@ -2,7 +2,7 @@
 import { Linking, StyleSheet, Text, View } from "react-native";
 import type { Hotel } from "../../web/src/data.ts";
 import { addressLine, brandAndChain, confirmed, website } from "../../web/src/text.ts";
-import { T } from "./theme.ts";
+import { FACTS, T } from "./theme.ts";
 import { Button, Swatch } from "./ui.tsx";
 
 const open = (url: string) => void Linking.openURL(url).catch(console.warn);
@@ -20,8 +20,10 @@ export function HotelCard({ hotel, away }: { hotel: Hotel; /** How far it is, wh
         {!!website(hotel) && <Button link style={s.link} onPress={() => open(website(hotel))}>Hotel website</Button>}
         <Button link quiet style={s.link} onPress={() => open(to)}>Directions</Button>
       </View>
-      <Text style={T.sub} selectable>{[hotel.street, hotel.area].filter(Boolean).join(", ")}</Text>
-      <Text style={T.sub}>{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</Text>
+      <View style={[s.facts, FACTS]}>
+        <Text style={T.sub} selectable>{[hotel.street, hotel.area].filter(Boolean).join(", ")}</Text>
+        <Text style={T.sub}>{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</Text>
+      </View>
     </View>
   );
 }
@@ -31,4 +33,5 @@ const s = StyleSheet.create({
   who: { flexDirection: "row", alignItems: "center", gap: 7 },
   links: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   link: { flexGrow: 1 },
+  facts: { gap: 12 },
 });

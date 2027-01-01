@@ -133,6 +133,16 @@ test("a second place that is part of the first says that it is there, and cleari
   await expect(title(page)).toBeFocused();
 });
 
+test("with a place open, choosing one that is there already leads back to the card", async ({ page }) => {
+  await open(page, "?explore=SFO&to=DEN");
+  await expect(page.locator(".card h2")).toHaveText("Denver");
+  await page.getByRole("button", { name: /2nd city/ }).click();
+  await page.keyboard.type("san francisco");
+  await expect(page.getByRole("option", { name: /Added/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".card h2")).toBeFocused();
+});
+
 test("flights that don't come can be tried again, and the filters come with them", async ({ page }) => {
   await open(page, "?explore=SFO");
   let down = true;

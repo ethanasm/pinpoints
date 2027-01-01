@@ -15,12 +15,13 @@ import { getState, visitHotels } from "../store.ts";
 import { ByTrain, TrainsFoot, useTrainsThere } from "./bytrain.tsx";
 import { ChainDrop, Drop, Menu, pickAirline } from "./menu.tsx";
 import { nearOf, Net, type Airport, type Leg, type Spot } from "./net.ts";
-import { airlinePage, airportPage, airportWords, chipsOf, HOTEL, hotelsAt, legWords, opened, placeWords, routePage, stopWords, type AirlinePage, type AirportPage, type RoutePage } from "./page.ts";
+import { airlinePage, airportPage, airportWords, chipsOf, HOTEL, hotelCount, hotelsAt, legWords, opened, placeWords, routePage, stopWords, type AirlinePage, type AirportPage, type RoutePage } from "./page.ts";
 import { destinationsFrom, getFlights, go, goStart, loadFlights, tweak } from "./store.ts";
 import { START, type View } from "./view.ts";
 import { age, count, gap, holiday, span, weekly } from "./words.ts";
 import "./flights.css";
 
+declare const __NEXT__: boolean;
 declare const __SAVED__: boolean;
 
 const LINES = { curved: true, closest: 5.5 };
@@ -165,7 +166,7 @@ function Hotels({ to }: { to: Spot }) {
       <h3>Hotels near {to.label}</h3>
       <div>{CHAINS.filter((c) => nearOf(airport, c.id)).map((c) => <button type="button" key={c.id} class={c.id === chain ? "on" : ""} aria-label={`${c.name}, ${count(nearOf(airport, c.id), "hotel")}`} onClick={() => open(c.id)}><Swatch chain={c.id} />{shortChain(c.id)} <span>{nearOf(airport, c.id).toLocaleString("en-US")}</span></button>)}</div>
       <button type="button" class="solid" onClick={() => open(picked)}>See {picked ? hotelsOf(chainName(picked)) : "hotels"} {near.where}</button>
-      <p class="fine">Counts are hotels within {HOTEL} miles of the airport.</p>
+      <p class="fine">{__NEXT__ ? hotelCount(airport, picked) : `Counts are hotels within ${HOTEL} miles of the airport.`}</p>
     </section>
   );
 }

@@ -40,7 +40,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
 - `tools/site/` `pack.ts`, `flights.ts` and `trains.ts` turn `data/` into the files the site downloads, during the Vite build, and
   `lights.ts` the hotels into lights; `globes.ts` draws the globes behind the app's start screens. `thumbs.ts` drew the still maps from before them, which nothing shows any more
 - `tools/site/next.ts` the new look, off: `PINPOINTS_NEXT=1` builds the site with it. `X.next.ts` stands in for `X.ts` and `X.next.css` comes after `X.css`, so a
-  change to a file with one may need it in both. The design is in the maintainer's notes, and they say when people get it. `PINPOINTS_SAVED=1` adds Saved to it, and stays off until the maintainer has approved a privacy policy that covers it. Playwright takes `PINPOINTS_NEXT=1` too, to run every test on it
+  change to a file with one may need it in both. The design is in the maintainer's notes, and they say when people get it. `PINPOINTS_SAVED=1` adds Saved to it, and stays off until the maintainer has approved a privacy policy that covers it. Playwright takes `PINPOINTS_NEXT=1` too, to run every test on it. The app takes it when it is bundled (`mobile/metro.config.js`), and `ios.yml` opens it in a simulator when one of the app's `.next.ts` files or `metro.config.js` changes. One that builds on the file it replaces imports it as `././X.ts`
 - `tools/site/paid.ts` everything that differs in the paid build (`PINPOINTS_PAID=1`), which is off
 - `mobile/` the iPhone app (Expo), a package of its own. It imports the site's `web/src/` pure functions, `data.ts`
   and `basemap.ts` as well as `shared/`, so those must never touch the page. `app/` has the screens, `src/files.ts` reads the data

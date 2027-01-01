@@ -1,7 +1,7 @@
 // The Trains side's state. Like the hotel side's in ../store.ts, and drawn by it.
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { answer } from "../shell/finds.ts";
-import { focusSoon, getState, placeOf, placesNamed, redraw, visit, whenAddress } from "../store.ts";
+import { focusSoon, getState, placeOf, placesNamed, redraw, rewrite, visit, whenAddress } from "../store.ts";
 import type { SiteTracks } from "../../../shared/tracks.ts";
 import { Tracks } from "../side/tracks.ts";
 import { sideOf } from "../url.ts";
@@ -88,7 +88,8 @@ export function go(patch: Partial<View>): void {
 /** Changes that Back doesn't step through. */
 export function tweak(patch: Partial<View>): void {
   const view = { ...state.view, ...patch };
-  history.replaceState(null, "", writeTrains(view));
+  const { from, to, company, line } = state.view;
+  rewrite(writeTrains(view), view.from === from && view.to === to && view.company === company && view.line === line);
   setTrains({ view, open: "" });
 }
 export const goStart = () => go(START);

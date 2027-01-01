@@ -5,7 +5,8 @@ import { Linking, Pressable, StyleSheet, Text, View, useWindowDimensions } from 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sheet } from "./sheet.tsx";
 import { TOUCH, TYPE } from "../../shared/look.ts";
-import { BIG, C, FONT, GROW, T } from "./theme.ts";
+import { Icon } from "./icons.tsx";
+import { BIG, C, FONT, GROW, NEXT, T } from "./theme.ts";
 import { FieldButton, Round } from "./ui.tsx";
 
 const openOsm = () => void Linking.openURL("https://www.openstreetmap.org/copyright");
@@ -90,15 +91,29 @@ export function Stage({ name, hint, action, onFind, pills, at, onStop, map, cred
 
 export const MAP_CREDIT = "OpenFreeMap © OpenMapTiles © OpenStreetMap";
 
+interface HeadProps {
+  title: string;
+  sub?: string;
+  /** What is behind it, such as the list that a hotel was opened from. Only the new look says so. */
+  back?: { name: string; onPress: () => void } | undefined;
+  children?: ReactNode;
+}
 /** What the panel shows, and a line under it. */
-export const SheetHead = ({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) => (
-  <View style={s.title}>
-    <View style={s.words}>
-      <Text accessibilityRole="header" testID="title" maxFontSizeMultiplier={GROW} style={[T.head, s.big]} numberOfLines={5}>{title}</Text>
-      {!!sub && <Text style={T.sub}>{sub}</Text>}
+export const SheetHead = ({ title, sub, back, children }: HeadProps) => (
+  <>
+    {NEXT && back && (
+      <Pressable accessibilityRole="button" accessibilityLabel={`Back to ${back.name}`} hitSlop={{ top: 6, bottom: 2 }} onPress={back.onPress} style={({ pressed }) => [s.back, pressed && { opacity: 0.6 }]}>
+        <Icon name="chevron.left" size={14} /><Text maxFontSizeMultiplier={GROW} style={[T.bold, s.backText]} numberOfLines={1}>{back.name}</Text>
+      </Pressable>
+    )}
+    <View style={s.title}>
+      <View style={s.words}>
+        <Text accessibilityRole="header" testID="title" maxFontSizeMultiplier={GROW} style={[T.head, s.big]} numberOfLines={5}>{title}</Text>
+        {!!sub && <Text style={T.sub}>{sub}</Text>}
+      </View>
+      {children}
     </View>
-    {children}
-  </View>
+  </>
 );
 
 const s = StyleSheet.create({
@@ -111,6 +126,8 @@ const s = StyleSheet.create({
   credit: { position: "absolute", left: 10, right: 10, alignItems: "flex-end" },
   creditBox: { paddingHorizontal: 8, paddingVertical: 1, borderRadius: 9, backgroundColor: C.glass },
   creditText: { fontFamily: FONT.text, fontSize: 11, lineHeight: 16, color: C.soft, textAlign: "right" },
+  back: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, minHeight: 36, maxWidth: "100%", paddingLeft: 18, paddingRight: 20 },
+  backText: { flexShrink: 1, color: C.deep },
   title: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 20, paddingBottom: 10 },
   words: { flex: 1, gap: 3 },
   big: { fontSize: TYPE.titlePhone, lineHeight: 27 },

@@ -238,6 +238,32 @@ test("a trip plays by itself, slowly, and stops when asked", async ({ page }) =>
   await expect.poll(at).toBeGreaterThan(paused);
 });
 
+test("reducing motion during a trip stops it and keeps the keyboard on the slider", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/?rail=amtrak&line=california-zephyr");
+  const play = page.getByRole("button", { name: "Play the trip" });
+  const slider = bar(page);
+  await play.press("Enter");
+  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.getByRole("button", { name: "Pause the trip" })).toHaveCount(0);
+  await expect(slider).toBeFocused();
+  const paused = Number(await slider.inputValue());
+  await page.waitForTimeout(400);
+  await expect(slider).toHaveValue(String(paused));
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue(String(paused + 1));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(play).toBeVisible();
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue(String(paused + 1));
+  // A preference change while paused must not take focus from elsewhere.
+  await page.keyboard.press("Tab");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(play).toHaveCount(0);
+  await expect(slider).not.toBeFocused();
+});
+
 test("an address of a route that has gone says so", async ({ page }) => {
   await page.goto("/?rail=amtrak&line=gone");
   await expect(list(page).getByText("That route isn't in this timetable.")).toBeVisible();

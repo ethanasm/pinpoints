@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { aside, imports, needs, newLook, parts } from "./parts.ts";
+import { ASIDE, aside, git, imports, needs, newLook, parts } from "./parts.ts";
 
 test("what a file loads is found, and its types are not", () => {
   expect(imports(`import { a, type B } from "./a.ts";\nimport type { C } from "./c.ts";\nimport {\n  d,\n} from "../d.ts";\nexport { e } from "./e.tsx";\nimport "./f.css";\nimport g from "react";\nconst h = require("../h.png") as number; await import("./i.ts");`))
@@ -29,9 +29,14 @@ test("a pull request gets the simulator run that it needs", () => {
 });
 
 test("a change to the new look alone is tried in a simulator, and makes no new version for people", () => {
-  expect(needs(["mobile/src/theme.next.ts", "shared/look.next.ts"], parts())).toBeNull();
-  expect(newLook(["shared/look.next.ts"])).toBe(true);
-  expect(newLook(["mobile/src/theme.next.ts"])).toBe(true);
+  const app = parts();
+  expect(needs(["mobile/src/theme.next.ts", "shared/look.next.ts"], app)).toBeNull();
+  for (const file of ["shared/look.next.ts", "mobile/src/theme.next.ts", "mobile/metro.config.js", "web/src/basemap.next.ts"]) expect(newLook([file], app)).toBe(true);
   // The site's own, and what has no second version.
-  expect(newLook(["web/src/icons.next.tsx", "web/src/style.next.css", "mobile/src/theme.ts"])).toBe(false);
+  expect(newLook(["web/src/icons.next.tsx", "web/src/style.next.css", "mobile/src/theme.ts"], app)).toBe(false);
+});
+
+test("what makes a new version for people leaves out the same files", () => {
+  expect(git("ls-files", "mobile", ...ASIDE)).toEqual(git("ls-files", "mobile").filter((file) => !aside(file)));
+  expect(git("ls-files", "mobile", ...ASIDE)).not.toContain("mobile/src/theme.next.ts");
 });

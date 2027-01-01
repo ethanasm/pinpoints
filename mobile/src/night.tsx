@@ -79,5 +79,5 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 56, borderRadius: RADIUS.row, paddingHorizontal: 16, paddingVertical: 9 },
   words: { flex: 1, gap: 1 },
   /** The globe shows through a little, but its lights stay out of the small print. */
-  foot: { marginTop: "auto", paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.chip, overflow: "hidden", textAlign: "center", backgroundColor: "rgba(11,63,69,0.88)" },
+  foot: { marginTop: "auto", paddingHorizontal: 10, paddingVertical: 6, borderRadius: RADIUS.chip, overflow: "hidden", textAlign: "center", backgroundColor: `${NIGHT.ground}e0` },
 });

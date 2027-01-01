@@ -2,12 +2,12 @@
 // run somebody started. It needs git's whole history and its tags, and none of the npm packages.
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { git, parts } from "./parts.ts";
+import { ASIDE, git, parts } from "./parts.ts";
 import { last, plan } from "./plan.ts";
 
 const released = last(git("tag", "-l", "mobile-v*"));
 // Files that are gone have to count as well, and mobile/ covers its own.
-const files = [...parts().filter((file) => !file.startsWith("mobile/")), "mobile", ":!mobile/e2e", ":!mobile/*.test.ts", ":!mobile/*.md"];
+const files = [...parts().filter((file) => !file.startsWith("mobile/")), "mobile", ...ASIDE];
 // Two dots leave out what the last release had already, also when this commit is older than that one.
 const subjects = released ? git("log", "--format=%s", `mobile-v${released}..HEAD`, "--", ...files) : [];
 const { version: written } = JSON.parse(readFileSync(join(import.meta.dirname, "../../mobile/package.json"), "utf8")) as { version: string };

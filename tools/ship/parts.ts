@@ -13,10 +13,14 @@ export const imports = (code: string): string[] => [...code.matchAll(IMPORT)].ma
 
 /** Files of mobile/ that never reach a phone. The new look (X.next.ts) is in no build that people get. */
 export const aside = (file: string): boolean => /^mobile\/e2e\/|\.test\.ts$|\.next\.tsx?$|\.md$/.test(file);
+/** The same for git. */
+export const ASIDE = [":!mobile/e2e", ":!mobile/*.test.ts", ":!mobile/*.next.ts", ":!mobile/*.next.tsx", ":!mobile/*.md"];
 
 /** The app with the new look, which only a simulator gets. ios.yml goes by its name. */
 export const NEW_LOOK = ["light", "dark"].map((set) => ({ part: `the new look, ${set}`, flows: "look/look", set: `appearance ${set}` }));
-export const newLook = (changed: string[]): boolean => changed.some((file) => /^(?:mobile|shared)\/.*\.next\.tsx?$/.test(file));
+/** Whether one of its files changed, or what puts them in. The site has some of its own, for files that the app doesn't load. */
+export const newLook = (changed: string[], app: string[]): boolean =>
+  changed.some((file) => file === "mobile/metro.config.js" || (/\.next\.tsx?$/.test(file) && (/^(?:mobile|shared)\//.test(file) || app.includes(file.replace(".next.", ".")))));
 
 /** Everything of the repository that the app is made of, without data/: the app fetches newer data itself. */
 export function parts(): string[] {

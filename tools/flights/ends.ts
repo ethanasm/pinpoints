@@ -42,6 +42,8 @@ const HOUR = 3600;
 const TOO_FAST = 1200;
 /** No airline flight takes longer than this many hours for its distance, even the long way round Russia. */
 const longest = (far: number) => far / 500 + 2;
+/** Seconds between the ground and the air, either end, that still say when it took off or landed. Lost for longer, it may have been far off: over Moscow, hours. */
+const QUIET = 300;
 /** An aircraft near an airport and this low is arriving or leaving. The second is above the airport, for the high ones. */
 const LOW = 7000;
 const ABOVE = 5000;
@@ -163,7 +165,7 @@ export function findEnds(legs: Leg[], airports: Iterable<Airport>, list: Map<str
   rows.forEach(({ leg, from, to }, i) => {
     const { callsign, hex, reg, type, t0, t1, up, down } = leg;
     if (!callsign) return;
-    const add = ([a, b]: Pair, how: How) => { if (a !== b) flights.push({ callsign, from: a, to: b, how, hex, reg, type, at: t0, ...(how === "seen" && { minutes: Math.round((down - up) / 60) }) }); };
+    const add = ([a, b]: Pair, how: How) => { if (a !== b) flights.push({ callsign, from: a, to: b, how, hex, reg, type, at: t0, ...(how === "seen" && up - t0 <= QUIET && t1 - down <= QUIET && { minutes: Math.round((down - up) / 60) }) }); };
     if (from && to) {
       if (impossible(leg, from, to)) return;
       return add([from, to], "seen");

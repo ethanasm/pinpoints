@@ -41,6 +41,8 @@ const ONE_WAY = 20;
 
 /** Flights timed in four weeks before their time says anything. One alone may have circled for an hour. */
 const TIMED = 3;
+/** And how many of its flights have to be. Where nearly all were lost on the way, the few that weren't are odd ones, such as two flights with a stop nobody saw. */
+const SHARE = 0.2;
 
 /** The middle of a list, each number counted as often as it weighs. */
 function middle(list: [value: number, weight: number][]): number {
@@ -53,9 +55,10 @@ function middle(list: [value: number, weight: number][]): number {
  * How long an airline usually takes on a route, in minutes, from leaving the ground to touching down. Nothing when
  * too few of its flights were seen at both ends. A timetable says more, because it counts the taxiing: 34 minutes on a usual US flight.
  */
-export function minutesOf([, , , , , times = []]: RouteRow): number | undefined {
+export function minutesOf([, , , counts, , times = []]: RouteRow): number | undefined {
   const timed = times.filter((t) => t !== 0);
-  return timed.reduce((sum, [, n]) => sum + n, 0) < TIMED ? undefined : middle(timed);
+  const flown = counts.reduce((sum, n) => sum + n, 0);
+  return timed.reduce((sum, [, n]) => sum + n, 0) < Math.max(TIMED, flown * SHARE) ? undefined : middle(timed);
 }
 
 /** One airline one way, as shown. `n` is flights a week. */

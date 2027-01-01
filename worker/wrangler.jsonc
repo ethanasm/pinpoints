@@ -33,6 +33,7 @@
   // with OPEN_TO_APP everyone can in the iPhone app alone. That is for Apple's review, and has to stay on for as long
   // as the app is on sale and the website isn't open.
   // FREE_MAP shows the map to everyone without signing in, which is a launch too, and the maintainer's alone to decide.
+  // Before that the screens have to use shared/pro.ts, and web/privacy.html has to stop saying that Pinpoints isn't open.
   // People in the FREE_PEOPLE secret never have to pay. Nothing is sold until all five payment secrets are set (`scripts/worker-keys.sh`).
   "vars": {
     "BILLING_MODE": "live",

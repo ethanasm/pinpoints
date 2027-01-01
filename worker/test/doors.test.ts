@@ -85,7 +85,8 @@ describe("the free map", () => {
     expect((await see({ ...free(), ACCOUNTS: broken }, "/", { headers: US })).body).toBe(FREE);
     expect(log).not.toHaveBeenCalled();
     const headers = { ...US, cookie: "__Host-pp-session=t" };
-    expect(await see({ ...free(), ACCOUNTS: broken }, "/", { headers })).toMatchObject({ status: 200, body: FREE });
+    // Someone who was signed in may have paid, and the page can tell.
+    expect(await see({ ...free(), ACCOUNTS: broken }, "/", { headers })).toMatchObject({ status: 200, body: '<html data-free data-unchecked lang="en">the map</html>' });
     expect(log.mock.calls.flat().join()).toContain("page_failed");
     expect(await see({ ...closed(), ACCOUNTS: broken }, "/", { headers })).toMatchObject({ status: 503 });
   });

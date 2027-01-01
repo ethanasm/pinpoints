@@ -9,7 +9,7 @@ it("leaves one thing at a time free", () => {
     expect(needsPro(asked), JSON.stringify(asked)).toEqual([]);
   }
   // The same one twice is still one.
-  expect(needsPro({ from: [SFO, SFO], chains: ["hyatt", "hyatt"] })).toEqual([]);
+  expect(needsPro({ from: [SFO, { ...SFO }], chains: ["hyatt", "hyatt"] })).toEqual([]);
 });
 
 it("names each part that needs Pro", () => {

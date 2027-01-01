@@ -42,6 +42,7 @@ export async function handlePage(request: Request, env: BillingEnv, deps: GateDe
   if ((url.pathname !== "/" && url.pathname !== "/index.html") || (request.method !== "GET" && request.method !== "HEAD")) return null;
   const everyone = env.FREE_MAP === "on";
   let open = false;
+  let unchecked = false;
   let cookies: string[] = [];
   try {
     const accounts = accountsConfig(env);
@@ -54,15 +55,17 @@ export async function handlePage(request: Request, env: BillingEnv, deps: GateDe
     if (session && (open || everyone)) await noteActivity(accounts.db, session.userId, now, deps.log);
   } catch (err) {
     deps.log(JSON.stringify({ event: "page_failed", error: reason(err) }));
-    // The free map needs nothing from accounts or payment, so it stays when they fail.
     if (!everyone) return page(SORRY, 503, []);
+    // The free map needs nothing from accounts or payment, so it stays when they fail. Someone who was signed in may
+    // have paid, so the page is told not to sell them anything.
+    unchecked = cookie(request, SESSION) !== null;
   }
   try {
     const map = open || everyone;
     const file = await deps.file(map ? "/" : "/account");
     if (!file.ok) throw new Error(`the page answered ${file.status}`);
     const html = await file.text();
-    const marks = map ? `${open ? "" : "data-free "}${asksFirst(countryOf(request)) ? "data-ask-google " : ""}` : "";
+    const marks = map ? `${open ? "" : "data-free "}${unchecked ? "data-unchecked " : ""}${asksFirst(countryOf(request)) ? "data-ask-google " : ""}` : "";
     return page(html.replace("<html ", `<html ${marks}`), 200, cookies);
   } catch (err) {
     deps.log(JSON.stringify({ event: "page_failed", error: reason(err) }));

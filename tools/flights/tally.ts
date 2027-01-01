@@ -21,6 +21,8 @@ export interface Airlines {
 export interface Tally {
   /** "SFO-NRT UAL" to flights a day, Monday first. */
   routes: Map<string, number[]>;
+  /** How long those seen at both ends were in the air, in minutes. */
+  minutes: Map<string, number[]>;
   /** Routes that exist: a flight was seen at both ends, or the way back exists and enough else points to it. */
   proven: Set<string>;
   /** Callsign codes in no list, and how many airliner flights each had. */
@@ -59,7 +61,7 @@ export function tally(monday: string, flights: Flight[], lon: (airport: string) 
   const patterns = Object.entries(lists.same).filter(([code]) => code.length > 3).map(([code, to]) => [new RegExp(`^${code}$`), to] as const);
   const { isFreight } = freighters(flights, lists.freight);
   const wrong = new Set(lists.wrong);
-  const out: Tally = { routes: new Map(), proven: new Set(), unknown: new Map(), freight: 0, unsold: 0 };
+  const out: Tally = { routes: new Map(), minutes: new Map(), proven: new Set(), unknown: new Map(), freight: 0, unsold: 0 };
   const listed = new Set<string>();
   /** Flights placed by where the aircraft was next or before. */
   const followed = new Map<string, number>();
@@ -88,6 +90,7 @@ export function tally(monday: string, flights: Flight[], lon: (airport: string) 
     days[day]!++;
     out.routes.set(key, days);
     if (f.how === "seen") out.proven.add(key);
+    if (f.minutes) out.minutes.set(key, [...(out.minutes.get(key) ?? []), f.minutes]);
     if (f.how === "aircraft") followed.set(key, (followed.get(key) ?? 0) + 1);
     if (f.how !== "seen" && list.get(f.callsign)?.some(([a, b]) => a === f.from && b === f.to)) listed.add(key);
   }

@@ -4,17 +4,18 @@
 //   build.ts --plan          prints the archive days still needed, as JSON
 //   build.ts [folder]        reads those days from the folder, and writes nothing if a check fails
 //   --today 2026-12-29       pretends it is another day
+//   --again                  reads all four weeks again, for when more is kept of each flight than before
 //   --accept                 publishes even if a check fails
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { routesShown, type AirportsFile, type FlightsFile, type RouteRow, type Week } from "../../shared/flights.ts";
+import { minutesOf, routesShown, type AirportsFile, type FlightsFile, type RouteRow, type Timed, type Week } from "../../shared/flights.ts";
 import { findEnds, km } from "./ends.ts";
-import { changes, FEWEST_DAYS, problems, wholeDay } from "./gates.ts";
+import { changes, FEWEST_DAYS, median, problems, wholeDay } from "./gates.ts";
 import { fromLine } from "./legs.ts";
 import { getAirports, getCallsigns, getSales } from "./sources.ts";
 import { tally, type Airlines, type Tally } from "./tally.ts";
-import { daysHeld, daysOf, KEPT, lastWeeks } from "./weeks.ts";
+import { better, daysHeld, daysOf, KEPT, lastWeeks, moveTo } from "./weeks.ts";
 
 const DATA = join(import.meta.dirname, "../../data");
 /** More flights a week than this under a callsign code nobody has classed, and the build stops. */
@@ -29,7 +30,8 @@ const read = <T>(name: string): T => JSON.parse(readFileSync(join(DATA, name), "
 const old = existsSync(join(DATA, "flights.json")) && !args.includes("--fresh") ? read<FlightsFile>("flights.json") : undefined;
 const weeks = lastWeeks(today);
 /** Weeks not read yet, and those read with days missing, in case the archive has them now. A week short of one day, or of one beside it, gets one more try. */
-const missing = weeks.filter((monday, i) => !old?.weeks.some((w) => w.from === monday && (i >= KEPT - 2 ? w.days === 7 && !w.short : w.days >= FEWEST_DAYS)));
+const again = args.includes("--again");
+const missing = weeks.filter((monday, i) => again || !old?.weeks.some((w) => w.from === monday && (i >= KEPT - 2 ? w.days === 7 && !w.short : w.days >= FEWEST_DAYS)));
 
 if (args.includes("--plan")) {
   console.log(JSON.stringify([...new Set(missing.flatMap(daysOf))].sort()));
@@ -63,8 +65,7 @@ const info = new Map<string, Week>((old?.weeks ?? []).map((w) => [w.from, w]));
 for (const monday of missing) {
   const days = daysOf(monday).filter((day) => have.has(day));
   const { days: whole, short } = daysHeld(monday, (day) => have.has(day));
-  const before = info.get(monday);
-  if (before && (whole < before.days || (whole === before.days && (short || !before.short)))) continue;
+  if (!better({ days: whole, short }, info.get(monday), again)) continue;
   const flights = findEnds(days.flatMap(legsOn), places, list);
   const week = tally(monday, flights, (code) => lon.get(code)!, lists, sales, list);
   const total = [...week.routes.values()].flat().reduce((a, b) => a + b, 0);
@@ -75,19 +76,22 @@ for (const monday of missing) {
 
 // --- Four weeks together ---
 const proven = new Set([...(old?.routes ?? []).map(([from, to, airline]) => `${from}-${to} ${airline}`), ...[...fresh.values()].flatMap((w) => [...w.proven])]);
-const kept = new Map<string, { counts: number[]; quiet: number }>();
+const kept = new Map<string, { counts: number[]; quiet: number; times: Timed[] }>();
 const at = (key: string) => {
-  const row = kept.get(key) ?? { counts: Array.from({ length: KEPT }, () => 0), quiet: 7 * KEPT };
+  const row = kept.get(key) ?? { counts: Array.from({ length: KEPT }, () => 0), quiet: 7 * KEPT, times: Array.from({ length: KEPT }, (): Timed => 0) };
   kept.set(key, row);
   return row;
 };
 const wrong = new Set(lists.wrong);
-for (const [from, to, airline, counts, quiet] of [...(old?.routes ?? []), ...(old?.maybe ?? [])]) {
+/** The old file's weeks, without those just read. */
+const oldWeeks = (old?.weeks ?? []).map((w) => (fresh.has(w.from) ? "" : w.from));
+for (const [from, to, airline, counts, quiet, times] of [...(old?.routes ?? []), ...(old?.maybe ?? [])]) {
   const key = `${from}-${to} ${airline}`;
   // Dropped since: an airline or a route that turned out not to belong.
   if (!lists.airlines[airline] || wrong.has(key)) continue;
   const row = at(key);
-  old!.weeks.forEach((w, i) => { if (weeks.includes(w.from) && !fresh.has(w.from)) row.counts[weeks.indexOf(w.from)] = counts[i]!; });
+  row.counts = moveTo(oldWeeks, weeks, counts, 0);
+  row.times = moveTo(oldWeeks, weeks, times, 0);
   row.quiet = quiet + (Date.parse(weeks.at(-1)!) - Date.parse(old!.weeks.at(-1)!.from)) / 86_400_000;
 }
 for (const [monday, week] of fresh) {
@@ -95,15 +99,17 @@ for (const [monday, week] of fresh) {
   for (const [key, days] of week.routes) {
     const row = at(key);
     row.counts[i] = days.reduce((a, b) => a + b, 0);
+    const timed = week.minutes.get(key);
+    if (timed) row.times[i] = [Math.round(median(timed)), timed.length];
     const lastDay = days.findLastIndex((n) => n > 0);
     row.quiet = Math.min(row.quiet, 7 * (KEPT - 1 - i) + 6 - lastDay);
   }
 }
 const history = weeks.map((from) => info.get(from) ?? { from, days: 0, flights: 0 });
-const rows = [...kept].flatMap(([key, { counts, quiet }]): RouteRow[] => {
+const rows = [...kept].flatMap(([key, { counts, quiet, times }]): RouteRow[] => {
   const [route, airline] = key.split(" ") as [string, string];
   const [from, to] = route.split("-") as [string, string];
-  return counts.some(Boolean) && lon.has(from) && lon.has(to) ? [[from, to, airline, counts, quiet]] : [];
+  return counts.some(Boolean) && lon.has(from) && lon.has(to) ? [times.some(Boolean) ? [from, to, airline, counts, quiet, times] : [from, to, airline, counts, quiet]] : [];
 }).sort((a, b) => (a.slice(0, 3).join() < b.slice(0, 3).join() ? -1 : 1));
 const real = ([from, to, airline]: RouteRow) => proven.has(`${from}-${to} ${airline}`);
 const [routes, maybe] = [rows.filter(real), rows.filter((r) => !real(r))];
@@ -114,6 +120,8 @@ const by = new Map(shown.map((r) => [`${r.from}-${r.to} ${r.airline}`, r.n]));
 const spot = new Map(places.map((a) => [a.code, a]));
 const far = (r: { from: string; to: string }) => { const [a, b] = [spot.get(r.from)!, spot.get(r.to)!]; return km(a.lat, a.lon, b.lat, b.lon); };
 console.log(`\n${shown.length} airline routes to show, ${new Set(shown.map((r) => r.from)).size} airports, ${new Set(shown.map((r) => r.airline)).size} airlines`);
+const timed = new Set(rows.filter((r) => minutesOf(r)).map(([from, to, airline]) => `${from}-${to} ${airline}`));
+console.log(`${Math.round((100 * shown.filter((r) => timed.has(`${r.from}-${r.to} ${r.airline}`)).length) / shown.length)}% of them with a flight time`);
 const odd = shown.filter((r) => far(r) > 14_500 || (far(r) > 3000 && r.n > 2 && !by.has(`${r.to}-${r.from} ${r.airline}`)));
 if (odd.length) console.log(`Worth checking (very long, or long and one way): ${odd.map((r) => `${r.from}-${r.to} ${r.airline} ${r.n}`).join(", ")}`);
 const moved = changes(history, routes);

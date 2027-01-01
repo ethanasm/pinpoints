@@ -25,6 +25,8 @@ export interface Flight {
   reg: string;
   type: string;
   at: number;
+  /** From leaving the ground to touching down, or from first to last seen where no receiver hears it on the ground. That is a minute short as a rule, and three where it was last heard at 3,000 feet or more. A timetable says about half an hour more, for the taxiing. */
+  minutes?: number;
 }
 
 export type Pair = readonly [from: string, to: string];
@@ -40,6 +42,8 @@ const HOUR = 3600;
 const TOO_FAST = 1200;
 /** No airline flight takes longer than this many hours for its distance, even the long way round Russia. */
 const longest = (far: number) => far / 500 + 2;
+/** Seconds between the ground and the air, either end, that still say when it took off or landed. Lost for longer, it may have been far off: over Moscow, hours. */
+const QUIET = 300;
 /** An aircraft near an airport and this low is arriving or leaving. The second is above the airport, for the high ones. */
 const LOW = 7000;
 const ABOVE = 5000;
@@ -105,7 +109,7 @@ export function join(legs: Leg[]): Leg[] {
       const speed = (far / Math.max(gap, 1)) * HOUR;
       const cruising = last.alt1 > LOW && leg.alt0 > LOW;
       if ((gap < 900 && far < 300) || (cruising && gap < 14 * HOUR && speed > 450 && speed < TOO_FAST)) {
-        out[out.length - 1] = { ...last, t1: leg.t1, lat1: leg.lat1, lon1: leg.lon1, alt1: leg.alt1, ground1: leg.ground1, top: Math.max(last.top, leg.top), callsign: last.callsign || leg.callsign };
+        out[out.length - 1] = { ...last, t1: leg.t1, down: leg.down, lat1: leg.lat1, lon1: leg.lon1, alt1: leg.alt1, ground1: leg.ground1, top: Math.max(last.top, leg.top), callsign: last.callsign || leg.callsign };
         continue;
       }
     }
@@ -159,9 +163,13 @@ export function findEnds(legs: Leg[], airports: Iterable<Airport>, list: Map<str
 
   const flights: Flight[] = [];
   rows.forEach(({ leg, from, to }, i) => {
-    const { callsign, hex, reg, type, t0, t1 } = leg;
+    const { callsign, hex, reg, type, t0, t1, up, down } = leg;
     if (!callsign) return;
-    const add = ([a, b]: Pair, how: How) => { if (a !== b) flights.push({ callsign, from: a, to: b, how, hex, reg, type, at: t0 }); };
+    const add = ([a, b]: Pair, how: How) => {
+      if (a === b) return;
+      const whole = how === "seen" && up - t0 <= QUIET && t1 - down <= QUIET;
+      flights.push({ callsign, from: a, to: b, how, hex, reg, type, at: t0, ...(whole && { minutes: Math.round((down - up) / 60) }) });
+    };
     if (from && to) {
       if (impossible(leg, from, to)) return;
       return add([from, to], "seen");

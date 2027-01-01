@@ -16,6 +16,8 @@ export interface Leg {
   t0: number; lat0: number; lon0: number; alt0: number; ground0: boolean;
   t1: number; lat1: number; lon1: number; alt1: number; ground1: boolean;
   top: number;
+  /** When it was first and last seen in the air. On the ground it may not be heard for an hour, so `t0` and `t1` can be far from these. */
+  up: number; down: number;
 }
 
 type Point = [time: number, lat: number, lon: number, alt: number | "ground" | null, speed: unknown, track: unknown, flags: number, rate: unknown, details: { flight?: string } | null, ...rest: unknown[]];
@@ -45,6 +47,7 @@ interface Open {
   t1: number; lat1: number; lon1: number; alt1: number; ground1: boolean;
   calls: Map<string, number>;
   top: number;
+  up: number; down: number;
 }
 
 export function cut(trace: Point[]): Open[] {
@@ -74,7 +77,7 @@ export function cut(trace: Point[]): Open[] {
         if (!before.calls.has(flight) && [...before.calls.keys()].some((c) => CALLSIGN.test(c))) {
           open = before;
           close();
-          open = { ...now, t0: after[0], lat0: after[1], lon0: after[2], alt0: height, ground0: false, calls: new Map(), top: Math.max(height, now.alt1) };
+          open = { ...now, t0: after[0], up: after[0], lat0: after[1], lon0: after[2], alt0: height, ground0: false, calls: new Map(), top: Math.max(height, now.alt1) };
         }
       }
       call = flight;
@@ -97,10 +100,10 @@ export function cut(trace: Point[]): Open[] {
     }
     if (!open) {
       const from = ground && t - ground[0] < 900 ? ground : null;
-      open = { t0: from ? from[0] : t, lat0: from ? from[1] : lat, lon0: from ? from[2] : lon, alt0: from ? 0 : alt, ground0: !!from, t1: t, lat1: lat, lon1: lon, alt1: alt, ground1: false, calls: new Map(), top: alt };
+      open = { t0: from ? from[0] : t, lat0: from ? from[1] : lat, lon0: from ? from[2] : lon, alt0: from ? 0 : alt, ground0: !!from, t1: t, lat1: lat, lon1: lon, alt1: alt, ground1: false, calls: new Map(), top: alt, up: t, down: t };
       ground = null;
     }
-    [open.t1, open.lat1, open.lon1, open.alt1] = [t, lat, lon, alt];
+    [open.t1, open.lat1, open.lon1, open.alt1, open.down] = [t, lat, lon, alt, t];
     if (alt > open.top) open.top = alt;
     if (call) open.calls.set(call, (open.calls.get(call) ?? 0) + 1);
   }
@@ -124,13 +127,15 @@ export function legsOf(file: Uint8Array): Leg[] {
     const callsign = [...leg.calls].reduce((a, b) => (b[1] > a[1] ? b : a), ["", 0] as [string, number])[0];
     if (callsign && !CALLSIGN.test(callsign)) return [];
     const { calls: _, ...rest } = leg;
-    return [{ hex: plane.icao, reg: plane.r ?? "", type: plane.t ?? "", callsign, ...rest, t0: Math.round(plane.timestamp + leg.t0), t1: Math.round(plane.timestamp + leg.t1) }];
+    return [{ hex: plane.icao, reg: plane.r ?? "", type: plane.t ?? "", callsign, ...rest, t0: Math.round(plane.timestamp + leg.t0), t1: Math.round(plane.timestamp + leg.t1), up: Math.round(plane.timestamp + leg.up), down: Math.round(plane.timestamp + leg.down) }];
   });
 }
 
 const flag = (b: boolean) => (b ? "1" : "0");
-export const toLine = (l: Leg): string => [l.hex, l.reg.replaceAll(",", " "), l.type, l.callsign, l.t0, l.lat0, l.lon0, l.alt0, flag(l.ground0), l.t1, l.lat1, l.lon1, l.alt1, flag(l.ground1), l.top].join();
+export const toLine = (l: Leg): string => [l.hex, l.reg.replaceAll(",", " "), l.type, l.callsign, l.t0, l.lat0, l.lon0, l.alt0, flag(l.ground0), l.t1, l.lat1, l.lon1, l.alt1, flag(l.ground1), l.top, l.up, l.down].join();
 export function fromLine(line: string): Leg {
   const f = line.split(",");
-  return { hex: f[0]!, reg: f[1]!, type: f[2]!, callsign: f[3]!, t0: +f[4]!, lat0: +f[5]!, lon0: +f[6]!, alt0: +f[7]!, ground0: f[8] === "1", t1: +f[9]!, lat1: +f[10]!, lon1: +f[11]!, alt1: +f[12]!, ground1: f[13] === "1", top: +f[14]! };
+  // A file from before flights were timed would quietly leave a whole week without times.
+  if (f.length !== 17) throw new Error("This day was read by an older version. Delete its file and read it again with day.ts.");
+  return { hex: f[0]!, reg: f[1]!, type: f[2]!, callsign: f[3]!, t0: +f[4]!, lat0: +f[5]!, lon0: +f[6]!, alt0: +f[7]!, ground0: f[8] === "1", t1: +f[9]!, lat1: +f[10]!, lon1: +f[11]!, alt1: +f[12]!, ground1: f[13] === "1", top: +f[14]!, up: +f[15]!, down: +f[16]! };
 }

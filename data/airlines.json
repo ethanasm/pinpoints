@@ -850,5 +850,5 @@
     "UAE": {"numbers": "9\\d{3}"},
     "YZR": {"types": "B744 B77L"}
   },
-  "wrong": []
+  "wrong": ["KUL-XIY CES"]
 }

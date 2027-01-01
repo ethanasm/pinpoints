@@ -10,7 +10,7 @@ const HIGHEST = 1.25;
 /** Any hour of a day with less of its usual traffic than this is a hole in the archive. The quietest real hour has 0.72. */
 const HOLE = 0.6;
 
-const median = (list: number[]) => {
+export const median = (list: number[]) => {
   const sorted = [...list].sort((a, b) => a - b);
   const mid = sorted.length >> 1;
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;

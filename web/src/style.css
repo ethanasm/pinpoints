@@ -222,6 +222,8 @@ button.row:hover, .row.hot { background: var(--hover); }
 .note b { display: block; }
 .end { flex: none; padding: 10px 20px 12px; border-top: 1px solid var(--line); color: var(--soft); font-size: 13px; line-height: 1.4; }
 .list .end { margin: 14px -8px -14px; }
+/* Room for the ring around what has the focus when it is brought into view. */
+.list .end :is(a, button) { scroll-margin: 8px; }
 .end a, .end button, .foot a, .foot button { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .foot button { padding: 4px 0; }
 .foot a, .foot button { margin-right: 6px; white-space: nowrap; }

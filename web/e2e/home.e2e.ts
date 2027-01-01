@@ -165,6 +165,51 @@ for (const [look, port] of [["", 0], [", in the new look", 2]] as const) {
     await expect(results.getByRole("button", { name: "AC Hotel Firenze" })).toBeVisible();
   });
 
+  test(`a footer link with the keyboard's focus stays in sight when the hotels arrive${look}`, async ({ page, browserName }) => {
+    test.skip(browserName === "webkit", "Safari's Tab passes by buttons unless it is told not to");
+    await page.route(/openfreemap/, (route) => route.abort());
+    for (const key of ["Tab", "pointer"]) {
+      let release = () => {};
+      const held = new Promise<void>((done) => (release = done));
+      await page.route("**/data/*/places.json", async (route) => { await held; await route.continue(); });
+      await page.goto(`${site}/?in=tuscany-it`);
+      await expect(title(page)).toContainText("Loading hotels");
+      if (key === "Tab") {
+        await title(page).focus();
+        await page.keyboard.press("Tab");
+        await expect.poll(() => focused(page)).toEqual({ name: "About and credits", seen: true });
+      }
+      release();
+      await expect(title(page)).toHaveText("36 hotels in Tuscany");
+      if (key === "Tab") await expect.poll(() => focused(page)).toEqual({ name: "About and credits", seen: true });
+      // Without it the list starts from its top, as before.
+      else expect(await page.locator(".panel .list").evaluate((list) => list.scrollTop)).toBe(0);
+      await page.unrouteAll();
+    }
+  });
+
+  test(`the list stays where it was scrolled to when the map it follows moves${look}`, async ({ page, isMobile }) => {
+    test.skip(isMobile, "it turns a mouse's wheel");
+    await page.route(/openfreemap/, (route) => route.abort());
+    // Low enough for the footer to be in the list.
+    await page.setViewportSize({ width: 1000, height: 600 });
+    await page.goto(`${site}/?in=tuscany-it`);
+    await expect(title(page)).toHaveText("36 hotels in Tuscany");
+    await page.locator(".list .end").getByRole("button", { name: "About and credits" }).click();
+    await page.keyboard.press("Escape");
+    await expect.poll(async () => (await focused(page)).name).toBe("About and credits");
+    const list = page.locator(".panel .list");
+    await list.evaluate((el) => el.scrollTo(0, 0));
+    await page.mouse.move(700, 300);
+    for (const by of [-500, -500, 500]) {
+      const was = await title(page).textContent();
+      await page.mouse.wheel(0, by);
+      await expect(title(page)).not.toHaveText(was!);
+      await expect(title(page)).toContainText("in view");
+      expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
+    }
+  });
+
   test(`Tab never goes to what the search hides${look}`, async ({ page, browserName }) => {
     test.skip(browserName === "webkit", "Safari's Tab passes by buttons unless it is told not to");
     await page.route(/openfreemap/, (route) => route.abort());

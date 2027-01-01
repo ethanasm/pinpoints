@@ -93,11 +93,15 @@ const PART = { programs: "several hotel programs at once", places: "a second cit
 function Preview({ page }: { page: ExplorePage }) {
   const { view } = getExplore();
   const { sure } = pro();
+  // Someone whose Pro has just ended may have renewed it, so they are offered it only once that is known.
+  const offered = useRef(false);
+  if (sure !== "asking") offered.current = sure === "yes";
   const needs = `${page.more > 0 || !page.all.length ? "" : "These are all of the matches. "}Part of Pro: ${new Intl.ListFormat("en-US").format(page.parts.map((part) => PART[part]))}.`;
   return (
     <section class="preview" aria-label="Pinpoints Pro">
       <p>{page.more > 0 && <b>{page.more.toLocaleString("en-US")} more {page.more === 1 ? "match" : "matches"}. </b>}{needs}</p>
       {sure === "no" ? <p class="sub">We couldn't check whether you have Pro. Reload the page to try again.</p>
+        : !offered.current ? <p class="sub">Checking whether you have Pro…</p>
         // It stays in its place while that is asked, or the press that brought someone back to the page would be lost.
         : page.more > 0 && <a class="solid" href={`/account${writeExplore(view)}`} aria-disabled={sure === "asking" || undefined} onClick={async (event) => {
           if (sure === "yes") return;

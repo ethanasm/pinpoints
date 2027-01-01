@@ -296,6 +296,36 @@ test("Pro that ends or begins is seen on coming back, with the filters as they w
   await expect(page).toHaveURL(/\?explore$/);
 });
 
+test("Pro ends to the second when nobody answers, keeps the filters, and sells nothing until that is known", async ({ page }) => {
+  const end = Date.UTC(2027, 0, 5, 12) / 1000;
+  let answer: object | null = { signedIn: true, access: true, owner: "a", until: null, bundledUntil: end };
+  let waits = Promise.resolve();
+  await page.route("**/api/account", async (route) => { const now = answer; await waits; await (now ? route.fulfill({ json: now }) : route.abort()); });
+  await page.clock.install({ time: new Date((end - 120) * 1000) });
+  await page.clock.pauseAt(new Date((end - 100) * 1000));
+  await open(page, "?explore=SFO&most=360", { site: PAID });
+  await page.clock.runFor(250);
+  await expect(rows(page)).toHaveCount(4);
+  answer = null;
+  let go = () => {};
+  waits = new Promise((done) => (go = done));
+  await page.clock.fastForward(98_750);
+  await expect(rows(page)).toHaveCount(4);
+  await page.clock.fastForward(1000);
+  await expect(rows(page)).toHaveCount(3);
+  const offer = page.locator(".preview a");
+  await expect(page.getByText("Checking whether you have Pro…")).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  go();
+  await expect(page.getByText("We couldn't check whether you have Pro.", { exact: false })).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  answer = { signedIn: true, access: false, owner: "a" };
+  await page.evaluate(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); });
+  await expect(offer).toBeVisible();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(page).toHaveURL(/\?explore=SFO&most=360$/);
+});
+
 test("coming back with a press on the offer, or with the focus on it, loses neither", async ({ page }) => {
   await page.route("**/api/account", async (route) => { await new Promise((done) => setTimeout(done, 300)); await route.fulfill({ json: { signedIn: true, access: false, owner: "a" } }); });
   await open(page, "?explore=SFO&most=360", { site: PAID });

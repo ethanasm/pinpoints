@@ -183,6 +183,12 @@ export function Results() {
     const top = row.offsetTop - scroller.scrollTop;
     if (top < 44 || top + row.offsetHeight > scroller.clientHeight) scroller.scrollTop = row.offsetTop - scroller.clientHeight / 3;
   }, [open, list]);
+  // A place's hotels push the links under them away as they arrive. The keyboard's place there stays in sight, and keeps the focus.
+  // Not as the list follows the map: whoever moves that looks at something else.
+  useLayoutEffect(() => {
+    const at = document.activeElement;
+    if (loaded && !moved && at?.closest(".list .end") && at.matches(":focus-visible")) at.scrollIntoView({ block: "nearest" });
+  }, [loaded]);
   const title = paused ? "Zoom in to see hotels" : loaded ? (moved ? `${hotels(list.length)} in view` : `${hotels(list.length)} in ${inside(name)}`) : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`;
   const programs = loaded ? new Set(list.map((h) => h.chain)).size : 0;
   return (

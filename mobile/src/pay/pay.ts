@@ -107,12 +107,15 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     if (until === ends) return;
     ends = until;
     // Timers can't wait longer than 24 days. This looks again then.
-    if (until !== null) void wait(Math.min((until - now()) * 1000, 2 ** 31 - 1)).then(() => {
+    if (until !== null) void wait(Math.min(Math.ceil((until - now()) * 1000), 2 ** 31 - 1)).then(() => {
       if (ends !== until) return;
       ends = null;
       // Shuts it, and asks whether it was renewed since. Whatever is being done is left to finish before asking, but not before shutting.
-      if (!state.doing) void refresh();
-      else { ended = true; decide(); }
+      if (state.doing) { ended = true; decide(); return; }
+      // A look that is under way may have its answer from before the end.
+      const before = refreshing;
+      void refresh();
+      void before?.then(() => { if (state.status === "shut") void refresh(); });
     });
   };
 

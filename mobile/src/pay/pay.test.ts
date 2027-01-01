@@ -89,7 +89,7 @@ class World {
     memory: () => this.kept.memory, setMemory: (t) => { this.kept.memory = t; },
   };
   /** Opening the app. A second one is the app opened again. */
-  open = () => makePay({ shop: this.shop, server: this.server, login: async () => this.loginSays, keep: this.keep, now: () => now, wait: () => new Promise((done) => setTimeout(done, 20)) });
+  open = () => makePay({ shop: this.shop, server: this.server, login: async () => this.loginSays, keep: this.keep, now: () => now, wait: (ms) => new Promise((done) => { if (ms === 10_000) setTimeout(done, 20); }) });
 }
 
 let world: World;
@@ -229,6 +229,69 @@ test("an app that stays open shuts when the last of what opened it ends, also du
     await restoring;
     expect(pay.get().status, name).toBe("shut");
   }
+});
+
+/** The app with a clock that is moved by hand. `alarms` has every wait for an end. */
+function byHand() {
+  const alarms: { ms: number; ring: () => void }[] = [];
+  const pay = makePay({ shop: world.shop, server: world.server, login: async () => world.loginSays, keep: world.keep, now: () => now, wait: (ms) => new Promise((ring) => { if (ms !== 10_000) alarms.push({ ms, ring }); }) });
+  return { pay, alarms, turn: () => new Promise((done) => setTimeout(done)) };
+}
+
+test("access that ends while the app is already asking is asked about once more", async () => {
+  const T = now + 700;
+  let bundledUntil = T;
+  let hold: Promise<void> | undefined;
+  const { account } = world.server;
+  world.server.account = async (token) => { const answer = { ...(await account(token))!, access: true, bundledUntil }; await hold; return answer; };
+  world.kept.token = "t";
+  const { pay, alarms, turn } = byHand();
+  await pay.start();
+  now = T - 10;
+  let answer = () => {};
+  hold = new Promise((done) => { answer = done; });
+  const looking = pay.refresh();
+  await turn();
+  // Renewed after the server had answered.
+  bundledUntil = T + 1000;
+  now = T;
+  alarms[0]!.ring();
+  await turn();
+  expect(pay.get().status).toBe("shut");
+  hold = undefined;
+  answer();
+  await looking;
+  await vi.waitFor(() => expect(pay.get().status).toBe("open"));
+});
+
+test("there is one wait for each end, never longer than a timer can, and none left from another account", async () => {
+  world.kept.token = "t";
+  world.web = [sub({ store: "stripe", willRenew: false, expiresAt: now + 40 * DAY })];
+  const { pay, alarms, turn } = byHand();
+  await pay.start();
+  now += 20 * 60;
+  await pay.refresh();
+  await pay.refresh();
+  expect(alarms.map((a) => a.ms)).toEqual([2 ** 31 - 1]);
+  // It rings long before the end, and waits for the rest.
+  now += (2 ** 31 - 1) / 1000;
+  alarms[0]!.ring();
+  await vi.waitFor(() => expect(alarms).toHaveLength(2));
+  expect(pay.get().status).toBe("open");
+  expect(Math.abs(now + alarms[1]!.ms / 1000 - (1_800_000_000 + 40 * DAY))).toBeLessThan(0.01);
+  // Another account's access ends later. The old wait does nothing then.
+  await pay.signOut();
+  expect(pay.get().status).toBe("shut");
+  world.web = [sub({ store: "stripe", willRenew: false })];
+  await pay.signIn("apple");
+  expect([pay.get().status, alarms.length]).toEqual(["open", 3]);
+  now += 20 * 60;
+  let asked = 0;
+  const { account } = world.server;
+  world.server.account = async (token) => { asked++; return account(token); };
+  alarms[1]!.ring();
+  await turn();
+  expect([pay.get().status, asked, alarms.length]).toEqual(["open", 0, 3]);
 });
 
 test("someone who isn't invited yet is told so, whichever way they sign in", async () => {

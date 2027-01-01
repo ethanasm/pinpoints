@@ -522,10 +522,10 @@ for (const [what, width, height, wide, tall] of SIZES) {
 for (const [width, height] of [[1440, 960], [1024, 768], [820, 1180], [390, 844]] as const) test(`a place on the far side of the world has both its ends on the map at ${width} by ${height}`, async ({ page }) => {
   await page.setViewportSize({ width, height });
   // The site's own small data, in which Tokyo has two airports.
-  for (const [from, names] of [["SFO", ["SFO", "Tokyo"]], ["SFO~JFK", ["JFK", "SFO", "Tokyo"]]] as const) {
+  for (const [from, names, airports] of [["SFO", ["SFO", "Tokyo"], 2], ["SFO~JFK", ["JFK", "SFO", "Tokyo"], 2], ["SFO~LAX", ["LAX", "SFO", "Singapore"], 1]] as const) {
     await page.goto(`${SITE}/?explore=${from}`);
-    await rows(page).filter({ hasText: "Tokyo" }).click();
-    await expect(page.locator(".airports > section")).toHaveCount(2);
+    await rows(page).filter({ hasText: names.at(-1)! }).click();
+    await expect(page.locator(".airports > section")).toHaveCount(airports);
     await expect.poll(async () => (await tags(page)).sort()).toEqual(names);
   }
 });

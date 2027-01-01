@@ -53,11 +53,11 @@ test("the globe is as wide on the screen as it was asked to be", () => {
 });
 
 test("places far apart are all on the near side of the globe and in the open, whatever their number", () => {
-  const SFO: [number, number] = [-122.4, 37.6], BOS: [number, number] = [-71, 42.4], CDG: [number, number] = [2.5, 49], HND: [number, number] = [139.8, 35.5], SYD: [number, number] = [151.2, -33.9];
-  for (const [points, size] of [[[SFO, CDG], [984, 900]], [[SFO, HND], [984, 900]], [[SFO, BOS, HND], [592, 768]], [[SFO, SYD], [390, 420]]] as const) {
+  const SFO: [number, number] = [-122.4, 37.6], BOS: [number, number] = [-71, 42.4], CDG: [number, number] = [2.5, 49], HND: [number, number] = [139.8, 35.5], SYD: [number, number] = [151.2, -33.9], LAX: [number, number] = [-118.4, 33.9], SIN: [number, number] = [104, 1.4], JFK: [number, number] = [-73.8, 40.6], HKG: [number, number] = [113.9, 22.3];
+  for (const [points, size] of [[[SFO, CDG], [984, 900]], [[SFO, HND], [984, 900]], [[SFO, BOS, HND], [592, 768]], [[SFO, SYD], [390, 420]], [[SFO, LAX, SIN], [1040, 960]], [[SFO, LAX, SIN], [390, 420]], [[JFK, BOS, HKG], [1040, 960]], [[JFK, BOS, HKG], [820, 590]]] as const) {
     const half = { width: size[0] / 2 - 80, height: size[1] / 2 - 80 };
     const { lon, lat, look } = globeAround(points as unknown as [number, number][], half, size[1], 600);
-    expect(look).toBeGreaterThan(90);
+    expect(look).toBeGreaterThan(size[0] > 900 ? 300 : 90);
     const eye = 1.5 * size[1], radius = (look * look + look * Math.hypot(look, eye)) / eye;
     const turn = (x: number, y: number) => [Math.cos(y * RAD) * Math.cos(x * RAD), Math.cos(y * RAD) * Math.sin(x * RAD), Math.sin(y * RAD)];
     const middle = turn(lon, lat);
@@ -69,4 +69,12 @@ test("places far apart are all on the near side of the globe and in the open, wh
       expect(off).toBeLessThanOrEqual(Math.hypot(half.width, half.height));
     }
   }
+});
+
+test("three places around the whole world don't make the globe tiny: the first and the last are shown", () => {
+  const [DXB, IAH, DPS] = [[55.4, 25.3], [-95.3, 30], [115.2, -8.7]] as [number, number][];
+  const half = { width: 440, height: 400 };
+  const view = globeAround([DXB!, IAH!, DPS!], half, 960, 600);
+  expect(view).toEqual(globeAround([DXB!, DPS!], half, 960, 600));
+  expect(view.look).toBeGreaterThan(300);
 });

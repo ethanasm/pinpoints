@@ -104,7 +104,7 @@ export function set(patch: Partial<State>, quiet = false): void {
     const url = writeView({ places: state.places, active: state.active, chains: [...state.filters.chains], brands: [...state.filters.brands], hotel: state.hotel });
     // Back undoes adding or removing a place. It doesn't step through every tick and tap.
     if (before.places !== state.places && !quiet) history.pushState(null, "", url);
-    else history.replaceState(before.hotel === state.hotel ? history.state : null, "", url);
+    else rewrite(url, before.hotel === state.hotel);
   }
   draw();
 }
@@ -153,10 +153,17 @@ export function visit(url: string, from: Side | null = null): void {
 }
 /** Whether what is on show was opened from the Saved list, which is then one step back. */
 export const fromSaved = (): boolean => (history.state as { from?: Side } | null)?.from === "saved";
+let leaving = false;
 export function backToSaved(): void {
+  // The step takes a moment, and a second tap would be a second step.
+  if (leaving) return;
+  leaving = true;
+  window.addEventListener("popstate", () => { leaving = false; }, { once: true });
   focusNext = "list";
   history.back();
 }
+/** Changes the address without a step for Back. It is still what was opened from Saved while it is about the `same` thing. */
+export const rewrite = (url: string, same: boolean) => history.replaceState(same ? history.state : null, "", url);
 export const switchTo = (side: State["side"]) => { if (side !== state.side) visit(left[side]); };
 /** The hotel side, at one place. */
 export const visitHotels = (place: string, chain: ChainId | "") => {

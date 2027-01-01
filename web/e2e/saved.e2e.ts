@@ -82,6 +82,22 @@ test("what was opened from Saved has a way back to it, and what is opened after 
   await expect(back).toHaveCount(0);
 });
 
+test("the way back to Saved stays on another day of the same trains, and two taps are one step", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("saved:?train=paris-fr~barcelona-es", JSON.stringify([{ at: "?train=paris-fr~barcelona-es", name: "Paris to Barcelona", note: "", when: 1 }])));
+  await page.goto(`${SITE}/?in=tuscany-it`);
+  await tab(page).click();
+  await rows(page).first().locator(".row").click();
+  const back = page.getByRole("button", { name: "Back to Saved" });
+  await expect(back).toBeVisible();
+  await page.getByRole("group", { name: "Day" }).getByRole("button", { name: "Saturday" }).click();
+  await expect(page).toHaveURL(/day=sat/);
+  await expect(back).toBeVisible();
+  await back.evaluate((button: HTMLElement) => { button.click(); button.click(); });
+  await expect(page).toHaveURL(/\?saved$/);
+  await page.waitForTimeout(300);
+  await expect(page).toHaveURL(/\?saved$/);
+});
+
 test("one taken off can be put back until the list is left, and only the kind asked for is listed", async ({ page }) => {
   await page.addInitScript(() => {
     if (sessionStorage.getItem("seeded")) return;

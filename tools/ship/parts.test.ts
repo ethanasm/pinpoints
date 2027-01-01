@@ -37,7 +37,8 @@ test("a change to the new look alone is tried in a simulator, and makes no new v
 });
 
 test("no file of the app's new look asks for itself", () => {
-  for (const file of git("ls-files", "mobile", "shared").filter((f) => /\.next\.tsx?$/.test(f))) {
+  const app = parts();
+  for (const file of git("ls-files", "mobile", "shared", "web/src").filter((f) => /\.next\.tsx?$/.test(f) && newLook([f], app))) {
     const own = `./${basename(file).replace(".next.", ".")}`;
     // `././` is the one it replaces (mobile/metro.config.js).
     expect(imports(readFileSync(join(import.meta.dirname, "../..", file), "utf8")), file).not.toContain(own);

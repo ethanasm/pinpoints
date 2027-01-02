@@ -8,10 +8,11 @@ import { flightsOf, question, trackLink, type Asked } from "./link.ts";
 import mark from "./vpt.png";
 import "./track.css";
 
-const Words = () => <><img src={mark} alt="" width="18" height="18" /><span>Track prices in Vacation Price Tracker</span><NextIcon /></>;
+const ACTION = "Track prices in Vacation Price Tracker";
+const Words = () => <><img src={mark} alt="" width="18" height="18" /><span>{ACTION}</span><NextIcon /></>;
 
 /** `travelers` has each one's ways there. One flight opens at once, and with several someone says which, because they take only one. */
-export function Track({ travelers, ...asked }: { travelers: Parameters<typeof flightsOf>[0] } & Asked) {
+export function Track({ travelers, route, ...asked }: { travelers: Parameters<typeof flightsOf>[0]; route?: string } & Asked) {
   const flights = flightsOf(travelers);
   const [open, setOpen] = useState(false);
   // Back and Forward can show another flight on the same card, and the browser can keep this page as it was to come back to.
@@ -21,13 +22,15 @@ export function Track({ travelers, ...asked }: { travelers: Parameters<typeof fl
     return () => { for (const left of ["popstate", "pagehide"]) window.removeEventListener(left, shut); };
   }, []);
   if (!flights.length) return null;
+  // In Saved, the same action appears once for each route.
+  const label = route ? `${ACTION} for ${route}` : undefined;
   const link = (flight: (typeof flights)[number]) => trackLink("pinpoints", flight, asked);
-  if (flights.length === 1) return <a class="quiet tracker" href={link(flights[0]!)}><Words /></a>;
+  if (flights.length === 1) return <a class="quiet tracker" aria-label={label} href={link(flights[0]!)}><Words /></a>;
   const { phone } = getState();
   const title = question(flights);
   return (
     <>
-      <button type="button" class="quiet tracker" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Words /></button>
+      <button type="button" class="quiet tracker" aria-label={label} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Words /></button>
       {open && (
         <Dialog label={title} class={phone ? "menu up" : "menu"} hangs={!phone} onClose={() => setOpen(false)}>
           <div class="head"><h2 tabIndex={-1} autofocus>{title}</h2><button type="button" class="shut" aria-label="Close" onClick={() => setOpen(false)}><CloseIcon /></button></div>

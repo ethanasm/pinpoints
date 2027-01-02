@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type { Plan } from "../../../web/src/account/words.ts";
-import { standing } from "../../../web/src/account/words.ts";
+import { day, standing } from "../../../web/src/account/words.ts";
 import { Icon } from "../icons.tsx";
 import { RADIUS } from "../../../shared/look.ts";
 import { BIG, C, GROW, T } from "../theme.ts";
@@ -53,10 +53,12 @@ export function Paywall() {
   const ended = subscriptionsOf(memory);
   // Fixing the subscription they have, never a second one beside it.
   const failed = retrying(memory, Date.now() / 1000);
+  const waiting = failed.length ? undefined : memory.ordered;
+  const sells = !failed.length && !waiting;
   const trial = Array.isArray(offers) ? offers[0]!.trialDays : null;
   return (
     <Page>
-      <Title>{failed.length ? "Your payment didn't go through" : trial ? `Try Pinpoints free for ${trial} days` : "Hotels, flights and trains on one map"}</Title>
+      <Title>{failed.length ? "Your payment didn't go through" : waiting ? "Your purchase isn't confirmed yet" : trial ? `Try Pinpoints free for ${trial} days` : "Hotels, flights and trains on one map"}</Title>
       {ended.map((e) => <Text key={e.store} style={T.text}>{standing(e, Date.now() / 1000, "the website")}</Text>)}
       {!!failed.length && (
         <>
@@ -65,10 +67,17 @@ export function Paywall() {
           <Button quiet onPress={() => void pay.check()}>Check again</Button>
         </>
       )}
-      {!failed.length && <View style={s.gets}>{GETS.map(([icon, text]) => <View key={icon} style={s.get}><Icon name={icon} /><Text style={[T.text, { flex: 1 }]}>{text}</Text></View>)}</View>}
-      {!failed.length && offers === "loading" && <ActivityIndicator color={C.deep} style={{ height: 160 }} />}
-      {!failed.length && offers === "failed" && <><Text style={T.text}>We couldn't get the plans from the App Store. Check your connection and try again.</Text><Button quiet onPress={() => void pay.loadOffers()}>Try again</Button></>}
-      {!failed.length && Array.isArray(offers) && <Plans offers={offers} />}
+      {waiting && (
+        <>
+          <Text style={T.text}>{`You chose the ${NAMES[waiting.plan].toLowerCase()} plan on ${day(waiting.at)}. If someone has to approve it, or your bank does, that can take a while. You don't need to buy it again. Pinpoints opens once it's confirmed.`}</Text>
+          <Button onPress={() => void pay.check()}>Check purchase</Button>
+          <Button quiet onPress={() => void pay.startOver()}>It wasn't approved. Show the plans</Button>
+        </>
+      )}
+      {sells && <View style={s.gets}>{GETS.map(([icon, text]) => <View key={icon} style={s.get}><Icon name={icon} /><Text style={[T.text, { flex: 1 }]}>{text}</Text></View>)}</View>}
+      {sells && offers === "loading" && <ActivityIndicator color={C.deep} style={{ height: 160 }} />}
+      {sells && offers === "failed" && <><Text style={T.text}>We couldn't get the plans from the App Store. Check your connection and try again.</Text><Button quiet onPress={() => void pay.loadOffers()}>Try again</Button></>}
+      {sells && Array.isArray(offers) && <Plans offers={offers} />}
       <Button quiet onPress={() => void pay.restore()}>Restore purchases</Button>
       {account ? <SignedIn /> : <><Head>Already subscribed? Sign in</Head><Text style={T.text}>A subscription from our website works here too.</Text><Ways /></>}
       <Legal />

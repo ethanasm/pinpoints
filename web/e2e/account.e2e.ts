@@ -524,6 +524,130 @@ test("a purchase made meanwhile somewhere else stops a second one", async ({ pag
   await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
 });
 
+test("a tab left open stops selling when another one goes to pay", async ({ page, context }) => {
+  let pending = false;
+  const answers = { account: PERSON, more: { "POST /api/billing/refresh": () => ({ json: { access: false, pending } }) } };
+  const asked = await server(page, answers);
+  await page.goto(`${SITE}/account`);
+  const buy = page.getByRole("button", { name: /Start free trial/ });
+  await expect(buy).toBeVisible();
+  const other = await context.newPage();
+  await server(other, answers);
+  pending = true;
+  await other.goto(`${SITE}/privacy`);
+  await other.evaluate(() => localStorage.setItem("pinpoints-subscribing", String(Date.now())));
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  await expect(buy).toHaveCount(0);
+  expect(asked.filter((a) => a.path === "/api/billing/checkout")).toEqual([]);
+});
+
+test("an older answer never brings the plans back while a payment is on its way", async ({ page }) => {
+  let pending = false;
+  await server(page, { account: PERSON, more: { "POST /api/billing/refresh": () => ({ json: { access: false, pending } }) } });
+  await page.goto(`${SITE}/account`);
+  const buy = page.getByRole("button", { name: /Start free trial/ });
+  await expect(buy).toBeVisible();
+  // Another tab goes to pay. This one is told of no payment, and then its next answer takes long.
+  let held = (): void => {};
+  let reads = 0;
+  await page.route("**/api/account", async (route) => {
+    if (++reads === 2) await new Promise<void>((done) => { held = done; });
+    await route.fulfill({ json: PERSON });
+  });
+  await page.evaluate(() => {
+    localStorage.setItem("pinpoints-subscribing", String(Date.now()));
+    dispatchEvent(new StorageEvent("storage", { key: "pinpoints-subscribing", newValue: "1" }));
+  });
+  await expect.poll(() => reads).toBe(2);
+  pending = true;
+  await buy.click();
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  held();
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  await expect(buy).toHaveCount(0);
+});
+
+test("once a check says there is no payment, the plans are back without asking again", async ({ page }) => {
+  let pending = true;
+  let asks = 0;
+  // Like the server, which asks the stores once in five seconds.
+  await server(page, { account: { ...PERSON, beenToPay: true }, more: { "POST /api/billing/refresh": () => { asks++; return { json: { access: false, pending } }; } } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  pending = false;
+  const before = asks;
+  await page.getByRole("button", { name: "Check purchase" }).click();
+  await expect(page.getByRole("heading", { name: /Try Pinpoints free/ })).toBeFocused();
+  expect(asks).toBe(before + 1);
+});
+
+test("when all access ends on an open page, the plans come and the focus is on them", async ({ page }) => {
+  const end = now() + 4;
+  // The server's clock is a little behind.
+  let over = false;
+  await server(page, { account: () => (over ? PERSON : { ...PERSON, access: true, bundledUntil: end }) });
+  await page.goto(`${SITE}/account`);
+  await page.getByRole("link", { name: "Open Vacation Price Tracker" }).focus();
+  await expect(page.getByText("Included with Vacation Price Tracker")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Your account" })).toBeFocused();
+  over = true;
+  await expect(page.getByRole("heading", { name: /Try Pinpoints free/ })).toBeVisible({ timeout: 10_000 });
+});
+
+test("the button asks about a payment before it opens another page to pay", async ({ page }) => {
+  let pending = false;
+  const asked = await server(page, { account: PERSON, more: { "POST /api/billing/refresh": () => ({ json: { access: false, pending } }), "POST /api/billing/checkout": () => ({ status: 500, json: {} }) } });
+  await page.goto(`${SITE}/account`);
+  const buy = page.getByRole("button", { name: /Start free trial/ });
+  await expect(buy).toBeVisible();
+  // As this same tab leaves it, which hears nothing of its own.
+  await page.evaluate(() => localStorage.setItem("pinpoints-subscribing", String(Date.now())));
+  // They gave up paying, so it goes on.
+  await buy.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("We couldn't open the payment page. Please try again.");
+  const tries = () => asked.filter((a) => a.path === "/api/billing/checkout").length;
+  expect(tries()).toBe(1);
+  pending = true;
+  await buy.press("Enter");
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeFocused();
+  expect(tries()).toBe(1);
+});
+
+test("an address that says the payment was cancelled isn't believed while one is on its way", async ({ page }) => {
+  let pending = true;
+  await server(page, { account: PERSON, more: { "POST /api/billing/refresh": () => ({ json: { access: false, pending } }) } });
+  await wentToPay(page);
+  await page.goto(`${SITE}/account?subscribe=cancelled`);
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  await expect(page.getByText("You haven't been charged.")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  pending = false;
+  await page.goto(`${SITE}/account?subscribe=cancelled`);
+  await expect(page.getByText("You haven't been charged.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Start free trial/ })).toBeVisible();
+});
+
+test("someone who signs in again is asked about a payment that this browser knows nothing of", async ({ page }) => {
+  await server(page, { account: { ...PERSON, beenToPay: true }, more: { "POST /api/billing/refresh": () => ({ json: { access: false, pending: true } }) } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+});
+
+test("included access that ends leaves an open page at once, and the own plan stays", async ({ page }) => {
+  const end = now() + 4;
+  await server(page, { account: { ...PAID({ trial: false }), bundledUntil: end } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByText("Check both renewals, so that you don't pay twice.")).toBeVisible();
+  // No answer when it ends.
+  await page.route("**/api/account", (route) => route.abort());
+  await expect(page.getByText("Check both renewals")).toHaveCount(0, { timeout: 10_000 });
+  await expect(page.getByText("Included with Vacation Price Tracker")).toHaveCount(0);
+  await expect(page.getByText("Monthly plan, paid on this website. Renews on")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Manage subscription" })).toBeVisible();
+});
+
 test("every source of access is there with its own end and where to manage it", async ({ page }) => {
   const until = now() + 40 * DAY;
   const day = new Date(until * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });

@@ -803,7 +803,10 @@ describe("paying on the website", () => {
   it("says that a payment is on its way, and sells nothing beside it", async () => {
     const pending = async () => (await (await post("/api/billing/refresh")).json()) as object;
     expect(await pending()).toEqual({ access: false, pending: false });
+    expect(await account()).not.toHaveProperty("beenToPay");
     await post("/api/billing/checkout", { plan: "monthly" });
+    // So that any browser asks first from now on.
+    expect(await account()).toMatchObject({ access: false, beenToPay: true });
     now += 10;
     // The payment page is open, or it was declined there.
     expect(await pending()).toEqual({ access: false, pending: false });

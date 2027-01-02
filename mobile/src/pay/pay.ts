@@ -1,6 +1,6 @@
 // Paying, signing in and what each changes. Everything outside is handed in, so the tests can run all of it.
 import { type Plan, type Provider, SIGN_IN_RESULT } from "../../../web/src/account/words.ts";
-import { accountOpen, type AppleAnswer, appleOpen, bundledUntil, isOpen, type Memory, NOTHING, readMemory, retrying, shutsAt, unpaid } from "./pass.ts";
+import { accountOpen, type AppleAnswer, appleOpen, bundledUntil, delivered, isOpen, type Memory, NOTHING, readMemory, retrying, shutsAt, unpaid } from "./pass.ts";
 import { LATER_MS, type Server } from "./server.ts";
 import { NOT_OPEN, type Offer } from "./words.ts";
 
@@ -58,8 +58,10 @@ export interface Pay {
   loadOffers(): Promise<void>;
   buy(plan: Plan): Promise<void>;
   restore(): Promise<void>;
-  /** Whether a payment that failed went through since. */
+  /** Whether a payment that failed went through since, or a purchase was approved. */
   check(): Promise<void>;
+  /** The purchase that was waiting wasn't approved, they say. Looks once more, then offers the plans again. */
+  startOver(): Promise<void>;
   signIn(provider: Provider): Promise<void>;
   signOut(): Promise<void>;
   remove(): Promise<void>;
@@ -71,6 +73,7 @@ export interface Pay {
 /** How long opening waits for an answer before showing the pay screen. */
 const PATIENCE = 10_000;
 const AGAIN = 10 * 60;
+const NOT_YET = "Your purchase hasn't been confirmed yet, so don't buy again. Pinpoints opens once it is.";
 const SIGNED_OUT = "You've been signed out. Sign in again to use your account.";
 const SIGN_IN_TO_FIX = "You've been signed out, and the last payment for your website subscription hadn't gone through. Sign in again to see whether it's paid.";
 
@@ -101,6 +104,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     const status = isOpen(state.memory, now()) ? "open" : "shut";
     const thank = ordered && appleOpen(state.memory, now());
     if (thank) ordered = false;
+    if (state.memory.ordered && delivered(state.memory, now())) remember({ ordered: undefined });
     set({ status, ...(status === "open" && state.status === "shut" && { said: "" }), ...(thank && { thanks: state.memory.account ? "done" : "offer" }) });
     // Access ends on time in an app that stays open too, whichever part of it lasts longest.
     const until = status === "open" ? shutsAt(state.memory, now()) : null;
@@ -217,7 +221,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
   async function leave(): Promise<void> {
     ordered = false;
     await keep.setToken(null);
-    remember({ account: null, apple: null, customer: null, moving: false, unpaid: [] });
+    remember({ account: null, apple: null, customer: null, moving: false, unpaid: [], ...(state.memory.ordered && { ordered: { ...state.memory.ordered, left: true } }) });
     // Tried again at the next look when it fails.
     await settle().catch(console.warn);
   }
@@ -231,6 +235,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     start() {
       return (started ??= (async () => {
         set({ memory: readMemory(keep.memory()) });
+        ordered = !!state.memory.ordered && !state.memory.ordered.left;
         if (isOpen(state.memory, now())) decide();
         shop.start(state.memory.customer ?? null, (apple) => {
           if (state.doing || refreshing) return;
@@ -264,7 +269,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
             found = await server.recheck(token);
           }
           if (found === "pending") return "A payment you made on our website is still on its way, so nothing was bought. Pinpoints opens once it's confirmed.";
-          if (found === "later") throw new Error("The server is being asked too often");
+          if (found === "later" || found === "unknown") throw new Error(`The server can't say: ${found}`);
           known = await readAccount(token);
         } catch (error) {
           console.warn(error);
@@ -275,6 +280,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       // Under the wrong name the purchase would be recorded for somebody else.
       await settle(true);
       if (isOpen(state.memory, now())) return "You're already subscribed.";
+      // What was ordered may have come through and ended, so this is asked of what is known now.
+      if (state.memory.ordered && !delivered(state.memory, now())) return NOT_YET;
       if (owed()) return SIGN_IN_TO_FIX;
       if (retrying(state.memory, now()).length) return "You already have a subscription, and its last payment didn't go through. Fix that payment instead, so that you don't pay twice.";
       if (!token && state.memory.customer) {
@@ -286,9 +293,15 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       // Apple also says this when it ended the purchase itself.
       if (answer === "cancelled") return "The purchase was cancelled, so you haven't been charged. If you didn't cancel it, try again in a few minutes.";
       ordered = true;
-      if (answer === "pending") return "Your purchase is waiting for approval. Pinpoints opens once it's approved.";
+      if (answer === "pending") {
+        remember({ ordered: { plan, at: now() } });
+        return "Your purchase is waiting for approval. Pinpoints opens once it's approved.";
+      }
       remember({ apple: answer });
-      if (!appleOpen(state.memory, now())) return "Apple took your order, but it hasn't come through yet. Don't buy again. Press “Restore purchases” in a few minutes.";
+      if (!appleOpen(state.memory, now())) {
+        remember({ ordered: { plan, at: now() } });
+        return "Apple took your order, but it hasn't come through yet. Don't buy again. Press “Restore purchases” in a few minutes.";
+      }
       if (token) await tell(token);
       return "";
     }),
@@ -316,7 +329,16 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       await settle(true);
       if (isOpen(state.memory, now())) return "";
       if (owed()) return SIGN_IN_TO_FIX;
+      if (!problem && state.memory.ordered && !retrying(state.memory, now()).length) return NOT_YET;
       return problem || "The payment hasn't gone through yet. It can take a few minutes after you fix it.";
+    }),
+    startOver: () => act("checking", "We couldn't check your purchase. Check your connection and try again.", async () => {
+      await settle(true);
+      if (!isOpen(state.memory, now())) {
+        ordered = false;
+        remember({ ordered: undefined });
+      }
+      return "";
     }),
     signIn: (provider) => act("signing in", "Sign-in didn't work. Check your connection and try again.", async () => {
       const answer = await login(provider);

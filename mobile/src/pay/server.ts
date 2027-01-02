@@ -7,8 +7,8 @@ export interface Server {
   trade(provider: Provider, code: string, verifier: string): Promise<string | null | false>;
   /** Null when the session is over. */
   account(token: string): Promise<AccountAnswer | null>;
-  /** Has it look at the purchases again. "pending": a payment on the website is on its way. "later": it was asked a moment ago, and only says after LATER_MS. */
-  recheck(token: string): Promise<"pending" | "later" | null>;
+  /** Has it look at the purchases again. "pending": a payment on the website is on its way. "later": it was asked a moment ago, and only says after LATER_MS. "unknown": it said nothing about that. Null: there is none. */
+  recheck(token: string): Promise<"pending" | "later" | "unknown" | null>;
   signOut(token: string): Promise<void>;
   remove(token: string): Promise<void>;
 }
@@ -64,7 +64,7 @@ export function makeServer(site: string, fetcher: typeof fetch, clock: () => num
     },
     async recheck(token) {
       const { data } = await ask("/api/billing/refresh", "POST", token);
-      return data["pending"] === true ? "pending" : data["later"] === true ? "later" : null;
+      return data["pending"] === true ? "pending" : data["later"] === true ? "later" : data["access"] === true || data["pending"] === false ? null : "unknown";
     },
     async signOut(token) { await ask("/api/auth/sign-out", "POST", token); },
     async remove(token) {

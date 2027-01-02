@@ -119,7 +119,8 @@ test("the focus stays on an example when the rest of Explore comes", async ({ pa
   await open(page, "?in=tuscany-it");
   // All code but what the page starts with.
   await page.route(/\/assets\/app-[^/]+\.js$/, async (route) => { await held; await route.fallback(); });
-  await page.goto(SITE);
+  // Safari counts code that is asked for early as part of the page, which then is never done loading.
+  await page.goto(SITE, { waitUntil: "commit" });
   const example = page.getByRole("button", { name: "San Francisco · SFO" });
   await example.focus();
   await expect(page.getByText("Flights tracked")).toHaveCount(0);

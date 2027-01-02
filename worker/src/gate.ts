@@ -51,7 +51,10 @@ export async function handlePage(request: Request, env: BillingEnv, deps: GateDe
     const token = cookie(request, SESSION);
     const session = token ? await new AccountStore(accounts.db).session(token, now) : null;
     if (session?.extended) cookies = [sessionCookie(token!)];
-    open = session !== null && (await new Billing(accounts, billingConfig(env, accounts), deps).access(session.userId, now)).until !== null;
+    if (session) {
+      const { until, bundledUntil } = await new Billing(accounts, billingConfig(env, accounts), deps).access(session.userId, now);
+      open = until !== null || bundledUntil !== null;
+    }
     if (session && (open || everyone)) await noteActivity(accounts.db, session.userId, now, deps.log);
   } catch (err) {
     deps.log(JSON.stringify({ event: "page_failed", error: reason(err) }));

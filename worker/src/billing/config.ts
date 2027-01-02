@@ -58,6 +58,25 @@ export interface BillingEnv extends AccountsEnv {
   SELL_IN_EUROPE?: string;
   /** For the emails that the law in the EU and UK asks for. It can only send. */
   RESEND_API_KEY?: string;
+  /**
+   * "on" asks Vacation Price Tracker whose plan there includes Pro here, once both secrets below are set. Only the maintainer
+   * decides that, and both privacy policies have to cover it first. Anything else stops asking, and what was given
+   * stays until its own end for as long as the secrets are there.
+   */
+  INCLUDED_PRO?: string;
+  /** Shared with Vacation Price Tracker, under the same names there: what each server shows the other, and the key for hashing addresses. At least 32 characters each. */
+  PINPOINTS_TOKEN?: string;
+  PINPOINTS_EMAIL_SECRET?: string;
+  /** Another address for that server, to try the two together on a developer's own machine. */
+  VPT_SERVER?: string;
+}
+
+export interface IncludedConfig {
+  asks: boolean;
+  token: string;
+  secret: string;
+  /** An origin, with no slash at the end. */
+  server: string;
 }
 
 export interface RevenueCatConfig {
@@ -83,8 +102,22 @@ export interface BillingConfig {
   stripe: StripeConfig | null;
   /** Null until email is set up. What should be sent waits, and the hourly run says so. */
   mail: MailConfig | null;
+  /** Null until Vacation Price Tracker's secrets are set, each long enough. */
+  included: IncludedConfig | null;
   /** Whether the website sells in the EU and UK too. */
   europe: boolean;
+}
+
+/**
+ * Apart from the rest, so that a mistake in Stripe's settings doesn't refuse news of an early end. Null, and not an error,
+ * when something is wrong here: what people bought doesn't depend on it. The hourly run says so.
+ */
+export function includedConfig(env: BillingEnv): IncludedConfig | null {
+  const { PINPOINTS_TOKEN: token, PINPOINTS_EMAIL_SECRET: secret } = env;
+  if (!token || !secret || token.length < 32 || secret.length < 32) return null;
+  const server = env.VPT_SERVER || "https://vacation-price-tracker.ethanasm.me";
+  if (!(URL.canParse(server) && new URL(server).origin === server)) return null;
+  return { asks: env.INCLUDED_PRO === "on", token, secret, server };
 }
 
 export function billingConfig(env: BillingEnv, accounts: AccountsConfig): BillingConfig {
@@ -99,5 +132,5 @@ export function billingConfig(env: BillingEnv, accounts: AccountsConfig): Billin
   const stripe = revenueCat && key && server && env.STRIPE_WEBHOOK_SECRET && env.STRIPE_PORTAL_CONFIGURATION && env.REVENUECAT_STRIPE_PUBLIC_KEY
     ? { secretKey: key, webhookSecret: env.STRIPE_WEBHOOK_SECRET, portal: env.STRIPE_PORTAL_CONFIGURATION, server, revenueCatKey: env.REVENUECAT_STRIPE_PUBLIC_KEY }
     : null;
-  return { revenueCat, stripe, mail: env.RESEND_API_KEY ? { key: env.RESEND_API_KEY } : null, europe: env.SELL_IN_EUROPE === "on" };
+  return { revenueCat, stripe, mail: env.RESEND_API_KEY ? { key: env.RESEND_API_KEY } : null, included: includedConfig(env), europe: env.SELL_IN_EUROPE === "on" };
 }

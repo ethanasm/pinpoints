@@ -9,7 +9,8 @@ name: Deploy the Worker
 # scripts/worker-keys.sh asks for: GOOGLE_CLIENT_SECRET, APPLE_PRIVATE_KEY, AXIOM_TOKEN, STRIPE_SECRET_KEY,
 # STRIPE_WEBHOOK_SECRET, REVENUECAT_SECRET_KEY, REVENUECAT_WEBHOOK_AUTH, REVENUECAT_WEBHOOK_SIGNING_SECRET
 # and, once it sells in Europe, RESEND_API_KEY. Each has to be of the type Secret, because a deploy deletes plain ones.
-# ACCOUNTS_SECRET is made here.
+# ACCOUNTS_SECRET is made here. PINPOINTS_TOKEN and PINPOINTS_EMAIL_SECRET come with INCLUDED_PRO (worker/wrangler.jsonc), and are the same
+# as in Vacation Price Tracker.
 #
 # The token can edit Workers, their routes and D1 (the script opens a form with those filled in). It can
 # change every Worker in the account, so only main may reach it.

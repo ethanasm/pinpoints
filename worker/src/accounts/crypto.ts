@@ -69,6 +69,12 @@ export async function mac(secret: string, use: string, text: string): Promise<st
   return base64url(await crypto.subtle.sign("HMAC", await hmacKey(secret), encoder.encode(`${use}\n${text}`)));
 }
 
+/** A plain HMAC-SHA256 in hex, for a hash that another app makes too. */
+export async function hexHmac(secret: string, text: string): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secret), encoder.encode(text)));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 /** Compared inside Web Crypto, in constant time. */
 export async function macMatches(secret: string, use: string, text: string, given: string): Promise<boolean> {
   return signatureMatches(secret, `${use}\n${text}`, () => fromBase64(given));

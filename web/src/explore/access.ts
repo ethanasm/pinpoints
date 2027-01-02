@@ -12,7 +12,7 @@ export interface Access {
 export interface Answer { signedIn: boolean; owner?: string; access?: boolean;
   /** When access ends, in seconds. Far away for someone who never pays. */
   until?: number | null;
-  /** When access that comes with Vacation Price Tracker ends, in seconds. Our server doesn't send it yet. */
+  /** When access that comes with Vacation Price Tracker ends, in seconds. Our server sends it only while INCLUDED_PRO is on. */
   bundledUntil?: unknown;
 }
 

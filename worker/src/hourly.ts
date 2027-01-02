@@ -1,5 +1,5 @@
 // What runs every hour: finish withdrawals that failed halfway, ask about payments nobody has asked
-// about for a day, keep Stripe's billing page as it should be, send reminders and other waiting emails, and count.
+// about for a day, the same for access that comes with Vacation Price Tracker, keep Stripe's billing page as it should be, send reminders and other waiting emails, and count.
 import { accountsConfig } from "./accounts/config.ts";
 import { reason } from "./accounts/http.ts";
 import type { Log } from "./axiom.ts";
@@ -26,6 +26,8 @@ const AT_ONCE = 5;
 /** Each takes 3 to 5. The billing page's settings take 1 before them, or 2 when they were wrong. */
 const EMAILS = 4;
 const EMAIL_REQUESTS = 5;
+/** People whose access comes with Vacation Price Tracker. One or two requests each. The rest wait an hour, or are asked about when they open Pinpoints. */
+const INCLUDED = 5;
 const HOUR = 3_600;
 const DAY = 24 * HOUR;
 
@@ -76,6 +78,10 @@ export async function hourly(env: BillingEnv, deps: { fetch: typeof fetch; now: 
     if (billing.config.mail) for (const notice of await billing.store.waiting(EMAILS)) if (used <= REQUESTS - EMAIL_REQUESTS) await billing.send(notice, now);
     const waiting = await billing.store.waitingCount();
     if (waiting) deps.log(JSON.stringify({ event: billing.config.mail ? "emails_waiting" : "email_misconfigured", waiting }));
+
+    if (env.INCLUDED_PRO === "on" && !billing.config.included) deps.log(JSON.stringify({ event: "included_misconfigured" }));
+    await billing.checkIncluded(now, INCLUDED, () => used <= REQUESTS - 2)
+      .catch((err: unknown) => deps.log(JSON.stringify({ event: "included_check_failed", error: reason(err) })));
 
     await logUsage(accounts.db, deps.log, now);
   } catch (err) {

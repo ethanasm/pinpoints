@@ -13,7 +13,7 @@ export interface AccountAnswer extends AppleAnswer {
   identities: Identity[];
   access: boolean;
   free: boolean;
-  /** When access that comes with Vacation Price Tracker ends. Missing or null without any, and 0 when what came wasn't a time. Our server doesn't send it yet. */
+  /** When access that comes with Vacation Price Tracker ends. Missing or null without any, and 0 when what came wasn't a time. Our server sends it only while INCLUDED_PRO is on. */
   bundledUntil?: number | null;
 }
 

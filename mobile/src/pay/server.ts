@@ -14,6 +14,8 @@ export interface Server {
 }
 
 const TIMEOUT = 20_000;
+/** Says that this version ends included access on time. Older ones don't, so the server never gives it to them (worker/src/accounts/http.ts). */
+const READS = { "x-pinpoints-reads": "bundled-until" };
 /** What the server says to someone who may not sign in before the launch (worker/src/accounts/routes.ts). */
 const NOT_INVITED = "not on the test list";
 
@@ -27,7 +29,7 @@ export function makeServer(site: string, fetcher: typeof fetch, clock: () => num
     try {
       const res = await fetcher(site + path, {
         method, cache: "no-store", credentials: "omit", signal: stop.signal,
-        headers: { ...(token && { authorization: `Bearer ${token}` }), ...(body && { "content-type": "application/json" }) },
+        headers: { ...(token && { authorization: `Bearer ${token}`, ...READS }), ...(body && { "content-type": "application/json" }) },
         ...(body && { body: JSON.stringify(body) }),
       });
       if (!res.ok && !answers(res.status, path)) throw new Error(`${path}: HTTP ${res.status}`);

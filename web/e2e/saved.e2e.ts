@@ -264,9 +264,13 @@ async function many(page: Page): Promise<void> {
   await expect(rows(page)).toHaveCount(16);
 }
 
+/** What the data says about them comes one at a time and makes rows higher. This is the last. */
+const told = (page: Page) => expect(rows(page).filter({ hasText: "to LHR" })).toContainText("a week");
+
 test("a window that changes leaves the list where someone scrolled to, away from what has the focus", async ({ page, isMobile }) => {
   await page.goto(`${SITE}/?saved`);
   await many(page);
+  await told(page);
   const first = rows(page).first().locator(".row");
   const list = page.locator(".panel .list");
   const there = () => list.evaluate((e) => e.scrollTop);
@@ -289,6 +293,9 @@ test("a window that changes leaves the list where someone scrolled to, away from
 test("a row at the edge of the list that has the focus stays in sight when the window gets lower", async ({ page }) => {
   await page.goto(`${SITE}/?saved`);
   await many(page);
+  await told(page);
+  // As slow as a sheet is on a busy phone.
+  await page.addStyleTag({ content: "* { transition-duration: 0.8s !important; }" });
   const { width, height } = page.viewportSize()!;
   const list = page.locator(".panel .list");
   for (const i of [5, 8, 11]) {
@@ -300,9 +307,10 @@ test("a row at the edge of the list that has the focus stays in sight when the w
     await page.setViewportSize({ width, height: height - 150 });
     await expect(row).toBeFocused();
     await expect(row).toBeInViewport({ ratio: 0.95 });
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(1200);
+    await expect(row).toBeInViewport({ ratio: 0.95 });
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(1200);
   }
 });
 

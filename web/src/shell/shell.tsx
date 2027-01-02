@@ -262,9 +262,12 @@ function focusInSight(): boolean | undefined {
   const box = e?.closest(".in, .list");
   if (!e || !box) return undefined;
   const [own, open] = [e.getBoundingClientRect(), box.getBoundingClientRect()];
-  // A row at the edge can stick out by a part of a pixel.
-  return own.top >= open.top - 1 && own.bottom <= open.bottom + 1;
+  // A row at the edge can stick out a little: rows have uneven heights, and Safari scrolls by whole pixels.
+  return own.top >= open.top - 2 && own.bottom <= open.bottom + 2;
 }
+const toSight = () => { if (focusInSight() === false) reveal(document.activeElement as HTMLElement); };
+/** A sheet takes a moment to reach its new height, and longer on a slow phone. */
+const sheetMoves = () => document.getAnimations().some((a) => a instanceof CSSTransition && a.transitionProperty === "height");
 /**
  * When the window changes, the panel takes another shape, and what has the focus in it can end up out of sight. It is brought
  * back, unless the person had scrolled away from it.
@@ -272,36 +275,34 @@ function focusInSight(): boolean | undefined {
 function useFocusInSight(size: Size, phone: boolean): void {
   const sighted = useRef<boolean | undefined>(undefined);
   const first = useRef(true);
-  /** A sheet takes a moment to reach its new height, and is looked at again then. What can be seen on the way says nothing. */
+  /** Set until the panel has its new shape. What can be seen on the way there says nothing. */
   const moving = useRef(false);
   useEffect(() => {
     const look = () => { if (!moving.current) sighted.current = focusInSight(); };
     const own = () => { moving.current = false; };
-    const end = (event: TransitionEvent) => {
-      if (event.propertyName !== "height") return;
-      if (moving.current && focusInSight() === false) reveal(document.activeElement as HTMLElement);
-      moving.current = false;
-      look();
-    };
     look();
-    document.addEventListener("focusin", look);
-    document.addEventListener("scroll", look, { capture: true, passive: true });
-    document.addEventListener("transitionend", end);
-    for (const type of ["pointerdown", "wheel", "keydown"]) document.addEventListener(type, own, { capture: true, passive: true });
+    const [looks, owns] = [["focusin", "scroll", "transitionend"], ["pointerdown", "wheel", "keydown"]];
+    for (const type of looks) document.addEventListener(type, look, { capture: true, passive: true });
+    for (const type of owns) document.addEventListener(type, own, { capture: true, passive: true });
     return () => {
-      document.removeEventListener("focusin", look);
-      document.removeEventListener("scroll", look, { capture: true });
-      document.removeEventListener("transitionend", end);
-      for (const type of ["pointerdown", "wheel", "keydown"]) document.removeEventListener(type, own, { capture: true });
+      for (const type of looks) document.removeEventListener(type, look, { capture: true });
+      for (const type of owns) document.removeEventListener(type, own, { capture: true });
     };
   }, []);
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return undefined; }
     moving.current = !!sighted.current;
-    if (sighted.current && focusInSight() === false) reveal(document.activeElement as HTMLElement);
-    // Without a transition nothing says that it is over.
-    const over = setTimeout(() => { moving.current = false; sighted.current = focusInSight(); }, 600);
-    return () => clearTimeout(over);
+    if (!moving.current) return undefined;
+    toSight();
+    const settle = setInterval(() => {
+      if (moving.current && sheetMoves()) return;
+      clearInterval(settle);
+      if (!moving.current) return;
+      toSight();
+      moving.current = false;
+      sighted.current = focusInSight();
+    }, 100);
+    return () => clearInterval(settle);
   }, [size, phone]);
 }
 

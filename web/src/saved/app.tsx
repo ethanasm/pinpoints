@@ -125,7 +125,7 @@ function Line({ item, row: { name, sub, open }, nonstop }: { item: Saved; row: R
       <Heart item={item} />
       {__TRACK__ && nonstop && open && (
         <Track travelers={[nonstop.pairs.map(({ legs }) => ({ from: legs[0]!.from, to: legs[0]!.to, legs, n: legs.reduce((n, leg) => n + leg.n, 0) }))]}
-          airline={nonstop.airline} back={writeFlights(readFlights(open))} />
+          route={name} airline={nonstop.airline} back={writeFlights(readFlights(open))} />
       )}
     </li>
   );
@@ -232,7 +232,7 @@ export function SavedList() {
       {!works && unread !== "all" && <div class="note" role="note"><p><b>This browser isn't keeping anything for us.</b> It may be a private window, or out of space.</p></div>}
       {!items.length ? !unread.length && <Empty /> : (
         <>
-          {shown.length ? <ul class="kept" ref={rowsOf}>{shown.map((item) => <Line key={item.at} item={item} row={row(item)} nonstop={__TRACK__ && active.has(item.at) ? said[item.at]?.nonstop : undefined} />)}</ul>
+          {shown.length ? <ul class="kept" ref={rowsOf}>{shown.map((item) => <Line key={item.at} item={item} row={row(item)} nonstop={__TRACK__ && !old && active.has(item.at) ? said[item.at]?.nonstop : undefined} />)}</ul>
             : <div class="empty"><p role="status">You haven't saved any {group} yet.</p></div>}
           {!kinds.has("hotels") && !kinds.has("places") ? null : data === "failed" ? <Trouble what="the hotels" again={loadPlaces} /> : failed && <Trouble what="the hotels" again={again} />}
           {flies && (broken.has("flights") || planes?.net === "failed") && <Trouble what="the flights" again={() => (stores.flights ? stores.flights.loadFlights() : wake("flights"))} />}

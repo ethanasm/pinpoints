@@ -107,7 +107,7 @@ for (const [name, code] of [["Boston", "BOS"], ["San Francisco", "SFO"]] as cons
   await saved(page).click();
   await page.reload();
   const row = page.locator(".kept li").filter({ hasText: name });
-  const link = row.getByRole("link", { name: NAME });
+  const link = row.getByRole("link", { name: `${NAME} for ${name} to Denver`, exact: true });
   await expect(link).toBeVisible();
   await link.press("Enter");
   await expect(page.getByRole("heading", { name: "Theirs" })).toBeVisible();
@@ -128,7 +128,7 @@ test("a saved city offers only nonstop airports and returns focus on Escape", as
   await saved(page).click();
   await page.reload();
   const row = page.locator(".kept li");
-  const button = row.getByRole("button", { name: NAME });
+  const button = row.getByRole("button", { name: `${NAME} for San Francisco to New York`, exact: true });
   await expect(button).toBeVisible();
   expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await button.press("Enter");
@@ -161,5 +161,17 @@ test("Saved excludes trains, hotels, airports, missing and connecting flights an
   await expect(page.getByText(NAME)).toHaveCount(0);
   await page.goto(`http://localhost:${PORT + 3}/?saved`);
   await expect(page.locator(".kept")).toContainText("Flight · 1 airline nonstop");
+  await expect(page.getByText(NAME)).toHaveCount(0);
+});
+
+test("Saved stops offering tracking when an open tab's flight data ages out", async ({ page }) => {
+  await page.clock.setFixedTime("2026-12-28T12:00:00Z");
+  await open(page, "?fly=BOS~DEN");
+  await page.locator(".card .heart").click();
+  await saved(page).click();
+  await expect(page.getByRole("link", { name: NAME })).toBeVisible();
+  await page.clock.setFixedTime("2027-03-01T12:00:00Z");
+  await page.getByRole("button", { name: /^Routes/ }).click();
+  await expect(page.getByText(/too old to go by/)).toBeVisible();
   await expect(page.getByText(NAME)).toHaveCount(0);
 });

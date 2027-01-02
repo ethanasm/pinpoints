@@ -1,6 +1,8 @@
 // The flights, read from the phone when their tab is first opened.
 import type { useRouter } from "expo-router";
-import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
+import { Climate, type ClimateFile } from "../../../shared/climate.ts";
+import type { AirportSpots, FiltersFile, NearFile, RoutesFile } from "../../../shared/packed.ts";
+import { Extra } from "../../../web/src/flights/explore.ts";
 import { Net } from "../../../web/src/flights/net.ts";
 import { buildFlightIndex, type FlightIndex } from "../../../web/src/flights/search.ts";
 import { readFlights, writeFlights, type View } from "../../../web/src/flights/view.ts";
@@ -11,6 +13,9 @@ import { source } from "../source.ts";
 export interface FlightData {
   net: Net;
   index: FlightIndex;
+  /** What only Explore needs: flight times, alliances and typical weather. An older copy can be without, and then Explore doesn't offer them. */
+  extra: Extra;
+  climate: Climate;
 }
 
 export const flightSource = source("flights", async (pack): Promise<FlightData> => {
@@ -20,9 +25,17 @@ export const flightSource = source("flights", async (pack): Promise<FlightData> 
     return JSON.parse(text) as T;
   };
   await breath();
-  const net = new Net(get<RoutesFile>("routes.json"), get<AirportSpots>("airports.json"), get<NearFile>("near.json"));
+  const maybe = <T,>(name: string): T | null => {
+    try { return get<T>(name); } catch (error) { console.warn(error); return null; }
+  };
+  const routes = get<RoutesFile>("routes.json");
+  const net = new Net(routes, get<AirportSpots>("airports.json"), get<NearFile>("near.json"));
   await breath();
-  return { net, index: buildFlightIndex(net) };
+  const index = buildFlightIndex(net);
+  await breath();
+  const extra = new Extra(routes, maybe<FiltersFile>("filters.json"));
+  await breath();
+  return { net, index, extra, climate: new Climate(maybe<ClimateFile>("climate.json")) };
 }, ({ net }) => age(net.to) === "gone");
 
 /** What a screen shows is in its address, written as on the site. */

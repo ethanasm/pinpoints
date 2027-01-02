@@ -8,11 +8,15 @@ export class DisplayNames {
   }
 }
 
-/** "A, B, and C", as in American English. */
+/** "A, B, and C" or "A, B, or C", as in American English. */
 export class ListFormat {
+  private readonly word: string;
+  constructor(_locale?: string, { type }: { type?: string } = {}) {
+    this.word = type === "disjunction" ? "or" : "and";
+  }
   format(items: Iterable<string>): string {
     const all = [...items];
-    return all.length < 3 ? all.join(" and ") : `${all.slice(0, -1).join(", ")}, and ${all.at(-1)}`;
+    return all.length < 3 ? all.join(` ${this.word} `) : `${all.slice(0, -1).join(", ")}, ${this.word} ${all.at(-1)}`;
   }
 }
 

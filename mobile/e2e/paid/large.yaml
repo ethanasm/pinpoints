@@ -49,7 +49,7 @@ name: large
     timeout: 60000
 - tapOn: "Show every program"
 - extendedWaitUntil:
-    visible: "Where are you headed.*"
+    visible: "Where can you go.*"
     timeout: 60000
 - tapOn: "About and credits"
 - scrollUntilVisible:

@@ -61,7 +61,7 @@ name: saved
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: "Where are you headed.*"
+    visible: "Where can you go.*"
     timeout: 90000
 - tapOn: "Saved"
 - extendedWaitUntil:

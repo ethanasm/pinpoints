@@ -134,7 +134,7 @@ export default function SavedList() {
           <View style={s.big}><Icon name="heart.fill" size={34} color={C.coral} /></View>
           <Text style={[T.head, s.none]}>Keep what you find</Text>
           <Text style={[T.text, s.how]}>Tap the heart on any hotel, place, flight or train, and it's here the next time you plan a trip. It works without a connection.</Text>
-          <Button icon="bed.double.fill" style={s.go} onPress={() => router.navigate("/")}>Find hotels</Button>
+          <Button icon="bed.double.fill" style={s.go} onPress={() => router.navigate("/hotels")}>Find hotels</Button>
           <Button quiet icon="airplane" style={s.go} onPress={() => router.navigate("/flights")}>Look at flights</Button>
           <Button quiet icon="tram.fill" style={s.go} onPress={() => router.navigate("/trains")}>Look at trains</Button>
         </View>

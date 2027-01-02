@@ -13,12 +13,12 @@ import { Swatch } from "./ui.tsx";
 
 export type Menu = "" | "chain" | "brand";
 
-const Tick = ({ choice, chain, onPress }: { choice: Choice; chain?: ChainId; onPress: () => void }) => (
-  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: choice.on }} accessibilityLabel={`${choice.name}, ${count(choice.count)}`} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.hover }]}>
+export const Tick = ({ choice, chain, said = count(choice.count), onPress }: { choice: Choice; chain?: ChainId; /** What a screen reader says of its number. */ said?: string; onPress: () => void }) => (
+  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: choice.on }} accessibilityLabel={[choice.name, said].filter(Boolean).join(", ")} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.hover }]}>
     <View style={[s.box, choice.on && s.boxOn]}>{choice.on && <Icon name="checkmark" size={13} color={C.on} />}</View>
     {chain && <Swatch chain={chain} />}
     <Text style={[T.text, s.name]}>{choice.name}</Text>
-    <Text style={T.sub}>{choice.count.toLocaleString("en-US")}</Text>
+    {!!said && <Text style={T.sub}>{choice.count.toLocaleString("en-US")}</Text>}
   </Pressable>
 );
 

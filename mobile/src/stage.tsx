@@ -18,7 +18,7 @@ export const TABS = 60;
 export const useListEnd = () => ({ paddingBottom: useSafeAreaInsets().bottom + TABS + 24 });
 
 /** The screens with a map. */
-const MAPS = new Set(["place/[id]", "show", "hotels", "near"]);
+const MAPS = new Set(["place/[id]", "show", "hotels", "near", "explore/show", "explore/hotels"]);
 
 /** Whether another screen like this one has slid over it. A map takes a lot of memory, so only the top one keeps its own. */
 function useCovered(): boolean {

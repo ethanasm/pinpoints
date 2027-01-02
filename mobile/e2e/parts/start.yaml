@@ -1,4 +1,5 @@
-# A new phone, past the question it opens with. The other files start here.
+# A new phone, past the question it opens with and on the Hotels tab. The other files start here. An older app opens on
+# that tab, and scripts/ios-upgrade/ starts one here too.
 appId: me.ethanasm.pinpoints
 ---
 - launchApp:
@@ -7,6 +8,10 @@ appId: me.ethanasm.pinpoints
     visible: "Which programs do you use.*"
     timeout: 90000
 - tapOn: "Show every program"
+- extendedWaitUntil:
+    visible: "Where can you go.*|Where are you headed.*"
+    timeout: 60000
+- tapOn: "Hotels"
 - extendedWaitUntil:
     visible: "Where are you headed.*"
     timeout: 20000

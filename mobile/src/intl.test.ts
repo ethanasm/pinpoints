@@ -14,6 +14,9 @@ test("every country in the data has the name that the site gives it", () => {
 });
 
 test("lists read as they do on the site", () => {
-  const [own, real] = [new ListFormat(), new Intl.ListFormat("en-US")];
-  for (const list of [[], ["A"], ["A", "B"], ["A", "B", "C"], ["A", "B", "C", "D"]]) expect(own.format(list)).toBe(real.format(list));
+  for (const type of ["conjunction", "disjunction"] as const) {
+    const [own, real] = [new ListFormat("en-US", { type }), new Intl.ListFormat("en-US", { type })];
+    for (const list of [[], ["A"], ["A", "B"], ["A", "B", "C"], ["A", "B", "C", "D"]]) expect(own.format(list)).toBe(real.format(list));
+  }
+  expect(new ListFormat().format(["A", "B"])).toBe("A and B");
 });

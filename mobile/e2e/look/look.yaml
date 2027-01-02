@@ -15,6 +15,34 @@ name: look
     direction: DOWN
 - tapOn: "Show every program"
 - extendedWaitUntil:
+    visible: "Where can you go.*"
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 75-explore
+- scrollUntilVisible:
+    element: "San Francisco.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "San Francisco.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ nonstop destinations"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 76-explore-places
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- tapOn:
+    id: "row"
+    index: 0
+- extendedWaitUntil:
+    visible: "Save San Francisco to .*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 77-explore-place
+- tapOn: "Hotels"
+- extendedWaitUntil:
     visible: "Where are you headed.*"
     timeout: 20000
 - waitForAnimationToEnd
@@ -74,7 +102,7 @@ name: look
 - takeScreenshot: 86-united
 - tapOn: "Trains"
 - extendedWaitUntil:
-    visible: "Where can you go.*"
+    visible: "Where can you go by train.*"
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 87-trains

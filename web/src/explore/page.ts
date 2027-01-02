@@ -1,4 +1,4 @@
-// What Explore shows for a search, and in which words, but not how. Pure, for the site and later the iPhone app.
+// What Explore shows for a search, and in which words, but not how. Pure, for the site and the iPhone app.
 import { ringId, NEAR_AIRPORT } from "../../../shared/geo.ts";
 import type { Typical } from "../../../shared/climate.ts";
 import { byWeather, DRY, fahrenheit, WARM, type Climate } from "../../../shared/climate.ts";
@@ -193,6 +193,15 @@ export function explorePage(know: Know, view: View, pro: boolean): ExplorePage |
     scene: sceneOf(know.net, from, shown, behind),
   };
 }
+
+/** What is never counted as fitting. */
+export const mayFit = ({ all, untimed, unknown }: ExplorePage) => {
+  const more = (n: number) => (all.length ? `${n.toLocaleString("en-US")} more` : count(n, "place"));
+  return [untimed && `${more(untimed)} ${untimed === 1 ? "has an unknown flight time" : "have unknown flight times"}.`, unknown && `${more(unknown)} ${unknown === 1 ? "has" : "have"} unknown weather.`].filter(Boolean).join(" ");
+};
+const IGNORED = { alliance: "airline alliance", most: "flight time", weather: "weather" };
+/** What was asked but not done, when something was: "Not filtered by flight time or weather." */
+export const missed = ({ ignored }: Pick<ExplorePage, "ignored">) => `Not filtered by ${new Intl.ListFormat("en-US", { type: "disjunction" }).format(ignored.map((i) => IGNORED[i]))}.`;
 
 // --- The rows and the card ---
 

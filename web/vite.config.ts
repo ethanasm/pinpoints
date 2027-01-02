@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import type { RoutesFile } from "../shared/packed.ts";
 import { GOOGLE_KEY } from "../shared/google.ts";
-import { appFiles, trainsForApp } from "../tools/site/app.ts";
+import { appFiles, flightsForApp, trainsForApp } from "../tools/site/app.ts";
 import { climateFiles } from "../tools/site/climate.ts";
 import { packCommittedFlights } from "../tools/site/flights.ts";
 import { countryName } from "./src/trains/net.ts";
@@ -52,7 +52,7 @@ function packedData(): Plugin {
       // Typical weather, which only Explore asks for.
       for (const [fileName, source] of climateFiles(folder)) this.emitFile({ type: "asset", fileName, source });
       // The iPhone app's own copies.
-      for (const [fileName, source] of appFiles({ hotels, flights, trains: trainsForApp(folder, process.env.PINPOINTS_TODAY) })) this.emitFile({ type: "asset", fileName, source });
+      for (const [fileName, source] of appFiles({ hotels, flights: flightsForApp(flights, folder), trains: trainsForApp(folder, process.env.PINPOINTS_TODAY) })) this.emitFile({ type: "asset", fileName, source });
     },
   };
 }

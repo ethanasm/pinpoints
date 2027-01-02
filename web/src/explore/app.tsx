@@ -16,7 +16,7 @@ import { flightItem } from "../saved.ts";
 import { Heart } from "../saved/heart.tsx";
 import { getState, openSearch, set, switchTo, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
-import { anyOf, cardOf, explorePage, MONTHS, ofChain, plainView, rowWords, spotWords, took, type AirportWords, type CardWords, type ExplorePage, type Know } from "./page.ts";
+import { anyOf, cardOf, explorePage, mayFit, missed, MONTHS, ofChain, plainView, rowWords, spotWords, took, type AirportWords, type CardWords, type ExplorePage, type Know } from "./page.ts";
 import { getExplore, go, goFree, goStart, asLeft, letGo, canOffer, checkAccess, known, leaveToPay, needClimate, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
 import { EXAMPLES, LEAD, MOST_PLACES, OVER, writeExplore } from "./view.ts";
 import "../flights/flights.css";
@@ -171,13 +171,6 @@ function Asks({ class: name = "text", busy, does, now, children }: { class?: str
 }
 const Again = () => <Asks busy={getExplore().again} does={retry} now="Trying again…">Try again</Asks>;
 
-/** What is never counted as fitting. */
-const mayFit = ({ all, untimed, unknown }: ExplorePage) => {
-  const more = (n: number) => (all.length ? `${n.toLocaleString("en-US")} more` : count(n, "place"));
-  return [untimed && `${more(untimed)} ${untimed === 1 ? "has an unknown flight time" : "have unknown flight times"}.`, unknown && `${more(unknown)} ${unknown === 1 ? "has" : "have"} unknown weather.`].filter(Boolean).join(" ");
-};
-
-const IGNORED = { alliance: "airline alliance", most: "flight time", weather: "weather" };
 function Notes({ know, page }: { know: Know; page: ExplorePage }) {
   const { net } = know;
   const { view } = getExplore();
@@ -187,7 +180,7 @@ function Notes({ know, page }: { know: Know; page: ExplorePage }) {
     <>
       {age(net.to) === "old" && <div class="note" role="note"><WarnIcon /><p><b>These flights are from {span(net.from, net.to)}.</b> The weekly update hasn't come through since.</p></div>}
       {missing && <div class="note" role="note"><WarnIcon /><p><b>{missing.title}</b> {missing.text}</p></div>}
-      {page.ignored.length > 0 && <div class="note" role="note"><WarnIcon /><p><b>Not filtered by {new Intl.ListFormat("en-US", { type: "disjunction" }).format(page.ignored.map((i) => IGNORED[i]))}.</b> That isn't available right now. <Again /></p></div>}
+      {page.ignored.length > 0 && <div class="note" role="note"><WarnIcon /><p><b>{missed(page)}</b> That isn't available right now. <Again /></p></div>}
       {!!view.month && know.climate.there && <p class="typical"><SunIcon /><span><b>Typical {MONTHS[view.month - 1]} weather</b><span class="sub">Averages of {know.climate.years?.join("–")}, not a forecast. <a href="https://meteostat.net/">Meteostat</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</span></span></p>}
       {may && !getState().phone && <p class="sub may">{may}</p>}
     </>

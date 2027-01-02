@@ -4,7 +4,7 @@ name: kept
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Where are you headed.*"
+    visible: "Where can you go.*|Where are you headed.*"
     timeout: 90000
 - tapOn: "Saved"
 - extendedWaitUntil:

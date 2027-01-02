@@ -121,7 +121,7 @@ function menuFor(kind: "airline" | "from" | "chain", net: Net, view: Shown, { tw
   if (kind === "chain") {
     const places = to ? to.airports : from ? net.destinations(from, view.airline).map((d) => d.to) : net.whole(view.airline).airports.map((a) => a.airport);
     return {
-      title: "Hotels near the airport", any: "Any hotel program", now: view.chain, onPick: (key) => tweak({ chain: key as ChainId | "" }),
+      title: "Hotels near the airport", any: "Any hotel program", now: view.chain, onPick: (key) => tweak({ chain: key as ChainId | "", near: [] }),
       unit: to ? `Hotels within ${HOTEL} miles of ${to.label}` : `Places with that program within ${HOTEL} miles of the airport`,
       choices: CHAINS.map((c) => { const count = to ? Math.max(...places.map((a) => nearOf(a, c.id))) : places.filter((a) => nearOf(a, c.id)).length; return { key: c.id, name: c.name, chain: c.id, count, off: !count }; }),
     };

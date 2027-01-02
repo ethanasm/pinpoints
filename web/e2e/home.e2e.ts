@@ -981,8 +981,8 @@ test("the list follows a map that is moved by hand, and there is a way back", as
   await expect(page.locator(".pin").first()).toBeVisible();
   const back = page.getByRole("button", { name: "Back to Maui" });
   await expect(back).toHaveCount(0);
-  for (let i = 0; i < 3; i++) await zoomOut(page);
-  // Hawaii Island is in view now too.
+  // Until Hawaii Island is in view too. Where less of the map is open it starts from further out, and the list would pause.
+  for (let i = 0; i < 3 && !(await list(page).getByText("Fairmont Orchid").isVisible()); i++) await zoomOut(page);
   await expect(title(page)).toHaveText(/^\d+ hotels in view$/);
   await expect(list(page).getByText("Fairmont Orchid")).toBeVisible();
   await expect(page).toHaveURL(/in=tuscany-it~@-[\d.]+,[\d.]+,-[\d.]+,[\d.]+&at=@/);

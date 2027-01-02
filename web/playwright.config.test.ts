@@ -7,6 +7,8 @@ test("CI runs the browser tests of every project", () => {
   const rows = [...workflow.matchAll(/\{\s*project:\s*([\w-]+)([^}\n]*)\}/g)];
   const byProject = new Map<string, Array<{ shard?: number; shards?: number }>>();
   for (const [, project, rest] of rows) {
+    // Once more on the old look.
+    if (/\bold:\s*true\b/.test(rest!)) continue;
     const shard = rest!.match(/\bshard:\s*(\d+)\b/);
     const shards = rest!.match(/\bshards:\s*(\d+)\b/);
     expect(Boolean(shard), `${project}: ${rest}`).toBe(Boolean(shards));

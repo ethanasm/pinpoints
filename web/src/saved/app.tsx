@@ -11,7 +11,7 @@ import { Swatch } from "../logo.tsx";
 import { hotelOf, kindOf, placeOf, type Kind, type Saved } from "../saved.ts";
 import { readFlights } from "../flights/view.ts";
 import { readTrains } from "../trains/view.ts";
-import { leads, putBack, Results } from "../shell/shell.tsx";
+import { leads, putBack, Results, reveal } from "../shell/shell.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
 import { focusSoon, getState, HAS_FLIGHTS, HAS_TRAINS, leaveBy, loadPlaces, redraw, switchTo, takesBack, visit } from "../store.ts";
 import type { Net as Trains } from "../trains/net.ts";
@@ -161,6 +161,8 @@ export function SavedList() {
   /** What has been listed since the page was opened. */
   const before = useRef<Saved[]>([]);
   const rowsOf = useRef<HTMLUListElement>(null);
+  /** The one that Back came to. */
+  const held = useRef<HTMLElement | null>(null);
   const items = useMemo(() => { before.current = listed(now, before.current); return before.current; }, [now]);
   const [group, setGroup] = useState(() => readGroup(location.search));
   const pick = (next: Group | "") => { history.replaceState(null, "", writeGroup(next)); setGroup(next); };
@@ -200,7 +202,15 @@ export function SavedList() {
   useLayoutEffect(() => {
     const by = takesBack();
     if (by && !(rowsOf.current && putBack(by, rowsOf.current.closest<HTMLElement>(".list")!))) { focusSoon("list"); redraw(); }
+    else if (by) held.current = document.activeElement as HTMLElement;
+    // Until the person does something.
+    const free = () => { held.current = null; };
+    const does = ["pointerdown", "wheel", "keydown"] as const;
+    for (const type of does) document.addEventListener(type, free, { capture: true, passive: true });
+    return () => { for (const type of does) document.removeEventListener(type, free, { capture: true }); };
   }, []);
+  // The rows above it grow when what the data says about them comes, and not every browser makes up for that.
+  useLayoutEffect(() => { if (held.current) reveal(held.current); });
 
   const count = (g: Group | "") => now.filter((s) => !g || groupOf(s.at) === g).length;
   const kinds = new Set(items.map((s) => kindOf(s.at)));

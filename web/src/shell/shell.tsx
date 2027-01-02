@@ -248,7 +248,7 @@ const wentFrom = () => { const from = cameFrom(); return from && from !== "saved
 const BackToAirport = () => <button type="button" class="text back" aria-label={`Back to ${SIDES.find(([id]) => id === wentFrom())![1]}`} onClick={goBack}><BackIcon /><span>Back</span></button>;
 
 /** Into sight, with the name of the airport it is at. */
-const reveal = (e: HTMLElement) => { for (const at of [e.closest("section"), e]) at?.scrollIntoView({ block: "nearest" }); };
+export const reveal = (e: HTMLElement) => { for (const at of [e.closest("section"), e]) at?.scrollIntoView({ block: "nearest" }); };
 /** Scrolls what was left to where it was, and gives the button that led away the focus. False when that is gone. */
 export function putBack(by: Left, box: HTMLElement): boolean {
   box.scrollTop = by.top;

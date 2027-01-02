@@ -3,7 +3,7 @@ import { within } from "../../../shared/geo.ts";
 import { chainColor } from "../../../shared/chains.ts";
 import { chainOf } from "../../../shared/data.ts";
 import type { Hotel, Place } from "../data.ts";
-import type { Airline, Net as Flights, Leg } from "../flights/net.ts";
+import type { Airline, Net as Flights } from "../flights/net.ts";
 import { routePage as flightRoute } from "../flights/page.ts";
 import { readFlights } from "../flights/view.ts";
 import { age } from "../flights/words.ts";
@@ -42,7 +42,7 @@ export interface Said {
   line: string | null;
   scene?: Pick<Scene, "routes" | "fast" | "dots">;
   /** The actual nonstop legs by airport pair, with the saved airline filter applied. */
-  nonstop?: { pairs: Leg[][]; airline: Airline | undefined };
+  nonstop?: { pairs: ReturnType<typeof flightRoute>["pairs"]; airline: Airline | undefined };
 }
 
 export function sayFlight(net: Flights, at: string, now = Date.now()): Said {
@@ -54,7 +54,7 @@ export function sayFlight(net: Flights, at: string, now = Date.now()): Said {
     const { pairs, scene } = flightRoute(net, from, to, view);
     // Without a nonstop flight that would be the ways with one stop, which aren't what was saved.
     if (!pairs.length) return { line, scene: { routes: [], dots: scene.dots.filter((d) => d.main) } };
-    return { line, scene: { routes: scene.routes, dots: scene.dots }, nonstop: { pairs: pairs.map((p) => p.legs), airline: net.airlines.get(view.airline) } };
+    return { line, scene: { routes: scene.routes, dots: scene.dots }, nonstop: { pairs, airline: net.airlines.get(view.airline) } };
   }
   const airport = from?.airports[0];
   return { line, ...(airport && { scene: { routes: [], dots: [{ place: { id: at, label: from!.label, city: from!.label, lat: airport.lat, lon: airport.lon }, weight: 0.6 }] } }) };

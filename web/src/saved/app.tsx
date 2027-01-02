@@ -124,7 +124,7 @@ function Line({ item, row: { name, sub, open }, nonstop }: { item: Saved; row: R
       {open ? <button type="button" class="row" {...leads(item.at, () => show(item.at, open))} {...lights(item.at)}>{words}</button> : <div class="row">{words}</div>}
       <Heart item={item} />
       {__TRACK__ && nonstop && open && (
-        <Track travelers={[nonstop.pairs.map((legs) => ({ from: legs[0]!.from, to: legs[0]!.to, legs, n: legs.reduce((n, leg) => n + leg.n, 0) }))]}
+        <Track travelers={[nonstop.pairs.map(({ legs }) => ({ from: legs[0]!.from, to: legs[0]!.to, legs, n: legs.reduce((n, leg) => n + leg.n, 0) }))]}
           airline={nonstop.airline} back={writeFlights(readFlights(open))} />
       )}
     </li>
@@ -191,7 +191,8 @@ export function SavedList() {
     const place: Place | null | undefined = data instanceof Data && kindOf(item.at) === "places" ? (data.place(placeOf(item.at)) ?? null) : undefined;
     return rowOf(item, { hotel: hotels.get(item.at), place, said: said[item.at] });
   };
-  const on = shown.filter((s) => now.some((n) => n.at === s.at));
+  const active = new Set(now.map((s) => s.at));
+  const on = shown.filter((s) => active.has(s.at));
   const ats = on.map((s) => s.at).join(" ");
   // Said once, when all that can be known is, or the map would move for each.
   const lost = { places: data === "failed", hotels: true, flights: !HAS_FLIGHTS || broken.has("flights") || planes?.net === "failed", trains: !HAS_TRAINS || broken.has("trains") || trains?.net === "failed" };
@@ -231,7 +232,7 @@ export function SavedList() {
       {!works && unread !== "all" && <div class="note" role="note"><p><b>This browser isn't keeping anything for us.</b> It may be a private window, or out of space.</p></div>}
       {!items.length ? !unread.length && <Empty /> : (
         <>
-          {shown.length ? <ul class="kept" ref={rowsOf}>{shown.map((item) => <Line key={item.at} item={item} row={row(item)} nonstop={__TRACK__ && on.includes(item) ? said[item.at]?.nonstop : undefined} />)}</ul>
+          {shown.length ? <ul class="kept" ref={rowsOf}>{shown.map((item) => <Line key={item.at} item={item} row={row(item)} nonstop={__TRACK__ && active.has(item.at) ? said[item.at]?.nonstop : undefined} />)}</ul>
             : <div class="empty"><p role="status">You haven't saved any {group} yet.</p></div>}
           {!kinds.has("hotels") && !kinds.has("places") ? null : data === "failed" ? <Trouble what="the hotels" again={loadPlaces} /> : failed && <Trouble what="the hotels" again={again} />}
           {flies && (broken.has("flights") || planes?.net === "failed") && <Trouble what="the flights" again={() => (stores.flights ? stores.flights.loadFlights() : wake("flights"))} />}

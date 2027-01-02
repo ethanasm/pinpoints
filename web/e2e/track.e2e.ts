@@ -98,7 +98,7 @@ test("a site built without it says nothing of it", async ({ page }) => {
 
 const saved = (page: Page) => page.getByLabel("What to look for").getByRole("button", { name: "Saved" });
 
-test("Saved tracks just the chosen departure and returns to its flight with its hotel programs", async ({ page }) => {
+for (const [name, code] of [["Boston", "BOS"], ["San Francisco", "SFO"]] as const) test(`Saved tracks only ${code} and returns to its flight with its hotel programs`, async ({ page }) => {
   await page.clock.setFixedTime("2026-12-28T12:00:00Z");
   await open(page, "?explore=SFO~BOS&chain=marriott~hyatt&to=DEN");
   const hearts = page.locator(".card .flights .heart");
@@ -106,21 +106,19 @@ test("Saved tracks just the chosen departure and returns to its flight with its 
   await hearts.nth(1).click();
   await saved(page).click();
   await page.reload();
-  for (const [name, code] of [["Boston", "BOS"], ["San Francisco", "SFO"]] as const) {
-    const row = page.locator(".kept li").filter({ hasText: name });
-    const link = row.getByRole("link", { name: NAME });
-    await expect(link).toBeVisible();
-    await link.press("Enter");
-    await expect(page.getByRole("heading", { name: "Theirs" })).toBeVisible();
-    const query = sent(page.url());
-    expect(query).toEqual({ from: "pinpoints", type: "roundtrip", origin: code, dest: "DEN", nonstop: "1", return_to: `${HOME}?fly=${code}~DEN&near=marriott~hyatt` });
-    await page.goto(`${SITE}/${new URL(query.return_to!).search}`);
-    await page.reload();
-    await expect(page.locator(".card .heart")).toHaveAttribute("aria-pressed", "true");
-    await expect(page).toHaveURL(new RegExp(`fly=${code}~DEN&near=marriott~hyatt$`));
-    await saved(page).click();
-    await expect(page.locator(".kept li")).toHaveCount(2);
-  }
+  const row = page.locator(".kept li").filter({ hasText: name });
+  const link = row.getByRole("link", { name: NAME });
+  await expect(link).toBeVisible();
+  await link.press("Enter");
+  await expect(page.getByRole("heading", { name: "Theirs" })).toBeVisible();
+  const query = sent(page.url());
+  expect(query).toEqual({ from: "pinpoints", type: "roundtrip", origin: code, dest: "DEN", nonstop: "1", return_to: `${HOME}?fly=${code}~DEN&near=marriott~hyatt` });
+  await page.goto(`${SITE}/${new URL(query.return_to!).search}`);
+  await page.reload();
+  await expect(page.locator(".card .heart")).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(new RegExp(`fly=${code}~DEN&near=marriott~hyatt$`));
+  await saved(page).click();
+  await expect(page.locator(".kept li")).toHaveCount(2);
 });
 
 test("a saved city offers only nonstop airports and returns focus on Escape", async ({ page }) => {
@@ -132,6 +130,7 @@ test("a saved city offers only nonstop airports and returns focus on Escape", as
   const row = page.locator(".kept li");
   const button = row.getByRole("button", { name: NAME });
   await expect(button).toBeVisible();
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await button.press("Enter");
   const menu = page.getByRole("dialog", { name: "Which flight would you like to track?" });
   const choices = menu.getByRole("link");

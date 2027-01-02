@@ -329,7 +329,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       await settle(true);
       if (isOpen(state.memory, now())) return "";
       if (owed()) return SIGN_IN_TO_FIX;
-      if (!problem && state.memory.ordered && !retrying(state.memory, now()).length) return NOT_YET;
+      // Or it came through and is over by now.
+      if (!problem && state.memory.ordered && !retrying(state.memory, now()).length) return delivered(state.memory, now()) ? "" : NOT_YET;
       return problem || "The payment hasn't gone through yet. It can take a few minutes after you fix it.";
     }),
     startOver: () => act("checking", "We couldn't check your purchase. Check your connection and try again.", async () => {

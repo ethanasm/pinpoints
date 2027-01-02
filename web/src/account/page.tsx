@@ -94,8 +94,11 @@ const focus = (to: HTMLElement | null) => to?.focus();
 /** For when the button that had the focus is gone. */
 const focusTop = () => requestAnimationFrame(() => focus(document.querySelector("h1")));
 
-/** For when it may be gone. */
-const refocus = () => requestAnimationFrame(() => { if (document.activeElement === document.body) focusTop(); });
+/** To be called before the page changes by itself, and its answer after. Nobody who had no focus to lose is taken to the top. */
+const minding = () => {
+  const had = document.activeElement !== document.body;
+  return () => void requestAnimationFrame(() => { if (had && document.activeElement === document.body) focusTop(); });
+};
 
 /** They came back from paying, and no payment is there. It is only said beside the plans. */
 const MISSING = "We found no payment for this account. If you paid while signed in another way, sign out and use that one.";
@@ -427,9 +430,14 @@ export function AccountPage() {
       setWaiting(still);
       // They paid in another tab or on an iPhone since the server chose this page.
       if (next.signedIn && next.access && location.pathname === "/") return location.replace(mapAddress(location.search));
-      if (cancelled.current && next.signedIn && !next.access && !still) forgetPaying();
+      // Once: a later look may find a payment that another tab went to since.
+      const turnedBack = cancelled.current && next.signedIn && !next.access && !still;
+      if (turnedBack) {
+        cancelled.current = false;
+        forgetPaying();
+      }
       // Turned back from paying: what they were looking at is still free to look at, and says so itself.
-      if (cancelled.current && next.signedIn && next.freeMap && !next.access && !still && sayUncharged(mapPlace().slice(1))) return location.replace(mapPlace());
+      if (turnedBack && next.signedIn && next.freeMap && sayUncharged(mapPlace().slice(1))) return location.replace(mapPlace());
       setAccount(next);
       const thank = next.signedIn && next.access ? toThank(next.subscriptions) : null;
       if (thank) {
@@ -455,9 +463,10 @@ export function AccountPage() {
     const look = async () => {
       if (busy || document.hidden || !shown.current.selling) return;
       busy = true;
+      const refocus = minding();
       await shown.current.load(undefined, true);
       busy = false;
-      if (!shown.current.selling) refocus();
+      refocus();
     };
     const seen = () => void look();
     const stop = onPaying(seen);
@@ -475,6 +484,7 @@ export function AccountPage() {
     const over = () => {
       if (now() < next) return;
       // While something else still gives access the page is right without an answer. Otherwise it has to find out.
+      const refocus = minding();
       redraw((n) => n + 1);
       refocus();
       void shown.current.load(undefined, shown.current.ends.some((at) => at > next) || !!yours?.free).then(refocus);
@@ -489,7 +499,7 @@ export function AccountPage() {
   const asks = useRef(0);
   useEffect(() => {
     if (!spent || asks.current++ >= 5) return;
-    const timer = setTimeout(() => void shown.current.load(undefined, true).then(refocus), LOOK_MS);
+    const timer = setTimeout(() => void shown.current.load().then(minding()), LOOK_MS);
     return () => clearTimeout(timer);
   }, [account, spent]);
 

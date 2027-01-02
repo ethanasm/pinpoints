@@ -434,9 +434,13 @@ test("one that came through and is over again doesn't stand in the way of a new 
   await pay.buy("monthly");
   now += 20 * DAY;
   world.owned.set(null, [sub({ expiresAt: now - 2 * DAY, willRenew: false })]);
+  await pay.check();
+  expect(pay.get()).toMatchObject({ status: "shut", said: "" });
+  expect(pay.get().memory.ordered).toBeUndefined();
   pay = world.open();
   await pay.start();
-  expect(pay.get()).toMatchObject({ status: "shut", memory: { ordered: undefined } });
+  expect(pay.get().status).toBe("shut");
+  expect(pay.get().memory.ordered).toBeUndefined();
   world.buying = "ok";
   await pay.buy("monthly");
   expect(pay.get().status).toBe("open");

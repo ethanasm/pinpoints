@@ -20,6 +20,12 @@ export function cookie(request: Request, name: string): string | null {
   return null;
 }
 
+/**
+ * Whether who asks knows that access can come with Vacation Price Tracker and when that ends. A browser has the page of today.
+ * An older iPhone app would believe `access` for a day past the end, so it isn't told and stays as it was.
+ */
+export const readsIncluded = (request: Request) => bearer(request) === null || request.headers.get("x-pinpoints-reads") === "bundled-until";
+
 /** What the iPhone app sends where a browser sends a cookie. */
 export const bearer = (request: Request): string | null => /^Bearer (\S+)$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? null;
 

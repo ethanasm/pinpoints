@@ -3,6 +3,7 @@
 import { handleAccounts } from "./accounts/routes.ts";
 import { type AxiomEnv, createLog } from "./axiom.ts";
 import type { BillingEnv } from "./billing/config.ts";
+import { handleIncluded } from "./billing/included.ts";
 import { accountHooks, handleBilling } from "./billing/routes.ts";
 import { handlePage } from "./gate.ts";
 import { hourly } from "./hourly.ts";
@@ -30,8 +31,9 @@ export default {
     const own = deps(env, context);
     return (await handleAccounts(request, env, { fetch: own.fetch, log: own.log, ...accountHooks(env, { log: own.log }) }))
       ?? (await handleBilling(request, env, { log: own.log }))
+      ?? (await handleIncluded(request, env, own))
       ?? (await handlePage(request, env, { ...own, file: (path) => env.ASSETS.fetch(new Request(new URL(path, request.url))) }))
-      ?? (new URL(request.url).pathname.startsWith("/api/") ? new Response(null, { status: 404 }) : env.ASSETS.fetch(request));
+      ?? (/^\/(api|internal)\//.test(new URL(request.url).pathname) ? new Response(null, { status: 404 }) : env.ASSETS.fetch(request));
   },
   async scheduled(_event: unknown, env: Env, context: Context): Promise<void> {
     await hourly(env, deps(env, context));

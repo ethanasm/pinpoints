@@ -4,6 +4,7 @@ import type { AccountsConfig } from "../accounts/config.ts";
 import { reason } from "../accounts/http.ts";
 import type { Log } from "../axiom.ts";
 import { type BillingConfig, isOurProduct, PRODUCTS, REMIND_DAYS, REMIND_TRIAL_DAYS, TRIAL_DAYS } from "./config.ts";
+import { Included } from "./included.ts";
 import { cancelledMail, chargedMail, type Mail, renewsMail, sendMail, withdrawnMail } from "./mail.ts";
 import { canWithdraw } from "./places.ts";
 import { asStripeSays } from "./paid.ts";
@@ -58,8 +59,10 @@ export interface Deps {
 }
 
 export interface Access {
-  /** Until when, or null for someone who has none. */
+  /** Until when by what they have here, or null for someone who has none. */
   until: number | null;
+  /** When access that comes with Vacation Price Tracker ends, to the second, or null without any. */
+  bundledUntil: number | null;
   free: boolean;
   subscriptions: Saved[];
 }
@@ -125,10 +128,12 @@ const total = (parts: Part[]): Money | null => {
 export class Billing {
   readonly store: BillingStore;
   readonly stripe: Stripe | null;
+  private readonly included: Included | null;
 
   constructor(private readonly accounts: AccountsConfig, readonly config: BillingConfig, private readonly deps: Deps) {
     this.store = new BillingStore(accounts.db, accounts.secret, accounts.mode);
     this.stripe = config.stripe && new Stripe(config.stripe, deps.fetch);
+    this.included = config.included && new Included(accounts.db, config.included, (userId) => this.store.verifiedEmails(userId), deps);
   }
 
   /** Marked in the database, or on the list of people who never pay. */
@@ -142,7 +147,7 @@ export class Billing {
   }
 
   async access(userId: string, now: number): Promise<Access> {
-    if (await this.isFree(userId)) return { until: Number.MAX_SAFE_INTEGER, free: true, subscriptions: await this.store.subscriptions(userId) };
+    if (await this.isFree(userId)) return { until: Number.MAX_SAFE_INTEGER, bundledUntil: null, free: true, subscriptions: await this.store.subscriptions(userId) };
     let subscriptions = await this.store.subscriptions(userId);
     if (subscriptions.some((s) => outOfDate(s, now))) {
       try {
@@ -153,8 +158,29 @@ export class Billing {
       }
     }
     subscriptions = await this.withinTestLimit(userId, subscriptions, now);
-    const until = Math.max(0, ...subscriptions.map((s) => openUntil(s)));
-    return { until: until > now ? until : null, free: false, subscriptions };
+    const end = Math.max(0, ...subscriptions.map((s) => openUntil(s)));
+    const until = end > now ? end : null;
+    return { until, bundledUntil: await this.bundled(userId, now, until === null), free: false, subscriptions };
+  }
+
+  /** Never throws: what someone has here doesn't depend on it. Nobody waits for the other server while they have their own. */
+  private async bundled(userId: string, now: number, ask: boolean): Promise<number | null> {
+    try {
+      return (await this.included?.until(userId, now, ask)) ?? null;
+    } catch (err) {
+      this.deps.log(JSON.stringify({ event: "included_check_failed", error: reason(err) }));
+      return null;
+    }
+  }
+
+  /** Has the next look at someone's access ask Vacation Price Tracker again. */
+  async askIncludedSoon(userId: string): Promise<void> {
+    await this.included?.askSoon(userId);
+  }
+
+  /** The hourly run's part: one account after another, while `room` says that there is some. */
+  async checkIncluded(now: number, limit: number, room: () => boolean): Promise<void> {
+    if (this.included) for (const userId of await this.included.due(now, limit)) if (room()) await this.included.until(userId, now, true);
   }
 
   /**

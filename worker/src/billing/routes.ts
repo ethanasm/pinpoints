@@ -1,6 +1,6 @@
 // Payment routes. While payment is switched off all of this answers null, as if none of it existed.
 import { accountsConfig, type AccountsConfig } from "../accounts/config.ts";
-import { bearer, cookie, json, readText, reason, redirect, routeName, SESSION, sessionCookie } from "../accounts/http.ts";
+import { bearer, cookie, json, readsIncluded, readText, reason, redirect, routeName, SESSION, sessionCookie } from "../accounts/http.ts";
 import type { Log } from "../axiom.ts";
 import type { AccountDeps } from "../accounts/routes.ts";
 import { AccountStore } from "../accounts/store.ts";
@@ -45,7 +45,7 @@ const describeOne = (s: Saved, now: number) => ({
 });
 
 /** What the account routes need to know about payment. */
-export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = {}): Pick<AccountDeps, "describe" | "isTester" | "beforeDelete" | "afterDelete"> {
+export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = {}): Pick<AccountDeps, "describe" | "afterSignIn" | "isTester" | "beforeDelete" | "afterDelete"> {
   const deps = { ...defaults, ...overrides };
   const billing = () => {
     const accounts = accountsConfig(env);
@@ -56,11 +56,20 @@ export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = 
     isTester: async (userId) => billing().isTester(userId),
     beforeDelete: (userId) => billing().close(userId, deps.now()),
     afterDelete: (userId) => billing().forget(userId),
-    async describe(userId) {
+    async afterSignIn(userId) {
+      try {
+        await billing().askIncludedSoon(userId);
+      } catch (err) {
+        deps.log(JSON.stringify({ event: "included_check_failed", error: reason(err) }));
+      }
+    },
+    async describe(userId, included) {
       const b = billing();
-      const { until, free, subscriptions } = await b.access(userId, deps.now());
-      if (until !== null) await noteActivity(accountsConfig(env)!.db, userId, deps.now(), deps.log);
-      return { access: until !== null, until, free, subscriptions: subscriptions.map((s) => describeOne(s, deps.now())), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null };
+      const { until, bundledUntil: bundled, free, subscriptions } = await b.access(userId, deps.now());
+      const bundledUntil = included ? bundled : null;
+      const access = until !== null || bundledUntil !== null;
+      if (access) await noteActivity(accountsConfig(env)!.db, userId, deps.now(), deps.log);
+      return { access, until, ...(bundledUntil !== null && { bundledUntil }), free, subscriptions: subscriptions.map((s) => describeOne(s, deps.now())), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null };
     },
   };
 }
@@ -146,14 +155,18 @@ async function route(request: Request, url: URL, accounts: AccountsConfig, billi
   const who = await session();
   if (!who) return json({ error: "signed out" }, 401);
   const sale = { no: () => notSold(country, accounts.mode, billing, deps.log), prices: () => pricesFor(country, billing, deps, now, true) };
-  return extend(await signedIn(path, body, who.userId, sale, billing, now), who.extended);
+  return extend(await signedIn(path, body, who.userId, sale, billing, now, readsIncluded(request)), who.extended);
 }
 
-async function signedIn(path: string, body: Record<string, unknown>, userId: string, sale: { no: () => Response | null; prices: () => Promise<Record<Plan, Price>> }, billing: Billing, now: number): Promise<Response> {
+async function signedIn(path: string, body: Record<string, unknown>, userId: string, sale: { no: () => Response | null; prices: () => Promise<Record<Plan, Price>> }, billing: Billing, now: number, included: boolean): Promise<Response> {
   if (path === "/api/billing/refresh") {
     // RevenueCat's limit is shared by everyone, so nobody gets to ask in a loop.
-    if (await billing.store.takeTurn(userId, "refresh_at", REFRESH_SECONDS, now)) await billing.refresh(userId, now);
-    return json({ access: (await billing.access(userId, now)).until !== null });
+    if (await billing.store.takeTurn(userId, "refresh_at", REFRESH_SECONDS, now)) {
+      await billing.askIncludedSoon(userId);
+      await billing.refresh(userId, now);
+    }
+    const { until, bundledUntil } = await billing.access(userId, now);
+    return json({ access: until !== null || (included && bundledUntil !== null) });
   }
   if (!billing.stripe) return json({ error: "not for sale here" }, 503);
   if (path === "/api/billing/portal") {
@@ -194,8 +207,9 @@ async function checkout(userId: string, price: Price, promised: boolean, billing
   await billing.finishUnended(userId, now);
   // Asked fresh, so a purchase made on iPhone a moment ago isn't paid for twice.
   await billing.refresh(userId, now);
-  const { until, subscriptions } = await billing.access(userId, now);
-  if (until !== null) return json({ error: "already subscribed" }, 409);
+  const { until, bundledUntil, subscriptions } = await billing.access(userId, now);
+  // Nor does anyone pay beside a plan at Vacation Price Tracker that includes it.
+  if (until !== null || bundledUntil !== null) return json({ error: "already subscribed" }, 409);
   // The store is still trying to take that payment, and would go on beside a new subscription.
   if (subscriptions.some((s) => s.problemSince !== null && mayStillRenew(s, now))) return json({ error: "payment failed" }, 409);
 

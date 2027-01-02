@@ -7,7 +7,7 @@ import { appFiles, flightsForApp, trainsForApp } from "../tools/site/app.ts";
 import { climateFiles } from "../tools/site/climate.ts";
 import { packCommittedFlights } from "../tools/site/flights.ts";
 import { countryName } from "./src/trains/net.ts";
-import { NEXT, nextLook, origins, SAVED } from "../tools/site/next.ts";
+import { NEXT, nextLook, origins, SAVED, TRACK } from "../tools/site/next.ts";
 import { PAID, paidFiles, WITHOUT_LICENSE } from "../tools/site/paid.ts";
 import { packCommittedTrains } from "../tools/site/trains.ts";
 import { featured, packCommitted } from "../tools/site/pack.ts";
@@ -59,7 +59,7 @@ function packedData(): Plugin {
 
 export default defineConfig({
   // Set PINPOINTS_GOOGLE_KEY to try another key, or to an empty text to do without.
-  define: { __GOOGLE_KEY__: JSON.stringify(process.env.PINPOINTS_GOOGLE_KEY ?? GOOGLE_KEY), __PAID__: JSON.stringify(PAID), __NEXT__: JSON.stringify(NEXT), __SAVED__: JSON.stringify(SAVED) },
+  define: { __GOOGLE_KEY__: JSON.stringify(process.env.PINPOINTS_GOOGLE_KEY ?? GOOGLE_KEY), __PAID__: JSON.stringify(PAID), __NEXT__: JSON.stringify(NEXT), __SAVED__: JSON.stringify(SAVED), __TRACK__: JSON.stringify(TRACK) },
   root: import.meta.dirname,
   publicDir: "public",
   plugins: [packedData(), ...(NEXT ? [nextLook()] : [])],

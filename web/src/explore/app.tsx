@@ -19,11 +19,13 @@ import { getState, openSearch, set, switchTo, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, mayFit, missed, MONTHS, ofChain, plainView, rowWords, spotWords, took, type AirportWords, type CardWords, type ExplorePage, type Know } from "./page.ts";
 import { getExplore, go, goFree, goStart, asLeft, letGo, canOffer, checkAccess, known, leaveToPay, needClimate, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
+import { Track } from "../track/button.tsx";
 import { EXAMPLES, LEAD, MOST_PLACES, OVER, writeExplore } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
 
 declare const __SAVED__: boolean;
+declare const __TRACK__: boolean;
 declare const __ORIGINS__: [code: string, name: string][];
 
 const LINES = { curved: true, closest: 5.5 };
@@ -291,6 +293,7 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
           {__SAVED__ && !one && <Heart item={saves(from, place, view.chains)} />}
         </div>
       ))}</div>
+      {__TRACK__ && <Track travelers={place.ways} airline={know.net.airlines.get(view.airline)} alliance={view.alliance} month={view.month} back={writeExplore(view)} />}
       <p class="source">{when(know.net)}. Counts are approximate. Times are in the air. <button type="button" onClick={() => set({ about: true })}>Sources and limits</button></p>
     </Card>
   );

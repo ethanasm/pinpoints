@@ -1,0 +1,8 @@
+.tracker { text-decoration: none; text-align: start; }
+.tracker img { flex: none; border-radius: 5px; }
+.tracker .icon, .option.flight .icon { flex: none; width: 18px; }
+.option.flight { min-height: 58px; }
+.option.flight .name { display: grid; }
+.card .tracker { width: 100%; margin-top: 8px; }
+.card .tracker + .fine { margin-top: 14px; }
+.option.flight .sub span { white-space: nowrap; }

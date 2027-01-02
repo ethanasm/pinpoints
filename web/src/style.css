@@ -204,7 +204,10 @@ mark { background: transparent; color: inherit; text-decoration: underline; text
 .list { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 14px; border-top: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .list > :first-child:is(.row) { margin-top: 8px; }
 /* A heading that stays at the top while its rows go by. */
-.group { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; gap: 10px; margin: 0 -8px; padding: 14px 20px 6px; background: var(--panel); color: var(--soft); font: 600 14px/1.3 "Figtree Variable", system-ui, sans-serif; letter-spacing: 0; }
+/* Chromium up to 158, when it draws without a graphics card, leaves out what is behind a plain wide bar that sticks, but upside down: a strip of the map
+   above the sheet went missing. One that can be seen through, if only just, it leaves alone.
+   The About sheet does it too, where the dimmed map behind it shows nothing of it. */
+.group { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; gap: 10px; margin: 0 -8px; padding: 14px 20px 6px; background: color-mix(in srgb, var(--panel) 99.5%, transparent); color: var(--soft); font: 600 14px/1.3 "Figtree Variable", system-ui, sans-serif; letter-spacing: 0; }
 .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px; border-radius: 15px; transition: background 0.12s; }
 button.row:hover, .row.hot { background: var(--hover); }
 .row.on { background: var(--tint); }

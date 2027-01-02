@@ -583,6 +583,40 @@ test("a low phone shows rows after a place shuts, with the place marked in them"
   expect((await page.locator(".panel .list").boundingBox())!.height).toBeGreaterThan(60);
 });
 
+for (const [width, height] of [[820, 1180], [390, 844], [1440, 960]] as const) test(`Back from an airport's hotels or flights leads to the button that was pressed at ${width} by ${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await open(page, "?explore=SFO&chain=marriott~hyatt&most=360", { from: metro });
+  await rows(page).filter({ hasText: "New York" }).click();
+  const card = page.locator(".card");
+  for (const name of [/Hyatt, hotels near JFK$/, /Hyatt, hotels near EWR$/, /^View flights/]) {
+    const button = card.getByRole("button", { name });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const gone = async () => { await expect(page).not.toHaveURL(/explore/); await expect(button).toHaveCount(0); };
+    await gone();
+    // Forward and Back once more do the same.
+    for (let again = 0; again < 2; again++) {
+      if (again) { await page.goForward(); await gone(); }
+      await page.goBack();
+      await expect(page).toHaveURL(/\?explore=SFO&chain=marriott~hyatt&most=360&to=/);
+      await expect(button).toBeFocused();
+      const [box, room] = [(await button.boundingBox())!, (await card.locator(".in").boundingBox())!];
+      expect(box.y).toBeGreaterThanOrEqual(room.y - 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(room.y + room.height + 1);
+    }
+  }
+  // Also before what it leads to has come.
+  const flights = card.getByRole("button", { name: /^View flights/ });
+  await flights.evaluate((button: HTMLElement) => { button.click(); history.back(); });
+  await expect(page).toHaveURL(/to=/);
+  await expect(flights).toBeFocused();
+  // And nothing of that is left for the way back to the list, or from the list to the card again.
+  await page.keyboard.press("Escape");
+  await expect(rows(page).filter({ hasText: "New York" })).toBeFocused();
+  await page.goBack();
+  await expect(card.locator("h2")).toBeFocused();
+});
+
 test("All routes shows the rest and goes back, and from the list it lets go of the place", async ({ page }) => {
   await open(page, "?explore=SFO&to=DEN");
   const all = page.getByRole("button", { name: "All routes" });
@@ -636,7 +670,9 @@ test("turning a tablet with a menu open keeps the menu in its place, and the foc
   await filters(page).click();
   await menu(page).getByRole("button", { name: "Flight time" }).click();
   await page.setViewportSize({ width: 1180, height: 820 });
-  await expect.poll(async () => (await menu(page).boundingBox())?.x ?? 999).toBeLessThan(400);
+  // It hangs from its button again, and no longer stands on the bottom.
+  const hung = async () => { const [box, button] = [await menu(page).boundingBox(), await chip(page, "Any flight time").boundingBox()]; return !!box && !!button && Math.abs(box.x - button.x) < 2 && box.y + box.height < 820; };
+  await expect.poll(hung).toBe(true);
   await page.keyboard.press("Escape");
   await expect(chip(page, "Any flight time")).toBeFocused();
 });

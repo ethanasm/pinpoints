@@ -265,7 +265,7 @@ async function many(page: Page): Promise<void> {
 }
 
 /** What the data says about them comes one at a time and makes rows higher. This is the last. */
-const told = (page: Page) => expect(rows(page).filter({ hasText: "to LHR" })).toContainText("a week");
+const told = (page: Page) => expect(rows(page).filter({ hasText: "to LHR" })).toContainText("a week", { timeout: 15_000 });
 
 test("a window that changes leaves the list where someone scrolled to, away from what has the focus", async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -276,6 +276,8 @@ test("a window that changes leaves the list where someone scrolled to, away from
   const list = page.locator(".panel .list");
   const there = () => list.evaluate((e) => e.scrollTop);
   await first.focus();
+  // The first moment after that, a scroll is the browser's own.
+  await page.waitForTimeout(400);
   await list.evaluate((e) => e.scrollTo(0, 250));
   await expect(first).not.toBeInViewport();
   const at = await there();

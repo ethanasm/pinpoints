@@ -279,15 +279,15 @@ function useFocusInSight(size: Size, phone: boolean): void {
   const moving = useRef(false);
   useEffect(() => {
     const look = () => { if (!moving.current) sighted.current = focusInSight(); };
-    const own = () => { moving.current = false; };
+    // The browser brings what gets the focus into sight itself, in its own time, and what loads then can push it out again.
+    let since = -Infinity;
+    const focused = () => { if (moving.current) return; since = performance.now(); sighted.current = !!document.activeElement?.closest(".in, .list"); };
+    const scrolled = () => { if (performance.now() - since > 300) look(); };
+    const own = () => { moving.current = false; since = -Infinity; };
     look();
-    const [looks, owns] = [["focusin", "scroll", "transitionend"], ["pointerdown", "wheel", "keydown"]];
-    for (const type of looks) document.addEventListener(type, look, { capture: true, passive: true });
-    for (const type of owns) document.addEventListener(type, own, { capture: true, passive: true });
-    return () => {
-      for (const type of looks) document.removeEventListener(type, look, { capture: true });
-      for (const type of owns) document.removeEventListener(type, own, { capture: true });
-    };
+    const all: [string, () => void][] = [["focusin", focused], ["scroll", scrolled], ["pointerdown", own], ["wheel", own], ["keydown", own]];
+    for (const [type, act] of all) document.addEventListener(type, act, { capture: true, passive: true });
+    return () => { for (const [type, act] of all) document.removeEventListener(type, act, { capture: true }); };
   }, []);
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return undefined; }

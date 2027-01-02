@@ -106,7 +106,7 @@ function Opened({ know, page, view, place }: Shown & { place: Place }) {
   const unit = useUnit();
   const card = useMemo(() => cardOf(know, place, page.from, view, unit), [know, place, page, view, unit]);
   const scene = useMemo(() => sceneTo(page, place), [page, place]);
-  const saves = page.from.map((from) => flightItem({ ...NO_FLIGHTS, from: from.code, to: place.code }, `${from.label} to ${place.label}`));
+  const saves = page.from.map((from) => flightItem({ ...NO_FLIGHTS, from: from.code, to: place.code, near: view.chains }, `${from.label} to ${place.label}`));
   const one = page.from.length === 1;
   const hotels = (area: string, chain: ChainId | "") => router.push({ pathname: "/explore/hotels", params: listParam(writeList(area, { chains: new Set(chain ? [chain] : []), brands: new Set() })) });
   // One program is a filter in Flights. Several are only what its hotels are about.

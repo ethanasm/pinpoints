@@ -104,6 +104,8 @@ name: explore
     direction: DOWN
     centerElement: true
     timeout: 30000
+- tapOn: "Save Boston to Chicago"
+- assertVisible: "Remove Boston to Chicago from Saved"
 - tapOn: "View flights from Boston"
 - extendedWaitUntil:
     visible: "[0-9]+ airlines? nonstop.*"
@@ -122,3 +124,24 @@ name: explore
 - extendedWaitUntil:
     visible: "Reached nonstop from both SFO and BOS"
     timeout: 20000
+
+# The flight saved there opens with the hotel program it was about.
+- tapOn: "Saved"
+- scrollUntilVisible:
+    element: "Boston to Chicago, .*"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: "Boston to Chicago, .*"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 30000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Hyatt, [0-9]+ hotels within 40 miles of ORD"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- assertNotVisible: "Marriott, [0-9]+ hotels within 40 miles of ORD"
+- takeScreenshot: 98-saved-flight

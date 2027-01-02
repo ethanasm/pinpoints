@@ -93,7 +93,8 @@ test("a route opens beside its city's list, and shutting it goes back to its row
   await expect(page).toHaveURL("/?train=paris-fr~london-gb");
   await expect(card(page).getByRole("heading", { name: "Paris to London", exact: true })).toBeFocused();
   await expect(title(page)).toContainText(/\d+ places by direct train/);
-  if (!phone(page)) await expect(row).toHaveAttribute("aria-current", "true");
+  // The new look has one panel, and the card is in the list's place.
+  if (!phone(page) && process.env.PINPOINTS_NEXT !== "1") await expect(row).toHaveAttribute("aria-current", "true");
   await page.keyboard.press("Escape");
   await expect(card(page)).toHaveCount(0);
   await expect(page).toHaveURL("/?train=paris-fr");

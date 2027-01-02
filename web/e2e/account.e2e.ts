@@ -397,9 +397,12 @@ test("turning the phone with the account menu open never leaves the page stuck",
   await expect(page.getByRole("dialog", { name: "Your account" })).toBeVisible();
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(page.locator("dialog[open]")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Account" })).toBeVisible();
+  // The new look has one panel, and the card is in the place of the list and its links.
+  const account = page.getByRole("link", { name: "Account" });
+  if (process.env.PINPOINTS_NEXT !== "1") await expect(account).toBeVisible();
   await page.locator(".card").getByRole("button", { name: "Close" }).click();
   await expect(page.locator(".card")).toHaveCount(0);
+  await expect(account).toBeVisible();
   // A window that only gets lower.
   await page.setViewportSize({ width: 1000, height: 700 });
   await page.goto(`${SITE}/?fly=SFO~ATH`);

@@ -62,6 +62,8 @@ test("a route opens beside the list it came from, and shutting it goes back to i
   await expect(page).toHaveURL("/?fly=SFO~LHR");
   // A phone has room for one of them.
   if (phone(page)) await expect(title(page)).toBeHidden();
+  // And so has the one panel of the new look.
+  else if (process.env.PINPOINTS_NEXT === "1") await expect(row).toBeHidden();
   else {
     await expect(title(page)).toContainText("nonstop destinations");
     await expect(row).toHaveAttribute("aria-current", "true");

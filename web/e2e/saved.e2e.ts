@@ -147,7 +147,7 @@ test("what was saved and can't be read is never shown as nothing saved", async (
   await expect(page.getByRole("alert")).toContainText("We couldn't read what you saved.");
   await expect(page.getByRole("heading", { name: "Keep what you find" })).toHaveCount(0);
   await page.evaluate(() => { (window as unknown as { fixed: boolean }).fixed = true; });
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("alert").getByRole("button", { name: "Try again" }).click();
   await expect(rows(page)).toContainText("San Francisco to London");
   await expect(page.getByRole("alert")).toHaveCount(0);
 });

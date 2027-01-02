@@ -1136,7 +1136,8 @@ test("floating map controls never overlap the attribution box at narrow desktop 
   await apart("a hotel");
   await page.setViewportSize({ width: 790, height: low });
   // Opened, the credit is wider than the strip of map, so it has to lie over the panel to be read.
-  await page.locator(".maplibregl-ctrl-attrib-button").click();
+  // With one panel there is room for it, and nothing to open.
+  if (!UPRIGHT) await page.locator(".maplibregl-ctrl-attrib-button").click();
   await expect(credit(page)).toBeVisible();
   expect(await page.evaluate(() => {
     const box = document.querySelector(".maplibregl-ctrl-attrib")!.getBoundingClientRect();
@@ -1146,6 +1147,7 @@ test("floating map controls never overlap the attribution box at narrow desktop 
   await expect(credit(page)).toBeVisible();
   await page.goto("/?fly=SFO~TYO");
   await expect(page.locator(".card")).toBeVisible();
+  await expect(credit(page)).toBeVisible();
   await apart("a flight route");
   // A phone on its side has the credit open from the start, behind the card.
   await page.setViewportSize({ width: 667, height: 375 });
@@ -1153,12 +1155,14 @@ test("floating map controls never overlap the attribution box at narrow desktop 
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
   await expect(page.getByRole("region", { name: "AC Hotel Firenze" })).toBeVisible();
   await expect(page.locator(".maplibregl-ctrl-attrib.maplibregl-compact-show")).toBeVisible();
-  expect(await page.evaluate(() => {
+  expect(await page.evaluate((onePanel) => {
     const card = document.querySelector(".card")!.getBoundingClientRect();
     const credit = document.querySelector(".maplibregl-ctrl-attrib")!.getBoundingClientRect();
+    // The one panel of the new look leaves it its own room.
+    if (onePanel) return credit.left >= card.right;
     const [x, y] = [Math.max(card.left, credit.left) + 6, Math.min(card.bottom, credit.bottom) - 6];
     return credit.top < card.bottom && !!document.elementFromPoint(x, y)?.closest(".card");
-  })).toBe(true);
+  }, UPRIGHT)).toBe(true);
 });
 
 test("pins carry their chain's color, and the list is the key", async ({ page }) => {

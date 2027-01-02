@@ -10,7 +10,7 @@ import { answer, type Found } from "../shell/finds.ts";
 import { focusSoon, getState, redraw, shutSearch, visit, whenAddress } from "../store.ts";
 import { sideOf } from "../url.ts";
 import { makeAccess, type Answer } from "./access.ts";
-import { settled, spotsOf, type Know, type Unit } from "./page.ts";
+import { freeView, settled, spotsOf, type Know, type Unit } from "./page.ts";
 import { overlap } from "../flights/net.ts";
 import { EXAMPLES, MOST_PLACES, readExplore, START, writeExplore, type View } from "./view.ts";
 
@@ -19,7 +19,14 @@ declare const __PAID__: boolean;
 
 export interface ExploreState {
   view: View;
-  menu: "" | "time" | "chain" | "month" | "more";
+  /** "all" is the phone's list of the filters, which leads to each of them. */
+  menu: "" | "all" | "time" | "chain" | "month" | "more";
+  /** The place that was open last, which the list and the map keep marked until something else is asked. */
+  last: string;
+  /** The map shows every route while a place is open, and not only the one there. */
+  whole: boolean;
+  /** How often someone went back to what is free. Each time the list, by then a longer one, starts from the top. */
+  resets: number;
   unit: Unit;
   /** What only the filters and the details need. Each is missing until it has come or failed. */
   more: { extra?: Extra; climate?: Climate };
@@ -28,7 +35,7 @@ export interface ExploreState {
 }
 
 const here = () => sideOf(location.search) === "explore";
-let state: ExploreState = { view: here() ? readExplore(location.search) : START, menu: "", unit: /-(US|LR|KY|BS|BZ|PW|FM|MH)\b/i.test(navigator.language) ? "F" : "C", more: {}, again: false };
+let state: ExploreState = { view: here() ? readExplore(location.search) : START, menu: "", last: "", whole: false, resets: 0, unit: /-(US|LR|KY|BS|BZ|PW|FM|MH)\b/i.test(navigator.language) ? "F" : "C", more: {}, again: false };
 export const getExplore = () => state;
 export function setExplore(patch: Partial<ExploreState>): void {
   state = { ...state, ...patch };
@@ -143,7 +150,13 @@ function find(net: Net, query: string): Found[] {
   });
 }
 
-whenAddress("explore", () => { state = { ...state, menu: "", view: readExplore(location.search) }; });
+/** What the map and the list keep in sight when the address changes. */
+function kept(view: View): Pick<ExploreState, "last" | "whole"> {
+  const { view: was, last, whole } = state;
+  if (view.to) return { last: "", whole: whole && view.to === was.to };
+  return { last: whole || view.from.join() !== was.from.join() ? "" : was.to || last, whole: false };
+}
+whenAddress("explore", () => { const view = readExplore(location.search); state = { ...state, menu: "", ...kept(view), view }; });
 answer("explore", { status: () => { const { net } = getFlights(); return net instanceof Net ? "ready" : net; }, retry, find: (query) => { const { net } = getFlights(); return net instanceof Net ? find(net, query) : []; } });
 void load();
 
@@ -158,7 +171,8 @@ export function go(patch: Partial<View>): void {
 export function tweak(patch: Partial<View>): void {
   const view = { ...state.view, to: "", ...patch };
   history.replaceState(null, "", writeExplore(view));
-  setExplore({ view });
+  // From one place to the next the map goes on showing as much as it did.
+  setExplore({ view, ...(view.to ? { last: "" } : kept(view)) });
 }
 /** The filters stay. One who leaves from somewhere else still wants the same. */
 function setFrom(code: string, beside: boolean): void {
@@ -166,3 +180,7 @@ function setFrom(code: string, beside: boolean): void {
   go({ to: "", from: beside ? [...from, code].slice(-MOST_PLACES) : [code, ...from.slice(1).filter((c) => c !== code)] });
 }
 export const goStart = () => go(START);
+export function goFree(): void {
+  state = { ...state, resets: state.resets + 1 };
+  go(freeView(state.view));
+}

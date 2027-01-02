@@ -16,8 +16,9 @@ const PEEK = 132;
 /** What the start screen says on a phone reaches down to here. */
 const WORDS = 384;
 
-/** The same rule as `narrow` in store.ts, for the page that never starts the store. */
-export const isPhone = ({ width, height }: Pick<Size, "width" | "height">) => width < 480 || (width < 760 && height > 500);
+declare const __NEXT__: boolean;
+/** The same rule as `narrow` in store.ts, for the page that never starts the store. In the new look a tablet held upright is one too. */
+export const isPhone = ({ width, height }: Pick<Size, "width" | "height">, next = __NEXT__) => width < 480 || (width < 760 && height > 500) || (next && width < 1000 && height >= 760 && height >= width);
 
 /** The tabs along the bottom of a phone. */
 export const navHeight = ({ safe }: Size) => 60 + Math.max(14, safe.bottom);
@@ -30,7 +31,7 @@ export function sheetHeight(sheet: Sheet, size: Size, card = false, over = 0): n
   const most = size.height - navHeight(size) - TOP - size.safe.top;
   if (sheet === "peek") return Math.min(PEEK, most);
   const half = over ? Math.max(PEEK, most - over - NOTE) : most;
-  return sheet === "full" ? most : Math.min(half, card ? Math.max(300, Math.min(500, size.height * 0.52)) : Math.max(230, size.height * 0.42));
+  return sheet === "full" ? most : Math.min(half, card ? (size.width >= 760 ? size.height * 0.5 : Math.max(300, Math.min(500, size.height * 0.52))) : Math.max(230, size.height * 0.42));
 }
 
 /** The panel's and the card's widths. */

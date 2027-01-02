@@ -1,23 +1,22 @@
 // Explore: everywhere nonstop from one place or two, by hotel program, time in the air, alliance and typical weather.
 import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { FootNote } from "../about.tsx";
-import { shortChain } from "../filter.ts";
 import type { Place } from "../flights/explore.ts";
 import { Net, type Spot } from "../flights/net.ts";
 import { getFlights, go as goFlights } from "../flights/store.ts";
 import { START as NO_FLIGHTS } from "../flights/view.ts";
 import { age, count, gap, holiday, span } from "../flights/words.ts";
-import { CalendarIcon, CloseIcon, DownIcon, NextIcon, PlusIcon, SlidersIcon, SunIcon, WarnIcon } from "../icons.tsx";
+import { CalendarIcon, CloseIcon, DownIcon, NextIcon, PlusIcon, RouteIcon, SlidersIcon, SunIcon, WarnIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
 import { Card, Chips, Results, Start } from "../shell/shell.tsx";
-import type { MapLook } from "../shell/frame.tsx";
+import { useSize, type MapLook } from "../shell/frame.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
 import { flightItem } from "../saved.ts";
 import { Heart } from "../saved/heart.tsx";
-import { getState, openSearch, visitHotels } from "../store.ts";
+import { getState, openSearch, set, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
-import { anyOf, cardOf, explorePage, freeView, MONTHS, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
-import { getExplore, go, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
+import { anyOf, cardOf, explorePage, MONTHS, ofChain, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
+import { getExplore, go, goFree, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
 import { EXAMPLES, LEAD, MOST_PLACES, OVER, writeExplore } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
@@ -43,23 +42,29 @@ function ExploreStart({ net, lost = "", children }: { net: Net | null; lost?: st
 
 // --- What was asked ---
 
-const Drop = ({ menu, text, on = false, icon, end = true }: { menu: ExploreState["menu"]; text: string; on?: boolean; icon?: preact.ComponentChildren; end?: boolean }) => (
-  <button type="button" class={on ? "opens on" : "opens"} aria-haspopup="dialog" aria-expanded={getExplore().menu === menu} onClick={() => setExplore({ menu })}>{icon}<span>{text}</span>{end && <DownIcon />}</button>
+/** `also` is for the phone's list of filters, when its window has become a wide one. */
+const Drop = ({ menu, also = false, text, on = false, icon, end = true }: { menu: ExploreState["menu"]; also?: boolean; text: string; on?: boolean; icon?: preact.ComponentChildren; end?: boolean }) => (
+  <button type="button" class={on ? "opens on" : "opens"} aria-haspopup="dialog" aria-expanded={also || getExplore().menu === menu} onClick={() => setExplore({ menu })}>{icon}<span>{text}</span>{end && <DownIcon />}</button>
 );
 
 function Asked({ know, page }: { know: Know; page: ExplorePage }) {
-  const { view } = getExplore();
+  const { view, menu } = getExplore();
   const others = Number(!!view.airline) + Number(!!view.alliance && know.extra.alliances);
   return (
     <Chips label="Filters">
       <Drop menu="chain" text={view.chains.length ? anyOf(view) : "Any hotel program"} on={view.chains.length > 0} />
       {know.extra.times && <Drop menu="time" text={view.most ? `${took(view.most)} or less` : "Any flight time"} on={!!view.most} />}
       {know.climate.there && <Drop menu="month" icon={<CalendarIcon />} text={view.month ? `${MONTHS[view.month - 1]}${[view.warm && ", warm", view.dry && ", dry"].filter(Boolean).join("")}` : "Any month"} on={!!view.month} />}
-      <Drop menu="more" icon={<SlidersIcon />} end={false} text={others ? `More filters (${others})` : "More filters"} on={others > 0} />
+      <Drop menu="more" also={menu === "all"} icon={<SlidersIcon />} end={false} text={others ? `More filters (${others})` : "More filters"} on={others > 0} />
       {(view.chains.length > 0 || !!view.most || !!view.month || others > 0) && <button type="button" class="text" onClick={() => go(plainView(view))}>Clear</button>}
     </Chips>
   );
 }
+
+/** On a phone one button for all of them. What they say is under the title. */
+const Filters = ({ page }: { page: ExplorePage }) => (
+  <button type="button" class={page.on ? "filters on" : "filters"} aria-haspopup="dialog" aria-expanded={!!getExplore().menu} onClick={() => setExplore({ menu: "all" })}><SlidersIcon /><span>Filters{page.on > 0 && ` · ${page.on}`}</span></button>
+);
 
 /** Two places to leave from, each with a way to take it off. */
 function Origins({ from }: { from: Spot[] }) {
@@ -73,17 +78,31 @@ function Origins({ from }: { from: Spot[] }) {
 
 // --- The list ---
 
-const lights = (id: string) => ({ onMouseEnter: () => hoverPlace(id), onMouseLeave: () => hoverPlace(""), onFocus: (event: { currentTarget: HTMLElement }) => { if (event.currentTarget.matches(":focus-visible")) hoverPlace(id); }, onBlur: () => hoverPlace("") });
+// Not for a finger: what it tapped last would stay lit.
+const lights = (id: string) => ({ onPointerEnter: (event: PointerEvent) => { if (event.pointerType === "mouse") hoverPlace(id); }, onPointerLeave: () => hoverPlace(""), onFocus: (event: { currentTarget: HTMLElement }) => { if (event.currentTarget.matches(":focus-visible")) hoverPlace(id); }, onBlur: () => hoverPlace("") });
 const rowOf = (code: string) => document.querySelector<HTMLElement>(`.list [data-place="${CSS.escape(code)}"]`);
 
-function Row({ know, page, place, most }: { know: Know; page: ExplorePage; place: Place; most: number }) {
+/** How often, as it is drawn and as it is read out. */
+const Often = ({ text }: { text: string }) => <><span aria-hidden="true">{text}</span><span class="unseen">{text.replace(/^≈(.*)\/wk$/, "about $1 a week")}</span></>;
+
+function Row({ know, page, place, on }: { know: Know; page: ExplorePage; place: Place; on: boolean }) {
   const { view, unit } = getExplore();
-  const { name, tag, sub, right, n } = rowWords(know, place, page.from, view, unit);
-  const on = place.code === view.to;
+  const { name, tag, sub, right } = rowWords(know, place, page.from, view, unit);
   return (
     <button type="button" class={on ? "row on" : "row"} data-place={place.code} aria-current={on || undefined} onClick={() => go({ to: place.code })} {...lights(place.airports[0]!.airport.code)}>
       <span class="two"><b>{name} <i>{tag}</i></b><span class="sub">{sub}</span></span>
-      <span class="right">{!!n && <span class="often" style={{ width: `${Math.max(3, (n / most) * 100)}%` }} />}<b>{right}</b></span>
+      <span class="right"><b><Often text={right} /></b></span>
+    </button>
+  );
+}
+/** The place that was open, over a phone's list, where its own row may be out of sight. */
+function Last({ know, page, place }: { know: Know; page: ExplorePage; place: Place }) {
+  const { view, unit } = getExplore();
+  const { name, tag, sub, right } = rowWords(know, place, page.from, view, unit, true);
+  return (
+    <button type="button" class="row on last" onClick={() => go({ to: place.code })}>
+      <span class="two"><b>{name} <i>{tag}</i></b><span class="sub">{sub}</span></span>
+      <span class="right"><b><Often text={right} /></b><span class="sub">Selected</span></span>
     </button>
   );
 }
@@ -110,7 +129,7 @@ function Preview({ page }: { page: ExplorePage }) {
           // Not for someone who meanwhile looks at something else.
           if ((await canOffer()) && getExplore().view === view) location.assign(href);
         }}>{sure === "asking" ? "Checking whether you have Pro…" : `Unlock all ${page.all.length.toLocaleString("en-US")} matches with Pro`}</a>}
-      <button type="button" class="text" onClick={() => go(freeView(view))}>Return to Free Atlas</button>
+      <button type="button" class="text" onClick={goFree}>Return to Free Atlas</button>
     </section>
   );
 }
@@ -126,26 +145,31 @@ function Again() {
   return <button type="button" class="text" ref={button} aria-disabled={again || undefined} onClick={retry}>{again ? "Trying again…" : "Try again"}</button>;
 }
 
+/** What is never counted as fitting. */
+const mayFit = ({ all, untimed, unknown }: ExplorePage) => {
+  const more = (n: number) => (all.length ? `${n.toLocaleString("en-US")} more` : count(n, "place"));
+  return [untimed && `${more(untimed)} ${untimed === 1 ? "has an unknown flight time" : "have unknown flight times"}.`, unknown && `${more(unknown)} ${unknown === 1 ? "has" : "have"} unknown weather.`].filter(Boolean).join(" ");
+};
+
 const IGNORED = { alliance: "airline alliance", most: "flight time", weather: "weather" };
 function Notes({ know, page }: { know: Know; page: ExplorePage }) {
   const { net } = know;
   const { view } = getExplore();
   const missing = gap(page.from.flatMap((f) => f.airports));
-  const may = [page.untimed && `${count(page.untimed, "other place")} may fit, but no flight time is known.`, page.unknown && `${count(page.unknown, "other place")} may fit, but the typical weather is unknown.`].filter(Boolean);
+  const may = mayFit(page);
   return (
     <>
       {age(net.to) === "old" && <div class="note" role="note"><WarnIcon /><p><b>These flights are from {span(net.from, net.to)}.</b> The weekly update hasn't come through since.</p></div>}
       {missing && <div class="note" role="note"><WarnIcon /><p><b>{missing.title}</b> {missing.text}</p></div>}
       {page.ignored.length > 0 && <div class="note" role="note"><WarnIcon /><p><b>Not filtered by {new Intl.ListFormat("en-US", { type: "disjunction" }).format(page.ignored.map((i) => IGNORED[i]))}.</b> That isn't available right now. <Again /></p></div>}
       {!!view.month && know.climate.there && <p class="typical"><SunIcon /><span><b>Typical {MONTHS[view.month - 1]} weather</b><span class="sub">Averages of {know.climate.years?.join("–")}, not a forecast. <a href="https://meteostat.net/">Meteostat</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>)</span></span></p>}
-      {may.length > 0 && <p class="sub may">{may.join(" ")}</p>}
+      {may && !getState().phone && <p class="sub may">{may}</p>}
     </>
   );
 }
 
 function List({ know, page }: { know: Know; page: ExplorePage }) {
-  const { view } = getExplore();
-  const most = Math.max(1, ...page.shown.map((p) => rowWords(know, p, page.from, view, "F").n));
+  const { view, last } = getExplore();
   return (
     <>
       <Notes know={know} page={page} />
@@ -156,7 +180,7 @@ function List({ know, page }: { know: Know; page: ExplorePage }) {
             {page.filtered && !page.preview && writeExplore(plainView(view)) !== writeExplore({ ...view, to: "" }) && <button type="button" class="quiet" onClick={() => go(plainView(view))}>Clear all filters</button>}</div>
         </div>
       )}
-      {page.shown.map((place) => <Row key={place.code} know={know} page={page} place={place} most={most} />)}
+      {page.shown.map((place) => <Row key={place.code} know={know} page={page} place={place} on={place.code === (view.to || last)} />)}
       {page.preview && <Preview page={page} />}
     </>
   );
@@ -171,35 +195,47 @@ function shut(): void {
   (rowOf(to) ?? document.querySelector<HTMLElement>(".title h1"))?.focus({ preventScroll: true });
 }
 
+const when = (net: Net) => `${span(net.from, net.to)}${holiday(net) ? " · Holiday week" : ""}`;
 /** The route there, to save. */
 const saves = (from: Spot, place: Place) => flightItem({ ...NO_FLIGHTS, from: from.code, to: place.code }, `${from.label} to ${place.label}`);
 
 function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place: Place }) {
   const { view, unit } = getExplore();
-  const words = cardOf(know, place, page.from, view, unit);
+  const { sub, apart, airports, weather } = cardOf(know, place, page.from, view, unit);
   const order = page.shown.map((p) => p.code);
   const at = order.indexOf(place.code);
   const step = (by: number) => { const to = order[(at + by + order.length) % order.length]!; tweak({ to }); };
+  const one = page.from.length === 1;
   return (
-    <Card label={place.label} list={page.from.map((f) => f.label).join(" and ")} what="place" save={__SAVED__ && words.trips.length === 1 ? saves(words.trips[0]!.from, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
+    <Card label={place.label} list={page.from.map((f) => f.label).join(" and ")} results={count(order.length, "result")} what="place" save={__SAVED__ && one ? saves(page.from[0]!, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
       <h2 tabIndex={-1}>{place.label}</h2>
-      <p class="who">{rowWords(know, place, page.from, view, unit).tag}, {place.airports[0]!.airport.country}</p>
-      {words.weather && <dl class="typical"><dt>{words.weather.title}</dt><dd><span>Afternoon high</span> <b>{words.weather.high}</b></dd><dd><span>Rain and snow in the month</span> <b>{words.weather.rain}</b></dd></dl>}
-      {words.apart && <div class="note" role="note"><WarnIcon /><p>{words.apart}</p></div>}
-      {words.trips.map(({ from, ways }) => (
-        <section key={from.code}>
-          <h3 class="saves">Nonstop from {from.label}{__SAVED__ && words.trips.length > 1 && <Heart item={saves(from, place)} />}</h3>
-          {ways.map((way) => <div key={way.key}>{(ways.length > 1 || from.airports.length > 1 || place.airports.length > 1) && <p class="sub pair">{way.name}</p>}{way.legs.map(({ leg, name, sub, right }) => <p class="leg-line" key={leg.airline.code}><b>{name}</b><span>{right}</span><span class="sub">{sub}</span></p>)}</div>)}
-          <button type="button" class="text" onClick={() => goFlights({ ...NO_FLIGHTS, from: from.code, to: place.code })}>See this route in Flights</button>
-        </section>
-      ))}
-      {words.hotels.map((h) => (
-        <section class="hotels" key={h.code}>
-          <h3>Hotels near {words.hotels.length > 1 ? h.code : h.label}</h3>
-          <div>{h.chains.map((c) => <button type="button" key={c.id} aria-label={`${c.name}, ${count(c.n, "hotel")}`} onClick={() => visitHotels(h.area, c.id)}><Swatch chain={c.id} />{shortChain(c.id)} <span>{c.n.toLocaleString("en-US")}</span></button>)}</div>
-          <p class="fine">Within 40 miles of the airport.</p>
-        </section>
-      ))}
+      <p class="who">{sub}</p>
+      {weather && <dl class="typical"><dt>{weather.title}</dt><dd><span>Afternoon high</span> <b>{weather.high}</b></dd><dd><span>Rain and snow in the month</span> <b>{weather.rain}</b></dd></dl>}
+      {apart && <div class="note" role="note"><WarnIcon /><p>{apart}</p></div>}
+      <div class="airports">
+        {airports.map((a) => (
+          <section key={a.code} aria-label={`${a.name}, ${a.code}`}>
+            <h3><span>{a.name}</span><span>{a.code}</span></h3>
+            {a.ways.map((way) => (
+              <div class="carriers" key={way.key}>
+                {way.from && <p class="sub">{way.from}</p>}
+                {way.legs.map((leg) => <p key={leg.leg.airline.code}><b>{leg.name}</b><span>{leg.time}{leg.often && <> · <Often text={leg.often} /></>}</span></p>)}
+              </div>
+            ))}
+            <div class="near">
+              <p class="sub">{a.chains.length ? "Hotels within 40 miles" : `No ${view.chains.length ? `${anyOf(view)} hotels` : "hotels"} within 40 miles`}</p>
+              {a.chains.length > 0 && <div>{a.chains.map((c) => <button type="button" key={c.id} aria-label={`${ofChain(c.n, c.id)}, hotels near ${a.code}`} onClick={() => visitHotels(a.area, c.id)}><Swatch chain={c.id} />{ofChain(c.n, c.id)}</button>)}</div>}
+            </div>
+          </section>
+        ))}
+      </div>
+      <div class="flights">{page.from.map((from) => (
+        <div key={from.code}>
+          <button type="button" class="solid" onClick={() => goFlights({ ...NO_FLIGHTS, from: from.code, to: place.code })}>View flights{!one && ` from ${from.label}`}<NextIcon /></button>
+          {__SAVED__ && !one && <Heart item={saves(from, place)} />}
+        </div>
+      ))}</div>
+      <p class="source">{when(know.net)}. Counts are approximate. Times are in the air. <button type="button" onClick={() => set({ about: true })}>Sources and limits</button></p>
     </Card>
   );
 }
@@ -208,19 +244,38 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
 
 const Foot = ({ net }: { net: Net }) => <><p>Flights tracked {span(net.from, net.to)}{holiday(net) ? ", a holiday week, so other weeks may differ" : ""}. Counts are approximate, and times are in the air, not gate to gate.</p><FootNote /></>;
 
-function Found({ know, page }: { know: Know; page: ExplorePage }) {
-  const { view, menu } = getExplore();
+function Found({ know, page, picked }: { know: Know; page: ExplorePage; picked: Place | undefined }) {
+  const { view, menu, whole, resets } = getExplore();
   const { phone } = getState();
-  const open = page.shown.find((p) => p.code === view.to);
+  const { width, height } = useSize();
+  const roomy = phone ? width >= 600 : width >= 1100;
+  const open = view.to ? picked : undefined;
   useEffect(() => { document.title = `${open ? `${open.label} · ` : ""}${page.tab} · Pinpoints`; }, [page.tab, open]);
   const before = useRef("");
-  useEffect(() => { rowOf(view.to || before.current)?.scrollIntoView({ block: "nearest" }); before.current = view.to; }, [view.to]);
+  useEffect(() => {
+    const row = rowOf(view.to || before.current);
+    row?.scrollIntoView({ block: "nearest" });
+    // The browser's own Back shuts a place too, and then nothing has the focus.
+    if (!view.to && before.current && (!document.activeElement || document.activeElement === document.body)) row?.focus({ preventScroll: true });
+    before.current = view.to;
+  }, [view.to]);
+  /** With a place open it can be pressed again. From the list it lets go of the place, and the focus goes to its row. */
+  const all = () => {
+    if (open) return setExplore({ whole: !whole });
+    setExplore({ last: "" });
+    const row = rowOf(picked!.code);
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: "nearest" });
+  };
+  // The search already says where from, so a phone has room for the filters. Nothing says twice what two people have in common.
+  const may = mayFit(page);
   return (
     <>
-      <Results look={look(`Map of where you can go. ${page.tab}`, !!view.month && know.climate.there)} said={page.from.map((f) => (page.from.length > 1 ? f.label : spotWords(f))).join(" and ")} title={page.title} sub={page.sub} onHome={goStart}
-        about={page.from.map((f) => f.code).join()}
-        beside={page.from.length < MOST_PLACES && <button type="button" class="second" aria-label={phone ? "2nd city, add" : "Add 2nd city"} onClick={() => openSearch(true)}><PlusIcon />{phone ? "2nd" : "Add 2nd city"}</button>}
-        above={<Origins from={page.from} />} chips={<Asked know={know} page={page} />} foot={<Foot net={know.net} />}
+      <Results docked look={look(`Map of where you can go. ${page.tab}`, !!view.month && know.climate.there)} said={page.from.map((f) => (page.from.length > 1 ? f.label : spotWords(f))).join(" and ")} title={page.title} sub={phone && page.from.length === 1 && page.asked ? page.asked : page.sub} onHome={goStart}
+        about={`${page.from.map((f) => f.code).join()} ${resets}`}
+        beside={page.from.length < MOST_PLACES && <button type="button" class="second" aria-label={roomy ? "Add 2nd city" : "2nd city, add"} onClick={() => openSearch(true)}><PlusIcon />{roomy ? "Add 2nd city" : "2nd"}</button>}
+        above={<Origins from={page.from} />} action={phone && <Filters page={page} />} chips={phone ? <>{may && <p class="sub may">{may}</p>}{/* With two cities a low phone has no room for it over the list, where the place is marked too. */}{picked && !open && (height >= 740 || page.from.length === 1) && <Last know={know} page={page} place={picked} />}</> : <Asked know={know} page={page} />} foot={<Foot net={know.net} />}
+        over={picked && <button type="button" class="whole" aria-pressed={open ? whole : undefined} onClick={all}><RouteIcon />All routes</button>}
         card={open && <PlaceCard know={know} page={page} place={open} />}>
         <List know={know} page={page} />
       </Results>
@@ -230,7 +285,7 @@ function Found({ know, page }: { know: Know; page: ExplorePage }) {
 }
 
 export function Explore() {
-  const { view } = getExplore();
+  const { view, last, whole } = getExplore();
   const know = known();
   const ready = typeof know === "string" ? null : know;
   const { net } = getFlights();
@@ -241,9 +296,13 @@ export function Explore() {
   const page = useMemo(() => (ready && !gone ? explorePage(ready, view, has) : null), [ready?.net, ready?.extra, ready?.climate, view, has]);
   const first = useMemo(() => { const at = !gone && ready && explorePage(ready, { ...view, ...plainView(view), from: ["SFO"] }, true); return at ? { ...at.scene, key: "start" } : null; }, [ready?.net, gone]);
   // In a look at Pro the matches stand out from the rest of the network.
-  const picked = useMemo(() => { const open = page?.shown.find((p) => p.code === view.to); return (open ? [open] : page?.preview ? page.shown : []).flatMap((p) => p.airports.map((a) => a.airport.code)); }, [page]);
+  const at = page?.shown.find((p) => p.code === (view.to || last));
+  const picked = useMemo(() => (at ? [at] : page?.preview ? page.shown : []).flatMap((p) => p.airports.map((a) => a.airport.code)), [page, at]);
+  // A filter that takes the place away lets go of it for good.
+  useEffect(() => { if (page && last && !at) setExplore({ last: "" }); }, [page, last, at]);
+  const focus = useMemo(() => at && { all: whole, ends: [...page!.from.map((f) => ({ name: f.airports.length > 1 ? f.label : f.code, ids: f.airports.map((a) => a.code) })), { name: at.label, ids: picked }] }, [page, at, whole, picked]);
   useLines({
-    scene: page?.scene ?? first, ground: "night", look: LINES, picked, move: !!page,
+    scene: page?.scene ?? first, ground: "night", look: LINES, picked, focus, move: !!page,
     onPick: (code) => { const place = page?.shown.find((p) => p.airports.some((a) => a.airport.code === code)); if (place) go({ to: place.code }); },
     onHover: (code) => {
       for (const row of document.querySelectorAll(".list .row.hot")) row.classList.remove("hot");
@@ -252,7 +311,7 @@ export function Explore() {
     },
   });
   useEffect(() => { if (!page) document.title = "Explore · Pinpoints"; }, [!page]);
-  if (page) return <Found know={ready!} page={page} />;
+  if (page) return <Found know={ready!} page={page} picked={at} />;
   if (gone) return <ExploreStart net={null}><div class="say" role="status"><p><b>Flights are out of date.</b> The last ones we have are from {span(net.from, net.to)}, too long ago to go by. Hotels are still up to date.</p></div></ExploreStart>;
   if (know === "failed") return <ExploreStart net={null}><div class="say" role="status"><p>We couldn't load the flights. Check your connection and try again.</p><button type="button" class="quiet" onClick={retry}>Try again</button></div></ExploreStart>;
   if (view.from.length && !ready) return <ExploreStart net={null}><p class="say" role="status">Loading flights…</p></ExploreStart>;

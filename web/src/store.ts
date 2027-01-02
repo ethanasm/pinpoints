@@ -72,7 +72,8 @@ export interface State {
 }
 
 /** Phones upright, and windows as narrow as one. A phone on its side has the panel beside the map, like a computer. */
-const narrow = window.matchMedia("(max-width: 479px), (max-width: 759px) and (min-height: 501px)");
+// In the new look a tablet held upright is one of them: two panels would leave no room for the map.
+const narrow = window.matchMedia(`(max-width: 479px), (max-width: 759px) and (min-height: 501px)${__NEXT__ ? ", (max-width: 999px) and (min-height: 760px) and (orientation: portrait)" : ""}`);
 const night = window.matchMedia("(prefers-color-scheme: dark)");
 const THEME = "pinpoints-theme";
 function savedTheme(): Theme | null {

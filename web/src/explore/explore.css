@@ -43,3 +43,69 @@
 .menu.month .pick { margin: 0 16px 12px; }
 .menu.month .pick button { min-height: 44px; }
 .menu.month { overflow-y: auto; }
+
+/* One panel for the list and the place that is open in its stead, so that the map keeps its room. */
+.dock, .dock .rest { display: contents; }
+.wide .dock { position: absolute; left: calc(16px + var(--safe-left)); top: 16px; bottom: 16px; z-index: 6; width: var(--panel-w); display: flex; flex-direction: column; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow); animation: in 0.42s var(--slide); }
+.wide .dock > .panel { position: relative; left: auto; top: auto; bottom: auto; z-index: 2; flex: 1; width: auto; min-height: 0; max-height: none; box-shadow: none; animation: none; }
+.wide .dock.with > .panel { flex: none; padding-bottom: 8px; }
+.wide .dock > .card { position: relative; right: auto; top: auto; z-index: 1; flex: 1; width: auto; min-height: 0; max-height: none; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 26px 26px; box-shadow: none; animation: none; }
+:root[data-theme="dark"] .wide .dock { outline: 1px solid var(--line); outline-offset: -1px; }
+:root[data-theme="dark"] .wide .dock > .panel { border-color: transparent; }
+
+/* A place, opened: each airport with who flies there and the hotels near it */
+.dock .card .who { margin-top: 4px; }
+.round-row .back.all ~ .at { order: 1; margin-right: 8px; }
+.airports { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; margin-top: 14px; }
+.airports > section { display: flex; flex-direction: column; padding: 14px 16px 12px; border-radius: 18px; background: var(--tint); }
+.card .airports h3 { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; color: var(--ink); font: 600 18px/1.2 var(--head); }
+.airports h3 span:last-child { font: 600 15px/1.45 "Figtree Variable", system-ui, sans-serif; }
+.carriers p { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 15px; }
+.carriers p > span:not(.unseen) { flex: none; text-align: right; }
+.carriers + .carriers { margin-top: 6px; }
+.carriers .sub { font-size: 13px; }
+.near { margin-top: auto; }
+.near::before { content: ""; display: block; height: 1px; margin: 9px 0; background: var(--edge); opacity: 0.35; }
+.near > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.near button { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border-radius: 13px; background: var(--panel); font-size: 15px; font-weight: 600; }
+.near button:hover { background: var(--hover); }
+.card .flights { display: grid; gap: 8px; margin-top: 14px; }
+.flights > div { display: flex; align-items: center; gap: 8px; }
+.flights .solid { flex: 1; }
+.source { margin-top: 12px; color: var(--soft); font-size: 13px; line-height: 1.45; }
+/* Room for a finger, without moving the lines apart. */
+.source button { min-height: 44px; margin: -13px 0; text-decoration: underline; text-underline-offset: 2px; }
+
+/* How often is a number, and the same width for all of them. */
+.list .row .right, .last .right { width: auto; }
+.row .right b { font-size: 15px; white-space: nowrap; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* On the map, between one route and all of them */
+.over .whole { position: absolute; right: 74px; bottom: 60px; display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 16px; border: 1px solid rgb(246 244 238 / 0.4); border-radius: 15px; background: rgb(12 44 51 / 0.88); color: #f6f4ee; font-weight: 600; white-space: nowrap; }
+.over .whole:hover { background: #17505a; }
+.over .whole[aria-pressed="true"] { background: #f6f4ee; color: #08383e; }
+.over .whole .icon { width: 18px; }
+.over .whole { --focus-outer: #f6f4ee; }
+.phone .over .whole { right: 12px; bottom: 12px; }
+/* The credits are beside it. */
+.phone:has(.whole) .map .maplibregl-ctrl-bottom-right { max-width: calc(100% - 166px); }
+.shell[data-ground="night"] .tag.faint { color: #a9c6c8; font-weight: 500; }
+
+/* A phone: one button for the filters, what they say under the title, and the place that was open over the list */
+.filters { display: inline-flex; flex: none; align-items: center; align-self: flex-start; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: var(--tint); font-weight: 600; white-space: nowrap; }
+.filters.on { background: var(--deep); color: var(--on); --focus-outer: var(--focus-surface); }
+.phone .dock .title p { color: var(--ink); font-weight: 600; }
+.phone .panel .rest > .may { margin-top: -8px; padding: 0 20px 10px; }
+.phone .row.last { flex: none; width: calc(100% - 24px); margin: 0 12px 8px; }
+.each .option { justify-content: space-between; }
+.each .option .name { flex: none; }
+.each .option .sub { flex: 1; min-width: 0; text-align: right; }
+.each .option .sub.on { color: var(--ink); font-weight: 600; }
+.both { display: flex; border-top: 1px solid var(--line); }
+.both > .quiet { flex: none; margin: 10px 0 14px 14px; }
+.both > .quiet[aria-disabled] { opacity: 0.5; cursor: default; }
+.both > .done { flex: 1; border: 0; }
+.shut.before { margin: -8px 0 0 -10px; }
+.head:has(.before) h2 { flex: 1; }
+@media (min-width: 600px) { .phone .mtop:has(.second) .find:not(.open) .box { padding-right: 152px; } }

@@ -104,3 +104,5 @@ body { font-variant-numeric: tabular-nums lining-nums; }
 :root[data-theme="dark"] .panel .tabs button[aria-pressed="true"] { --saved-heart: #d94326; }
 /* The start screen of a low phone has no room for the words and the foot, as on one that is turned. */
 @media (max-height: 600px) { .phone .hero .lead { display: none; } .phone .hero h1 { margin-bottom: 16px; } }
+/* A tablet held upright has a phone's layout, and more room in it. */
+@media (min-width: 600px) { .menu.up { width: min(100%, 600px); margin-inline: auto; } }

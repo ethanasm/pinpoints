@@ -89,3 +89,15 @@ test("on a low phone half a sheet leaves the player and the map's note their pla
   expect(sheetHeight("half", size(320, 360), false, OVER)).toBe(sheetHeight("peek", size(320, 360)));
   expect(sheetHeight("half", size(390, 844), false, OVER)).toBe(sheetHeight("half", size(390, 844)));
 });
+
+test("a tablet held upright has half its height for the map over a card", () => {
+  const s = size(820, 1180);
+  const { top, bottom } = coverOf(s, true, "half", true);
+  expect(s.height - top - bottom).toBeGreaterThan(400);
+  expect(sheetHeight("half", s, true)).toBe(590);
+});
+
+test("in the new look a tablet held upright has a phone's layout", () => {
+  expect([[820, 1180], [768, 1024]].map(([width, height]) => [isPhone({ width: width!, height: height! }, true), isPhone({ width: width!, height: height! }, false)])).toEqual([[true, false], [true, false]]);
+  expect([[1180, 820], [1024, 1366], [844, 390]].some(([width, height]) => isPhone({ width: width!, height: height! }, true))).toBe(false);
+});

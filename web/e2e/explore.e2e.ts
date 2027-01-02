@@ -289,11 +289,11 @@ for (const tablet of [false, true]) test(`for two people the times come before t
   await expect(card.getByRole("row")).toHaveText([/Arrive at\s*From SFO\s*From BOS/, /DEN\s*2h 30m\s*4h 30m/]);
   await expect(card.getByRole("table")).toBeInViewport({ ratio: 1 });
   await expect(card.locator(".carriers")).toHaveCount(0);
-  const airlines = card.getByRole("button", { name: "Show airlines to DEN" });
+  const airlines = card.getByRole("button", { name: "Show airlines to DEN", expanded: false });
   await airlines.focus();
   await page.keyboard.press("Enter");
   await expect(card.locator(".carriers")).toHaveText([/From San Francisco, SFO\s*United/, /From Boston, BOS\s*United/]);
-  await expect(card.getByRole("button", { name: "Hide airlines to DEN" })).toBeFocused();
+  await expect(card.getByRole("button", { name: "Hide airlines to DEN", expanded: true })).toBeFocused();
   // One airport has nothing to compare, and the next place starts shut.
   await expect(card.getByRole("button", { name: "Compare separate arrivals" })).toHaveCount(0);
   await page.getByRole("button", { name: "Next place" }).click();

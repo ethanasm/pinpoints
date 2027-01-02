@@ -89,6 +89,9 @@ jobs:
         run: npm run build
         env:
           PINPOINTS_PAID: "1"
+          # The new look, with Saved. Without these two lines people get the old look again (deploy.yml has them too).
+          PINPOINTS_NEXT: "1"
+          PINPOINTS_SAVED: "1"
       # Only now, so that a commit that doesn't build never keeps an older one from being published.
       - if: steps.go.outputs.deploy == 'true'
         run: '"$RUNNER_TEMP/deploy-turn.sh" worker claim'

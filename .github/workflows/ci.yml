@@ -39,7 +39,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --prefer-offline
+      # As the live site is built (deploy-worker.yml).
       - run: npm run build
+        env:
+          PINPOINTS_PAID: "1"
+          PINPOINTS_NEXT: "1"
+          PINPOINTS_SAVED: "1"
 
   # The iPhone app without a Mac: its types, and that all of its code and data go into one bundle.
   # ios.yml builds the real thing when the app changes.
@@ -64,7 +69,7 @@ jobs:
   # One machine per project in web/playwright.config.ts, with the two slower WebKit ones split in two.
   # A unit test checks that none is missing.
   e2e:
-    name: E2E (${{ matrix.project }}${{ matrix.shard && format(' {0}/{1}', matrix.shard, matrix.shards) || '' }})
+    name: E2E (${{ matrix.project }}${{ matrix.shard && format(' {0}/{1}', matrix.shard, matrix.shards) || '' }}${{ matrix.old && ', old look' || '' }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -78,6 +83,9 @@ jobs:
           - { project: webkit-desktop, browser: webkit, shard: 1, shards: 2 }
           - { project: webkit-desktop, browser: webkit, shard: 2, shards: 2 }
           - { project: firefox-desktop, browser: firefox }
+          # The way back, in one engine.
+          - { project: phone, browser: chromium, old: true }
+          - { project: desktop, browser: chromium, old: true }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -113,6 +121,8 @@ jobs:
       - env:
           LIBGL_ALWAYS_SOFTWARE: "1"
           PROJECT: ${{ matrix.project }}
+          # The look that people get.
+          PINPOINTS_NEXT: ${{ !matrix.old && '1' || '' }}
           SHARD: ${{ matrix.shard && format('--shard={0}/{1}', matrix.shard, matrix.shards) || '' }}
         run: |
           args=(--project="$PROJECT")
@@ -121,7 +131,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-results-${{ matrix.project }}${{ matrix.shard && format('-{0}of{1}', matrix.shard, matrix.shards) || '' }}
+          name: playwright-results-${{ matrix.project }}${{ matrix.shard && format('-{0}of{1}', matrix.shard, matrix.shards) || '' }}${{ matrix.old && '-old' || '' }}
           path: |
             test-results/
             playwright-report/

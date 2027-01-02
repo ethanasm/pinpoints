@@ -236,7 +236,7 @@ function Airlines({ airport }: { airport: AirportWords }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" class={open ? "text show open" : "text show"} aria-label={`${open ? "Hide" : "Show"} airlines to ${airport.code}`} onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"} airlines<DownIcon /></button>
+      <button type="button" class={open ? "text show open" : "text show"} aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} airlines to ${airport.code}`} onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"} airlines<DownIcon /></button>
       {open && <Carriers airport={airport} />}
     </>
   );

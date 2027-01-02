@@ -12,18 +12,20 @@ import type { MapLook } from "../shell/frame.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
 import type { Scene } from "../side/scene.ts";
 import { getState, redraw, visitHotels } from "../store.ts";
+import { Track } from "../track/button.tsx";
 import { took } from "../explore/page.ts";
 import { ByTrain, TrainsFoot, useTrainsThere } from "./bytrain.tsx";
 import { ChainDrop, Drop, Menu, pickAirline } from "./menu.tsx";
 import { nearOf, Net, type Airport, type Leg, type Spot } from "./net.ts";
 import { airlinePage, airportPage, airportWords, chipsOf, HOTEL, hotelsAt, hotelsByAirport, legWords, opened, placeWords, routePage, stopWords, type AirlinePage, type AirportPage, type RoutePage } from "./page.ts";
 import { destinationsFrom, getFlights, go, goStart, loadFlights, tweak } from "./store.ts";
-import { START, type View } from "./view.ts";
+import { START, writeFlights, type View } from "./view.ts";
 import { age, count, gap, holiday, span, weekly } from "./words.ts";
 import "./flights.css";
 
 declare const __NEXT__: boolean;
 declare const __SAVED__: boolean;
+declare const __TRACK__: boolean;
 
 const LINES = { curved: true, closest: 5.5 };
 const CREDIT = 'Flights: <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL)';
@@ -251,6 +253,7 @@ function RouteCard({ net, from, to, page, order }: { net: Net; from: Spot; to: S
       {__NEXT__ && <AirportHotels to={to} page={page} />}
       <ByTrain trains={trains} />
       <div class="acts"><button type="button" class="quiet" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap direction</button></div>
+      {__TRACK__ && <Track travelers={[page.pairs.map((p) => ({ from: p.legs[0]!.from, to: p.legs[0]!.to, legs: p.legs, n: p.legs.reduce((n, l) => n + l.n, 0) }))]} airline={net.airlines.get(view.airline)} back={writeFlights(view)} />}
       {!__NEXT__ && <Hotels to={to} />}
       <TrainsFoot trains={trains} />
     </Card>

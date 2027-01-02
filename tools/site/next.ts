@@ -15,6 +15,8 @@ import { Net } from "../../web/src/flights/net.ts";
 export const NEXT = process.env.PINPOINTS_NEXT === "1";
 /** Saved on the website, which has a switch of its own. The privacy policy covers it. */
 export const SAVED = NEXT && process.env.PINPOINTS_SAVED === "1";
+/** "Track prices in Vacation Price Tracker" on a flight. Off until the maintainer says so, and both apps work with it. */
+export const TRACK = NEXT && process.env.PINPOINTS_TRACK === "1";
 
 /** Files that take the place of those with their names in web/public/, such as the icon. Beside them they would be published. */
 const FILES = join(import.meta.dirname, "../../web/next");

@@ -30,7 +30,8 @@ export interface Asked {
   alliance?: Alliance | "" | undefined;
   /** 1 to 12, or 0 for any. They only suggest it. */
   month?: number;
-  /** What to come back to: the page's address from the question mark on. */
+  /** What to come back to: the page's address from the question mark on, with all it says, such as both departures, the
+   *  hotel programs and the filters. */
   back?: string;
 }
 

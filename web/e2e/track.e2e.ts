@@ -64,8 +64,25 @@ test("without a nonstop flight there is nothing to track, and trains have none",
   await open(page, "?fly=BOS~HNL");
   await expect(page.locator(".card h2")).toBeVisible();
   await expect(page.getByText(NAME)).toHaveCount(0);
-  await page.goto(`${SITE}/?train=`);
+  await page.goto(`${SITE}/?train=paris-fr~lyon-fr`);
+  await expect(page.locator(".card h2")).toBeVisible();
   await expect(page.getByText(NAME)).toHaveCount(0);
+});
+
+test("Back and Forward close the question", async ({ page }) => {
+  await open(page, "?fly=SFO~NYC", metro);
+  const button = page.locator(".card").getByRole("button", { name: NAME });
+  await page.getByRole("button", { name: "Swap direction" }).click();
+  await expect(page).toHaveURL(/\?fly=NYC~SFO/);
+  await button.click();
+  await expect(page.getByRole("dialog", { name: /would you like to track/ })).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\?fly=SFO~NYC/);
+  await expect(page.getByRole("dialog", { name: /would you like to track/ })).toHaveCount(0);
+  await page.goForward();
+  await expect(page).toHaveURL(/\?fly=NYC~SFO/);
+  await expect(button).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /would you like to track/ })).toHaveCount(0);
 });
 
 test("a site built without it says nothing of it", async ({ page }) => {

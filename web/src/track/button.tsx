@@ -14,8 +14,12 @@ const Words = () => <><img src={mark} alt="" width="18" height="18" /><span>Trac
 export function Track({ travelers, ...asked }: { travelers: Parameters<typeof flightsOf>[0] } & Asked) {
   const flights = flightsOf(travelers);
   const [open, setOpen] = useState(false);
-  // The browser can keep this page as it was, to come back to.
-  useEffect(() => { const shut = () => setOpen(false); window.addEventListener("pagehide", shut); return () => window.removeEventListener("pagehide", shut); }, []);
+  // Back and Forward can show another flight on the same card, and the browser can keep this page as it was to come back to.
+  useEffect(() => {
+    const shut = () => setOpen(false);
+    for (const left of ["popstate", "pagehide"]) window.addEventListener(left, shut);
+    return () => { for (const left of ["popstate", "pagehide"]) window.removeEventListener(left, shut); };
+  }, []);
   if (!flights.length) return null;
   const link = (flight: (typeof flights)[number]) => trackLink("pinpoints", flight, asked);
   if (flights.length === 1) return <a class="quiet tracker" href={link(flights[0]!)}><Words /></a>;

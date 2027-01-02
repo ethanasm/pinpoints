@@ -1,0 +1,84 @@
+# From a route to the hotels near one of its airports and back, and the same list again from Saved. Only the new look
+# goes this way, so .github/workflows/ios.yml runs it with that alone.
+appId: me.ethanasm.pinpoints
+name: journey
+---
+- runFlow: ../parts/start.yaml
+- tapOn: "Flights"
+- extendedWaitUntil:
+    visible: "Where can you fly.*"
+    timeout: 60000
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "sfo to chicago"
+- extendedWaitUntil:
+    visible: "San Francisco.* to Chicago.*"
+    timeout: 20000
+- tapOn: "San Francisco.* to Chicago.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 20000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+
+# Each airport has its own hotels, and its own buttons.
+- scrollUntilVisible:
+    element: "All [0-9]+ hotels within 40 miles of MDW"
+    direction: DOWN
+    timeout: 40000
+- waitForAnimationToEnd
+- takeScreenshot: 70-route-hotels
+- tapOn: "All [0-9]+ hotels within 40 miles of MDW"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels near MDW"
+    timeout: 40000
+- extendedWaitUntil:
+    visible: "MDW airport"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 71-airport-hotels
+- tapOn:
+    id: "row"
+    index: 0
+- extendedWaitUntil:
+    visible: ".* miles from MDW, in a straight line"
+    timeout: 20000
+- tapOn:
+    id: "heart"
+- assertVisible: "Remove .* from Saved"
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 72-airport-hotel
+
+# Back is the route, where it was left.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "All [0-9]+ hotels within 40 miles of MDW"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 73-back-on-route
+
+# The saved hotel opens in that airport's list again, and Back is Saved.
+- tapOn: "Saved"
+- extendedWaitUntil:
+    visible: ".*, near MDW.*"
+    timeout: 30000
+- waitForAnimationToEnd
+- takeScreenshot: 74-saved
+- tapOn: ".*, near MDW.*"
+- extendedWaitUntil:
+    visible: ".* miles from MDW, in a straight line"
+    timeout: 40000
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels near MDW"
+    timeout: 20000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: ".*, near MDW.*"
+    timeout: 20000

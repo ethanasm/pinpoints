@@ -49,6 +49,12 @@ export const useSaved = () => useSyncExternalStore(subscribe, now);
 /** Whether what was saved can't be read right now. The list is empty then, though it may not be. */
 export const useUnread = () => useSyncExternalStore(subscribe, () => unread);
 
+/** Tries once more to read what was saved. */
+export function lookAgain(): void {
+  if (load()) tell();
+  else Alert.alert("We still couldn't read it", "Nothing was changed. Close Pinpoints and open it again.");
+}
+
 /** Saves it, or takes it away if it was saved. One that comes with when it was saved goes back to its old place in the list. */
 export function toggle(item: Item & { when?: number }): void {
   // Goes by what the person saw. What is read only now may have it already, and then it stays.

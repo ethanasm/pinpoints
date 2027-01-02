@@ -11,6 +11,7 @@ export default function Flights() {
       <Stack.Screen name="about" />
       {/* The map needs its left edge for itself, but not all of it. */}
       <Stack.Screen name="show" options={{ fullScreenGestureEnabled: false }} />
+      <Stack.Screen name="hotels" options={{ fullScreenGestureEnabled: false }} />
     </Stack>
   );
 }

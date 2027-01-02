@@ -17,6 +17,9 @@ export const TABS = 60;
 /** Room under a list, so that its last row clears the tab bar. */
 export const useListEnd = () => ({ paddingBottom: useSafeAreaInsets().bottom + TABS + 24 });
 
+/** The screens with a map. */
+const MAPS = new Set(["place/[id]", "show", "hotels", "near"]);
+
 /** Whether another screen like this one has slid over it. A map takes a lot of memory, so only the top one keeps its own. */
 function useCovered(): boolean {
   const navigation = useNavigation();
@@ -30,7 +33,7 @@ function useCovered(): boolean {
       const now = top();
       if (now?.key === own?.key) setCovered(false);
       // Not before the new one is all the way in. The search in between leaves the map as it was.
-      else if (now?.name === own?.name) timer = setTimeout(() => setCovered(true), 700);
+      else if (now && MAPS.has(now.name)) timer = setTimeout(() => setCovered(true), 700);
     };
     const stop = navigation.addListener("state" as never, look);
     return () => { clearTimeout(timer); stop(); };

@@ -11,6 +11,7 @@ import type { Hotel } from "../../web/src/data.ts";
 import { hotels as count } from "../../web/src/text.ts";
 import { levelOf, MAX_ZOOM, Pins, viewOf, type Mix, type Pin } from "./cluster.ts";
 import { BRAND, MARKS, TOUCH } from "../../shared/look.ts";
+import { Icon } from "./icons.tsx";
 import { glide } from "./motion.ts";
 import { FONT, T, useDark } from "./theme.ts";
 
@@ -125,6 +126,8 @@ interface Props {
   turn?: number;
   /** Where the phone is, when it was asked. */
   me?: Point | undefined;
+  /** The airport whose hotels these are. */
+  airport?: (Point & { code?: string }) | undefined;
   picked: Hotel | undefined;
   /** How much of the map is covered from above and below. */
   top: number;
@@ -133,7 +136,7 @@ interface Props {
   onGroup: (hotels: Hotel[]) => void;
 }
 
-export function HotelMap({ hotels, whole, turn = 0, me, picked, top, bottom, onHotel, onGroup }: Props) {
+export function HotelMap({ hotels, whole, turn = 0, me, airport, picked, top, bottom, onHotel, onGroup }: Props) {
   const style = useMapStyle(useDark() ? "dark" : "light");
   const camera = useRef<CameraRef>(null);
   const map = useRef<MapRef>(null);
@@ -182,12 +185,15 @@ export function HotelMap({ hotels, whole, turn = 0, me, picked, top, bottom, onH
       onDidFinishLoadingMap={() => { map.current?.getViewState().then(({ bounds, zoom: now }) => { zoom.current = now; setView({ box: bounds as Box, level: levelOf(now) }); }, console.warn); }}>
       <Camera ref={camera} maxZoom={MAX_ZOOM} initialViewState={initial.current ?? undefined} />
       {me && <Marker id="me" lngLat={[me.lon, me.lat]} anchor="center"><View testID="me" accessible accessibilityLabel="You are here" collapsable={false} style={s.halo}><View style={s.me} /></View></Marker>}
+      {airport && <Marker id="airport" lngLat={[airport.lon, airport.lat]} anchor="center"><View accessible accessibilityLabel={`${airport.code} airport`} collapsable={false} style={s.airport}><Icon name="airplane" size={13} color={FACE} /><Text allowFontScaling={false} style={s.code}>{airport.code}</Text></View></Marker>}
       {shown.map((pin) => <PinMarker key={pin.key} pin={pin} on={!!picked && !!view && pins.holds(pin, picked, view.level)} onPress={press} />)}
     </GlMap>
   );
 }
 
 const s = StyleSheet.create({
+  airport: { flexDirection: "row", alignItems: "center", gap: 4, height: 26, paddingHorizontal: 9, borderRadius: 13, borderWidth: 1.5, borderColor: FACE, backgroundColor: INK },
+  code: { fontFamily: FONT.bold, fontSize: 12, color: FACE },
   number: { fontFamily: FONT.bold, fontSize: 13, color: INK },
   finger: { minWidth: TOUCH, minHeight: TOUCH, alignItems: "center", justifyContent: "center" },
   reach: { width: 34, height: 34, alignItems: "center", justifyContent: "center" },

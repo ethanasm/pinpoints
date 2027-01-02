@@ -18,7 +18,7 @@ import { PickMenu, type Picking } from "../../../src/menu.tsx";
 import { Results, type Entry, type Section } from "../../../src/side/results.tsx";
 import { Empty, Nearby, Note, Segments } from "../../../src/side/rows.tsx";
 import { openHotels, useStore } from "../../../src/store.ts";
-import { C, T } from "../../../src/theme.ts";
+import { C, NEXT, T } from "../../../src/theme.ts";
 import { Compare, DayPicker, Facts, Itinerary, Legend, Remarks, Stops, Tip, TripRow } from "../../../src/trains/parts.tsx";
 import { showing, trainSource, viewOf, type Router } from "../../../src/trains/store.ts";
 import { Button, Pill, Round, Say } from "../../../src/ui.tsx";
@@ -265,7 +265,7 @@ function Showing({ net, view, lost }: { net: Net; view: Shown; lost: Lost | unde
             <Pill on={!!view.chain} onPress={() => setMenu("chain")}>{view.chain ? shortChain(view.chain) : "Hotel program"}</Pill>
           </>
         )}
-        title={page.brief} onClear={page.clear ? () => ways.tweak({ chain: "" }) : undefined} item={lost ? undefined : trainItem({ ...view, line: service ? view.line : "", back: false }, name, company?.name, from && (from.town.where || from.town.country))}
+        title={page.brief} onClear={page.clear ? () => ways.tweak({ chain: "" }) : undefined} item={lost ? undefined : trainItem({ ...view, line: service ? view.line : "", back: NEXT && !!view.back }, name, company?.name, from && (from.town.where || from.town.country))}
         scene={page.scene} curved={false} closest={9} credit="Timetables: the railways. " onCredit={() => router.push("/trains/about")} onPick={(id) => { const next = page.follow(id); if (next) ways.go(next); }}
         list={`${view.from} ${view.to} ${view.company} ${view.line} ${view.chain} ${view.by}`} sections={sections} before={<>{before}</>}
         after={<>{after}{!!foot && <Text style={[T.sub, s.foot]}>{foot}</Text>}</>} />

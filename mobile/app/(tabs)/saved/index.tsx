@@ -5,20 +5,23 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { chainOf } from "../../../../shared/data.ts";
+import { ringOf } from "../../../../shared/geo.ts";
 import { Data } from "../../../../web/src/data.ts";
 import { readFlights } from "../../../../web/src/flights/view.ts";
 import { flightLine, trainLine } from "../../../../web/src/said.ts";
+import { openHotelAt, sayTrain } from "../../../../web/src/saved/page.ts";
 import { hotelOf, kindOf, placeOf, type Kind, type Saved } from "../../../../web/src/saved.ts";
 import { readTrains } from "../../../../web/src/trains/view.ts";
 import { brandAndChain, hotels as count } from "../../../../web/src/text.ts";
+import { readView } from "../../../../web/src/url.ts";
 import { flightSource, openFlights } from "../../../src/flights/store.ts";
 import { Heart } from "../../../src/heart.tsx";
 import { Icon } from "../../../src/icons.tsx";
-import { useFound, useKept, useUnread } from "../../../src/keep.ts";
+import { lookAgain, useFound, useKept, useUnread } from "../../../src/keep.ts";
 import { yours } from "../../../src/mine.ts";
 import { TABS } from "../../../src/stage.tsx";
-import { openPlace, useMine, useStore } from "../../../src/store.ts";
-import { C, T } from "../../../src/theme.ts";
+import { openPlace, setFilters, useMine, useStore } from "../../../src/store.ts";
+import { C, NEXT, T } from "../../../src/theme.ts";
 import { openTrains, outOfDate, trainSource } from "../../../src/trains/store.ts";
 import { Button, Swatch } from "../../../src/ui.tsx";
 
@@ -50,6 +53,9 @@ function useSaid<N>(net: N | undefined, items: Saved[], kind: Kind, line: (net: 
   return said;
 }
 
+/** In the new look a train's row also says which way it goes, as each way is saved by itself. */
+const trainWords: typeof trainLine = NEXT ? (net, at) => (readTrains(at).line ? sayTrain(net, at).line : trainLine(net, at)) : trainLine;
+
 /** What each row says and opens, from the newest data once that is read. */
 function useLines(items: Saved[]) {
   const router = useRouter();
@@ -61,7 +67,7 @@ function useLines(items: Saved[]) {
   useEffect(() => { if (flies) void flightSource.load(); }, [flies]);
   useEffect(() => { if (rides) void trainSource.load(); }, [rides]);
   const planes = useSaid(typeof flights === "string" ? undefined : flights.net, items, "flights", flightLine);
-  const rails = useSaid(typeof trains === "string" || outOfDate(trains.net) ? undefined : trains.net, items, "trains", trainLine);
+  const rails = useSaid(typeof trains === "string" || outOfDate(trains.net) ? undefined : trains.net, items, "trains", trainWords);
   return (item: Saved): Line => {
     const { at, note } = item;
     const kind = kindOf(at);
@@ -75,7 +81,13 @@ function useLines(items: Saved[]) {
     if (kind === "hotels") {
       const hotel = found === "failed" ? undefined : found.get(at);
       if (hotel === null) return { sub: "No longer on our list, so it may have closed" };
-      return { ...(hotel && { name: hotel.name }), sub: hotel ? brandAndChain(hotel) : note, open: () => router.push({ pathname: "/saved/hotels", params: { hotel: hotelOf(at) } }) };
+      const said = hotel ? brandAndChain(hotel) : note;
+      const spot = hotel ? [hotel.lat, hotel.lon] as const : item.spot;
+      const list = NEXT && item.via && spot ? readView(openHotelAt(at, spot, item.via, hotel)) : undefined;
+      const airport = list && ringOf(list.active);
+      // Back to the list of the airport it was saved from, unless it has moved away from there.
+      if (airport?.code) return { ...(hotel && { name: hotel.name }), sub: `${said}, near ${airport.code}`, open: () => { setFilters({ chains: new Set(list!.chains), brands: new Set(list!.brands) }); router.push({ pathname: "/saved/near", params: { id: list!.active, hotel: hotelOf(at) } }); } };
+      return { ...(hotel && { name: hotel.name }), sub: said, open: () => router.push({ pathname: "/saved/hotels", params: { hotel: hotelOf(at) } }) };
     }
     if (kind === "flights") {
       const { from, to } = readFlights(at);
@@ -108,7 +120,9 @@ export default function SavedList() {
   return (
     <ScrollView style={s.page} contentContainerStyle={{ paddingTop: top + 12, paddingBottom: bottom + TABS + 16, gap: 14 }}>
       <Text accessibilityRole="header" style={[T.head, s.title]}>Saved</Text>
-      {!kept ? null : unread ? <Text style={[T.text, s.how]}>We couldn't read what you saved. Close Pinpoints and open it again.</Text> : items.length ? KINDS.map(([kind, title]) => {
+      {!kept ? null : unread ? (NEXT
+        ? <View style={s.empty}><Text style={[T.text, s.how]}>We couldn't read what you saved. Nothing was deleted.</Text><Button onPress={lookAgain}>Try again</Button></View>
+        : <Text style={[T.text, s.how]}>We couldn't read what you saved. Close Pinpoints and open it again.</Text>) : items.length ? KINDS.map(([kind, title]) => {
         const own = items.filter((item) => kindOf(item.at) === kind);
         return !!own.length && (
           <View key={kind}>

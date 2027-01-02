@@ -130,12 +130,19 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
    * Makes RevenueCat record purchases under whoever is signed in. What this phone bought before that
    * goes along, unless the account already had such a purchase once: then it has to be moved.
    */
-  async function settle(fresh = false): Promise<void> {
+  async function settle(fresh = false, account: Memory["account"] = null): Promise<void> {
     const id = state.memory.customer ?? null;
     const current = await shop.account();
     let answer: AppleAnswer;
-    if (id === current) answer = await (fresh ? shop.fresh() : shop.purchases());
-    else if (id === null) answer = await shop.signOut();
+    if (id === current) {
+      answer = await (fresh ? shop.fresh() : shop.purchases());
+      // Restore on another phone can move a purchase while RevenueCat still has it cached here.
+      // Ask the store before keeping or dropping it. The account may simply be behind.
+      if (!fresh && account && appleOpen({ ...NOTHING, apple: answer }, now()) &&
+          !account.subscriptions.some(s => s.store === "app_store" && s.expiresAt > now())) {
+        answer = await shop.fresh();
+      }
+    } else if (id === null) answer = await shop.signOut();
     else {
       // Only from nobody. From another account it is theirs, until someone asks to restore it here.
       if (current === null && appleOpen(state.memory, now())) remember({ moving: true });
@@ -180,8 +187,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       failed = true;
     }
     try {
-      const { moving } = state.memory;
-      await settle(!isOpen(state.memory, now()));
+      const { moving, account } = state.memory;
+      await settle(!isOpen(state.memory, now()), failed ? null : account);
       if (token && moving && state.memory.account) await tell(token);
     } catch (error) {
       console.warn(error);
@@ -238,7 +245,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
         ordered = !!state.memory.ordered && !state.memory.ordered.left;
         if (isOpen(state.memory, now())) decide();
         shop.start(state.memory.customer ?? null, (apple) => {
-          if (state.doing || refreshing) return;
+          if (state.doing || refreshing || (state.memory.apple && apple.at < state.memory.apple.at)) return;
           remember({ apple });
           decide();
         });
@@ -351,7 +358,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       await keep.setToken(token);
       const had = appleOpen(state.memory, now());
       try {
-        await settle();
+        await settle(false, state.memory.account);
         if (had) await tell(token);
       } catch (error) {
         // They are signed in, and the purchase is moved at the next look.

@@ -685,6 +685,77 @@ test("an Apple subscriber whose session ran out stays in, and signs in again whe
   expect(later.get()).toMatchObject({ status: "open", memory: { account: { access: true } } });
 });
 
+test.each(["none", "included", "website"])("Restore elsewhere leaves the former phone only its own access: %s", async (remaining) => {
+  world.kept.token = "t";
+  world.owned.set("a", [sub()]);
+  await world.open().start();
+  const old = world.cache!.answer;
+
+  // Another phone restores the same purchase to its signed-in account.
+  const other = new World();
+  other.who = "b";
+  other.kept.token = "other";
+  other.owned = world.owned;
+  const recipient = other.open();
+  await recipient.start();
+  await recipient.restore();
+  expect(recipient.get().status).toBe("open");
+  expect(world.owned.get("a")).toEqual([]);
+
+  now++;
+  // The website plan also has the usual day of offline access. Included access ends sooner.
+  const end = now + (remaining === "website" ? DAY : 120);
+  if (remaining === "included") withBundle(end, [sub({ expiresAt: now, willRenew: false })]);
+  if (remaining === "website") world.web = [sub({ store: "stripe", expiresAt: end, willRenew: false })];
+  const former = world.open();
+  await former.start();
+  expect(former.get().memory.apple?.subscriptions).toEqual([]);
+  expect(former.get().status).toBe(remaining === "none" ? "shut" : "open");
+  // An older store notification must not undo the new answer.
+  world.changed(old);
+  expect(former.get().memory.apple?.subscriptions).toEqual([]);
+  online = false;
+  now = end - 1;
+  await former.refresh();
+  expect(former.get().status).toBe(remaining === "none" ? "shut" : "open");
+  now = end;
+  await former.refresh();
+  expect(former.get().status).toBe("shut");
+  expect(recipient.get().status).toBe("open");
+});
+
+test("signing back in after a session expires rechecks a purchase restored elsewhere", async () => {
+  world.kept.token = "t";
+  world.owned.set("a", [sub()]);
+  await world.open().start();
+  now++;
+  world.signedIn = false;
+  world.owned.set("a", []);
+  const former = world.open();
+  await former.start();
+  expect(former.get().memory.account).toBeNull();
+  await former.signIn("apple");
+  expect(former.get().memory.account?.id).toBe("a");
+  expect(former.get().status).toBe("shut");
+  expect(former.get().memory.apple?.subscriptions).toEqual([]);
+});
+
+test("an account missing a real Apple purchase cannot take it away while the store is offline", async () => {
+  world.kept.token = "t";
+  world.owned.set("a", [sub()]);
+  await world.open().start();
+  const read = world.server.account;
+  world.server.account = async (token) => ({ ...(await read(token))!, access: false, subscriptions: [] });
+  const fresh = vi.spyOn(world.shop, "fresh").mockRejectedValueOnce(new Error("offline"));
+  now++;
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("open");
+  await pay.refresh();
+  expect(fresh).toHaveBeenCalledTimes(2);
+  expect(pay.get().status).toBe("open");
+});
+
 test("another account doesn't take the subscription of the one before, unless asked to", async () => {
   const pay = world.open();
   await pay.start();

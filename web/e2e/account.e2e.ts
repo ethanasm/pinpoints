@@ -466,6 +466,7 @@ test("a payment on its way is never sold again, also after closing the page and 
   later = true;
   await page.getByRole("button", { name: "Check purchase" }).click();
   await expect.poll(() => asked.filter((a) => a.path === "/api/billing/refresh").length, { timeout: 15_000 }).toBeGreaterThan(3);
+  await expect(page.getByRole("status")).toHaveText("Nothing has changed yet. It can take a few minutes.", { timeout: 15_000 });
   await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
   later = false;
   // Nobody can say: still nothing is sold.

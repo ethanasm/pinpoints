@@ -572,6 +572,14 @@ test("a low phone shows rows after a place shuts, with the place marked in them"
   await expect(row).toHaveAttribute("aria-current", "true");
   await expect(page.locator(".last")).toHaveCount(0);
   expect((await page.locator(".panel .list").boundingBox())!.height).toBeGreaterThan(60);
+  // With one city there is room for it, also in Safari on an iPhone with its bars.
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page, "?explore=SFO&most=360");
+  await rows(page).filter({ hasText: "Denver" }).click();
+  await expect(page.locator(".card h2")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".last")).toContainText("Denver");
+  expect((await page.locator(".panel .list").boundingBox())!.height).toBeGreaterThan(60);
 });
 
 test("All routes shows the rest and goes back, and from the list it lets go of the place", async ({ page }) => {

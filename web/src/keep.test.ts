@@ -93,7 +93,7 @@ test("a browser that won't keep anything says so, and never pretends", () => {
 test("what can't be read isn't the same as nothing saved, and it can be tried again", () => {
   quiet();
   const { open, says } = browser();
-  expect(open().unread()).toBe(0);
+  expect(open().unread()).toEqual([]);
   open().toggle(maui);
   says.blocked = true;
   const keep = open();
@@ -102,7 +102,7 @@ test("what can't be read isn't the same as nothing saved, and it can be tried ag
   expect([names(keep), keep.unread()]).toEqual([[], "all"]);
   says.blocked = false;
   keep.again();
-  expect([names(keep), keep.unread(), heard.mock.calls.length]).toEqual([["Maui"], 0, 1]);
+  expect([names(keep), keep.unread(), heard.mock.calls.length]).toEqual([["Maui"], [], 1]);
 });
 
 test("the same list is handed out until something changes, and nothing is left behind by asking", () => {
@@ -157,8 +157,11 @@ test("damage to one takes only that one, and it can be saved again", () => {
   kept.set("saved:?in=tuscany-it", kept.get("saved:?fly=SFO~DEN")!);
   const keep = open();
   expect(names(keep)).toEqual(["San Francisco to Denver"]);
-  expect(keep.unread()).toBe(2);
+  expect(keep.unread()).toEqual(["", "San Francisco to Denver"]);
   expect(keep.toggle(maui)).toBe(true);
-  expect(keep.unread()).toBe(1);
+  expect(keep.unread()).toEqual(["San Francisco to Denver"]);
+  // Gone only when asked, and nothing else with it.
+  keep.discard();
+  expect([keep.unread(), [...kept.keys()].sort()]).toEqual([[], ["saved:?fly=SFO~DEN", "saved:?in=maui-us-hi"]]);
   expect(names(open())).toEqual(["Maui", "San Francisco to Denver"]);
 });

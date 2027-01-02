@@ -128,6 +128,8 @@ function leaveCard(): void {
   closeCard();
   const row = hotel && document.querySelector<HTMLElement>(`[data-hotel="${CSS.escape(hotel)}"]`);
   (row || document.querySelector<HTMLElement>(".title h1"))?.focus({ preventScroll: true });
+  // With one panel the list was hidden, and couldn't follow from one hotel to the next.
+  if (__NEXT__ && row) row.scrollIntoView({ block: "nearest" });
 }
 
 function HotelCard({ hotel }: { hotel: Hotel }) {

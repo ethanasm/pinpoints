@@ -44,7 +44,7 @@ export function viaOf(at: string): { via: string; airport: Ring } | undefined {
   const airport = ringOf(active);
   return airport?.code ? { via: address({ places: [active], active, chains, brands }), airport } : undefined;
 }
-export const hotelItem = (h: Hotel, via?: string): Item => ({ at: address({ hotel: h.id }), name: h.name, note: brandAndChain(h), spot: [h.lat, h.lon], ...(via && { via }) });
+export const hotelItem = (h: Hotel, via?: string): Item => ({ at: address({ hotel: h.id }), name: h.name, note: brandAndChain(h), spot: [h.lat, h.lon], ...(via && viaOf(via) && { via: viaOf(via)!.via }) });
 
 /** `name` is what the page is called, and `where` a train town's state or country, since many share a name. With an airline picked it is about that airline there. */
 export function flightItem({ from, to, airline }: FlightView, name: string, flown = ""): Item {

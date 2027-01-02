@@ -106,6 +106,8 @@ body { font-variant-numeric: tabular-nums lining-nums; }
 @media (max-height: 600px) { .phone .hero .lead { display: none; } .phone .hero h1 { margin-bottom: 16px; } }
 /* A tablet held upright has a phone's layout, and more room in it. */
 @media (min-width: 600px) { .menu.up { width: min(100%, 600px); margin-inline: auto; } }
+/* Clear of the heading that stays at the top of the list. */
+.list [data-hotel] { scroll-margin: 44px 0 12px; }
 /* Where Back leads to, with room for the ring around it. */
 .card [data-by] { scroll-margin: 12px; }
 

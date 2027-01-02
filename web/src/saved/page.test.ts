@@ -45,6 +45,10 @@ test("a hotel saved from an airport's list opens in that list, until its spot is
   const { open, sub } = rowOf(hotel, {});
   expect(sub).toBe("Hotel · A note · near FLR");
   expect(readView(open!)).toMatchObject({ active: ring, chains: ["marriott"], hotel: "marriott:flrwh" });
+  // Its brand was renamed since, and the filter would hide it.
+  const renamed = { ...hotel, via: `?in=${ring}&chain=marriott&brand=${encodeURIComponent("marriott/W Hotels")}` };
+  expect(readView(rowOf(renamed, { hotel: { ...W, brandKey: "marriott/W Hotels" } }).open!).brands).toEqual(["marriott/W Hotels"]);
+  expect(readView(rowOf(renamed, { hotel: { ...W, brandKey: "marriott/W" } }).open!)).toMatchObject({ active: ring, chains: [], brands: [], hotel: "marriott:flrwh" });
   const moved = rowOf(hotel, { hotel: { ...W, lat: 46 } });
   expect([moved.sub, readView(moved.open!).active.startsWith("near:")]).toEqual(["Hotel · W Hotels, Marriott Bonvoy", false]);
 });

@@ -403,10 +403,10 @@ export interface ServicePage extends Page {
   none: string;
 }
 
-/** `today` is the weekday it is now, and `open` the train picked. */
 /** Which way its trains go, for what is saved: "Amtrak, to Seattle". */
 export const wayOf = (firm: string, { both, back, service }: ServicePage) => (both ? `${firm}, to ${service.ends[back ? 0 : 1].name}` : firm);
 
+/** `today` is the weekday it is now, and `open` the train picked. */
 export function servicePage(net: Net, service: Service, view: View, today: number, open: string): ServicePage {
   const { chain } = view;
   const { company, ends } = service;

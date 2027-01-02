@@ -7,7 +7,7 @@ import { Data, type Hotel, type Place } from "./data.ts";
 import { Net as Flights } from "./flights/net.ts";
 import { readFlights } from "./flights/view.ts";
 import { flightLine, trainLine } from "./said.ts";
-import { both, flightItem, has, hotelItem, hotelOf, kindOf, placeItem, placeOf, readSaved, trainItem, viaOf, withItem, without, writeSaved, type Saved } from "./saved.ts";
+import { both, flightItem, has, hotelItem, hotelOf, kindOf, placeItem, placeOf, readSaved, trainItem, withItem, without, writeSaved, type Saved } from "./saved.ts";
 import { Net as Trains } from "./trains/net.ts";
 import { servicesOf } from "./trains/service.ts";
 import { readTrains } from "./trains/view.ts";
@@ -59,7 +59,9 @@ test("the newest is first, and one that is put back returns to where it was", ()
 
 test("a hotel keeps the airport and the filters of the list it was saved from, and nothing else of that page", () => {
   const ring = "near:FLR,43.81,11.205,64.4";
-  const saved = hotelItem(hotel, viaOf(`?in=${ring}&in=tuscany-it&on=${ring}&chain=marriott&hotel=marriott:FLRWH`)?.via);
+  const saved = hotelItem(hotel, `?in=${ring}&in=tuscany-it&on=${ring}&chain=marriott&hotel=marriott:FLRWH&utm_source=x`);
+  expect(saved.via).not.toMatch(/tuscany|hotel|utm/);
+  expect(hotelItem(hotel, "?in=tuscany-it").via).toBeUndefined();
   expect(readView(saved.via!)).toMatchObject({ places: [ring], active: ring, chains: ["marriott"] });
   expect(readView(saved.via!).hotel).toBeFalsy();
   expect(readSaved(writeSaved([{ ...saved, when: 1 }]))).toEqual([{ ...saved, when: 1 }]);

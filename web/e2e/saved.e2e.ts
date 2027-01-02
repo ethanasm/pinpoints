@@ -111,6 +111,19 @@ test("a hotel saved from an airport's hotels opens there again, with the same pr
   await expect(page.locator(".card .heart")).toHaveAttribute("aria-pressed", "true");
   await page.goBack();
   await expect(page).toHaveURL(/\?saved$/);
+  // Closed, it is in sight in the list, which was hidden and couldn't follow. So is another one that was gone to from there.
+  await rows(page).locator(".row").click();
+  const other = page.locator(".card").getByRole("button", { name: /^Other hotels near FLR/ });
+  await other.click();
+  const open = page.locator('.list [data-hotel="marriott:flrwh"]');
+  await expect(open).toBeFocused();
+  await expect(open).toBeInViewport({ ratio: 0.9 });
+  const last = page.locator(".list [data-hotel]").last();
+  await page.locator(".list [data-hotel]").first().click();
+  await page.getByRole("button", { name: "Previous hotel" }).click();
+  await other.click();
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 0.9 });
 });
 
 test("two trains and the two ways of one are saved apart, and one goes without the others", async ({ page }) => {
@@ -150,6 +163,22 @@ test("what was saved and can't be read is never shown as nothing saved", async (
   await page.getByRole("alert").getByRole("button", { name: "Try again" }).click();
   await expect(rows(page)).toContainText("San Francisco to London");
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("one that is damaged says which it was, and is gone when asked", async ({ page }) => {
+  await page.goto(`${SITE}/?saved`);
+  await page.evaluate(() => {
+    localStorage.setItem("saved:?fly=SFO~LHR", JSON.stringify([{ at: "?fly=SFO~LHR", name: "San Francisco to London", note: "", when: 1 }]));
+    localStorage.setItem("saved:?hotel=gone:1", JSON.stringify([{ at: "?hotel=gone:1", name: "Hotel Lost", note: "", when: 1 }]));
+  });
+  await page.reload();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("One thing you saved can't be read any more: Hotel Lost.");
+  await expect(rows(page)).toHaveCount(1);
+  await alert.getByRole("button", { name: "Remove it from Saved" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(1);
+  expect(await keys(page)).toEqual(["saved:?fly=SFO~LHR"]);
 });
 
 test("one taken off can be put back until the list is left, and only the kind asked for is listed", async ({ page }) => {

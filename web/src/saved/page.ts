@@ -7,6 +7,7 @@ import type { Net as Flights } from "../flights/net.ts";
 import { routePage as flightRoute } from "../flights/page.ts";
 import { readFlights } from "../flights/view.ts";
 import { age } from "../flights/words.ts";
+import { matches } from "../filter.ts";
 import { areaAround } from "../found.ts";
 import { flightLine, trainLine } from "../said.ts";
 import { hotelOf, kindOf, viaOf, type Kind, type Saved } from "../saved.ts";
@@ -71,9 +72,14 @@ export function sayTrain(net: Trains, at: string): Said {
 const AROUND = 3;
 /** The airport whose hotels it was saved from, unless its spot was corrected to somewhere else since. */
 const savedFrom = (via: string | undefined, [lat, lon]: readonly [number, number]) => { const from = via ? viaOf(via) : undefined; return from && within(from.airport, { lat, lon }) ? from : undefined; };
-export const openHotelAt = (at: string, spot: readonly [number, number], via?: string): string => {
+export const openHotelAt = (at: string, spot: readonly [number, number], via?: string, hotel?: Hotel): string => {
   const from = savedFrom(via, spot);
-  if (from) return writeView({ ...readView(from.via), hotel: hotelOf(at) });
+  if (from) {
+    const view = readView(from.via);
+    // Its brand may have another name by now, and a filter that hides it would open without it.
+    const fits = !hotel || matches(hotel, { chains: new Set(view.chains), brands: new Set(view.brands) });
+    return writeView({ ...view, ...(!fits && { chains: [], brands: [] }), hotel: hotelOf(at) });
+  }
   const area = areaAround({ lat: spot[0], lon: spot[1] }, AROUND);
   return writeView({ places: [area], active: area, chains: [], brands: [], hotel: hotelOf(at) });
 };
@@ -91,7 +97,7 @@ export function rowOf({ at, name, note, spot, via }: Saved, known: { hotel?: Hot
     if (hotel === null) return { name, sub: "No longer on our list, so it may have closed" };
     const where = hotel ? [hotel.lat, hotel.lon] as const : spot!;
     const from = savedFrom(via, where);
-    return { name: hotel?.name ?? name, sub: join("Hotel", hotel ? brandAndChain(hotel) : note, from && `near ${from.airport.code}`), open: openHotelAt(at, where, via) };
+    return { name: hotel?.name ?? name, sub: join("Hotel", hotel ? brandAndChain(hotel) : note, from && `near ${from.airport.code}`), open: openHotelAt(at, where, via, hotel) };
   }
   if (kind === "places") {
     const { place } = known;

@@ -242,6 +242,7 @@ const BackToAirport = () => <button type="button" class="text back" aria-label={
 export function useWayBack() {
   const title = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
+    if (!__NEXT__) return;
     const by = takesBack();
     const at = document.activeElement;
     // The list that this is shown in place of may still have it.

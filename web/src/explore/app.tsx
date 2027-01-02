@@ -17,7 +17,7 @@ import { Heart } from "../saved/heart.tsx";
 import { getState, openSearch, set, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, MONTHS, ofChain, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
-import { getExplore, go, goFree, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
+import { getExplore, go, goFree, goStart, canOffer, known, needClimate, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
 import { EXAMPLES, LEAD, MOST_PLACES, OVER, writeExplore } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
@@ -295,6 +295,7 @@ export function Explore() {
   const gone = net instanceof Net && age(net.to) === "gone";
   const has = pro().pro;
   useEffect(watchAccess, []);
+  useEffect(needClimate, []);
   const page = useMemo(() => (ready && !gone ? explorePage(ready, view, has) : null), [ready?.net, ready?.extra, ready?.climate, view, has]);
   const first = useMemo(() => { const at = !gone && ready && explorePage(ready, { ...view, ...plainView(view), from: ["SFO"] }, true); return at ? { ...at.scene, key: "start" } : null; }, [ready?.net, gone]);
   // In a look at Pro the matches stand out from the rest of the network.

@@ -623,7 +623,10 @@ for (const [width, height] of [[820, 1180], [390, 844], [1440, 960]] as const) t
   await expect(card.locator("h2")).toBeFocused();
 });
 
-test("the flights to a city have each airport's own hotels, and their list and card stay with that airport", async ({ page, isMobile }) => {
+for (const tablet of [false, true]) test(`the flights to a city have each airport's own hotels, and their list and card stay with that airport${tablet ? ", on a tablet too" : ""}`, async ({ page, isMobile }) => {
+  test.slow();
+  // Held upright it has a phone's sheet, and on its side the one panel.
+  if (tablet) await page.setViewportSize(isMobile ? { width: 820, height: 1180 } : { width: 1024, height: 768 });
   await page.route(/\/data\/[\da-f]+\/[^/]+\.json/, (route) => { const body = metroHotels.get(route.request().url().split("/").at(-1)!); return body ? route.fulfill({ contentType: "application/json", body }) : route.fulfill({ status: 404 }); });
   await open(page, "?explore=SFO&chain=marriott~hyatt&most=360", { from: metro });
   await rows(page).filter({ hasText: "New York" }).click();

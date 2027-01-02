@@ -2,7 +2,7 @@
 // subscription, and it is always at /account. What anyone may do is decided by the server.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { sayUncharged } from "../explore/left.ts";
+import { sayUncharged, wasLeft } from "../explore/left.ts";
 import { forgetPaying, mayHavePaid, wentToPay } from "./bought.ts";
 import { atFront, Front } from "./front.tsx";
 import { Thanks, toThank } from "./thanks.tsx";
@@ -55,8 +55,8 @@ function mapPlace(): string {
   return location.pathname === "/" ? mapAddress(location.search) : "/";
 }
 
-/** Explore is free to come from, so there is a way back to it without signing in. */
-const fromExplore = () => new URLSearchParams(location.search).has("explore");
+/** Whether Explore was left for this page in this tab. It was free to look at, so the way back to it needs no signing in. */
+const fromExplore = () => location.pathname === "/account" && wasLeft(mapPlace().slice(1));
 const Free = ({ text = "Use Pinpoints free" }: { text?: string }) => <a href={mapPlace()}>{mapPlace() === "/" ? text : "Back to your search"}</a>;
 
 const Logo = ({ of }: { of: Provider }) => of === "google"

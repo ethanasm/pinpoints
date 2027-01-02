@@ -34,6 +34,8 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime("2026-12-28T12:00:00Z");
 });
 
+/** Nothing lies over the middle of it. */
+const seen = (at: Locator) => expect.poll(() => at.evaluate((e) => { const { left, top, width, height } = e.getBoundingClientRect(); const on = document.elementFromPoint(left + width / 2, top + height / 2); return !!on && (e.contains(on) || on.contains(e)); })).toBe(true);
 const title = (page: Page) => page.locator(".title h1");
 const rows = (page: Page) => page.locator(".panel .list .row");
 const places = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset["place"]).sort());
@@ -460,15 +462,56 @@ test("turning back from paying, by any way, finds the preview as it was left", a
   await page.getByRole("link", { name: "Back to your search" }).click();
   await same();
   await expect(told).toHaveCount(0);
+  // Forward, and Back once more.
+  await left();
+  await page.goBack();
+  await same();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/account/);
+  await page.goBack();
+  await same();
   // From the payment page, which leads to the account page's own address.
   await left();
   await page.evaluate(() => sessionStorage.setItem("pinpoints-place", "/?explore=SFO&most=360"));
   await page.goto(`${PAID}/account?subscribe=cancelled`);
-  await expect(told).toBeVisible();
   await expect(offer).toBeFocused();
+  await seen(told);
+  // Something else was asked since.
   await page.getByRole("button", { name: /Return to Free Atlas/ }).click();
   await expect(title(page)).toHaveText("4 nonstop destinations");
+  await page.goBack();
+  await expect(title(page)).toHaveText("Showing 3 of 4 matches");
   await expect(told).toHaveCount(0);
+});
+
+test("on a tall phone the offer stays in sight, and covers neither what it says nor a row with the focus", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only a phone's list has it over the rows");
+  await page.route("**/api/account", (route) => route.fulfill({ json: { signedIn: true, owner: "a", access: false, freeMap: true, subscriptions: [], canSubscribe: true } }));
+  for (const height of [844, 740]) {
+    await page.setViewportSize({ width: 390, height });
+    await page.addInitScript(() => sessionStorage.setItem("pinpoints-left", JSON.stringify({ at: "?explore=SFO&most=360", top: 0, sheet: "half", last: "", uncharged: true })));
+    await open(page, "?explore=SFO&most=360", { site: PAID, free: true });
+    const offer = page.getByRole("link", { name: /Unlock all/ });
+    await expect(offer).toBeFocused();
+    if (height > 800) await seen(page.getByText("You haven't been charged."));
+    await rows(page).first().focus();
+    for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
+    await expect(rows(page).nth(2)).toBeFocused();
+    await seen(rows(page).nth(2));
+    if (height > 800) await seen(offer);
+  }
+});
+
+test("the way back to a search is only for who came from it", async ({ page }) => {
+  await page.route("**/api/account", (route) => route.fulfill({ json: { signedIn: false, providers: ["google"], open: true } }));
+  await page.route("**/api/billing/prices", (route) => route.fulfill({ status: 403, json: {} }));
+  const back = page.getByRole("link", { name: "Back to your search" });
+  await page.goto(`${PAID}/account?explore=SFO`);
+  await expect(page.getByRole("link", { name: /Google/ }).first()).toBeVisible();
+  await expect(back).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.setItem("pinpoints-left", JSON.stringify({ at: "?explore=SFO", top: 0, sheet: "half", last: "" })));
+  await page.reload();
+  await expect(back).toHaveAttribute("href", "/?explore=SFO");
 });
 
 test("when Pro can't be checked it can be asked again, and nothing is sold until it is known", async ({ page }) => {

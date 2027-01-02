@@ -17,7 +17,7 @@ import { Heart } from "../saved/heart.tsx";
 import { getState, openSearch, set, switchTo, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, MONTHS, ofChain, plainView, rowWords, spotWords, took, type AirportWords, type CardWords, type ExplorePage, type Know } from "./page.ts";
-import { getExplore, go, goFree, goStart, asLeft, canOffer, checkAccess, known, leaveToPay, needClimate, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
+import { getExplore, go, goFree, goStart, asLeft, letGo, canOffer, checkAccess, known, leaveToPay, needClimate, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
 import { EXAMPLES, LEAD, MOST_PLACES, OVER, writeExplore } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
@@ -109,6 +109,13 @@ function Last({ know, page, place }: { know: Know; page: ExplorePage; place: Pla
 }
 
 const PART = { programs: "several hotel programs at once", places: "a second city", alliance: "alliances", time: "flight time", weather: "warm and dry" };
+/** A screen reader says only what changes in a status that is already there. */
+function Uncharged() {
+  const [told, setTold] = useState(false);
+  useEffect(() => setTold(true), []);
+  return <p role="status">{told && <b>You haven't been charged.</b>}</p>;
+}
+
 let refocused = false;
 /** What Pro would show, by its real count, and the way back to what is free. It never starts a payment. */
 function Preview({ page }: { page: ExplorePage }) {
@@ -133,9 +140,9 @@ function Preview({ page }: { page: ExplorePage }) {
   });
   return (
     <section class={page.more > 0 ? "preview more" : "preview"} aria-label="Pinpoints Pro">
-      {asLeft()?.uncharged && <p role="status"><b>You haven't been charged.</b> Your search is as you left it.</p>}
       {!failed.current && <p>{page.more > 0 && <b>{page.more.toLocaleString("en-US")} more {page.more === 1 ? "match" : "matches"}. </b>}{needs}</p>}
       <div class="pay">
+        {asLeft()?.uncharged && <Uncharged />}
         {failed.current ? <><p><b>We couldn't check whether you have Pro.</b> Check again before you buy anything.</p><Asks class="solid" busy={sure === "asking"} does={checkAccess} now="Checking…">Check access again</Asks></> : !offered.current ? <p class="sub">Checking whether you have Pro…</p>
           // It stays in its place while that is asked, or the press that brought someone back to the page would be lost.
           : page.more > 0 && <a class="solid" ref={offer} href={`/account${writeExplore(view)}`} aria-disabled={sure === "asking" || undefined} onClick={async (event) => {
@@ -229,7 +236,7 @@ function Airlines({ airport }: { airport: AirportWords }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" class="text show" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} airlines to ${airport.code}`} onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"} airlines<DownIcon /></button>
+      <button type="button" class={open ? "text show open" : "text show"} aria-label={`${open ? "Hide" : "Show"} airlines to ${airport.code}`} onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"} airlines<DownIcon /></button>
       {open && <Carriers airport={airport} />}
     </>
   );
@@ -358,6 +365,8 @@ export function Explore() {
   const gone = net instanceof Net && age(net.to) === "gone";
   const has = pro().pro;
   useEffect(watchAccess, []);
+  // Not when the page itself goes, as on the way to paying.
+  useEffect(() => letGo, []);
   useEffect(needClimate, []);
   const page = useMemo(() => (ready && !gone ? explorePage(ready, view, has) : null), [ready?.net, ready?.extra, ready?.climate, view, has]);
   const first = useMemo(() => { const at = !gone && ready && explorePage(ready, { ...view, ...plainView(view), from: ["SFO"] }, true); return at ? { ...at.scene, key: "start" } : null; }, [ready?.net, gone]);

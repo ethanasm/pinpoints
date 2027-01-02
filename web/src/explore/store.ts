@@ -12,7 +12,7 @@ import { sideOf } from "../url.ts";
 import { makeAccess, type Answer } from "./access.ts";
 import { freeView, settled, spotsOf, type Know, type Unit } from "./page.ts";
 import { overlap } from "../flights/net.ts";
-import { keepLeft, takeLeft } from "./left.ts";
+import { forgetLeft, keepLeft, readLeft } from "./left.ts";
 import type { View as Camera } from "../stage/camera.ts";
 import { withStage } from "../stage/view.tsx";
 import { EXAMPLES, MOST_PLACES, readExplore, START, writeExplore, type View } from "./view.ts";
@@ -38,13 +38,12 @@ export interface ExploreState {
 }
 
 const here = () => sideOf(location.search) === "explore";
-/** How it was left to pay, when it is opened again after that. */
-const came = here() ? takeLeft(location.search) : null;
+/** How it was left to pay, when it is opened again after that, until something else is asked. */
+let came = here() ? readLeft(location.search) : null;
 let state: ExploreState = { view: here() ? readExplore(location.search) : START, menu: "", last: came?.last ?? "", whole: false, resets: 0, unit: /-(US|LR|KY|BS|BZ|PW|FM|MH)\b/i.test(navigator.language) ? "F" : "C", more: {}, again: false };
 export const getExplore = () => state;
-const cameTo = writeExplore(state.view);
-/** How it was left to pay, until something else is asked. */
-export const asLeft = () => (came && writeExplore(state.view) === cameTo ? came : null);
+export const asLeft = () => came;
+export const letGo = () => { came = null; forgetLeft(); };
 /** Off to the account page, where Pro is sold. Everything is found again on coming back. */
 export function leaveToPay(href: string, top: number): void {
   let at: Camera | undefined;
@@ -178,7 +177,7 @@ function kept(view: View): Pick<ExploreState, "last" | "whole"> {
   if (view.to) return { last: "", whole: whole && view.to === was.to };
   return { last: whole || view.from.join() !== was.from.join() ? "" : was.to || last, whole: false };
 }
-whenAddress("explore", () => { const view = readExplore(location.search); state = { ...state, menu: "", ...kept(view), view }; });
+whenAddress("explore", () => { const view = readExplore(location.search); if (writeExplore(view) !== writeExplore(state.view)) letGo(); state = { ...state, menu: "", ...kept(view), view }; });
 answer("explore", { status: () => { const { net } = getFlights(); return net instanceof Net ? "ready" : net; }, retry, find: (query) => { const { net } = getFlights(); return net instanceof Net ? find(net, query) : []; } });
 void loadTimes();
 if (here()) needClimate();
@@ -194,6 +193,7 @@ export function go(patch: Partial<View>): void {
 export function tweak(patch: Partial<View>): void {
   const view = { ...state.view, to: "", ...patch };
   history.replaceState(null, "", writeExplore(view));
+  letGo();
   // From one place to the next the map goes on showing as much as it did.
   setExplore({ view, ...(view.to ? { last: "" } : kept(view)) });
 }

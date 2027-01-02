@@ -280,7 +280,7 @@ function meetOf(know: Know, place: Place, from: Spot[], view: View, airports: Ai
   return {
     meet: { heads, rows, fine: `${fits} from each. Time in the air.` },
     split: same.length && pairs.length ? {
-      ways: pairs.map(([a, b]) => ({ legs: [leg(0, a), leg(1, b)], apart: `${miles(a, b).replace(" mi", " miles")} apart` })),
+      ways: pairs.map(([a, b]) => ({ legs: [leg(0, a), leg(1, b)], apart: `${miles(a, b).replace(/ mi$/, " miles").replace(/^1 miles/, "1 mile")} apart` })),
       text: `Distances are in a straight line. Plan the way between the airports before you go, or both fly to ${new Intl.ListFormat("en-US", { type: "disjunction" }).format(same.map((a) => a.code))}.`,
     } : null,
   };

@@ -123,7 +123,7 @@ body { font-variant-numeric: tabular-nums lining-nums; }
 /* On a phone, what is small keeps its look and takes a finger from a little around it. */
 .phone .grab { position: relative; }
 .phone .grab::after { content: ""; position: absolute; inset: 0 0 -18px; }
-.phone :is(.title, .round-row, .origins, .from) :is(button, a) { position: relative; z-index: 1; }
+.phone :is(.places, .title, .round-row, .origins, .from) :is(button, a) { position: relative; z-index: 1; }
 .phone .maplibregl-ctrl-attrib-button::after { content: ""; position: absolute; inset: -10px; }
 .phone .end :is(a, button) { padding-block: 13px; }
 .phone .end button { margin-block: -13px; }

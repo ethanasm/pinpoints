@@ -112,29 +112,32 @@ function useSheet(size: Size, card: boolean, over = 0) {
   const { sheet, phone } = getState();
   const [live, setLive] = useState<number | null>(null);
   const grip = useRef<{ y: number; from: number; moved: boolean } | null>(null);
+  /** A mouse clicks at the end of a drag too. */
+  const dragged = useRef(false);
   const height = live ?? sheetHeight(sheet, size, card, over);
   const at = (s: Sheet) => sheetHeight(s, size, card, over);
   const next = (): Sheet => (sheet === "full" ? "half" : "full");
   if (!phone) return { style: undefined, grab: null, live: false };
   const grab = (
     <button type="button" class="grab" aria-label={sheet === "full" ? "Show the map" : "Show more of the list"} aria-expanded={sheet === "full"}
-      onClick={(event) => { if (event.detail === 0) set({ sheet: next() }); }}
-      onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); grip.current = { y: event.clientY, from: height, moved: false }; }}
+      // Not when the finger lifts: the click that follows would land on what has slid under it by then.
+      onClick={(event) => { if (event.detail === 0 || !dragged.current) set({ sheet: next() }); }}
+      onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); dragged.current = false; grip.current = { y: event.clientY, from: height, moved: false }; }}
       onPointerMove={(event) => {
         const g = grip.current;
         if (!g) return;
         const by = g.y - event.clientY;
-        if (Math.abs(by) > 4) g.moved = true;
+        if (Math.abs(by) > 4) g.moved = dragged.current = true;
         if (g.moved) setLive(Math.max(at("peek") - 20, Math.min(at("full"), g.from + by)));
       }}
       onPointerCancel={() => { grip.current = null; setLive(null); }}
       onPointerUp={() => {
         const g = grip.current;
         grip.current = null;
-        if (!g) return;
+        if (!g?.moved) return;
         setLive(null);
         const sizes: Sheet[] = ["peek", "half", "full"];
-        set({ sheet: g.moved ? sizes.sort((a, b) => Math.abs(at(a) - height) - Math.abs(at(b) - height))[0]! : next() });
+        set({ sheet: sizes.sort((a, b) => Math.abs(at(a) - height) - Math.abs(at(b) - height))[0]! });
       }} />
   );
   return { style: { height: `${Math.round(height)}px` }, grab, live: live !== null };

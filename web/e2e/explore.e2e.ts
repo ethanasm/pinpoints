@@ -949,4 +949,26 @@ test("what is small on a phone takes a finger from around it", async ({ page, is
   // And the button beside the title stays its own.
   await filters(page).click();
   await expect(menu(page)).toBeVisible();
+  // Right under the handle.
+  await open(page, "?in=tuscany-it~maui-us-hi");
+  const places = page.getByRole("group", { name: "Your places" }).getByRole("button");
+  await expect(places).toHaveCount(4);
+  for (const button of await places.all()) expect(await high(button)).toBeGreaterThanOrEqual(43);
+});
+
+test("a tap on the sheet's handle only moves the sheet", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only for fingers");
+  for (const at of ["?in=tuscany-it", "?explore=SFO"]) {
+    await open(page, at);
+    await expect(page.locator(".panel .title h1")).toHaveText(/^\d+ /);
+    const address = page.url();
+    const { x, y, width, height } = (await page.locator(".grab").boundingBox())!;
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    await expect(page.getByRole("button", { name: "Show the map" })).toBeVisible();
+    await page.waitForTimeout(400);
+    expect(page.url()).toBe(address);
+    const up = (await page.locator(".grab").boundingBox())!;
+    await page.touchscreen.tap(up.x + up.width / 2, up.y + up.height / 2);
+    await expect(page.getByRole("button", { name: "Show more of the list" })).toBeVisible();
+  }
 });

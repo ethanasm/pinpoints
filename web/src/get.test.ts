@@ -27,6 +27,23 @@ test("a slow answer is waited for as long as it goes on", async () => {
   expect(vi.getTimerCount()).toBe(0);
 });
 
+test("one that waits for its turn behind another goes on, and is given up once both are silent", async () => {
+  const first = server();
+  const slow = getJson("/data/a.json");
+  const second = server();
+  let over = false;
+  const waiting = getJson("/data/b.json").catch((error: Error) => { over = true; return error.message; });
+  first.answer();
+  for (const part of ["[1", ",2", "]"]) { await vi.advanceTimersByTimeAsync(SILENCE - 1); first.send(part); }
+  first.end();
+  expect(await slow).toEqual([1, 2]);
+  await vi.advanceTimersByTimeAsync(SILENCE - 1);
+  expect(over).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await waiting).toBe("Nothing more came of /data/b.json");
+  void second;
+});
+
 test("one that never comes, or stops halfway, is given up", async () => {
   for (const half of [false, true]) {
     const from = server();

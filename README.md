@@ -27,7 +27,7 @@ there and what March is like, and go on to its four Hyatts.
 
 <p>
   <img src="docs/explore-desktop-1.webp" width="49%" alt="Choosing the month: the weather menu with March and Warm ticked, over a globe with lines from San Francisco to the places that fit.">
-  <img src="docs/explore-desktop-2.webp" width="49%" alt="The 37 destinations, each with its flight time, number of Hyatts and average temperature in March.">
+  <img src="docs/explore-desktop-2.webp" width="49%" alt="The 37 destinations, each with its flight time, number of Hyatts and average afternoon high in March.">
   <img src="docs/explore-desktop-3.webp" width="49%" alt="Maui: an afternoon high of 82°F in March, United and Alaska with their flight times, and four Hyatts within 40 miles.">
   <img src="docs/explore-desktop-4.webp" width="49%" alt="The four Hyatts near Maui’s airport, nearest first, on a map of the island.">
 </p>
@@ -38,10 +38,10 @@ Both fly nonstop, six hours or less each, and there has to be a Hyatt. 43 places
 Denver is two hours for one and four for the other.
 
 <p>
-  <img src="docs/explore-phone-1.webp" width="24%" alt="The filters on a phone: Hyatt, and a flight of six hours or less.">
-  <img src="docs/explore-phone-2.webp" width="24%" alt="The 43 destinations both can reach, with each person’s flight time.">
-  <img src="docs/explore-phone-3.webp" width="24%" alt="Denver: 2 hours 1 minute from San Francisco and 4 hours 12 minutes from Boston, on a map with both flights.">
-  <img src="docs/explore-phone-4.webp" width="24%" alt="The 21 Hyatts within 40 miles of Denver’s airport, nearest first.">
+  <img src="docs/explore-phone-1.webp" width="23%" alt="The filters on a phone: Hyatt, and a flight of six hours or less.">
+  <img src="docs/explore-phone-2.webp" width="23%" alt="The 43 destinations both can reach, with each person’s flight time.">
+  <img src="docs/explore-phone-3.webp" width="23%" alt="Denver: 2 hours 1 minute from San Francisco and 4 hours 12 minutes from Boston, on a map with both flights.">
+  <img src="docs/explore-phone-4.webp" width="23%" alt="The 21 Hyatts within 40 miles of Denver’s airport, nearest first.">
 </p>
 
 **Hotels: everything in Tuscany, by chain**

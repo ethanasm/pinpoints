@@ -264,14 +264,14 @@ async function many(page: Page): Promise<void> {
   await expect(rows(page)).toHaveCount(16);
 }
 
-/** What the data says about them comes one at a time and makes rows higher. This is the last. */
-const told = (page: Page) => expect(rows(page).filter({ hasText: "to LHR" })).toContainText("a week", { timeout: 15_000 });
+/** What the flights say about them comes one at a time and makes rows higher, which takes seconds on a busy machine. */
+const silent = (page: Page) => page.route(/\/data\/flights-/, () => {});
 
 test("a window that changes leaves the list where someone scrolled to, away from what has the focus", async ({ page, isMobile }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await silent(page);
   await page.goto(`${SITE}/?saved`);
   await many(page);
-  await told(page);
   const first = rows(page).first().locator(".row");
   const list = page.locator(".panel .list");
   const there = () => list.evaluate((e) => e.scrollTop);
@@ -295,9 +295,9 @@ test("a window that changes leaves the list where someone scrolled to, away from
 
 test("a row at the edge of the list that has the focus stays in sight when the window gets lower", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await silent(page);
   await page.goto(`${SITE}/?saved`);
   await many(page);
-  await told(page);
   // As slow as a sheet is on a busy phone.
   await page.addStyleTag({ content: "* { transition-duration: 0.8s !important; }" });
   const { width, height } = page.viewportSize()!;

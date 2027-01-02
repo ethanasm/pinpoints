@@ -164,8 +164,6 @@ export interface ResultsProps {
   foot?: ComponentChildren;
   /** A <Card>, for one hotel or one route. A phone shows it in place of the list. */
   card?: ComponentChildren;
-  /** A wide screen shows the card in place of the list too, in the one panel, so that the map keeps its room. */
-  docked?: boolean;
   /** On the map: a way back, what the colours mean, a trip to play. */
   over?: ComponentChildren;
   /** How much of the map's edges `over` takes, so that what the map shows isn't under it. */
@@ -175,7 +173,10 @@ export interface ResultsProps {
   onHome(): void;
 }
 
-export function Results({ look, said, title, sub, save, action, beside, above, chips, children, foot, card, docked = false, over, clear, about, onHome }: ResultsProps) {
+/** In the new look a wide screen shows the card in place of the list too, in the one panel, so that the map keeps its room. */
+const docked = __NEXT__;
+
+export function Results({ look, said, title, sub, save, action, beside, above, chips, children, foot, card, over, clear, about, onHome }: ResultsProps) {
   const { phone, sheet, theme } = getState();
   const size = useSize();
   const list = useRef<HTMLDivElement>(null);

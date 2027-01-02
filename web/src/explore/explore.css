@@ -44,15 +44,6 @@
 .menu.month .pick button { min-height: 44px; }
 .menu.month { overflow-y: auto; }
 
-/* One panel for the list and the place that is open in its stead, so that the map keeps its room. */
-.dock, .dock .rest { display: contents; }
-.wide .dock { position: absolute; left: calc(16px + var(--safe-left)); top: 16px; bottom: 16px; z-index: 6; width: var(--panel-w); display: flex; flex-direction: column; border-radius: 26px; background: var(--panel); box-shadow: var(--shadow); animation: in 0.42s var(--slide); }
-.wide .dock > .panel { position: relative; left: auto; top: auto; bottom: auto; z-index: 2; flex: 1; width: auto; min-height: 0; max-height: none; box-shadow: none; animation: none; }
-.wide .dock.with > .panel { flex: none; padding-bottom: 8px; }
-.wide .dock > .card { position: relative; right: auto; top: auto; z-index: 1; flex: 1; width: auto; min-height: 0; max-height: none; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 26px 26px; box-shadow: none; animation: none; }
-:root[data-theme="dark"] .wide .dock { outline: 1px solid var(--line); outline-offset: -1px; }
-:root[data-theme="dark"] .wide .dock > .panel { border-color: transparent; }
-
 /* A place, opened: each airport with who flies there and the hotels near it */
 .dock .card .who { margin-top: 4px; }
 .round-row .back.all ~ .at { order: 1; margin-right: 8px; }

@@ -23,8 +23,8 @@ const PAGE = 60;
 const NONE: Hotel[] = [];
 /** Brands shown under a program before "All brands". */
 const BRANDS = 4;
-/** The least height of a window with room for Google's photo over the hotel's name. */
-const TALL = 700;
+/** The least height of a window with room for Google's photo over the hotel's name. In the new look the search and the tabs are over it too. */
+const TALL = __NEXT__ ? 860 : 700;
 
 const lights = (hotel: Hotel) => ({ onPointerEnter: ({ pointerType }: PointerEvent) => { if (pointerType === "mouse") hoverPin(hotel); }, onPointerLeave: () => hoverPin(undefined), onFocus: (event: { currentTarget: HTMLElement }) => { if (event.currentTarget.matches(":focus-visible")) hoverPin(hotel); }, onBlur: () => hoverPin(undefined) });
 

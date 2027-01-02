@@ -12,7 +12,7 @@ const index = buildFlightIndex(net);
 test("the search offers only places to leave from", () => {
   expect(offers(net, index, "", START).map((o) => o.go.from)).toEqual(["SFO", "NYC", "ORD", "LON"]);
   const found = offers(net, index, "denver", START);
-  expect(found[0]).toMatchObject({ kind: "airport", there: false, go: { from: "DEN" } });
+  expect(found[0]).toMatchObject({ kind: "airport", there: false, right: "", go: { from: "DEN" } });
   expect(offers(net, index, "united", START).every((o) => o.kind === "airport")).toBe(true);
 });
 

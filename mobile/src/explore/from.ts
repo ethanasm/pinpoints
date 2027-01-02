@@ -14,11 +14,12 @@ export interface Offer extends Hit {
 export function offers(net: Net, index: FlightIndex, query: string, view: View): Offer[] {
   const hits = query.trim() ? searchFlights(net, index, query, NO_FLIGHTS, 20).filter((hit) => hit.kind === "airport") : EXAMPLES.flatMap((code) => net.spot(code) ?? []).map((spot) => spotHit(net, spot, ""));
   const from = spotsOf(net, view);
+  // Without how many places: that counts each airport, and the list that follows a city once.
   return hits.map((hit) => {
     const has = from.find((spot) => overlap(spot, net.spot(hit.go.from)!));
     // JFK is already there with New York, and says so.
     const sub = has && has.code !== hit.go.from ? `${hit.sub}. ${has.airports.length > 1 ? "Part of" : "Includes"} ${has.label}` : hit.sub;
-    return { ...hit, sub, there: !!has, right: has ? "Added" : hit.right };
+    return { ...hit, sub, there: !!has, right: has ? "Added" : net.legs(net.spot(hit.go.from)!).length ? "" : hit.right };
   });
 }
 

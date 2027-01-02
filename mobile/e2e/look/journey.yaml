@@ -1,5 +1,4 @@
-# From a route to the hotels near one of its airports and back, and the same list again from Saved. Only the new look
-# goes this way, so .github/workflows/ios.yml runs it with that alone.
+# From a route to the hotels near one of its airports and back, and the same list again from Saved.
 appId: me.ethanasm.pinpoints
 name: journey
 ---

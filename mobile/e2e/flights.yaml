@@ -62,7 +62,7 @@ name: flights
     timeout: 20000
 - takeScreenshot: 26-hyatt
 
-# A route, its hotels, and the way to them on the other tab.
+# A route, its hotels, and the way to them over it.
 - tapOn:
     id: "field"
 - extendedWaitUntil:
@@ -83,21 +83,21 @@ name: flights
 - tapOn: "Show more of the list"
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "See .*hotels .*"
+    element: "All [0-9,]+ hotels within 40 miles of HND"
     direction: DOWN
+    # At the bottom it can be under the tab bar.
+    centerElement: true
     timeout: 30000
 - takeScreenshot: 28-route-hotels
-- tapOn: "See .*hotels .*"
+- tapOn: "All [0-9,]+ hotels within 40 miles of HND"
 - extendedWaitUntil:
-    visible: "[0-9]+ hotels in .*"
+    visible: "[0-9,]+ hotels near HND"
     timeout: 40000
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 29-hotels
 
 # An airline's whole map, from the start screen.
-- tapOn: "Flights"
-- waitForAnimationToEnd
 - tapOn: "Flights"
 - extendedWaitUntil:
     visible: "Where can you fly nonstop.*"
@@ -133,12 +133,13 @@ name: flights
 - tapOn: "Show more of the list"
 - waitForAnimationToEnd
 - scrollUntilVisible:
-    element: "See hotels near Allentown"
+    element: "All [0-9]+ hotels within 40 miles of ABE"
     direction: DOWN
+    centerElement: true
     timeout: 30000
-- tapOn: "See hotels near Allentown"
+- tapOn: "All [0-9]+ hotels within 40 miles of ABE"
 - extendedWaitUntil:
-    visible: "[0-9]+ hotels in the ABE airport area"
+    visible: "[0-9]+ hotels near ABE"
     timeout: 40000
 - waitForAnimationToEnd:
     timeout: 20000
@@ -147,8 +148,6 @@ name: flights
 - takeScreenshot: 31-allentown
 
 # A route with the trains between its two cities, the direct one first. Each opens the Trains tab, which has both ways.
-- tapOn: "Flights"
-- waitForAnimationToEnd
 - tapOn: "Flights"
 - extendedWaitUntil:
     visible: "Where can you fly nonstop.*"

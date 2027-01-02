@@ -1012,9 +1012,10 @@ test("the ring around the airlines' button leaves the lines above and below it t
     const [own, ring] = [e.getBoundingClientRect(), getComputedStyle(e, "::after")];
     const out = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
     const box = e.closest("section")!;
-    return { high: own.height, shown: ring.outlineStyle, above: own.top + parseFloat(ring.top) - out - words(box.querySelector("h3 span")!).bottom, below: words(box.querySelector(".carriers .sub")!).top - (own.bottom - parseFloat(ring.bottom) + out) };
+    return { high: own.height, own: getComputedStyle(e).outlineStyle + getComputedStyle(e).boxShadow, shown: ring.outlineStyle, above: own.top + parseFloat(ring.top) - out - words(box.querySelector("h3 span")!).bottom, below: words(box.querySelector(".carriers .sub")!).top - (own.bottom - parseFloat(ring.bottom) + out) };
   });
   expect(gaps.high).toBeGreaterThanOrEqual(44);
+  expect(gaps.own).toBe("nonenone");
   expect(gaps.shown).toBe("solid");
   expect(gaps.above).toBeGreaterThanOrEqual(0);
   expect(gaps.below).toBeGreaterThanOrEqual(0);

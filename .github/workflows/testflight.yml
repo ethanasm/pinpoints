@@ -150,6 +150,9 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     env:
+      # The new look, which the maintainer put live on 2027-01-02. To go back to the old one, take this line out of here,
+      # ios.yml and ios-upgrade.yml, and put the flows back that go a new way (mobile/e2e/flights.yaml, look/journey.yaml).
+      PINPOINTS_NEXT: "1"
       # See mobile/app.config.ts.
       PINPOINTS_PAID: ${{ needs.plan.outputs.subscribe != 'off' && '1' || '' }}
       PINPOINTS_SITE: ${{ needs.plan.outputs.subscribe != 'off' && format('https://{0}', needs.plan.outputs.subscribe) || 'https://pinpoints.ethanasm.me' }}
@@ -229,6 +232,7 @@ jobs:
           # The export signs with what the archive asks for, which it reads from a signature. This one is
           # nobody's, and is replaced there.
           app="$RUNNER_TEMP/Pinpoints.xcarchive/Products/Applications/Pinpoints.app"
+          ../../scripts/ios-look.sh "$app"
           find "$app/Frameworks" -mindepth 1 -maxdepth 1 -exec codesign --force --sign - {} +
           codesign --force --sign - --entitlements Pinpoints/Pinpoints.entitlements "$app"
           # tar keeps the links and permissions inside the app.

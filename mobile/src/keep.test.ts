@@ -26,7 +26,7 @@ const main = () => join(disk.folder, "saved.json");
 const names = (list: { name: string }[]) => list.map((s) => s.name).sort();
 const onDisk = () => names(readSaved(readFileSync(main(), "utf8"))!);
 /** What's tested of keep.ts. The checks of types run without the app's packages, so its own types can't be read here. */
-interface App { useSaved(): { name: string }[]; useUnread(): boolean; toggle(item: { at: string; name: string; note: string }): void }
+interface App { useSaved(): { name: string }[]; useUnread(): boolean; lookAgain(): void; toggle(item: { at: string; name: string; note: string }): void }
 const KEEP = "./keep.ts";
 const open = async (): Promise<App> => { vi.resetModules(); return import(KEEP); };
 const OLD = ["Denver", "Tuscany"];
@@ -62,6 +62,16 @@ test("while it can't be read, a save says so and changes nothing", async () => {
   expect(onDisk()).toEqual(OLD);
   app.toggle(newYork);
   expect(onDisk()).toEqual(["Denver", "New York", "Tuscany"]);
+});
+
+test("trying again reads what was saved, or says that it still can't", async () => {
+  disk.unreadable = 2;
+  const app = await open();
+  app.lookAgain();
+  expect([app.useSaved(), app.useUnread(), disk.said]).toEqual([[], true, ["We still couldn't read it"]]);
+  app.lookAgain();
+  expect([names(app.useSaved()), app.useUnread(), disk.said.length]).toEqual([OLD, false, 1]);
+  expect(onDisk()).toEqual(OLD);
 });
 
 test("a full phone, then a file that can't be read, leave what was there", async () => {

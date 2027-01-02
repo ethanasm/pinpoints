@@ -27,6 +27,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # The newer app is what people get. The older one doesn't know the new look.
+  PINPOINTS_NEXT: "1"
   # The older app, and a commit with older hotels than any it could find on the site.
   OLDER: mobile-v0.3.1
   OLDER_DATA: fca90cb

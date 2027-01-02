@@ -27,11 +27,10 @@ function paying() {
 const pay = paying();
 
 /**
- * The icon and the launch picture of the new look, which PINPOINTS_NEXT=1 builds and no build that people get has
- * (metro.config.js does the same for the code). They are in the native app, so putting new code in one doesn't change them.
+ * The icon and the launch picture of the new look, which PINPOINTS_NEXT=1 builds (metro.config.js does the same for the code).
+ * testflight.yml and ios.yml set it. They are in the native app, so putting new code in one doesn't change them.
  */
 const NEXT = process.env.PINPOINTS_NEXT === "1";
-if (NEXT && process.env.BUILD_NUMBER) throw new Error("The new look can't go to TestFlight until the maintainer says so");
 
 /** expo-apple-authentication asks for this just by being installed. */
 const withoutAppleSignIn: ConfigPlugin = (config) => withEntitlementsPlist(config, (made) => {

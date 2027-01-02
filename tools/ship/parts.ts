@@ -11,16 +11,13 @@ const IMPORT = /(?:^|[\s;])(?:import|export)\s+(?!type\b)(?:[^"';]*?\sfrom\s+)?[
 /** The files a file loads, as they are written. Types are left out, as they don't reach the app. */
 export const imports = (code: string): string[] => [...code.matchAll(IMPORT)].map((m) => (m[1] ?? m[2])!);
 
-/** Files of mobile/ that never reach a phone. The new look (X.next.ts, X.next.png) is in no build that people get. */
-export const aside = (file: string): boolean => /^mobile\/e2e\/|\.test\.ts$|\.next\.\w+$|\.md$/.test(file);
+/** Files of mobile/ that never reach a phone. */
+export const aside = (file: string): boolean => /^mobile\/e2e\/|\.test\.ts$|\.md$/.test(file);
 /** The same for git. */
-export const ASIDE = [":!mobile/e2e", ":!mobile/*.test.ts", ":!mobile/*.next.*", ":!mobile/*.md"];
+export const ASIDE = [":!mobile/e2e", ":!mobile/*.test.ts", ":!mobile/*.md"];
 
-/** The app with the new look, which only a simulator gets. ios.yml goes by its name. */
-export const NEW_LOOK = ["light", "dark"].map((set) => ({ part: `the new look, ${set}`, flows: "look/look", set: `appearance ${set}` }));
-/** Whether one of its files changed, or what puts them in. The site has some of its own, for files that the app doesn't load. */
-export const newLook = (changed: string[], app: string[]): boolean =>
-  changed.some((file) => file === "mobile/metro.config.js" || /^mobile\/.*\.next\.\w+$/.test(file) || (/\.next\.tsx?$/.test(file) && (file.startsWith("shared/") || app.includes(file.replace(".next.", ".")))));
+/** The new look's file in place of this one (mobile/metro.config.js), which is what people get. */
+const nextTo = (file: string): string => file.replace(/(\.\w+)$/, ".next$1");
 
 /** Everything of the repository that the app is made of, without data/: the app fetches newer data itself. */
 export function parts(): string[] {
@@ -32,7 +29,9 @@ export function parts(): string[] {
     for (const to of imports(readFileSync(join(root, file), "utf8"))) {
       const path = relative(root, join(root, dirname(file), to));
       const real = [path, `${path}.ts`, `${path}.tsx`].find((p) => /\.\w+$/.test(p) && existsSync(join(root, p)));
-      if (real && !real.startsWith("data/")) found.add(real);
+      if (!real || real.startsWith("data/")) continue;
+      found.add(real);
+      if (/\.tsx?$/.test(real) && existsSync(join(root, nextTo(real)))) found.add(nextTo(real));
     }
   }
   return [...found].sort();
@@ -44,7 +43,7 @@ export function parts(): string[] {
  */
 export const EVERY = [
   { part: "hotels", flows: "launch near" },
-  { part: "flights and trains", flows: "flights trains" },
+  { part: "flights and trains", flows: "flights trains look/journey" },
   { part: "subscribing", flows: "paid/pay", set: "appearance dark" },
   { part: "subscribing, largest text", flows: "paid/large", set: "content_size accessibility-extra-extra-extra-large" },
   { part: "dark mode", flows: "look/look saved", set: "appearance dark" },
@@ -52,7 +51,7 @@ export const EVERY = [
 ];
 
 /** How the app is tested in a simulator. */
-const TESTS = /^mobile\/e2e\/|^scripts\/ios-(?:flows|refresh|sim-prep)\.sh$|^scripts\/ios-slim-services\.txt$|^\.github\/workflows\/ios\.yml$|^tools\/ship\/(?:parts|pull)\.ts$/;
+const TESTS = /^mobile\/e2e\/|^scripts\/ios-(?:flows|look|refresh|sim-prep)\.sh$|^scripts\/ios-slim-services\.txt$|^\.github\/workflows\/ios\.yml$|^tools\/ship\/(?:parts|pull)\.ts$/;
 
 /** The simulator run a pull request needs: every flow when the tests themselves changed, a look at each tab when the app did. */
 export function needs(changed: string[], app: string[]): "every flow" | "each tab" | null {

@@ -4,17 +4,19 @@ import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CHAINS, type ChainId } from "../../../../shared/chains.ts";
-import { aChain, chainName, hotelsOf, shortChain } from "../../../../web/src/filter.ts";
+import { aChain, hotelsOf, shortChain } from "../../../../web/src/filter.ts";
 import { nearOf, overlap, type Airport, type Net, type Spot } from "../../../../web/src/flights/net.ts";
-import { airlinePage, airportPage, airportWords, HOTEL, hotelCount, hotelsAt, legWords, placeWords, routePage, stopWords, type Page } from "../../../../web/src/flights/page.ts";
+import { airlinePage, airportPage, airportWords, HOTEL, legWords, placeWords, routePage, stopWords, type Page } from "../../../../web/src/flights/page.ts";
 import { START, type View as Shown } from "../../../../web/src/flights/view.ts";
 import { age, aWeek, count, gap, holiday, span } from "../../../../web/src/flights/words.ts";
 import { flightItem } from "../../../../web/src/saved.ts";
 import { ByTrain, useTrainsThere } from "../../../src/flights/bytrain.tsx";
 import { flightSource, showing, viewOf } from "../../../src/flights/store.ts";
+import { listParam, writeList } from "../../../src/list.ts";
 import { PickMenu, type Picking } from "../../../src/menu.tsx";
+import { Ends } from "../../../src/side/ends.tsx";
 import { Results, type Section } from "../../../src/side/results.tsx";
-import { Empty, Nearby, Note, Segments } from "../../../src/side/rows.tsx";
+import { Empty, Note, Segments } from "../../../src/side/rows.tsx";
 import { openHotels } from "../../../src/store.ts";
 import { C, NEXT, T } from "../../../src/theme.ts";
 import { Button, Pill, Say } from "../../../src/ui.tsx";
@@ -86,9 +88,6 @@ function airport(net: Net, from: Spot, view: Shown, { go, tweak }: Ways): Body {
 function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, hotels }: Ways): Body {
   const page = routePage(net, from, to, view);
   const { stops } = page;
-  const near = hotelsAt(to);
-  const picked = near && view.chain && nearOf(near.airport, view.chain) ? view.chain : "";
-  const open = (chain: ChainId | "") => hotels(near!.area, chain);
   return {
     page,
     onPick: (code) => { if (stops.some((stop) => stop.hub.code === code)) go({ to: code, airline: "" }); },
@@ -101,7 +100,7 @@ function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, hotels 
         {!page.pairs.length && <Empty text={page.why}>{page.others && <Button onPress={() => tweak({ airline: "" })}>See airlines that fly nonstop</Button>}</Empty>}
       </>
     ),
-    after: near && <Nearby title={`Hotels near ${to.label}`} near={near.airport.near} chain={picked} button={`See ${picked ? hotelsOf(chainName(picked)) : "hotels"} ${near.where}`} foot={NEXT ? hotelCount(near.airport, picked) : `Counts are hotels within ${HOTEL} miles of the airport.`} onOpen={open} />,
+    after: <Ends to={to} page={page} chain={view.chain} onOpen={hotels} />,
   };
 }
 
@@ -148,7 +147,8 @@ function Showing({ net, view }: { net: Net; view: Shown }) {
   const ways: Ways = useMemo(() => ({
     go: (patch) => router.push(showing({ ...view, ...patch })),
     tweak: (patch) => router.setParams(showing({ ...view, ...patch }).params),
-    hotels: (place, chain) => openHotels(router, place, chain),
+    // In the new look they open over the route, so that Back leads to the same spot in it.
+    hotels: (place, chain) => { if (NEXT) router.push({ pathname: "/flights/hotels", params: listParam(writeList(place, { chains: new Set(chain ? [chain] : []), brands: new Set() })) }); else openHotels(router, place, chain); },
   }), [view]);
   const { page, sections, before, after, onPick } = useMemo(() => (from && to ? route(net, from, to, view, ways) : from ? airport(net, from, view, ways) : whole(net, view.airline, view, ways)), [net, view]);
   const trains = useTrainsThere(from && to ? from : undefined, to);

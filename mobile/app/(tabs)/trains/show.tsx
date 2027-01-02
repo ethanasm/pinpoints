@@ -7,7 +7,7 @@ import { CHAINS, type ChainId } from "../../../../shared/chains.ts";
 import { Data } from "../../../../web/src/data.ts";
 import { aChain, chainName, hotelsOf, shortChain } from "../../../../web/src/filter.ts";
 import { nearOf, nearTown, weekly, type Company, type Net, type Ride, type Spot } from "../../../../web/src/trains/net.ts";
-import { companyPage, footOf, hotelsAt, keyOf, lostOf, lostPage, markOf, placePage, placeWords, routePage, servicePage, serviceWords, stationWords, throughWords, townWords, tripLabel, viewOfService, type Lost, type Page } from "../../../../web/src/trains/page.ts";
+import { companyPage, footOf, hotelsAt, keyOf, lostOf, lostPage, markOf, placePage, placeWords, routePage, servicePage, serviceWords, stationWords, throughWords, townWords, tripLabel, viewOfService, wayOf, type Lost, type Page } from "../../../../web/src/trains/page.ts";
 import { trainItem } from "../../../../web/src/saved.ts";
 import { sameTown } from "../../../../web/src/trains/search.ts";
 import { isWhole, servicesOf, type Service } from "../../../../web/src/trains/service.ts";
@@ -18,7 +18,7 @@ import { PickMenu, type Picking } from "../../../src/menu.tsx";
 import { Results, type Entry, type Section } from "../../../src/side/results.tsx";
 import { Empty, Nearby, Note, Segments } from "../../../src/side/rows.tsx";
 import { openHotels, useStore } from "../../../src/store.ts";
-import { C, T } from "../../../src/theme.ts";
+import { C, NEXT, T } from "../../../src/theme.ts";
 import { Compare, DayPicker, Facts, Itinerary, Legend, Remarks, Stops, Tip, TripRow } from "../../../src/trains/parts.tsx";
 import { showing, trainSource, viewOf, type Router } from "../../../src/trains/store.ts";
 import { Button, Pill, Round, Say } from "../../../src/ui.tsx";
@@ -53,6 +53,8 @@ interface Body {
   /** Above the list, and under it. */
   before?: ReactNode;
   after?: ReactNode;
+  /** Of a train with a name, which way it goes, for what is saved. */
+  way?: { back: boolean; run: string };
 }
 interface Ways {
   /** Another search, on a screen of its own. */
@@ -165,7 +167,7 @@ function oneService(net: Net, service: Service, view: Shown, { go, tweak, open, 
   const at = trip ? trips.indexOf(trip) : -1;
   const turn = (patch: Partial<Shown>) => { setOpen(""); tweak(patch); };
   return {
-    page, sections: [],
+    page, sections: [], way: { back: page.both && back, run: wayOf(company.name, page) },
     before: (
       <>
         <Facts all={page.facts} />
@@ -251,7 +253,7 @@ function Showing({ net, view, lost }: { net: Net; view: Shown; lost: Lost | unde
     tweak: (patch) => router.setParams(showing({ ...view, ...patch }).params),
     open, setOpen, router,
   }), [view, open]);
-  const { page, sections, before, after } = useMemo(() => (lost ? nothing(net, lost, ways) : from && to ? route(net, from, to, view, ways) : from ? place(net, from, view, ways) : service ? oneService(net, service, view, ways) : wholeCompany(net, view, !!view.line, ways)), [net, view, open, lost?.id]);
+  const { page, sections, before, after, way } = useMemo((): Body => (lost ? nothing(net, lost, ways) : from && to ? route(net, from, to, view, ways) : from ? place(net, from, view, ways) : service ? oneService(net, service, view, ways) : wholeCompany(net, view, !!view.line, ways)), [net, view, open, lost?.id]);
   const picking = useMemo(() => (menu ? menuFor(menu, net, view, ways) : undefined), [menu, net, view]);
   const name = lost?.name ?? (from && to ? `${from.label} to ${to.label}` : from?.label ?? service?.name ?? company!.name);
   const foot = footOf(page.feeds);
@@ -265,7 +267,7 @@ function Showing({ net, view, lost }: { net: Net; view: Shown; lost: Lost | unde
             <Pill on={!!view.chain} onPress={() => setMenu("chain")}>{view.chain ? shortChain(view.chain) : "Hotel program"}</Pill>
           </>
         )}
-        title={page.brief} onClear={page.clear ? () => ways.tweak({ chain: "" }) : undefined} item={lost ? undefined : trainItem({ ...view, line: service ? view.line : "", back: false }, name, company?.name, from && (from.town.where || from.town.country))}
+        title={page.brief} onClear={page.clear ? () => ways.tweak({ chain: "" }) : undefined} item={lost ? undefined : trainItem({ ...view, line: service ? view.line : "", back: NEXT && !!way?.back }, name, NEXT && way ? way.run : company?.name, from && (from.town.where || from.town.country))}
         scene={page.scene} curved={false} closest={9} credit="Timetables: the railways. " onCredit={() => router.push("/trains/about")} onPick={(id) => { const next = page.follow(id); if (next) ways.go(next); }}
         list={`${view.from} ${view.to} ${view.company} ${view.line} ${view.chain} ${view.by}`} sections={sections} before={<>{before}</>}
         after={<>{after}{!!foot && <Text style={[T.sub, s.foot]}>{foot}</Text>}</>} />

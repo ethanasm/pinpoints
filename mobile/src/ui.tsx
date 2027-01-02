@@ -40,8 +40,8 @@ export const Pill = ({ children, on, onPress }: { children: string; on: boolean;
   </Pressable>;
 };
 
-export const Button = ({ children, icon, quiet, link, onPress, style }: { children: string; icon?: SFSymbol; quiet?: boolean; link?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
-  <Pressable accessibilityRole={link ? "link" : "button"} accessibilityLabel={children} onPress={onPress} style={(state) => [s.button, quiet && s.quiet, pressed(state), style]}>{icon && <Icon name={icon} size={18} color={quiet ? C.deep : C.on} />}<Text style={[T.bold, { flexShrink: 1, color: quiet ? C.ink : C.on, textAlign: "center" }]}>{children}</Text></Pressable>
+export const Button = ({ children, label = children, icon, quiet, link, onPress, style }: { children: string; /** What a screen reader says, where that is more. */ label?: string; icon?: SFSymbol; quiet?: boolean; link?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) => (
+  <Pressable accessibilityRole={link ? "link" : "button"} accessibilityLabel={label} onPress={onPress} style={(state) => [s.button, quiet && s.quiet, pressed(state), style]}>{icon && <Icon name={icon} size={18} color={quiet ? C.deep : C.on} />}<Text style={[T.bold, { flexShrink: 1, color: quiet ? C.ink : C.on, textAlign: "center" }]}>{children}</Text></Pressable>
 );
 
 /** A field that opens the search rather than being typed in. In large text the name gets the room of the word at its end. */

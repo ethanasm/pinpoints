@@ -7,7 +7,7 @@ import { CHAINS, type ChainId } from "../../../../shared/chains.ts";
 import { aChain, hotelsOf, shortChain } from "../../../../web/src/filter.ts";
 import { nearOf, overlap, type Airport, type Net, type Spot } from "../../../../web/src/flights/net.ts";
 import { airlinePage, airportPage, airportWords, HOTEL, legWords, placeWords, routePage, stopWords, type Page } from "../../../../web/src/flights/page.ts";
-import { START, type View as Shown } from "../../../../web/src/flights/view.ts";
+import { START, writeFlights, type View as Shown } from "../../../../web/src/flights/view.ts";
 import { age, aWeek, count, gap, holiday, span } from "../../../../web/src/flights/words.ts";
 import { flightItem } from "../../../../web/src/saved.ts";
 import { ByTrain, useTrainsThere } from "../../../src/flights/bytrain.tsx";
@@ -19,6 +19,7 @@ import { Results, type Section } from "../../../src/side/results.tsx";
 import { Empty, Note, Segments } from "../../../src/side/rows.tsx";
 import { openHotels } from "../../../src/store.ts";
 import { C, NEXT, T } from "../../../src/theme.ts";
+import { Track } from "../../../src/track.tsx";
 import { Button, Pill, Say } from "../../../src/ui.tsx";
 
 export default function Show() {
@@ -100,7 +101,12 @@ function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, hotels 
         {!page.pairs.length && <Empty text={page.why}>{page.others && <Button onPress={() => tweak({ airline: "" })}>See airlines that fly nonstop</Button>}</Empty>}
       </>
     ),
-    after: <Ends to={to} page={page} chain={view.chain} chains={view.near ?? (view.chain ? [view.chain] : [])} onOpen={hotels} />,
+    after: (
+      <>
+        <Track travelers={[page.pairs.map(({ legs }) => ({ from: legs[0]!.from, to: legs[0]!.to, legs, n: legs.reduce((n, l) => n + l.n, 0) }))]} airline={net.airlines.get(view.airline)} back={writeFlights(view)} />
+        <Ends to={to} page={page} chain={view.chain} chains={view.near ?? (view.chain ? [view.chain] : [])} onOpen={hotels} />
+      </>
+    ),
   };
 }
 

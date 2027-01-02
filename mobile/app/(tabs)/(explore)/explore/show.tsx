@@ -20,6 +20,7 @@ import { listParam, writeList } from "../../../../src/list.ts";
 import { Results } from "../../../../src/side/results.tsx";
 import { Empty, Note } from "../../../../src/side/rows.tsx";
 import { C, T } from "../../../../src/theme.ts";
+import { Track } from "../../../../src/track.tsx";
 import { Button, Pill, Say } from "../../../../src/ui.tsx";
 
 export default function Show() {
@@ -119,6 +120,7 @@ function Opened({ know, page, view, place }: Shown & { place: Place }) {
         <>
           <PlaceCard card={card} view={view} onHotels={hotels} />
           {page.from.map((from, i) => <View key={from.code} style={s.flights}><Button style={s.grow} onPress={() => flights(from.code)}>{`View flights${one ? "" : ` from ${from.label}`}`}</Button>{!one && <Heart item={saves[i]!} />}</View>)}
+          <Track travelers={place.ways} airline={know.net.airlines.get(view.airline)} alliance={view.alliance} month={view.month} back={writeExplore(view)} />
         </>
       )}
       after={<Foot net={know.net} />} />

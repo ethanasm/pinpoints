@@ -25,6 +25,8 @@ function paying() {
   return { mode: "live", key, site };
 }
 const pay = paying();
+/** "Track prices in Vacation Price Tracker" on a flight (src/track.tsx). Off until the maintainer says so, and ios.yml looks at it in the demo. */
+const track = process.env.PINPOINTS_TRACK === "1";
 
 /**
  * The icon and the launch picture of the new look, which PINPOINTS_NEXT=1 builds (metro.config.js does the same for the code).
@@ -81,7 +83,7 @@ const config: ExpoConfig = {
       ],
     }],
   ],
-  ...(pay && { extra: { pay } }),
+  ...((pay || track) && { extra: { ...(pay && { pay }), ...(track && { track }) } }),
   experiments: { typedRoutes: true },
 };
 

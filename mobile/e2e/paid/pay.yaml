@@ -195,3 +195,20 @@ name: pay
 - assertVisible: "SFO to ORD, .*"
 - waitForAnimationToEnd
 - takeScreenshot: 69-track-which
+- tapOn: "Close"
+- scrollUntilVisible:
+    element: "View flights"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "View flights"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 30000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Track prices in Vacation Price Tracker"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- takeScreenshot: 69-track-route

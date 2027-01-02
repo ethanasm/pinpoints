@@ -120,7 +120,7 @@ function Opened({ know, page, view, place }: Shown & { place: Place }) {
         <>
           <PlaceCard card={card} view={view} onHotels={hotels} />
           {page.from.map((from, i) => <View key={from.code} style={s.flights}><Button style={s.grow} onPress={() => flights(from.code)}>{`View flights${one ? "" : ` from ${from.label}`}`}</Button>{!one && <Heart item={saves[i]!} />}</View>)}
-          <Track travelers={place.ways} airline={know.net.airlines.get(view.airline)} alliance={view.alliance} month={view.month} back={writeExplore(view)} />
+          <Track travelers={place.ways} airline={know.net.airlines.get(view.airline)} alliance={view.alliance} month={view.month} />
         </>
       )}
       after={<Foot net={know.net} />} />

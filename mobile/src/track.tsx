@@ -13,8 +13,11 @@ import { C, T } from "./theme.ts";
 const ON = Constants.expoConfig?.extra?.["track"] === true;
 const WORDS = "Track prices in Vacation Price Tracker";
 
-/** `travelers` has each one's ways there. One flight opens at once, and with several someone says which, because they take only one. */
-export function Track({ travelers, ...asked }: { travelers: Parameters<typeof flightsOf>[0] } & Asked) {
+/**
+ * `travelers` has each one's ways there. One flight opens at once, and with several someone says which, because they take only one.
+ * It gives them no way back: the app doesn't open our web addresses, so that would lead to the website, which sells Pinpoints.
+ */
+export function Track({ travelers, ...asked }: { travelers: Parameters<typeof flightsOf>[0] } & Omit<Asked, "back">) {
   const [open, setOpen] = useState(false);
   const flights = ON ? flightsOf(travelers) : [];
   const [first] = flights;

@@ -57,6 +57,8 @@ let cancelsDown: boolean;
 let invoicesDown: string | null;
 let mails: { to: string[]; subject: string; text: string }[];
 let mailDown: boolean;
+/** When their Vacation Price Tracker plan ends, where that includes Pro. */
+let planThere: number;
 let prices: BillingDeps["prices"];
 /** The visitor's country, from Cloudflare. */
 let country: string;
@@ -121,6 +123,9 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
     if (mailDown) return new Response("", { status: 500 });
     mails.push(JSON.parse(String(init.body)));
     return Response.json({});
+  }
+  if (url.hostname === "vacation-price-tracker.ethanasm.me") {
+    return Response.json({ active: planThere > now, access_until: planThere > now ? planThere : null, in_renewal_buffer: false, checked_at: now });
   }
   expect(url.hostname).toBe("api.stripe.com");
   expect(headers.get("authorization")).toBe(`Bearer ${env.STRIPE_SECRET_KEY}`);
@@ -275,6 +280,7 @@ beforeEach(async () => {
   invoicesDown = null;
   mails = [];
   mailDown = false;
+  planThere = 0;
   prices = new Map();
   country = "US";
   stripe = { subs: [], sessions: [], expired: [], calls: [], customers: 0, gone: new Set(), down: false, archived: false, portal: { browser_binding: { enabled: false }, invoice_history: { enabled: false } }, onExpire: () => {} };
@@ -292,6 +298,28 @@ describe("switched off", () => {
       }
     }
     expect((await handleBilling(new Request(`${ORIGIN}/api/billing/prices`), {}))).toBeNull();
+  });
+});
+
+describe("a Vacation Price Tracker plan that includes Pro", () => {
+  beforeEach(() => {
+    Object.assign(env, { INCLUDED_PRO: "on", PINPOINTS_TOKEN: "t".repeat(32), PINPOINTS_EMAIL_SECRET: "k".repeat(32) });
+    d1.sqlite.exec("UPDATE identities SET trusted_email = 'a@gmail.com'");
+  });
+  it("is never sold here as well", async () => {
+    planThere = now + DAY;
+    expect(await hasAccess()).toBe(true);
+    expect((await post("/api/billing/checkout", { plan: "monthly", trial: true })).status).toBe(409);
+    expect(stripe.calls.filter((c) => c.path === "/checkout/sessions")).toEqual([]);
+  });
+  it("is asked about again before a sale, as it may have begun since", async () => {
+    expect(await hasAccess()).toBe(false);
+    now += 60;
+    planThere = now + DAY;
+    expect((await post("/api/billing/checkout", { plan: "monthly", trial: true })).status).toBe(409);
+  });
+  it("leaves the sale open to everyone else", async () => {
+    expect((await post("/api/billing/checkout", { plan: "monthly", trial: true })).status).toBe(200);
   });
 });
 

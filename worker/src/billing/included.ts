@@ -88,7 +88,8 @@ export class Included {
   async due(now: number, limit: number): Promise<string[]> {
     if (!this.config.asks) return [];
     const { results } = await this.db.prepare(
-      "SELECT user_id FROM included_access WHERE until > ?1 AND next_check_at <= ?1 GROUP BY user_id ORDER BY MAX(renewing) DESC, MIN(next_check_at) LIMIT ?2",
+      // `until > 0` is for the index.
+      "SELECT user_id FROM included_access WHERE until > 0 AND until > ?1 AND next_check_at <= ?1 GROUP BY user_id ORDER BY MAX(renewing) DESC, MIN(next_check_at) LIMIT ?2",
     ).bind(now, limit).all<{ user_id: string }>();
     return results.map((r) => r.user_id);
   }
@@ -134,11 +135,11 @@ export class Included {
     return read(await res.json(), now);
   }
 
-  /** Never over a later answer, and nothing opens again with one from before an early end. */
+  /** Never over a later answer, and nothing opens again with one from before an early end. Of two from the same second, the one that closes counts. */
   private async save(userId: string, hash: string, a: Answer, now: number): Promise<void> {
     await this.db.prepare(
       `UPDATE included_access SET until = ?3, renewing = ?4, checked_at = ?5, next_check_at = ?6
-       WHERE user_id = ?1 AND email_hash = ?2 AND checked_at <= ?5 AND (?3 = 0 OR revoked_at < ?5)`,
+       WHERE user_id = ?1 AND email_hash = ?2 AND checked_at <= ?5 AND (?3 = 0 OR (checked_at < ?5 AND revoked_at < ?5))`,
     ).bind(userId, hash, a.until, a.renewing ? 1 : 0, a.checkedAt, nextCheck(a, now)).run();
   }
 

@@ -106,6 +106,11 @@ describe("switched off", () => {
     expect((await account()).access).toBe(false);
     expect(asked).toHaveLength(1);
   });
+  it("says nothing of it at a sign-in, even when another setting is wrong", async () => {
+    Object.assign(env, { PINPOINTS_TOKEN: undefined, STRIPE_SECRET_KEY: "rk_live_1" });
+    await accountHooks(env, deps()).afterSignIn(userId);
+    expect(log).toEqual([]);
+  });
   it("says every hour when it is on without its secrets, and breaks nothing", async () => {
     env.PINPOINTS_TOKEN = "short";
     await hourly(env, deps());
@@ -200,6 +205,7 @@ describe("what Vacation Price Tracker says", () => {
   it("asks again after a sign-in and when someone looks for what they paid", async () => {
     vpt = () => none();
     expect((await account()).access).toBe(false);
+    now += 1;
     vpt = () => plan(now + DAY);
     expect((await account()).access).toBe(false);
     await accountHooks(env, deps()).afterSignIn(userId);
@@ -252,6 +258,20 @@ describe("an early end", () => {
     d1.sqlite.exec("UPDATE included_access SET next_check_at = 0");
     vpt = () => plan(now + DAY, { checked_at: now - 50 });
     expect((await account()).access).toBe(false);
+  });
+  it("lets the answer that closes count, of two from the same second", async () => {
+    const [no, yes] = [() => none(), () => plan(now + DAY)];
+    for (const both of [[no, yes], [yes, no]]) {
+      now += 1;
+      for (const answer of both) {
+        vpt = answer;
+        d1.sqlite.exec("UPDATE included_access SET next_check_at = 0");
+        await account();
+      }
+      env.INCLUDED_PRO = "off";
+      expect((await account()).access).toBe(false);
+      env.INCLUDED_PRO = "on";
+    }
   });
   it("is taken only from Vacation Price Tracker, and only when it makes sense", async () => {
     await account();
@@ -341,6 +361,10 @@ it("gives it to an iPhone app that ends it on time, and leaves older ones as the
 });
 
 describe("every hour", () => {
+  it("finds them by the index, not by reading everyone", () => {
+    const sql = /"(SELECT user_id FROM included_access WHERE [^"]+)"/.exec(readFileSync(new URL("../src/billing/included.ts", import.meta.url), "utf8"))![1]!;
+    expect(JSON.stringify(d1.sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(now, 5))).toContain("included_access_next");
+  });
   it("asks about those who have it, renewals first, and no more than five", async () => {
     vpt = (hash) => plan(now + 10 * DAY, { in_renewal_buffer: hash === hashOf("h6@gmail.com") });
     for (let i = 0; i < 7; i++) { token = (await person(`h${i}`, `h${i}@gmail.com`)).token; await account(); }

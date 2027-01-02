@@ -5,7 +5,7 @@ import type { Log } from "../axiom.ts";
 import type { AccountDeps } from "../accounts/routes.ts";
 import { AccountStore } from "../accounts/store.ts";
 import { Billing, CHECKOUT_SECONDS, mayStillRenew } from "./access.ts";
-import { type BillingEnv, billingConfig, type Plan, PRODUCTS } from "./config.ts";
+import { type BillingEnv, billingConfig, includedConfig, type Plan, PRODUCTS } from "./config.ts";
 import { countryOf, currencyFor, type Currency, needsMail, sellsIn } from "./places.ts";
 import { webhookCustomers } from "./revenuecat.ts";
 import type { Saved } from "./store.ts";
@@ -57,6 +57,7 @@ export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = 
     beforeDelete: (userId) => billing().close(userId, deps.now()),
     afterDelete: (userId) => billing().forget(userId),
     async afterSignIn(userId) {
+      if (!includedConfig(env)) return;
       try {
         await billing().askIncludedSoon(userId);
       } catch (err) {
@@ -207,6 +208,8 @@ async function checkout(userId: string, price: Price, promised: boolean, billing
   await billing.finishUnended(userId, now);
   // Asked fresh, so a purchase made on iPhone a moment ago isn't paid for twice.
   await billing.refresh(userId, now);
+  // The same for a plan at Vacation Price Tracker that began since.
+  await billing.askIncludedSoon(userId);
   const { until, bundledUntil, subscriptions } = await billing.access(userId, now);
   // Nor does anyone pay beside a plan at Vacation Price Tracker that includes it.
   if (until !== null || bundledUntil !== null) return json({ error: "already subscribed" }, 409);

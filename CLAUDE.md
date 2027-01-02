@@ -105,7 +105,7 @@ there, not into this repo.
   only with that chain's written permission.
 - **The list never depends on the map.** It has to work when the tiles, WebGL or `map.ts` fail.
 - **Where the phone is stays on the phone.** The app asks only after a tap on "Hotels near me" and only while it is open. Never send, log or keep the position.
-- **What someone saves stays on their phone, or on the site in their browser,** and is never sent to us. The only copies are in the phone's normal backups. Only an address, a name, a line under it, a hotel's spot, the airport's list it was saved from and when are kept.
+- **What someone saves stays on their phone, or on the site in their browser,** and is never sent to us. The only copies are in the phone's normal backups. Only an address, a name, a line under it, a hotel's spot, the airport's list or the hotel programs it was saved with and when are kept.
 - **The app works with no connection.** The hotels, flights and trains each ship inside it as one file (`shared/pack.ts`), and the site serves newer ones
   at the address in `/data/app.json`. Raise `FORMAT` when an older app could no longer read it.
 - **Italy, Greece and Brightline trains stay out of the app,** because they state no license and the App Store can ask for one. `WITHOUT_LICENSE` in `tools/site/paid.ts` lists them, for the app and the paid site.

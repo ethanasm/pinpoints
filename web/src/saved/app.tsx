@@ -1,5 +1,5 @@
 // Saved: the places, hotels and routes someone keeps in this browser, in one list and on one map.
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { chainOf } from "../../../shared/data.ts";
 import { FootNote } from "../about.tsx";
 import { Data, type Hotel, type Place } from "../data.ts";
@@ -11,9 +11,9 @@ import { Swatch } from "../logo.tsx";
 import { hotelOf, kindOf, placeOf, type Kind, type Saved } from "../saved.ts";
 import { readFlights } from "../flights/view.ts";
 import { readTrains } from "../trains/view.ts";
-import { Results } from "../shell/shell.tsx";
+import { leads, putBack, Results, reveal } from "../shell/shell.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
-import { focusSoon, getState, HAS_FLIGHTS, HAS_TRAINS, loadPlaces, redraw, switchTo, visit } from "../store.ts";
+import { focusSoon, getState, HAS_FLIGHTS, HAS_TRAINS, leaveBy, loadPlaces, redraw, switchTo, takesBack, visit } from "../store.ts";
 import type { Net as Trains } from "../trains/net.ts";
 import { Heart } from "./heart.tsx";
 import { allKnown, GROUPS, groupOf, listed, middle, opens, readGroup, rowOf, sayFlight, sayTrain, sceneOf, writeGroup, type Group, type Row, type Said } from "./page.ts";
@@ -118,7 +118,7 @@ function Line({ item, row: { name, sub, open } }: { item: Saved; row: Row }) {
   const words = <><span class="mark"><Mark at={item.at} /></span><span class="two"><b>{name}</b><span class="sub">{sub}</span></span></>;
   return (
     <li>
-      {open ? <button type="button" class="row" onClick={() => show(item.at, open)} {...lights(item.at)}>{words}</button> : <div class="row">{words}</div>}
+      {open ? <button type="button" class="row" {...leads(item.at, () => show(item.at, open))} {...lights(item.at)}>{words}</button> : <div class="row">{words}</div>}
       <Heart item={item} />
     </li>
   );
@@ -160,6 +160,9 @@ export function SavedList() {
   const [works, setWorks] = useState(() => keep.works());
   /** What has been listed since the page was opened. */
   const before = useRef<Saved[]>([]);
+  const rowsOf = useRef<HTMLUListElement>(null);
+  /** The one that Back came to. */
+  const held = useRef<HTMLElement | null>(null);
   const items = useMemo(() => { before.current = listed(now, before.current); return before.current; }, [now]);
   const [group, setGroup] = useState(() => readGroup(location.search));
   const pick = (next: Group | "") => { history.replaceState(null, "", writeGroup(next)); setGroup(next); };
@@ -193,8 +196,21 @@ export function SavedList() {
     spot: ({ at, spot }) => { const hotel = hotels.get(at); return hotel ? [hotel.lat, hotel.lon] : hotel === null ? undefined : spot ?? spots.get(at); },
     tracks: trains?.tracks,
   }), more: String(settled.current) }), [group, ats, Object.keys(said).length, hotels, spots, trains?.tracks, settled.current]);
-  useLines({ scene, ground: theme, look: LINES, onPick: (id) => { const item = items.find((s) => s.at === opens(id)); const open = item && row(item).open; if (open) show(item.at, open); } });
+  useLines({ scene, ground: theme, look: LINES, onPick: (id) => { const item = items.find((s) => s.at === opens(id)); const open = item && row(item).open; if (open) { leaveBy(item!.at, rowsOf.current?.closest(".list")?.scrollTop ?? 0); show(item!.at, open); } } });
   useEffect(() => { document.title = "Saved · Pinpoints"; }, []);
+  // Back from something saved is at the same place in the list, with the focus on it. It may have been taken off since.
+  useLayoutEffect(() => {
+    const by = takesBack();
+    if (by && !(rowsOf.current && putBack(by, rowsOf.current.closest<HTMLElement>(".list")!))) { focusSoon("list"); redraw(); }
+    else if (by) held.current = document.activeElement as HTMLElement;
+    // Until the person does something.
+    const free = () => { held.current = null; };
+    const does = ["pointerdown", "wheel", "keydown"] as const;
+    for (const type of does) document.addEventListener(type, free, { capture: true, passive: true });
+    return () => { for (const type of does) document.removeEventListener(type, free, { capture: true }); };
+  }, []);
+  // The rows above it grow when what the data says about them comes, and not every browser makes up for that.
+  useLayoutEffect(() => { if (held.current) reveal(held.current); });
 
   const count = (g: Group | "") => now.filter((s) => !g || groupOf(s.at) === g).length;
   const kinds = new Set(items.map((s) => kindOf(s.at)));
@@ -208,7 +224,7 @@ export function SavedList() {
       {!works && unread !== "all" && <div class="note" role="note"><p><b>This browser isn't keeping anything for us.</b> It may be a private window, or out of space.</p></div>}
       {!items.length ? !unread.length && <Empty /> : (
         <>
-          {shown.length ? <ul class="kept">{shown.map((item) => <Line key={item.at} item={item} row={row(item)} />)}</ul>
+          {shown.length ? <ul class="kept" ref={rowsOf}>{shown.map((item) => <Line key={item.at} item={item} row={row(item)} />)}</ul>
             : <div class="empty"><p role="status">You haven't saved any {group} yet.</p></div>}
           {!kinds.has("hotels") && !kinds.has("places") ? null : data === "failed" ? <Trouble what="the hotels" again={loadPlaces} /> : failed && <Trouble what="the hotels" again={again} />}
           {flies && (broken.has("flights") || planes?.net === "failed") && <Trouble what="the flights" again={() => (stores.flights ? stores.flights.loadFlights() : wake("flights"))} />}

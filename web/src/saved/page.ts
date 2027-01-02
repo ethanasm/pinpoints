@@ -106,9 +106,9 @@ export function rowOf({ at, name, note, spot, via }: Saved, known: { hotel?: Hot
   }
   const line = known.said?.line;
   const flight = kind === "flights";
-  if (line === null) return { name, sub: flight ? "Not in the latest flights" : "Not in the latest timetables", open: at };
+  if (line === null) return { name, sub: flight ? "Not in the latest flights" : "Not in the latest timetables", open: (flight && via) || at };
   // For one place the note says which of that name it is, so it stays.
-  return { name, sub: groupOf(at) === "places" ? join(note, line) : line ? join(flight ? "Flight" : "Train", line) : note, open: at };
+  return { name, sub: groupOf(at) === "places" ? join(note, line) : line ? join(flight ? "Flight" : "Train", line) : note, open: (flight && via) || at };
 }
 
 /** The middle of a place's hotels: half are on either side, so that a stray one doesn't pull it out to sea. */

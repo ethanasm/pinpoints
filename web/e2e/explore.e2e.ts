@@ -986,3 +986,38 @@ test("a tap on the sheet's handle only moves the sheet", async ({ page, isMobile
     await expect(page.getByRole("button", { name: "Show more of the list" })).toBeVisible();
   }
 });
+
+test("what has the focus stays in sight when the window takes another shape", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a window that is resized");
+  await page.route(/\/data\/[\da-f]+\/[^/]+\.json/, (route) => { const body = metroHotels.get(route.request().url().split("/").at(-1)!); return body ? route.fulfill({ contentType: "application/json", body }) : route.fulfill({ status: 404 }); });
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await open(page, "?fly=SFO~NYC&near=marriott~hyatt", { from: metro });
+  const button = page.locator(".card .ends button").last();
+  await button.focus();
+  for (const [width, height] of [[1024, 600], [680, 820], [820, 1180], [680, 560]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(button).toBeFocused();
+    await expect(button).toBeInViewport({ ratio: 0.95 });
+    await seen(button);
+  }
+});
+
+test("the ring around the airlines' button leaves the lines above and below it to be read", async ({ page }) => {
+  await open(page, "?explore=SFO~BOS&to=DEN");
+  await page.getByRole("button", { name: "Show airlines to DEN" }).focus();
+  await page.keyboard.press("Enter");
+  const button = page.getByRole("button", { name: "Hide airlines to DEN" });
+  await expect(button).toBeFocused();
+  const gaps = await button.evaluate((e) => {
+    const words = (of: Element) => { const range = document.createRange(); range.selectNodeContents(of); return range.getBoundingClientRect(); };
+    const [own, ring] = [e.getBoundingClientRect(), getComputedStyle(e, "::after")];
+    const out = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+    const box = e.closest("section")!;
+    return { high: own.height, own: getComputedStyle(e).outlineStyle + getComputedStyle(e).boxShadow, shown: ring.outlineStyle, above: own.top + parseFloat(ring.top) - out - words(box.querySelector("h3 span")!).bottom, below: words(box.querySelector(".carriers .sub")!).top - (own.bottom - parseFloat(ring.bottom) + out) };
+  });
+  expect(gaps.high).toBeGreaterThanOrEqual(44);
+  expect(gaps.own).toBe("nonenone");
+  expect(gaps.shown).toBe("solid");
+  expect(gaps.above).toBeGreaterThanOrEqual(0);
+  expect(gaps.below).toBeGreaterThanOrEqual(0);
+});

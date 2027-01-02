@@ -1,8 +1,8 @@
-// Saved on the website, which no site that is deployed has: it waits for the privacy policy (tools/site/next.ts).
+// Saved on the website, which the live site has (tools/site/next.ts).
 import { expect, test, type Page } from "@playwright/test";
 
 const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 3}`;
-/** The new look by itself, as it would go live before Saved. */
+/** The new look without Saved. */
 const NEXT = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 2}`;
 test.use({ locale: "en-US" });
 test.beforeEach(async ({ page }) => {
@@ -13,7 +13,7 @@ const rows = (page: Page) => page.locator(".kept li");
 const tab = (page: Page) => page.getByLabel("What to look for").getByRole("button", { name: "Saved" });
 const keys = (page: Page) => page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("saved")));
 
-for (const [name, site] of [["the site that people get", ""], ["the new look by itself", NEXT]] as const) test(`${name} has no Saved, and keeps nothing`, async ({ page }) => {
+for (const [name, site] of [["the site without the switch", ""], ["the new look by itself", NEXT]] as const) test(`${name} has no Saved, and keeps nothing`, async ({ page }) => {
   await page.goto(`${site}/?saved`);
   await expect(page.getByRole("heading", { name: "Where are you headed?" })).toBeVisible();
   await page.goto(`${site}/?fly=SFO~LHR`);
@@ -71,7 +71,7 @@ test("what was opened from Saved has a way back to it, and what is opened after 
   await expect(page.locator(".card").getByRole("button", { name: "Back to Saved" })).toBeVisible();
   await back.click();
   await expect(page).toHaveURL(/\?saved$/);
-  await expect(page.locator(".title h1")).toBeFocused();
+  await expect(rows(page).filter({ hasText: "Flight" }).locator(".row")).toBeFocused();
   // A place, over its list. It stays after a reload, and goes when a hotel is opened.
   await rows(page).filter({ hasText: "Tuscany" }).locator(".row").click();
   await expect(back).toBeVisible();
@@ -227,4 +227,120 @@ test("the list is there when the flights, the trains and the hotels aren't", asy
   await expect(rows(page)).toContainText("San Francisco to London");
   await expect(rows(page)).toContainText("Nonstop route");
   await expect(page.getByText("We couldn't load the flights", { exact: false })).toBeVisible();
+});
+
+test("a flight opens from Saved with the hotel programs it was saved with", async ({ page }) => {
+  await page.goto(`${SITE}/?fly=SFO~SJD&near=marriott~hyatt`);
+  const ends = page.locator(".card .ends");
+  await expect(ends).toContainText("Marriott or Hyatt");
+  const said = await ends.innerText();
+  await page.locator(".card .heart").click();
+  await page.goto(`${SITE}/?saved`);
+  await rows(page).locator(".row").click();
+  await expect(page).toHaveURL(/\?fly=SFO~SJD&near=marriott~hyatt$/);
+  await expect(ends).toHaveText(said, { useInnerText: true });
+  await expect(page.locator(".card .heart")).toHaveAttribute("aria-pressed", "true");
+  expect(await keys(page)).toEqual(["saved:?fly=SFO~SJD"]);
+  await page.reload();
+  await expect(ends).toContainText("Marriott or Hyatt");
+});
+
+for (const from of ["SFO", "SFO~LAX"]) test(`so does one with a program saved on Explore's own card, from ${from}`, async ({ page }) => {
+  await page.goto(`${SITE}/?explore=${from}&chain=marriott&to=SJD`);
+  await page.locator(from === "SFO" ? ".card .heart" : ".card .flights .heart").first().click();
+  await page.goto(`${SITE}/?saved`);
+  await rows(page).locator(".row").click();
+  await expect(page).toHaveURL(/\?fly=SFO~SJD&near=marriott$/);
+});
+
+/** More than fits on a screen. */
+async function many(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const put = (at: string, name: string, when: number) => localStorage.setItem(`saved:${at}`, JSON.stringify([{ at, name, note: "", when, ...(at.startsWith("?hotel") && { spot: [43.77492, 11.25114] }) }]));
+    put("?hotel=marriott:flrwh", "W Florence", 1);
+    ["LHR", "CDG", "NRT", "HND", "JFK", "EWR", "ORD", "MDW", "DEN", "SEA", "LAX", "BOS", "IAD", "ATL", "MIA"].forEach((code, i) => put(`?fly=SFO~${code}`, `San Francisco to ${code}`, 10 + i));
+  });
+  await page.reload();
+  await expect(rows(page)).toHaveCount(16);
+}
+
+/** What the flights say about them comes one at a time and makes rows higher, which takes seconds on a busy machine. */
+const silent = (page: Page) => page.route(/\/data\/flights-/, () => {});
+
+test("a window that changes leaves the list where someone scrolled to, away from what has the focus", async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await silent(page);
+  await page.goto(`${SITE}/?saved`);
+  await many(page);
+  const first = rows(page).first().locator(".row");
+  const list = page.locator(".panel .list");
+  const there = () => list.evaluate((e) => e.scrollTop);
+  await first.focus();
+  // The first moment after that, a scroll is the browser's own.
+  await page.waitForTimeout(400);
+  await list.evaluate((e) => e.scrollTo(0, 250));
+  await expect(first).not.toBeInViewport();
+  const at = await there();
+  // What a browser says when someone comes back from another window: what had the focus gets it again.
+  await first.evaluate((e) => e.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width, height: height - 20 });
+  await page.waitForTimeout(500);
+  expect(await there()).toBe(at);
+  if (!isMobile) return;
+  // The sheet gets another height by a tap that leaves the focus alone, as in Safari.
+  await page.locator(".grab").evaluate((e) => e.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
+  await page.waitForTimeout(700);
+  await expect(first).toBeFocused();
+  expect(await there()).toBe(at);
+});
+
+test("a row at the edge of the list that has the focus stays in sight when the window gets lower", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await silent(page);
+  await page.goto(`${SITE}/?saved`);
+  await many(page);
+  // As slow as a sheet is on a busy phone.
+  await page.addStyleTag({ content: "* { transition-duration: 0.8s !important; }" });
+  const { width, height } = page.viewportSize()!;
+  const list = page.locator(".panel .list");
+  for (const i of [5, 8, 11]) {
+    const row = rows(page).nth(i).locator(".row");
+    await row.focus();
+    // Out of the list by a part of a pixel, as rows of uneven heights can be.
+    await list.evaluate((e, n) => { const own = e.querySelectorAll(".kept .row")[n]!.getBoundingClientRect(); e.scrollTop += own.bottom - e.getBoundingClientRect().bottom - 0.4; }, i);
+    await page.waitForTimeout(100);
+    await page.setViewportSize({ width, height: height - 150 });
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport({ ratio: 0.95 });
+    await page.waitForTimeout(1200);
+    await expect(row).toBeInViewport({ ratio: 0.95 });
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(1200);
+  }
+});
+
+for (const way of ["the browser's Back", "its own way back"]) test(`${way} from something saved is where the list was, on the one that was opened`, async ({ page }) => {
+  await page.goto(`${SITE}/?saved`);
+  await many(page);
+  const last = rows(page).last().locator(".row");
+  const list = page.locator(".panel .list");
+  const back = async () => {
+    await expect(page.locator(".card h2")).toHaveText("W Florence");
+    await (way.startsWith("the") ? page.goBack() : page.getByRole("button", { name: "Back to Saved" }).click());
+  };
+  await last.focus();
+  const top = await list.evaluate((e) => e.scrollTop);
+  expect(top).toBeGreaterThan(0);
+  await page.keyboard.press("Enter");
+  await back();
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  expect(Math.abs((await list.evaluate((e) => e.scrollTop)) - top)).toBeLessThan(60);
+  // Taken off in another tab, there is the list's title instead.
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".card h2")).toHaveText("W Florence");
+  await page.evaluate(() => { localStorage.removeItem("saved:?hotel=marriott:flrwh"); window.dispatchEvent(new StorageEvent("storage", { key: null })); });
+  await back();
+  await expect(page.locator(".title h1")).toBeFocused();
 });

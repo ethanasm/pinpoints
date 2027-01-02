@@ -1,9 +1,9 @@
 // The frame every screen stands in: the map to every edge, and on top of it either the start screen or a panel with a card.
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BackIcon, BedIcon, CloseIcon, ExploreIcon, FullHeartIcon, HeartIcon, Mark, MinusIcon, MoonIcon, NextIcon, PlaneIcon, PlusIcon, PreviousIcon, SunIcon, TrainIcon } from "../icons.tsx";
 import { withStage } from "../stage/view.tsx";
-import { cameFrom, fromSaved, getState, goBack, HAS_EXPLORE, HAS_FLIGHTS, HAS_SAVED, HAS_TRAINS, leaveBy, set, setTheme, switchTo, takesBack, takesFocus, type Sheet } from "../store.ts";
+import { cameFrom, fromSaved, getState, goBack, HAS_EXPLORE, HAS_FLIGHTS, HAS_SAVED, HAS_TRAINS, leaveBy, set, setTheme, switchTo, takesBack, takesFocus, type Left, type Sheet } from "../store.ts";
 import type { Side } from "../url.ts";
 import { FootNote } from "../about.tsx";
 import type { Item } from "../saved.ts";
@@ -121,7 +121,7 @@ function useSheet(size: Size, card: boolean, over = 0) {
   const grab = (
     <button type="button" class="grab" aria-label={sheet === "full" ? "Show the map" : "Show more of the list"} aria-expanded={sheet === "full"}
       // Not when the finger lifts: the click that follows would land on what has slid under it by then.
-      onClick={(event) => { if (event.detail === 0 || !dragged.current) set({ sheet: next() }); }}
+      onClick={(event) => { const drag = dragged.current && event.detail > 0; dragged.current = false; if (!drag) set({ sheet: next() }); }}
       onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); dragged.current = false; grip.current = { y: event.clientY, from: height, moved: false }; }}
       onPointerMove={(event) => {
         const g = grip.current;
@@ -190,6 +190,7 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
   const heading = useRef<HTMLHeadingElement>(null);
   /** Half a sheet is as high for the list as for the card, so that the map stays when one is opened. */
   const tall = docked && !(pins && size.height <= 600);
+  useFocusInSight(size, phone);
   const { style, grab, live } = useSheet(size, tall, clear?.bottom);
   const away = docked && !phone && !!card;
   // Not only when it is about something else: the same place can be searched for again.
@@ -246,6 +247,67 @@ const BackToSaved = () => <button type="button" class="text back" aria-label="Ba
 const wentFrom = () => { const from = cameFrom(); return from && from !== "saved" ? from : undefined; };
 const BackToAirport = () => <button type="button" class="text back" aria-label={`Back to ${SIDES.find(([id]) => id === wentFrom())![1]}`} onClick={goBack}><BackIcon /><span>Back</span></button>;
 
+/** Into sight, with the name of the airport it is at. */
+export const reveal = (e: HTMLElement) => { for (const at of [e.closest("section"), e]) at?.scrollIntoView({ block: "nearest" }); };
+/** Scrolls what was left to where it was, and gives the button that led away the focus. False when that is gone. */
+export function putBack(by: Left, box: HTMLElement): boolean {
+  box.scrollTop = by.top;
+  const button = [...box.querySelectorAll<HTMLElement>("[data-by]")].find((e) => e.dataset["by"] === by.button);
+  if (button) { button.focus({ preventScroll: true }); reveal(button); }
+  return !!button;
+}
+/** Whether what has the focus in a list or a card can be seen there, or nothing when nothing in one has it. */
+function focusInSight(): boolean | undefined {
+  const e = document.activeElement;
+  const box = e?.closest(".in, .list");
+  if (!e || !box) return undefined;
+  const [own, open] = [e.getBoundingClientRect(), box.getBoundingClientRect()];
+  // A row at the edge can stick out a little: rows have uneven heights, and Safari scrolls by whole pixels.
+  return own.top >= open.top - 2 && own.bottom <= open.bottom + 2;
+}
+const toSight = () => { if (focusInSight() === false) reveal(document.activeElement as HTMLElement); };
+/** A sheet takes a moment to reach its new height, and longer on a slow phone. */
+const sheetMoves = () => document.getAnimations().some((a) => a instanceof CSSTransition && a.transitionProperty === "height");
+/**
+ * When the window changes, the panel takes another shape, and what has the focus in it can end up out of sight. It is brought
+ * back, unless the person had scrolled away from it.
+ */
+function useFocusInSight(size: Size, phone: boolean): void {
+  const sighted = useRef<boolean | undefined>(undefined);
+  const first = useRef(true);
+  /** Set until the panel has its new shape. What can be seen on the way there says nothing. */
+  const moving = useRef(false);
+  useEffect(() => {
+    const look = () => { if (!moving.current) sighted.current = focusInSight(); };
+    // The browser brings what gets the focus into sight itself, in its own time, and what loads then can push it out again.
+    let since = -Infinity;
+    let last: EventTarget | null = document.activeElement;
+    // Someone who comes back to the window gives the focus again to what had it, wherever that is by now.
+    const focused = ({ target }: Event) => { const same = target === last; last = target; if (same || moving.current) return; since = performance.now(); sighted.current = !!document.activeElement?.closest(".in, .list"); };
+    const scrolled = () => { if (performance.now() - since > 300) look(); };
+    const own = () => { moving.current = false; since = -Infinity; };
+    look();
+    const all: [string, (event: Event) => void][] = [["focusin", focused], ["scroll", scrolled], ["pointerdown", own], ["wheel", own], ["keydown", own]];
+    for (const [type, act] of all) document.addEventListener(type, act, { capture: true, passive: true });
+    return () => { for (const [type, act] of all) document.removeEventListener(type, act, { capture: true }); };
+  }, []);
+  useLayoutEffect(() => {
+    if (first.current) { first.current = false; return undefined; }
+    moving.current = !!sighted.current;
+    if (!moving.current) return undefined;
+    toSight();
+    const settle = setInterval(() => {
+      if (moving.current && sheetMoves()) return;
+      clearInterval(settle);
+      if (!moving.current) return;
+      toSight();
+      moving.current = false;
+      sighted.current = focusInSight();
+    }, 100);
+    return () => clearInterval(settle);
+  }, [size, phone]);
+}
+
 /**
  * For a card with buttons that lead to another side, each with a name of its own in `data-by`. Back from there gives the
  * button that was pressed the focus: two airports can have the same number of Hyatts. It is also where the card was scrolled to.
@@ -259,16 +321,12 @@ export function useWayBack() {
     // The list that this is shown in place of may still have it.
     if (by === null || (at && at !== document.body && !at.closest("[hidden]"))) return;
     const card = title.current!.closest(".card")!;
-    if (by) card.querySelector(".in")!.scrollTop = by.top;
-    const button = by && [...card.querySelectorAll<HTMLElement>("[data-by]")].find((e) => e.dataset["by"] === by.button);
-    (button || title.current!).focus({ preventScroll: true });
-    // With the name of the airport it is at.
-    for (const at of button ? [button.closest("section"), button] : []) at?.scrollIntoView({ block: "nearest" });
+    if (!by || !putBack(by, card.querySelector<HTMLElement>(".in")!)) title.current!.focus({ preventScroll: true });
   }, []);
   return title;
 }
 /** What to give such a button. */
-export const leads = (button: string, go: () => void) => ({ "data-by": button, onClick: ({ currentTarget }: { currentTarget: HTMLElement }) => { leaveBy(button, currentTarget.closest(".in")?.scrollTop ?? 0); go(); } });
+export const leads = (button: string, go: () => void) => ({ "data-by": button, onClick: ({ currentTarget }: { currentTarget: HTMLElement }) => { leaveBy(button, currentTarget.closest(".in, .list")?.scrollTop ?? 0); go(); } });
 
 /** One thing, opened: a hotel or a route. `at` says where it is among the others, "3 of 36". */
 export function Card({ label, list, results, at, back, save, photo, onPrevious, onNext, onClose, escape = () => true, what, children }: {

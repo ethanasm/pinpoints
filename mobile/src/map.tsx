@@ -185,7 +185,8 @@ export function HotelMap({ hotels, whole, turn = 0, me, airport, picked, top, bo
       onDidFinishLoadingMap={() => { map.current?.getViewState().then(({ bounds, zoom: now }) => { zoom.current = now; setView({ box: bounds as Box, level: levelOf(now) }); }, console.warn); }}>
       <Camera ref={camera} maxZoom={MAX_ZOOM} initialViewState={initial.current ?? undefined} />
       {me && <Marker id="me" lngLat={[me.lon, me.lat]} anchor="center"><View testID="me" accessible accessibilityLabel="You are here" collapsable={false} style={s.halo}><View style={s.me} /></View></Marker>}
-      {airport && <Marker id="airport" lngLat={[airport.lon, airport.lat]} anchor="center"><View accessible accessibilityLabel={`${airport.code} airport`} collapsable={false} style={s.airport}><Icon name="airplane" size={13} color={FACE} /><Text allowFontScaling={false} style={s.code}>{airport.code}</Text></View></Marker>}
+      {/* Under its spot, so that the hotels around it cover less of its name. */}
+      {airport && <Marker id="airport" lngLat={[airport.lon, airport.lat]} anchor="top"><View testID="airport" accessible accessibilityLabel={`${airport.code} airport`} collapsable={false} style={s.airport}><Icon name="airplane" size={13} color={FACE} /><Text allowFontScaling={false} style={s.code}>{airport.code}</Text></View></Marker>}
       {shown.map((pin) => <PinMarker key={pin.key} pin={pin} on={!!picked && !!view && pins.holds(pin, picked, view.level)} onPress={press} />)}
     </GlMap>
   );

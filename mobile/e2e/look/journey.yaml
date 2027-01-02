@@ -42,8 +42,13 @@ name: journey
     visible: "[0-9]+ hotels near MDW"
     timeout: 40000
 - extendedWaitUntil:
-    visible: "MDW airport"
+    visible:
+      id: "pins"
     timeout: 60000
+# The airport's own marker. iOS can leave it out of what a test sees when a pin lies over it, so the picture has to show it.
+- assertVisible:
+    id: "airport"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 20000
 - takeScreenshot: 71-airport-hotels

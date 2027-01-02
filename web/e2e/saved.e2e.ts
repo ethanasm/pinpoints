@@ -268,6 +268,7 @@ async function many(page: Page): Promise<void> {
 const told = (page: Page) => expect(rows(page).filter({ hasText: "to LHR" })).toContainText("a week");
 
 test("a window that changes leaves the list where someone scrolled to, away from what has the focus", async ({ page, isMobile }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(`${SITE}/?saved`);
   await many(page);
   await told(page);
@@ -291,6 +292,7 @@ test("a window that changes leaves the list where someone scrolled to, away from
 });
 
 test("a row at the edge of the list that has the focus stays in sight when the window gets lower", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(`${SITE}/?saved`);
   await many(page);
   await told(page);

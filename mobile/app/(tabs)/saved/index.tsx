@@ -68,7 +68,7 @@ function useLines(items: Saved[]) {
   const planes = useSaid(typeof flights === "string" ? undefined : flights.net, items, "flights", flightLine);
   const rails = useSaid(typeof trains === "string" || outOfDate(trains.net) ? undefined : trains.net, items, "trains", trainWords);
   return (item: Saved): Line => {
-    const { at, note } = item;
+    const { at, note, via } = item;
     const kind = kindOf(at);
     // For one place the note says which of that name it is, so it stays.
     const under = (said: string | null | undefined, one: boolean, gone: string) => (said === null ? gone : one && said ? `${note}, ${said}` : said || note);
@@ -87,7 +87,7 @@ function useLines(items: Saved[]) {
     }
     if (kind === "flights") {
       const { from, to } = readFlights(at);
-      return { icon: from && !to ? "mappin.and.ellipse" : "airplane", sub: under(planes[at], !!from && !to, "Not in the latest flights"), open: () => openFlights(router, at) };
+      return { icon: from && !to ? "mappin.and.ellipse" : "airplane", sub: under(planes[at], !!from && !to, "Not in the latest flights"), open: () => openFlights(router, (NEXT && via) || at) };
     }
     const { from, to } = readTrains(at);
     return { icon: "tram.fill", sub: under(rails[at], !!from && !to, "Not in the latest timetables"), open: () => openTrains(router, at) };

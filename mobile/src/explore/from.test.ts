@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { START } from "../../../web/src/explore/view.ts";
 import { Net } from "../../../web/src/flights/net.ts";
 import { buildFlightIndex } from "../../../web/src/flights/search.ts";
@@ -12,8 +12,11 @@ const index = buildFlightIndex(net);
 test("the search offers only places to leave from", () => {
   expect(offers(net, index, "", START).map((o) => o.go.from)).toEqual(["SFO", "NYC", "ORD", "LON"]);
   const found = offers(net, index, "denver", START);
-  expect(found[0]).toMatchObject({ kind: "airport", there: false, go: { from: "DEN" } });
+  expect(found[0]).toMatchObject({ kind: "airport", there: false, right: "", go: { from: "DEN" } });
   expect(offers(net, index, "united", START).every((o) => o.kind === "airport")).toBe(true);
+  const grounded = vi.spyOn(net, "legs").mockReturnValue([]);
+  expect(offers(net, index, "denver", START)[0]!.right).toBe("No regular flights");
+  grounded.mockRestore();
 });
 
 test("one that shares an airport with a place that is there says so", () => {

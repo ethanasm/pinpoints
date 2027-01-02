@@ -1,6 +1,9 @@
 import { NativeTabs } from "expo-router/native-tabs";
 import { C, FONT } from "../../src/theme.ts";
 
+/** Where the tabs start again after the pay screen stood in their place. Without this Expo Router takes the shortest name in brackets, so Hotels. */
+export const unstable_settings = { initialRouteName: "(explore)" };
+
 export default function Tabs() {
   return (
     // These screens leave room for the bars themselves.

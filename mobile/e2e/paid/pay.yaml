@@ -126,6 +126,9 @@ name: pay
 - takeScreenshot: 69-thanks
 - tapOn: "Done"
 - extendedWaitUntil:
+    visible: "Where can you go.*"
+    timeout: 20000
+- extendedWaitUntil:
     visible: "About and credits"
     timeout: 20000
 - tapOn: "About and credits"

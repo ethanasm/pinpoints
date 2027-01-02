@@ -46,7 +46,7 @@ export function NightPage({ title, text, hint, onFind, onAbout, globe, say, chil
 }
 
 export interface Pick { key: string; name: string; right: string; onPress: () => void }
-/** Places to begin, each with how much is there. */
+/** Places to begin, each with how much is there, or its airports. */
 export const NightChips = ({ all }: { all: Pick[] }) => (
   <View style={s.chips}>
     {all.map((c) => (

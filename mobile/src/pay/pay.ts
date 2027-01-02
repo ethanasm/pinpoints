@@ -174,7 +174,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     }
   }
 
-  async function ask(): Promise<void> {
+  async function ask(fresh: boolean): Promise<void> {
     let failed = false;
     let token: string | null = null;
     try {
@@ -188,7 +188,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     }
     try {
       const { moving, account } = state.memory;
-      await settle(!isOpen(state.memory, now()), failed ? null : account);
+      await settle(fresh || !isOpen(state.memory, now()), failed ? null : account);
       if (token && moving && state.memory.account) await tell(token);
     } catch (error) {
       console.warn(error);
@@ -203,12 +203,14 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     // Time alone can end a subscription.
     if (state.status !== "starting") decide();
     if (now() - lastTry < AGAIN && state.status === "open") return refreshing ?? Promise.resolve();
-    lastTry = now();
-    return (refreshing ??= ask().then(decide).finally(() => { refreshing = undefined; }));
+    return look();
   }
 
-  /** What the store says now. What is known stays when it can't be reached, and the next look asks again. */
-  const again = () => (refreshing ??= settle(true).catch((error: unknown) => { console.warn(error); lastTry = -Infinity; }).then(decide).finally(() => { refreshing = undefined; }));
+  /** Asks the server and the store, which answers from memory unless it has to be `fresh`. */
+  function look(fresh = false): Promise<void> {
+    lastTry = now();
+    return (refreshing ??= ask(fresh).then(decide).finally(() => { refreshing = undefined; }));
+  }
 
   async function act(doing: Doing, failed: string, what: () => Promise<string>): Promise<void> {
     if (state.doing) return;
@@ -253,7 +255,7 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
           if (known && apple.at < known.at) return;
           // Two answers of one moment that don't agree, and neither says which came first: one may be from before a purchase was moved away.
           if (known && apple.at === known.at) {
-            if (JSON.stringify(apple) !== JSON.stringify(known)) void again();
+            if (JSON.stringify(apple) !== JSON.stringify(known)) void look(true);
             return;
           }
           remember({ apple });

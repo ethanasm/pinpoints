@@ -750,11 +750,21 @@ test("two answers of one moment that don't agree are settled by asking the store
   world.owned.set("a", [sub()]);
   world.changed({ at: now, subscriptions: [sub()] });
   await vi.waitFor(() => expect(former.get().status).toBe("open"));
-  // The same answer again asks nobody, and a later one needs no asking.
+  // The same answer again asks nobody.
   world.changed(former.get().memory.apple!);
-  world.changed({ at: now + 1, subscriptions: [] });
-  expect(former.get().status).toBe("shut");
+  await former.refresh();
   expect(fresh).toHaveBeenCalledTimes(2);
+});
+
+test("someone who paid on the website gets in with a look that began with the store's conflicting answers", async () => {
+  world.kept.token = "t";
+  const pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("shut");
+  world.web = [sub({ store: "stripe" })];
+  world.changed({ at: now, subscriptions: [sub()] });
+  await pay.refresh();
+  expect(pay.get()).toMatchObject({ status: "open", memory: { account: { access: true }, apple: { subscriptions: [] } } });
 });
 
 test("with the store out of reach, a conflicting answer of the same moment changes nothing until the next look", async () => {

@@ -168,10 +168,10 @@ name: explore
     centerElement: true
     timeout: 30000
 - tapOn: "Boston to Chicago, .*"
+# The same screen, with its list still pulled up.
 - extendedWaitUntil:
-    visible: "[0-9]+ airlines? nonstop.*"
+    visible: "Boston to Chicago\\. Change"
     timeout: 30000
-- tapOn: "Show more of the list"
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element: "Hyatt, [0-9]+ hotels within 40 miles of ORD"

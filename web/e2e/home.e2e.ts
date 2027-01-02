@@ -56,10 +56,10 @@ async function drag(page: Page, across: number, down: number): Promise<void> {
   await page.waitForTimeout(150);
   await page.mouse.up();
 }
-/** Zooms out like a person does: with the buttons, or on a phone, which has none, with the wheel. */
+/** Zooms out like a person does: with the buttons, or on a phone, which has none, with the wheel. High on the map, so that what is south comes up from behind the list. */
 async function zoomOut(page: Page): Promise<void> {
   if (!phone(page)) await page.getByRole("button", { name: "Zoom out" }).click();
-  else { await page.mouse.move(60, 330); for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 400); await page.waitForTimeout(80); } }
+  else { await page.mouse.move(60, 230); for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 400); await page.waitForTimeout(80); } }
   await page.waitForTimeout(400);
 }
 
@@ -982,7 +982,8 @@ test("the list follows a map that is moved by hand, and there is a way back", as
   const back = page.getByRole("button", { name: "Back to Maui" });
   await expect(back).toHaveCount(0);
   // Until Hawaii Island is in view too. Where less of the map is open it starts from further out, and the list would pause.
-  for (let i = 0; i < 3 && !(await list(page).getByText("Fairmont Orchid").isVisible()); i++) await zoomOut(page);
+  const there = () => list(page).getByText("Fairmont Orchid").waitFor({ timeout: 1000 }).then(() => true, () => false);
+  for (let i = 0; i < 3; i++) { await zoomOut(page); if (await there()) break; }
   await expect(title(page)).toHaveText(/^\d+ hotels in view$/);
   await expect(list(page).getByText("Fairmont Orchid")).toBeVisible();
   await expect(page).toHaveURL(/in=tuscany-it~@-[\d.]+,[\d.]+,-[\d.]+,[\d.]+&at=@/);

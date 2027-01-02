@@ -263,9 +263,9 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
     <Card label={place.label} list={page.from.map((f) => f.label).join(" and ")} results={count(order.length, page.more ? "example" : "result")} what="place" save={__SAVED__ && one ? saves(page.from[0]!, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
       <div class="named"><h2 tabIndex={-1} ref={title}>{place.label}</h2>{airports.length > 1 && <b>{airports.length} airports</b>}</div>
       <p class="who">{sub}</p>
+      <p class="seen">Air time · Flights seen {span(know.net.from, know.net.to)}</p>
       {meet && (
         <>
-          <p class="seen">Air time · Flights seen {span(know.net.from, know.net.to)}</p>
           <div class="meet">
             <table>
               <thead><tr><th scope="col">Arrive at</th>{meet.heads.map((head) => <th scope="col" key={head}>{head}</th>)}</tr></thead>

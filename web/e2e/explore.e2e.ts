@@ -904,3 +904,49 @@ test("on a phone one button leads to every filter, and each back to the others",
   await expect(filters(page)).toBeFocused();
   await expect(page).toHaveURL(/\?explore=SFO$/);
 });
+
+test("flights that never come are given up, and trying again keeps the filters", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-28T12:00:00Z") });
+  const held: (() => Promise<void>)[] = [];
+  let hold = true;
+  await open(page, "?explore", {});
+  await page.route(/\/routes\.json/, async (route) => {
+    if (!hold) return route.fallback();
+    await new Promise<void>((done) => held.push(async () => { await route.fulfill({ json: { nonsense: true } }).catch(() => {}); done(); }));
+  });
+  await page.goto(`${SITE}/?explore=SFO&chain=hyatt&most=360`);
+  await expect(page.getByText("Loading flights…")).toBeVisible();
+  await page.clock.fastForward(19_000);
+  await expect(page.getByText("Loading flights…")).toBeVisible();
+  await page.clock.fastForward(2000);
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect(page.getByText("We couldn't load the flights.")).toBeVisible();
+  hold = false;
+  await again.click();
+  await expect(title(page)).toHaveText("2 destinations fit");
+  await expect(page).toHaveURL(/\?explore=SFO&chain=hyatt&most=360$/);
+  // The old answers come after all, and change nothing.
+  for (const late of held) await late();
+  await page.waitForTimeout(200);
+  await expect(title(page)).toHaveText("2 destinations fit");
+});
+
+test("what is small on a phone takes a finger from around it", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only for fingers");
+  await open(page, "?explore=SFO&chain=hyatt");
+  await expect(rows(page).first()).toBeVisible();
+  /** How high the part is that a tap in its middle column reaches. */
+  const high = (at: Locator) => at.evaluate((e) => {
+    const { left, top, width, height } = e.getBoundingClientRect();
+    const own = (y: number) => e.contains(document.elementFromPoint(left + width / 2, y));
+    let [from, to] = [top + height / 2, top + height / 2];
+    while (own(from - 1)) from--;
+    while (own(to + 1)) to++;
+    return to - from + 1;
+  });
+  expect(await high(page.getByRole("button", { name: "Show more of the list" }))).toBeGreaterThanOrEqual(43);
+  expect(await high(page.getByRole("button", { name: "Pinpoints, start again" }))).toBeGreaterThanOrEqual(43);
+  // And the button beside the title stays its own.
+  await filters(page).click();
+  await expect(menu(page)).toBeVisible();
+});

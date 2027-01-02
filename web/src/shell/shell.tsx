@@ -12,7 +12,7 @@ import { AccountButton } from "./account.tsx";
 import { Find } from "./find.tsx";
 import { Frame, Globe, MapCredit, useSize, type MapLook } from "./frame.tsx";
 import type { Cover } from "../stage/camera.ts";
-import { coverOf, sheetHeight, type Size } from "./layout.ts";
+import { coverOf, noteHeight, sheetHeight, type Size } from "./layout.ts";
 
 declare const __SAVED__: boolean;
 
@@ -170,6 +170,8 @@ export interface ResultsProps {
   clear?: Partial<Cover>;
   /** What it is about, such as the address. When this changes the list starts from the top again. */
   about: string;
+  /** The map keeps more of a low phone, where pins and credits need the room. */
+  pins?: boolean;
   onHome(): void;
 }
 
@@ -178,12 +180,14 @@ const low = __NEXT__ ? 800 : 620;
 /** In the new look a wide screen shows the card in place of the list too, in the one panel, so that the map keeps its room. */
 const docked = __NEXT__;
 
-export function Results({ look, said, title, sub, save, action, beside, above, chips, children, foot, card, over, clear, about, onHome }: ResultsProps) {
+export function Results({ look, said, title, sub, save, action, beside, above, chips, children, foot, card, over, clear, about, pins = false, onHome }: ResultsProps) {
   const { phone, sheet, theme } = getState();
   const size = useSize();
   const list = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const { style, grab, live } = useSheet(size, docked, clear?.bottom);
+  /** Half a sheet is as high for the list as for the card, so that the map stays when one is opened. */
+  const tall = docked && !(pins && size.height <= 600);
+  const { style, grab, live } = useSheet(size, tall, clear?.bottom);
   const away = docked && !phone && !!card;
   // Not only when it is about something else: the same place can be searched for again.
   // Picking something on the start screen or a phone takes away what had the focus.
@@ -213,8 +217,10 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
       {docked ? <div class="rest" hidden={away}>{rest}</div> : rest}
     </div>
   );
+  const cover = coverOf(size, phone, sheet, docked ? phone && (tall || !!card) : !!card, clear?.bottom);
+  if (docked && phone) cover.top += noteHeight(size, !!getState().mapProblem);
   return (
-    <Frame size={size} cover={coverOf(size, phone, sheet, docked ? phone : !!card, clear?.bottom)} look={look} start={false} {...(clear && { clear })}>
+    <Frame size={size} cover={cover} look={look} start={false} {...(clear && { clear })}>
       {/* The panel comes first for a keyboard and a screen reader. */}
       <main class="results" ref={screen}>
         {phone && <div class="mtop"><Find said={said}>{home}</Find>{beside}</div>}
@@ -253,7 +259,8 @@ export function useWayBack() {
     if (by) card.querySelector(".in")!.scrollTop = by.top;
     const button = by && [...card.querySelectorAll<HTMLElement>("[data-by]")].find((e) => e.dataset["by"] === by.button);
     (button || title.current!).focus({ preventScroll: true });
-    if (button) button.scrollIntoView({ block: "nearest" });
+    // With the name of the airport it is at.
+    for (const at of button ? [button.closest("section"), button] : []) at?.scrollIntoView({ block: "nearest" });
   }, []);
   return title;
 }

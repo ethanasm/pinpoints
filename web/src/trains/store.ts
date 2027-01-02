@@ -1,4 +1,5 @@
 // The Trains side's state. Like the hotel side's in ../store.ts, and drawn by it.
+import { getJson } from "../get.ts";
 import type { LinesFile, TownsFile } from "../../../shared/packed.ts";
 import { answer } from "../shell/finds.ts";
 import { focusSoon, getState, placeOf, placesNamed, redraw, rewrite, visit, whenAddress } from "../store.ts";
@@ -44,11 +45,7 @@ export function setTrains(patch: Partial<TrainState>): void {
   redraw();
 }
 
-async function get<T>(name: string): Promise<T> {
-  const response = await fetch(`${__TRAINS__}/${name}`);
-  if (!response.ok) throw new Error(`${response.status} for ${name}`);
-  return (await response.json()) as T;
-}
+const get = <T>(name: string) => getJson(`${__TRAINS__}/${name}`) as Promise<T>;
 
 export function loadTrains(): void {
   setTrains({ net: "loading" });

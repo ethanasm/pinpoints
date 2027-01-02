@@ -119,3 +119,15 @@ body { font-variant-numeric: tabular-nums lining-nums; }
 .wide .dock > .card { position: relative; right: auto; top: auto; z-index: 1; flex: 1; width: auto; min-height: 0; max-height: none; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 26px 26px; box-shadow: none; animation: none; }
 :root[data-theme="dark"] .wide .dock { outline: 1px solid var(--line); outline-offset: -1px; }
 :root[data-theme="dark"] .wide .dock > .panel { border-color: transparent; }
+
+/* On a phone, what is small keeps its look and takes a finger from a little around it. */
+.phone .grab { position: relative; }
+.phone .grab::after { content: ""; position: absolute; inset: 0 0 -18px; }
+.phone :is(.title, .round-row, .origins, .from) :is(button, a) { position: relative; z-index: 1; }
+.phone .maplibregl-ctrl-attrib-button::after { content: ""; position: absolute; inset: -10px; }
+.phone .end :is(a, button) { padding-block: 13px; }
+.phone .end button { margin-block: -13px; }
+.phone .home { margin: -2px; padding: 2px; }
+.phone .stops .two button { position: relative; z-index: 1; margin-block: -11px; padding-block: 11px; }
+.phone .ride input { height: 44px; margin-block: -9px; }
+.phone :is(.pick, .places) button { min-height: 44px; }

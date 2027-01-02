@@ -1,5 +1,5 @@
 // Explore: everywhere nonstop from one place or two, by hotel program, time in the air, alliance and typical weather.
-import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { FootNote } from "../about.tsx";
 import type { Place } from "../flights/explore.ts";
 import { Net, type Spot } from "../flights/net.ts";
@@ -16,7 +16,7 @@ import { flightItem } from "../saved.ts";
 import { Heart } from "../saved/heart.tsx";
 import { getState, openSearch, set, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
-import { anyOf, cardOf, explorePage, MONTHS, ofChain, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
+import { anyOf, cardOf, explorePage, MONTHS, ofChain, plainView, rowWords, spotWords, took, type AirportWords, type CardWords, type ExplorePage, type Know } from "./page.ts";
 import { getExplore, go, goFree, goStart, canOffer, known, needClimate, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
 import { EXAMPLES, LEAD, MOST_PLACES, OVER, writeExplore } from "./view.ts";
 import "../flights/flights.css";
@@ -176,8 +176,8 @@ function List({ know, page }: { know: Know; page: ExplorePage }) {
       <Notes know={know} page={page} />
       {!page.all.length && (
         <div class="empty">
-          <p role="status">{page.filtered ? "No nonstop routes match every active filter." : "Either no airline flies from here regularly now, or nobody nearby was tracking planes."}</p>
-          <div>{page.loosen.filter((l) => l.n).slice(0, 3).map((l, i) => <button type="button" key={l.text} class={i ? "quiet" : "solid"} onClick={() => go(l.view)}>{l.text} ({l.n.toLocaleString("en-US")})</button>)}
+          <p role="status">{page.filtered ? "No nonstop routes match every active filter. Try changing one thing. Your other choices will stay." : "Either no airline flies from here regularly now, or nobody nearby was tracking planes."}</p>
+          <div>{page.loosen.filter((l) => l.n).slice(0, 4).map((l, i) => <button type="button" key={l.text} class={i ? "quiet" : "solid"} onClick={() => go(l.view)}>{l.text} ({l.n.toLocaleString("en-US")})</button>)}
             {page.filtered && !page.preview && writeExplore(plainView(view)) !== writeExplore({ ...view, to: "" }) && <button type="button" class="quiet" onClick={() => go(plainView(view))}>Clear all filters</button>}</div>
         </div>
       )}
@@ -200,9 +200,35 @@ const when = (net: Net) => `${span(net.from, net.to)}${holiday(net) ? " · Holid
 /** The route there, to save. */
 const saves = (from: Spot, place: Place) => flightItem({ ...NO_FLIGHTS, from: from.code, to: place.code }, `${from.label} to ${place.label}`);
 
+const Carriers = ({ airport }: { airport: AirportWords }) => <>{airport.ways.map((way) => (
+  <div class="carriers" key={way.key}>
+    {way.from && <p class="sub">{way.from}</p>}
+    {way.legs.map((leg) => <p key={leg.leg.airline.code}><b>{leg.name}</b><span>{leg.time}{leg.often && <> · <Often text={leg.often} /></>}</span></p>)}
+  </div>
+))}</>;
+/** For two people the times by airport come first, and who flies there when it is asked for. */
+function Airlines({ airport }: { airport: AirportWords }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" class="text show" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} airlines to ${airport.code}`} onClick={() => setOpen(!open)}>{open ? "Hide" : "Show"} airlines<DownIcon /></button>
+      {open && <Carriers airport={airport} />}
+    </>
+  );
+}
+function Split({ ways, text }: NonNullable<CardWords["split"]>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div class="split">
+      <button type="button" class="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>Compare separate arrivals<DownIcon /></button>
+      {open && <div class="note" role="note"><WarnIcon /><div><b>Different airports</b><ul>{ways.map((way) => <li key={way.legs.join()}>{way.legs.map((leg) => <span key={leg}>{leg}</span>)}<span>{way.apart}</span></li>)}</ul><p>{text}</p></div></div>}
+    </div>
+  );
+}
+
 function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place: Place }) {
   const { view, unit } = getExplore();
-  const { sub, apart, airports, weather } = cardOf(know, place, page.from, view, unit);
+  const { sub, apart, airports, weather, meet, split } = cardOf(know, place, page.from, view, unit);
   const order = page.shown.map((p) => p.code);
   const at = order.indexOf(place.code);
   const step = (by: number) => { const to = order[(at + by + order.length) % order.length]!; tweak({ to }); };
@@ -210,20 +236,28 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
   const title = useWayBack();
   return (
     <Card label={place.label} list={page.from.map((f) => f.label).join(" and ")} results={count(order.length, "result")} what="place" save={__SAVED__ && one ? saves(page.from[0]!, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
-      <h2 tabIndex={-1} ref={title}>{place.label}</h2>
+      <div class="named"><h2 tabIndex={-1} ref={title}>{place.label}</h2>{airports.length > 1 && <b>{airports.length} airports</b>}</div>
       <p class="who">{sub}</p>
+      {meet && (
+        <>
+          <p class="seen">Air time · Flights seen {span(know.net.from, know.net.to)}</p>
+          <div class="meet">
+            <table>
+              <thead><tr><th scope="col">Arrive at</th>{meet.heads.map((head) => <th scope="col" key={head}>{head}</th>)}</tr></thead>
+              <tbody>{meet.rows.map((row) => <tr key={row.code}><th scope="row">{row.code}</th>{row.times.map((time, i) => <td key={meet.heads[i]} class={/\d/.test(time) ? undefined : "none"}>{time}</td>)}</tr>)}</tbody>
+            </table>
+            <p class="sub">{meet.fine}</p>
+          </div>
+        </>
+      )}
+      {split && <Split key={place.code} {...split} />}
       {weather && <dl class="typical"><dt>{weather.title}</dt><dd><span>Afternoon high</span> <b>{weather.high}</b></dd><dd><span>Rain and snow in the month</span> <b>{weather.rain}</b></dd></dl>}
       {apart && <div class="note" role="note"><WarnIcon /><p>{apart}</p></div>}
       <div class="airports">
         {airports.map((a) => (
           <section key={a.code} aria-label={`${a.name}, ${a.code}`}>
             <h3><span>{a.name}</span><span>{a.code}</span></h3>
-            {a.ways.map((way) => (
-              <div class="carriers" key={way.key}>
-                {way.from && <p class="sub">{way.from}</p>}
-                {way.legs.map((leg) => <p key={leg.leg.airline.code}><b>{leg.name}</b><span>{leg.time}{leg.often && <> · <Often text={leg.often} /></>}</span></p>)}
-              </div>
-            ))}
+            {meet ? <Airlines key={place.code} airport={a} /> : <Carriers airport={a} />}
             <div class="near">
               <p class="sub">{a.chains.length ? `Hotels within ${HOTEL} miles` : `No ${view.chains.length ? `${anyOf(view)} hotels` : "hotels"} within ${HOTEL} miles`}</p>
               {a.chains.length > 0 && <div>{a.chains.map((c) => <button type="button" key={c.id} aria-label={`${ofChain(c.n, c.id)}, hotels within ${HOTEL} miles of ${a.code}`} {...leads(`${a.code} ${c.id}`, () => visitHotels(a.area, c.id, "explore"))}><Swatch chain={c.id} />{ofChain(c.n, c.id)}</button>)}</div>}

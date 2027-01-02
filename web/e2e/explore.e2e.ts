@@ -280,10 +280,28 @@ test("flights that don't come can be tried again, and the filters come with them
   await offers(page, ["Flight time", "Typical weather"]);
 });
 
+for (const tablet of [false, true]) test(`for two people the times come before the airlines${tablet ? ", on a tablet too" : ""}`, async ({ page, isMobile }) => {
+  if (tablet) await page.setViewportSize(isMobile ? { width: 820, height: 1180 } : { width: 1024, height: 768 });
+  await open(page, "?explore=SFO~BOS&to=DEN");
+  const card = page.locator(".card");
+  await expect(card.getByRole("row")).toHaveText([/Arrive at\s*From SFO\s*From BOS/, /DEN\s*2h 30m\s*4h 30m/]);
+  await expect(card.getByRole("table")).toBeInViewport({ ratio: 1 });
+  await expect(card.locator(".carriers")).toHaveCount(0);
+  const airlines = card.getByRole("button", { name: "Show airlines to DEN" });
+  await airlines.focus();
+  await page.keyboard.press("Enter");
+  await expect(card.locator(".carriers")).toHaveText([/From San Francisco, SFO\s*United/, /From Boston, BOS\s*United/]);
+  await expect(card.getByRole("button", { name: "Hide airlines to DEN" })).toBeFocused();
+  // One airport has nothing to compare, and the next place starts shut.
+  await expect(card.getByRole("button", { name: "Compare separate arrivals" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Next place" }).click();
+  await expect(card.locator(".carriers")).toHaveCount(0);
+});
+
 test("when nothing fits, what was asked can be loosened one thing at a time", async ({ page }) => {
   await open(page, "?explore=SFO~BOS&chain=hyatt&most=10");
   await expect(title(page)).toHaveText("0 destinations match these filters");
-  await page.getByRole("button", { name: "Any flight time (2)" }).click();
+  await page.getByRole("button", { name: "Remove 10m limit (2)" }).click();
   await expect(title(page)).toHaveText("2 destinations fit");
   await expect(page).toHaveURL(/\?explore=SFO~BOS&chain=hyatt$/);
 });

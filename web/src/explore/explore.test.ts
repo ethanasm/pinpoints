@@ -84,7 +84,7 @@ test("a filter that this copy of the data can't do is said, and neither sells no
 
 test("when nothing fits, each thing asked can be taken off alone, with what that gives", () => {
   const { loosen } = at(view({ from: ["SFO", "BOS"], chains: ["hyatt"], most: 10 }));
-  expect(loosen.map((l) => [l.text, l.n])).toEqual([["Any flight time", 2], ["Any hotel program", 0], ["Only from San Francisco", 0]]);
+  expect(loosen.map((l) => [l.text, l.n])).toEqual([["Remove 10m limit", 2], ["Remove Hyatt", 0], ["Remove Boston", 0], ["Remove San Francisco", 0]]);
   expect(loosen[0]!.view.chains).toEqual(["hyatt"]);
 });
 
@@ -120,6 +120,37 @@ test("two people who land at different airports are told so", () => {
   expect(cardOf(know, place, [sfo!, bos!], START, "F").apart).toBe("");
   const elsewhere = { ...place, ways: [place.ways[0]!, place.ways[1]!.map((way) => ({ ...way, to: know.net.airports.get("ORD")! }))] };
   expect(cardOf(know, elsewhere, [sfo!, bos!], START, "F").apart).toBe("You would land at different airports: DEN from San Francisco, and ORD from Boston.");
+});
+
+test("for two people the fastest time to each airport comes first, and no flight isn't the same as an unknown time", () => {
+  const { net, extra } = know;
+  const spots = ["SFO", "BOS"].map((code) => net.spot(code)!);
+  /** As if these airports were one city's. */
+  const city = (ways: string[][], airports: string[]) => ({
+    code: "DEN", label: "Twin Cities", airports: airports.map((code) => ({ airport: net.airports.get(code)!, hotels: 0 })),
+    ways: ways.map((to, i) => to.map((code) => { const legs = net.legs(spots[i]!).filter((leg) => leg.to.code === code); return { from: legs[0]!.from, to: legs[0]!.to, legs, n: 14 }; })),
+  });
+  const words = (ways: string[][], airports: string[], patch: Partial<View> = {}, k = know) => cardOf(k, city(ways, airports), spots, view({ from: ["SFO", "BOS"], ...patch }), "F");
+  const rows = (...all: Parameters<typeof words>) => Object.fromEntries(words(...all).meet!.rows.map((r) => [r.code, r.times]));
+  const all = words([["DEN", "ORD"], ["DEN", "ORD"]], ["DEN", "ORD"]);
+  expect(all.meet!.heads).toEqual(["From SFO", "From BOS"]);
+  expect(all.meet!.fine).toBe("Fastest flight from each. Time in the air.");
+  expect(rows([["DEN", "ORD"], ["DEN", "ORD"]], ["DEN", "ORD"])).toEqual({ DEN: ["2h 30m", "4h 30m"], ORD: ["4h", "2h 30m"] });
+  // Both can land at one, and that they needn't is for whoever asks.
+  expect([all.apart, all.split!.ways.length]).toEqual(["", 2]);
+  expect(all.split!.ways).toContainEqual({ legs: ["SFO → DEN 2h 30m", "BOS → ORD 2h 30m"], apart: expect.stringMatching(/^\d+ miles apart$/) as string });
+  expect(all.split!.text).toMatch(/or both fly to (DEN or ORD|ORD or DEN)\.$/);
+  // Too long, never flown, and not known.
+  expect(rows([["DEN"], ["ORD"]], ["DEN", "ORD", "HNL"], { most: 200 })).toEqual({ DEN: ["2h 30m", "None fits"], ORD: ["None fits", "2h 30m"], HNL: ["None fits", "No nonstop"] });
+  expect(words([["DEN"], ["ORD"]], ["DEN", "ORD"], { most: 200 })).toMatchObject({ split: null, apart: expect.stringContaining("different airports") as string });
+  expect(rows([["DEN"], ["DEN"]], ["DEN"], {}, nothing)).toEqual({ DEN: ["Unknown", "Unknown"] });
+  expect(rows([["DEN"], ["DEN"]], ["DEN"], {}, { ...nothing, timing: true })).toEqual({ DEN: ["Loading…", "Loading…"] });
+  const some = new Extra({ codes: [], airlines: [], routes: [] }, null);
+  some.minutes = (leg) => (leg.from.code === "SFO" ? extra.minutes(leg) : undefined);
+  Object.assign(some, { times: true });
+  expect(rows([["DEN"], ["ORD"]], ["DEN", "ORD"], { most: 200 }, { ...know, extra: some })).toEqual({ DEN: ["2h 30m", "Unknown"], ORD: ["None fits", "Unknown"] });
+  // One person has none of it.
+  expect(cardOf(know, city([["DEN"]], ["DEN"]), [spots[0]!], view({}), "F")).toMatchObject({ meet: null, split: null });
 });
 
 test("the map moves when other places fit, though as many", () => {

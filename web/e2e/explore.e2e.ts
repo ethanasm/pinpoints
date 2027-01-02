@@ -289,11 +289,11 @@ for (const tablet of [false, true]) test(`for two people the times come before t
   await expect(card.getByRole("row")).toHaveText([/Arrive at\s*From SFO\s*From BOS/, /DEN\s*2h 30m\s*4h 30m/]);
   await expect(card.getByRole("table")).toBeInViewport({ ratio: 1 });
   await expect(card.locator(".carriers")).toHaveCount(0);
-  const airlines = card.getByRole("button", { name: "Show airlines to DEN" });
+  const airlines = card.getByRole("button", { name: "Show airlines to DEN", expanded: false });
   await airlines.focus();
   await page.keyboard.press("Enter");
   await expect(card.locator(".carriers")).toHaveText([/From San Francisco, SFO\s*United/, /From Boston, BOS\s*United/]);
-  await expect(card.getByRole("button", { name: "Hide airlines to DEN" })).toBeFocused();
+  await expect(card.getByRole("button", { name: "Hide airlines to DEN", expanded: true })).toBeFocused();
   // One airport has nothing to compare, and the next place starts shut.
   await expect(card.getByRole("button", { name: "Compare separate arrivals" })).toHaveCount(0);
   await page.getByRole("button", { name: "Next place" }).click();
@@ -903,4 +903,72 @@ test("on a phone one button leads to every filter, and each back to the others",
   await expect(filters(page)).toHaveText("Filters");
   await expect(filters(page)).toBeFocused();
   await expect(page).toHaveURL(/\?explore=SFO$/);
+});
+
+test("flights that never come are given up, and trying again keeps the filters", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-12-28T12:00:00Z") });
+  const held: (() => Promise<void>)[] = [];
+  let hold = true;
+  await open(page, "?explore", {});
+  await page.route(/\/routes\.json/, async (route) => {
+    if (!hold) return route.fallback();
+    await new Promise<void>((done) => held.push(async () => { await route.fulfill({ json: { nonsense: true } }).catch(() => {}); done(); }));
+  });
+  await page.goto(`${SITE}/?explore=SFO&chain=hyatt&most=360`);
+  await expect(page.getByText("Loading flights…")).toBeVisible();
+  await page.clock.fastForward(19_000);
+  await expect(page.getByText("Loading flights…")).toBeVisible();
+  await page.clock.fastForward(2000);
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect(page.getByText("We couldn't load the flights.")).toBeVisible();
+  hold = false;
+  await again.click();
+  await expect(title(page)).toHaveText("2 destinations fit");
+  await expect(page).toHaveURL(/\?explore=SFO&chain=hyatt&most=360$/);
+  // The old answers come after all, and change nothing.
+  for (const late of held) await late();
+  await page.waitForTimeout(200);
+  await expect(title(page)).toHaveText("2 destinations fit");
+});
+
+test("what is small on a phone takes a finger from around it", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only for fingers");
+  await open(page, "?explore=SFO&chain=hyatt");
+  await expect(rows(page).first()).toBeVisible();
+  /** How high the part is that a tap in its middle column reaches. */
+  const high = (at: Locator) => at.evaluate((e) => {
+    const { left, top, width, height } = e.getBoundingClientRect();
+    const own = (y: number) => e.contains(document.elementFromPoint(left + width / 2, y));
+    let [from, to] = [top + height / 2, top + height / 2];
+    while (own(from - 1)) from--;
+    while (own(to + 1)) to++;
+    return to - from + 1;
+  });
+  expect(await high(page.getByRole("button", { name: "Show more of the list" }))).toBeGreaterThanOrEqual(43);
+  expect(await high(page.getByRole("button", { name: "Pinpoints, start again" }))).toBeGreaterThanOrEqual(43);
+  // And the button beside the title stays its own.
+  await filters(page).click();
+  await expect(menu(page)).toBeVisible();
+  // Right under the handle.
+  await open(page, "?in=tuscany-it~maui-us-hi");
+  const places = page.getByRole("group", { name: "Your places" }).getByRole("button");
+  await expect(places).toHaveCount(4);
+  for (const button of await places.all()) expect(await high(button)).toBeGreaterThanOrEqual(43);
+});
+
+test("a tap on the sheet's handle only moves the sheet", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only for fingers");
+  for (const at of ["?in=tuscany-it", "?explore=SFO"]) {
+    await open(page, at);
+    await expect(page.locator(".panel .title h1")).toHaveText(/^\d+ /);
+    const address = page.url();
+    const { x, y, width, height } = (await page.locator(".grab").boundingBox())!;
+    await page.touchscreen.tap(x + width / 2, y + height / 2);
+    await expect(page.getByRole("button", { name: "Show the map" })).toBeVisible();
+    await page.waitForTimeout(400);
+    expect(page.url()).toBe(address);
+    const up = (await page.locator(".grab").boundingBox())!;
+    await page.touchscreen.tap(up.x + up.width / 2, up.y + up.height / 2);
+    await expect(page.getByRole("button", { name: "Show more of the list" })).toBeVisible();
+  }
 });

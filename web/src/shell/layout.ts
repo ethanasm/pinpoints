@@ -26,6 +26,9 @@ export const navHeight = ({ safe }: Size) => 60 + Math.max(14, safe.bottom);
 /** What the map may have to say, over what stands on the sheet. */
 const NOTE = 64;
 
+/** What the map says of its own trouble on a phone, over the top of it. On a low one that would leave no map. */
+export const noteHeight = ({ height }: Size, said: boolean) => (said && height > 700 ? NOTE + 8 : 0);
+
 /** `over` is the height of what stands on the sheet, such as the player. Half a sheet on a low phone leaves it its place, and the map's note too. */
 export function sheetHeight(sheet: Sheet, size: Size, card = false, over = 0): number {
   const most = size.height - navHeight(size) - TOP - size.safe.top;

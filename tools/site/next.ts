@@ -1,7 +1,7 @@
-// The new look, off until the maintainer has seen it. PINPOINTS_NEXT=1 builds the site with it, and without that
-// nothing of it is in the build.
+// The new look, which the live site has since the maintainer said so on 2027-01-02: PINPOINTS_NEXT=1 in deploy-worker.yml and
+// deploy.yml builds the site with it. Without that nothing of it is in the build, which is the way back to the old one.
 //
-// A file X.next.ts beside X.ts takes its place, and what X.next.css says comes after X.css. When the look is approved each
+// A file X.next.ts beside X.ts takes its place, and what X.next.css says comes after X.css. Once nobody needs the old look each
 // takes its neighbour's place for good, and this file goes.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -13,7 +13,7 @@ import { EXAMPLES } from "../../web/src/explore/view.ts";
 import { Net } from "../../web/src/flights/net.ts";
 
 export const NEXT = process.env.PINPOINTS_NEXT === "1";
-/** Saved on the website, which has a switch of its own: the privacy policy has to say so first, and the maintainer approves that. */
+/** Saved on the website, which has a switch of its own. The privacy policy covers it. */
 export const SAVED = NEXT && process.env.PINPOINTS_SAVED === "1";
 
 /** Files that take the place of those with their names in web/public/, such as the icon. Beside them they would be published. */

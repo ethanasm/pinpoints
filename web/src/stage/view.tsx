@@ -5,6 +5,7 @@ import { getState, set } from "../store.ts";
 import type { Cover } from "./camera.ts";
 import type { Stage } from "./stage.ts";
 
+declare const __NEXT__: boolean;
 let stage: Stage | null = null;
 /** The map's own element. It outlives the screen it is on, so that the map flies from one to the next. */
 const ground = document.createElement("div");
@@ -70,6 +71,9 @@ export function StageView({ ground: look, cover, credit, label, quiet }: { groun
   // After the first paint, which the map would hold up.
   useEffect(() => { const id = setTimeout(open, 0); return () => clearTimeout(id); }, []);
   useLayoutEffect(() => stage?.cover(cover), [cover.top, cover.right, cover.bottom, cover.left]);
+  // What was shown before the note came is shown again beside it, as after the window changes. A map on its way goes there by itself (stage.ts), and someone moving it is left alone.
+  const noted = __NEXT__ && phone && !!mapProblem && !quiet;
+  useLayoutEffect(() => { if (noted && stage && !stage.map.isMoving()) stage.map.resize(); }, [noted]);
   useLayoutEffect(() => stage?.ground(look), [look]);
   useLayoutEffect(() => stage?.credit(credit), [credit, phone]);
   return (

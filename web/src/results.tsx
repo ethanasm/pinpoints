@@ -230,7 +230,7 @@ export function Results() {
   const programs = loaded ? new Set(list.map((h) => h.chain)).size : 0;
   return (
     <>
-      <Screen look={{ ground: theme, credit: "Hotels: All The Places, Overture Maps", label: `Map of hotels in ${inside(name)}` }} said={moved ? "This area" : name} title={title} save={__SAVED__ && place && !moved ? placeItem(place) : undefined} onHome={goHome}
+      <Screen pins look={{ ground: theme, credit: "Hotels: All The Places, Overture Maps", label: `Map of hotels in ${inside(name)}` }} said={moved ? "This area" : name} title={title} save={__SAVED__ && place && !moved ? placeItem(place) : undefined} onHome={goHome}
         sub={paused ? "The list pauses when zoomed out" : !loaded ? "" : airport ? `Within ${Math.round(airport.reach / 1.609344)} miles of ${airportName(airport.code)}` : filtered && list.length ? `Showing ${shown.length.toLocaleString("en-US")}` : moved ? "The list follows the map" : [place?.where, programs && `${programs} ${programs === 1 ? "program" : "programs"}`].filter(Boolean).join(", ")}
         action={paused ? undefined : filtered && shown.length ? <button type="button" class="text" onClick={clearFilters}>Show all</button> : loaded && !moved ? <button type="button" class="round" aria-label="Add another place" onClick={() => openSearch(true)}><PlusIcon /></button> : undefined}
         above={<Places />} chips={!paused && loaded && !!list.length && <Programs all={list} />} about={`${paused ? "paused" : followed ? "moved" : active} ${[...filters.chains, ...filters.brands].join()}`}

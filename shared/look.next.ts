@@ -1,4 +1,4 @@
-// The new look's values, in place of look.ts when the site is built with PINPOINTS_NEXT=1 (tools/site/next.ts). Nobody gets them yet.
+// The new look's values, in place of look.ts when the site is built with PINPOINTS_NEXT=1 (tools/site/next.ts). The live site is.
 // From the approved design, Direction B. What the names mean is in look.ts, and a test checks that each one is here.
 import type { Colors as Now } from "./look.ts";
 

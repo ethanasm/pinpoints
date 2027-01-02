@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { coverOf, hang, isPhone, navHeight, sheetHeight, startGlobe, type Size } from "./layout.ts";
+import { coverOf, hang, isPhone, navHeight, noteHeight, sheetHeight, startGlobe, type Size } from "./layout.ts";
 
 const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
 const size = (width: number, height: number, safe = NONE): Size => ({ width, height, safe });
@@ -88,6 +88,11 @@ test("on a low phone half a sheet leaves the player and the map's note their pla
   }
   expect(sheetHeight("half", size(320, 360), false, OVER)).toBe(sheetHeight("peek", size(320, 360)));
   expect(sheetHeight("half", size(390, 844), false, OVER)).toBe(sheetHeight("half", size(390, 844)));
+});
+
+test("the map's note counts as cover, but not on a low phone, which would have no map left", () => {
+  expect([844, 701, 700, 667, 568].map((height) => noteHeight(size(390, height), true) > 60)).toEqual([true, true, false, false, false]);
+  expect(noteHeight(size(390, 844), false)).toBe(0);
 });
 
 test("a tablet held upright has half its height for the map over a card", () => {

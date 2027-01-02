@@ -1,4 +1,5 @@
 // The Flights side's state. Like the hotel side's in ../store.ts, and drawn by it. What all sides share, such as the search, is kept there.
+import { getJson } from "../get.ts";
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 import { answer } from "../shell/finds.ts";
 import { focusSoon, getState, redraw, rewrite, visit, whenAddress } from "../store.ts";
@@ -34,11 +35,7 @@ export function setFlights(patch: Partial<FlightState>): void {
   redraw();
 }
 
-async function get<T>(name: string): Promise<T> {
-  const response = await fetch(`${__FLIGHTS__}/${name}.json`);
-  if (!response.ok) throw new Error(`${response.status} for ${name}`);
-  return (await response.json()) as T;
-}
+const get = <T>(name: string) => getJson(`${__FLIGHTS__}/${name}.json`) as Promise<T>;
 
 export function loadFlights(): void {
   setFlights({ net: "loading" });

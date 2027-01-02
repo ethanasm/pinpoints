@@ -1,4 +1,5 @@
 // Loading the packed data. See shared/packed.ts for the format.
+import { getJson } from "./get.ts";
 import type { ChainId } from "../../shared/chains.ts";
 import { chainOf, type RegionKind } from "../../shared/data.ts";
 import { areaBox, boxAround, holds, overlap, ringOf, within, type Box, type Ring } from "../../shared/geo.ts";
@@ -41,11 +42,7 @@ export interface Hotel {
 /** Gets one of the packed files. The iPhone app has its own, which reads them from the phone. */
 export type Get = (name: string) => Promise<unknown>;
 
-async function fromSite(name: string): Promise<unknown> {
-  const response = await fetch(`${__DATA__}/${name}`);
-  if (!response.ok) throw new Error(`${response.status} for ${name}`);
-  return response.json();
-}
+const fromSite: Get = (name) => getJson(`${__DATA__}/${name}`);
 
 export class Data {
   private hotels = new Map<number, Hotel[]>();

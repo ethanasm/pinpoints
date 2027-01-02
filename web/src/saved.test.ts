@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { ChainId } from "../../shared/chains.ts";
 import type { AirportSpots, LinesFile, NearFile, RoutesFile, TownsFile } from "../../shared/packed.ts";
 import { packCommittedFlights } from "../../tools/site/flights.ts";
 import { packCommitted } from "../../tools/site/pack.ts";
@@ -106,4 +107,17 @@ test("a hotel of no chain we know, or off the map, is left out and the rest stay
   const kept = (address: string, spot: number[]) => ({ at: address, name: "x", note: "", when: 1, spot });
   const list = readSaved(JSON.stringify([kept("?hotel=foo", [1, 1]), kept("?hotel=nobody:a", [1, 1]), kept("?hotel=hyatt:a", [500, 11]), kept("?hotel=hyatt:b", [1, 11])]));
   expect(list!.map((s) => s.at)).toEqual(["?hotel=hyatt:b"]);
+});
+
+test("a flight is saved with the hotel programs it was about, as one route whatever they are", () => {
+  const route = { ...readFlights("?fly=SFO~CHI"), near: ["marriott", "hyatt"] as ChainId[] };
+  const item = flightItem(route, "San Francisco to Chicago");
+  expect([item.at, item.via]).toEqual(["?fly=SFO~CHI", "?fly=SFO~CHI&near=marriott~hyatt"]);
+  expect(readSaved(JSON.stringify([{ ...item, when: 1 }]))).toEqual([{ ...item, when: 1 }]);
+  // An airport has none, and neither has one that was saved before.
+  for (const view of [{ ...route, to: "" }, { ...route, near: [] }]) expect(flightItem(view, "x")).not.toHaveProperty("via");
+  // Nothing else gets in by it, and never another route.
+  const plain = { at: item.at, name: item.name, note: item.note, when: 1 };
+  for (const via of [3, "", "?in=tuscany-it", "https://example.com/", "?fly=SFO~CHI&near=nobody"]) expect(readSaved(JSON.stringify([{ ...plain, via }]))).toEqual([plain]);
+  expect(readSaved(JSON.stringify([{ ...plain, via: "?fly=SFO~LHR&near=hyatt" }]))![0]!.via).toBe("?fly=SFO~CHI&near=hyatt");
 });

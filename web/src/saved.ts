@@ -17,7 +17,9 @@ export interface Item {
   note: string;
   /** Where a hotel is, since hotels are read by area. */
   spot?: [lat: number, lon: number];
-  /** The list of an airport's hotels that a hotel was saved from, with its filters: "?in=near:MDW,...&chain=hyatt". It opens there again. */
+  /**
+   * The list of an airport's hotels that a hotel was saved from, with its filters: "?in=near:MDW,...&chain=hyatt". It opens there again.
+   * For a flight, its address with the hotel programs it was about: "?fly=SFO~CHI&near=marriott~hyatt". */
   via?: string;
 }
 export interface Saved extends Item {
@@ -46,9 +48,14 @@ export function viaOf(at: string): { via: string; airport: Ring } | undefined {
 }
 export const hotelItem = (h: Hotel, via?: string): Item => ({ at: address({ hotel: h.id }), name: h.name, note: brandAndChain(h), spot: [h.lat, h.lon], ...(via && viaOf(via) && { via: viaOf(via)!.via }) });
 
+/** A route's address with the hotel programs picked for it in Explore, or nothing without any. */
+const programsAt = ({ from, to, airline, near }: FlightView): string | undefined => (to && near?.length ? writeFlights({ ...NO_FLIGHTS, from, to, airline, near }) : undefined);
+
 /** `name` is what the page is called, and `where` a train town's state or country, since many share a name. With an airline picked it is about that airline there. */
-export function flightItem({ from, to, airline }: FlightView, name: string, flown = ""): Item {
-  return { at: writeFlights({ ...NO_FLIGHTS, from, to, airline }), name: from && flown ? `${name}, ${flown}` : name, note: to ? "Nonstop route" : from || "Airline" };
+export function flightItem(view: FlightView, name: string, flown = ""): Item {
+  const { from, to, airline } = view;
+  const via = programsAt(view);
+  return { at: writeFlights({ ...NO_FLIGHTS, from, to, airline }), name: from && flown ? `${name}, ${flown}` : name, note: to ? "Nonstop route" : from || "Airline", ...(via && { via }) };
 }
 /** Of a train with a name, each way is a thing of its own. */
 export function trainItem({ from, to, company, line, back }: TrainView, name: string, run = "", where = ""): Item {
@@ -68,6 +75,12 @@ export const both = (a: Saved[], b: Saved[]) => newest([...a, ...b.filter((s) =>
 
 export const writeSaved = (list: Saved[]) => JSON.stringify(list);
 
+/** Only for the route it was kept with. */
+function flightVia(at: string, via: string): string | undefined {
+  const [own, { near = [] }] = [readFlights(at), readFlights(via)];
+  return sideOf(via) === "flights" ? programsAt({ ...own, near }) : undefined;
+}
+
 /** What was kept, or null when it can't be read. An entry that makes no sense is left out, and the rest stay. */
 export function readSaved(text: string): Saved[] | null {
   let kept: unknown;
@@ -79,7 +92,7 @@ export function readSaved(text: string): Saved[] | null {
     const kind = kindOf(one.at);
     const spot = Array.isArray(one.spot) && one.spot.length === 2 && one.spot.every(Number.isFinite) && Math.abs(one.spot[0]) <= 90 && Math.abs(one.spot[1]) <= 180 ? one.spot : undefined;
     const known = kind !== "hotels" || (!!spot && CHAINS.some((c) => c.id === chainOf(hotelOf(one.at!))));
-    const via = kind === "hotels" && typeof one.via === "string" ? viaOf(one.via)?.via : undefined;
+    const via = typeof one.via !== "string" ? undefined : kind === "hotels" ? viaOf(one.via)?.via : kind === "flights" ? flightVia(one.at, one.via) : undefined;
     if (!kind || !known || has(list, one.at)) continue;
     list.push({ at: one.at, name: one.name, note: typeof one.note === "string" ? one.note : "", when: one.when, ...(spot && { spot }), ...(via && { via }) });
   }

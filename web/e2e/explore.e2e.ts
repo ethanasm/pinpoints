@@ -985,3 +985,18 @@ test("a tap on the sheet's handle only moves the sheet", async ({ page, isMobile
     await expect(page.getByRole("button", { name: "Show more of the list" })).toBeVisible();
   }
 });
+
+test("what has the focus stays in sight when the window takes another shape", async ({ page, isMobile }) => {
+  test.skip(isMobile, "a window that is resized");
+  await page.route(/\/data\/[\da-f]+\/[^/]+\.json/, (route) => { const body = metroHotels.get(route.request().url().split("/").at(-1)!); return body ? route.fulfill({ contentType: "application/json", body }) : route.fulfill({ status: 404 }); });
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await open(page, "?fly=SFO~NYC&near=marriott~hyatt", { from: metro });
+  const button = page.locator(".card .ends button").last();
+  await button.focus();
+  for (const [width, height] of [[1024, 600], [680, 820], [820, 1180], [680, 560]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(button).toBeFocused();
+    await expect(button).toBeInViewport({ ratio: 0.95 });
+    await seen(button);
+  }
+});

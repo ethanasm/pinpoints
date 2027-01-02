@@ -100,7 +100,7 @@ function route(net: Net, from: Spot, to: Spot, view: Shown, { go, tweak, hotels 
         {!page.pairs.length && <Empty text={page.why}>{page.others && <Button onPress={() => tweak({ airline: "" })}>See airlines that fly nonstop</Button>}</Empty>}
       </>
     ),
-    after: <Ends to={to} page={page} chain={view.chain} onOpen={hotels} />,
+    after: <Ends to={to} page={page} chain={view.chain} chains={view.near ?? (view.chain ? [view.chain] : [])} onOpen={hotels} />,
   };
 }
 

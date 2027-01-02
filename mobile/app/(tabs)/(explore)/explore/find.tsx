@@ -22,6 +22,6 @@ export default function Find() {
     <Finder hint={!from.length ? HINT : from.length > 1 ? "Another 2nd city" : "Add a 2nd city"} label="Search for a city or airport to leave from" find={find} keyOf={(offer) => offer.go.from} onPick={pick}
       busy={now === "loading"} before="For example" advice="Try a city, or an airport code such as SFO."
       picked={from.length > 0 && <Chips>{from.map((spot) => <Chip key={spot.code} name={spot.label} onDrop={() => drop(spot.code)} />)}</Chips>}
-      row={(offer) => <FoundRow name={offer.title} label={offer.title} sub={offer.sub} right={offer.right} onPress={() => pick(offer)} />} />
+      row={(offer) => <FoundRow name={offer.title} label={offer.title} sub={offer.sub} right={offer.right} off={offer.there} onPress={() => pick(offer)} />} />
   );
 }

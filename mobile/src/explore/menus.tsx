@@ -1,4 +1,5 @@
 // Explore's filters: hotel programs, the longest flight, a month with its weather, and an airline or alliance.
+import { useRef } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { CHAINS } from "../../../shared/chains.ts";
 import { RADIUS } from "../../../shared/look.ts";
@@ -62,10 +63,13 @@ export function ExploreMenus(props: Props) {
   const { menu, know, page, view, onChange, onClose } = props;
   const done = `See ${count(page.all.length, "destination")}`;
   const own = mine() ?? [];
+  // The programs stay while their page slides away. They are counted only once it was opened.
+  const opened = useRef(false);
+  if (menu) opened.current = menu === "chain";
   const clear = (on: boolean, patch: Partial<Asked>) => (on ? { text: "Clear", onPress: () => onChange(patch) } : undefined);
   return (
     <>
-      <MenuPage open={menu === "chain"} title="Hotel programs" done={done} onClose={onClose} other={clear(view.chains.length > 0, { chains: [] }) ?? (own.length ? { text: "Your programs", onPress: () => onChange({ chains: own }) } : undefined)}>{menu === "chain" && <Programs {...props} />}</MenuPage>
+      <MenuPage open={menu === "chain"} title="Hotel programs" done={done} onClose={onClose} other={clear(view.chains.length > 0, { chains: [] }) ?? (own.length ? { text: "Your programs", onPress: () => onChange({ chains: own }) } : undefined)}>{opened.current && <Programs {...props} />}</MenuPage>
       <MenuPage open={menu === "month"} title={view.month ? `Typical ${MONTHS[view.month - 1]} weather` : "Typical weather"} done={done} onClose={onClose} other={clear(!!view.month, { month: 0, warm: false, dry: false })}><Weather {...props} /></MenuPage>
       <PickMenu menu={menu === "time" ? times(page, view, onChange) : menu === "airline" ? airlines(know, page, view, onChange) : undefined} onClose={onClose} />
     </>

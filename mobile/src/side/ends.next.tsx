@@ -2,6 +2,7 @@
 // A city's airports can be far apart, so their counts are never added up.
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { RADIUS } from "../../../shared/look.ts";
+import { anyOf } from "../../../web/src/explore/page.ts";
 import { shortChain } from "../../../web/src/filter.ts";
 import { HOTEL, hotelsByAirport } from "../../../web/src/flights/page.ts";
 import { hotels as count } from "../../../web/src/text.ts";
@@ -9,8 +10,8 @@ import { C, FACTS, T } from "../theme.ts";
 import { Button, Swatch } from "../ui.tsx";
 import type { EndsProps } from "./ends.tsx";
 
-export function Ends({ to, page, chain, onOpen }: EndsProps) {
-  const airports = hotelsByAirport(to, page, chain ? [chain] : []);
+export function Ends({ to, page, chains, onOpen }: EndsProps) {
+  const airports = hotelsByAirport(to, page, chains);
   if (!airports.some((a) => a.all)) return null;
   const several = airports.length > 1;
   return (
@@ -22,7 +23,7 @@ export function Ends({ to, page, chain, onOpen }: EndsProps) {
       {airports.map((a) => (
         <View key={a.code} style={[s.airport, FACTS]}>
           <Text accessibilityRole="header" style={T.bold}>{`${a.name} · ${a.code}`}</Text>
-          {!!chain && a.all > 0 && !a.match && <Text style={T.sub}>{`No ${shortChain(chain)} hotels here`}</Text>}
+          {chains.length > 0 && a.all > 0 && !a.match && <Text style={T.sub}>{`No ${anyOf({ chains })} hotels here`}</Text>}
           {!a.all && <Text style={T.sub}>{`No hotels within ${HOTEL} miles`}</Text>}
           {a.chains.length > 0 && (
             <View style={s.chips}>

@@ -79,7 +79,7 @@ name: explore
 - waitForAnimationToEnd
 - tapOn: "Chicago.*"
 - extendedWaitUntil:
-    visible: "Arrive at|ORD. San Francisco.*"
+    visible: "ORD. From SFO, .*"
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 20000

@@ -1,6 +1,6 @@
 // A place in Explore, opened: when each can be there, the weather, and by airport who flies there and the hotels.
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { RADIUS } from "../../../shared/look.ts";
 import type { ChainId } from "../../../shared/chains.ts";
 import { anyOf, ofChain, type AirportWords, type CardWords } from "../../../web/src/explore/page.ts";
@@ -8,7 +8,7 @@ import type { View as Asked } from "../../../web/src/explore/view.ts";
 import { HOTEL } from "../../../web/src/flights/page.ts";
 import { hotels as count } from "../../../web/src/text.ts";
 import { Note } from "../side/rows.tsx";
-import { C, FACTS, T } from "../theme.ts";
+import { BIG, C, FACTS, T } from "../theme.ts";
 import { Button, Swatch } from "../ui.tsx";
 
 const spoken = (often: string) => often.replace(/^≈(.*)\/wk$/, "about $1 a week");
@@ -20,14 +20,23 @@ const Carriers = ({ ways }: Pick<AirportWords, "ways">) => ways.map((way) => (
   </View>
 ));
 
-/** For two people: where they can land, and the fastest way there for each. */
-const Meet = ({ meet: { heads, rows, fine } }: { meet: NonNullable<CardWords["meet"]> }) => (
-  <View style={[s.box, FACTS]}>
-    <View style={s.leg} accessibilityElementsHidden><Text style={[T.sub, s.grow]}>Arrive at</Text>{heads.map((head) => <Text key={head} style={[T.sub, s.cell]}>{head}</Text>)}</View>
-    {rows.map(({ code, times }) => <View key={code} accessible accessibilityLabel={[code, ...heads.map((head, i) => `${head}, ${times[i]}`)].join(". ")} style={s.leg}><Text style={[T.bold, s.grow]}>{code}</Text>{times.map((time, i) => <Text key={heads[i]} style={[/\d/.test(time) ? T.bold : T.sub, s.cell]}>{time}</Text>)}</View>)}
-    <Text style={T.sub}>{fine}</Text>
-  </View>
-);
+/** For two people: where they can land, and the fastest way there for each. In large text a time has a line of its own, as three columns would break its words. */
+function Meet({ meet: { heads, rows, fine } }: { meet: NonNullable<CardWords["meet"]> }) {
+  const big = useWindowDimensions().fontScale > BIG;
+  const look = (time: string) => (/\d/.test(time) ? T.bold : T.sub);
+  return (
+    <View style={[s.box, FACTS]}>
+      {!big && <View style={s.leg} accessibilityElementsHidden><Text style={[T.sub, s.grow]}>Arrive at</Text>{heads.map((head) => <Text key={head} style={[T.sub, s.cell]}>{head}</Text>)}</View>}
+      {rows.map(({ code, times }) => (
+        <View key={code} accessible accessibilityLabel={[code, ...heads.map((head, i) => `${head}, ${times[i]}`)].join(". ")} style={!big && s.leg}>
+          <Text style={[T.bold, !big && s.grow]}>{code}</Text>
+          {times.map((time, i) => (big ? <Text key={heads[i]} style={T.sub}>{`${heads[i]}: `}<Text style={look(time)}>{time}</Text></Text> : <Text key={heads[i]} style={[look(time), s.cell]}>{time}</Text>))}
+        </View>
+      ))}
+      <Text style={T.sub}>{fine}</Text>
+    </View>
+  );
+}
 
 function Split({ ways, text }: NonNullable<CardWords["split"]>) {
   const [open, setOpen] = useState(false);

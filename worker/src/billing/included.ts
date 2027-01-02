@@ -113,10 +113,10 @@ export class Included {
       const answer = await this.ask(hash, now);
       if (answer) return await this.save(userId, hash, answer, now);
       // Switched off over there. What was given stays until its end.
-      await this.later(userId, hash, now + HOUR);
+      await this.later(userId, hash, now, HOUR);
     } catch (err) {
       this.deps.log(JSON.stringify({ event: "included_check_failed", error: reason(err) }));
-      await this.later(userId, hash, now + MINUTE).catch(() => {});
+      await this.later(userId, hash, now, MINUTE).catch(() => {});
     }
   }
 
@@ -143,8 +143,15 @@ export class Included {
     ).bind(userId, hash, a.until, a.renewing ? 1 : 0, a.checkedAt, nextCheck(a, now)).run();
   }
 
-  private async later(userId: string, hash: string, at: number): Promise<void> {
-    await this.db.prepare("UPDATE included_access SET next_check_at = ? WHERE user_id = ? AND email_hash = ?").bind(at, userId, hash).run();
+  /**
+   * Asks again after a failure. Never later than where their access ends, as it may have been renewed, and every minute
+   * in the day after it: nobody should stay without it for longer than the other server is away.
+   */
+  private async later(userId: string, hash: string, now: number, wait: number): Promise<void> {
+    await this.db.prepare(
+      `UPDATE included_access SET next_check_at = CASE WHEN until > ?3 THEN MIN(until, ?3 + ?4) WHEN until > ?3 - ${DAY} THEN ?3 + ${MINUTE} ELSE ?3 + ?4 END
+       WHERE user_id = ?1 AND email_hash = ?2`,
+    ).bind(userId, hash, now, wait).run();
   }
 }
 

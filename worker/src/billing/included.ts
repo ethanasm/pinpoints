@@ -46,7 +46,8 @@ function read(body: unknown, now: number): Answer {
 
 /** When to ask again: within the day, where this access ends, and about a renewal that is on its way at every hourly run. */
 const nextCheck = (a: Answer, now: number) => {
-  if (a.until <= now) return now + HOUR;
+  // One that just ended by our clock may not have by theirs, and be about to renew.
+  if (a.until <= now) return now + (a.until > now - DAY ? MINUTE : HOUR);
   return Math.min(a.until, now + (a.renewing ? HOUR / 2 : DAY));
 };
 

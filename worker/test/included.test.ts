@@ -199,6 +199,18 @@ describe("what Vacation Price Tracker says", () => {
     expect((await account()).access).toBe(true);
   });
 
+  it("asks again a minute later when it is over by our clock and not yet by theirs", async () => {
+    const end = NOW + 120;
+    vpt = () => plan(end);
+    await account();
+    now = end;
+    vpt = () => plan(end, { checked_at: end - 1 });
+    expect((await account()).access).toBe(false);
+    now += 60;
+    vpt = () => plan(end + DAY, { in_renewal_buffer: true });
+    expect((await account()).access).toBe(true);
+  });
+
   it("takes a 404 for switched off over there: quiet, and asked again an hour later", async () => {
     vpt = () => new Response("", { status: 404 });
     expect((await account()).access).toBe(false);

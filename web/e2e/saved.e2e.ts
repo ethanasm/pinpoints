@@ -286,6 +286,26 @@ test("a window that changes leaves the list where someone scrolled to, away from
   expect(await there()).toBe(at);
 });
 
+test("a row at the edge of the list that has the focus stays in sight when the window gets lower", async ({ page }) => {
+  await page.goto(`${SITE}/?saved`);
+  await many(page);
+  const { width, height } = page.viewportSize()!;
+  const list = page.locator(".panel .list");
+  for (const i of [5, 8, 11]) {
+    const row = rows(page).nth(i).locator(".row");
+    await row.focus();
+    // Out of the list by a part of a pixel, as rows of uneven heights can be.
+    await list.evaluate((e, n) => { const own = e.querySelectorAll(".kept .row")[n]!.getBoundingClientRect(); e.scrollTop += own.bottom - e.getBoundingClientRect().bottom - 0.4; }, i);
+    await page.waitForTimeout(100);
+    await page.setViewportSize({ width, height: height - 150 });
+    await expect(row).toBeFocused();
+    await expect(row).toBeInViewport({ ratio: 0.95 });
+    await page.waitForTimeout(700);
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(700);
+  }
+});
+
 for (const way of ["the browser's Back", "its own way back"]) test(`${way} from something saved is where the list was, on the one that was opened`, async ({ page }) => {
   await page.goto(`${SITE}/?saved`);
   await many(page);

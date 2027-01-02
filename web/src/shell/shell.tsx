@@ -262,7 +262,8 @@ function focusInSight(): boolean | undefined {
   const box = e?.closest(".in, .list");
   if (!e || !box) return undefined;
   const [own, open] = [e.getBoundingClientRect(), box.getBoundingClientRect()];
-  return own.top >= open.top && own.bottom <= open.bottom;
+  // A row at the edge can stick out by a part of a pixel.
+  return own.top >= open.top - 1 && own.bottom <= open.bottom + 1;
 }
 /**
  * When the window changes, the panel takes another shape, and what has the focus in it can end up out of sight. It is brought
@@ -295,9 +296,12 @@ function useFocusInSight(size: Size, phone: boolean): void {
     };
   }, []);
   useLayoutEffect(() => {
-    if (first.current) { first.current = false; return; }
+    if (first.current) { first.current = false; return undefined; }
     moving.current = !!sighted.current;
-    if (sighted.current && !focusInSight()) reveal(document.activeElement as HTMLElement);
+    if (sighted.current && focusInSight() === false) reveal(document.activeElement as HTMLElement);
+    // Without a transition nothing says that it is over.
+    const over = setTimeout(() => { moving.current = false; sighted.current = focusInSight(); }, 600);
+    return () => clearTimeout(over);
   }, [size, phone]);
 }
 

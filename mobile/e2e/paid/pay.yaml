@@ -206,6 +206,11 @@ name: pay
     timeout: 30000
 - tapOn: "Show more of the list"
 - waitForAnimationToEnd
+# The trains come a moment later, and push down what is under them.
+- scrollUntilVisible:
+    element: "California Zephyr, .*"
+    direction: DOWN
+    timeout: 30000
 - scrollUntilVisible:
     element: "Track prices in Vacation Price Tracker"
     direction: DOWN

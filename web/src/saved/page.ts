@@ -3,7 +3,7 @@ import { within } from "../../../shared/geo.ts";
 import { chainColor } from "../../../shared/chains.ts";
 import { chainOf } from "../../../shared/data.ts";
 import type { Hotel, Place } from "../data.ts";
-import type { Net as Flights } from "../flights/net.ts";
+import type { Airline, Net as Flights } from "../flights/net.ts";
 import { routePage as flightRoute } from "../flights/page.ts";
 import { readFlights } from "../flights/view.ts";
 import { age } from "../flights/words.ts";
@@ -38,7 +38,12 @@ export const listed = (now: Saved[], before: Saved[]): Saved[] => [...now, ...be
 
 export interface Row { name: string; sub: string; /** Left out when there is nothing left to open. */ open?: string }
 /** What the data says about something, and what of it the map shows. Undefined until it is known. */
-export interface Said { line: string | null; scene?: Pick<Scene, "routes" | "fast" | "dots"> }
+export interface Said {
+  line: string | null;
+  scene?: Pick<Scene, "routes" | "fast" | "dots">;
+  /** The actual nonstop legs by airport pair, with the saved airline filter applied. */
+  nonstop?: { pairs: ReturnType<typeof flightRoute>["pairs"]; airline: Airline | undefined };
+}
 
 export function sayFlight(net: Flights, at: string, now = Date.now()): Said {
   const line = flightLine(net, at, now);
@@ -48,7 +53,8 @@ export function sayFlight(net: Flights, at: string, now = Date.now()): Said {
   if (from && to) {
     const { pairs, scene } = flightRoute(net, from, to, view);
     // Without a nonstop flight that would be the ways with one stop, which aren't what was saved.
-    return { line, scene: { routes: pairs.length ? scene.routes : [], dots: pairs.length ? scene.dots : scene.dots.filter((d) => d.main) } };
+    if (!pairs.length) return { line, scene: { routes: [], dots: scene.dots.filter((d) => d.main) } };
+    return { line, scene: { routes: scene.routes, dots: scene.dots }, nonstop: { pairs, airline: net.airlines.get(view.airline) } };
   }
   const airport = from?.airports[0];
   return { line, ...(airport && { scene: { routes: [], dots: [{ place: { id: at, label: from!.label, city: from!.label, lat: airport.lat, lon: airport.lon }, weight: 0.6 }] } }) };

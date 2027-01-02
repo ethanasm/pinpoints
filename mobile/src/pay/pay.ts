@@ -207,6 +207,9 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
     return (refreshing ??= ask().then(decide).finally(() => { refreshing = undefined; }));
   }
 
+  /** What the store says now. What is known stays when it can't be reached, and the next look asks again. */
+  const again = () => (refreshing ??= settle(true).catch((error: unknown) => { console.warn(error); lastTry = -Infinity; }).then(decide).finally(() => { refreshing = undefined; }));
+
   async function act(doing: Doing, failed: string, what: () => Promise<string>): Promise<void> {
     if (state.doing) return;
     set({ doing, said: "" });
@@ -245,7 +248,14 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
         ordered = !!state.memory.ordered && !state.memory.ordered.left;
         if (isOpen(state.memory, now())) decide();
         shop.start(state.memory.customer ?? null, (apple) => {
-          if (state.doing || refreshing || (state.memory.apple && apple.at < state.memory.apple.at)) return;
+          if (state.doing || refreshing) return;
+          const known = state.memory.apple;
+          if (known && apple.at < known.at) return;
+          // Two answers of one moment that don't agree, and neither says which came first: one may be from before a purchase was moved away.
+          if (known && apple.at === known.at) {
+            if (JSON.stringify(apple) !== JSON.stringify(known)) void again();
+            return;
+          }
           remember({ apple });
           decide();
         });

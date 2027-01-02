@@ -110,9 +110,8 @@ function Opened({ know, page, view, place }: Shown & { place: Place }) {
   const saves = page.from.map((from) => flightItem({ ...NO_FLIGHTS, from: from.code, to: place.code, near: view.chains }, `${from.label} to ${place.label}`));
   const one = page.from.length === 1;
   const hotels = (area: string, chain: ChainId | "") => router.push({ pathname: "/explore/hotels", params: listParam(writeList(area, { chains: new Set(chain ? [chain] : []), brands: new Set() })) });
-  // One program is a filter in Flights. Several are only what its hotels are about.
-  const [first, ...more] = view.chains;
-  const flights = (from: string) => openFlights(router, writeFlights({ ...NO_FLIGHTS, from, to: place.code, ...(more.length ? { near: view.chains } : first && { chain: first }) }));
+  // As on the site, the programs are what its hotels are about, so they stay with a flight that is saved over there too.
+  const flights = (from: string) => openFlights(router, writeFlights({ ...NO_FLIGHTS, from, to: place.code, near: view.chains }));
   return (
     <Results name={page.tab} hint="" action="" pills={null} title={place.airports.length > 1 ? `${place.label}, ${count(place.airports.length, "airport")}` : place.label} sub={card.sub} item={one ? saves[0] : undefined}
       scene={scene} curved closest={5.5} credit={creditOf({ know, page, view })} onCredit={() => router.push(about)} onPick={() => {}} list={place.code} sections={[]}

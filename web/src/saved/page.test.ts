@@ -72,6 +72,17 @@ test("the two ways of one train are saved apart, and each says where it goes", (
   expect(out).not.toBe(home);
 });
 
+test("only current nonstop flights on the saved airline can be tracked", () => {
+  const route = "?fly=SFO~LHR&airline=UAL";
+  const flight = sayFlight(flights, route, now).nonstop!;
+  expect(flight.airline?.iata).toBe("UA");
+  expect(flight.pairs.map((p) => p.legs.map((leg) => leg.airline.code))).toEqual([["UAL"]]);
+  expect(sayFlight(flights, route, now + 43 * 86_400_000).nonstop).toBeUndefined();
+  for (const at of ["?fly=SFO", "?airline=UAL", "?fly=SFO~LHR&airline=ZZZ", "?fly=SFO~LHR&airline=ASA"]) {
+    expect(sayFlight(flights, at, now).nonstop).toBeUndefined();
+  }
+});
+
 test("the map has the hotels, the flights and the trains, each to be opened from there", () => {
   const items = [at("?hotel=marriott:flrwh"), at("?fly=SFO~LHR"), at("?train=paris-fr~lyon-fr"), at("?rail=amtrak"), at("?in=somewhere")];
   const scene = sceneOf("k", items, { said: (a) => (a.startsWith("?fly") ? sayFlight(flights, a, now) : sayTrain(trains, a)), spot: (s) => s.spot, tracks: undefined });

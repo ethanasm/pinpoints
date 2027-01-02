@@ -382,6 +382,7 @@ test("a purchase approved later opens the app by itself", async () => {
   const pay = world.open();
   await pay.start();
   await pay.buy("monthly");
+  now++;
   world.changed({ at: now, subscriptions: [sub()] });
   expect(pay.get()).toMatchObject({ status: "open", thanks: "offer", said: "" });
   pay.later();
@@ -492,6 +493,7 @@ test("signing out forgets a purchase that was waiting", async () => {
   await again.start();
   await again.buy("monthly");
   expect(world.calls.filter((c) => c.startsWith("buy"))).toHaveLength(1);
+  now++;
   world.changed({ at: now, subscriptions: [sub()] });
   expect(again.get()).toMatchObject({ status: "open", thanks: null });
 });
@@ -722,6 +724,52 @@ test.each(["none", "included", "website"])("Restore elsewhere leaves the former 
   await former.refresh();
   expect(former.get().status).toBe("shut");
   expect(recipient.get().status).toBe("open");
+});
+
+test("two answers of one moment that don't agree are settled by asking the store", async () => {
+  world.kept.token = "t";
+  world.owned.set("a", [sub()]);
+  await world.open().start();
+  const old = world.cache!.answer;
+  // Moved away by another phone within the same second.
+  world.owned.set("a", []);
+  world.cache = null;
+  const former = world.open();
+  await former.start();
+  expect(former.get().status).toBe("shut");
+  now += 5;
+  const fresh = vi.spyOn(world.shop, "fresh");
+  world.changed(old);
+  world.changed(old);
+  expect(former.get().status).toBe("shut");
+  await vi.waitFor(() => expect(former.get().memory.apple?.at).toBe(now));
+  expect(former.get().status).toBe("shut");
+  expect(fresh).toHaveBeenCalledTimes(1);
+
+  // A purchase that was approved in the same second as the last look is there when the store is asked.
+  world.owned.set("a", [sub()]);
+  world.changed({ at: now, subscriptions: [sub()] });
+  await vi.waitFor(() => expect(former.get().status).toBe("open"));
+  // The same answer again asks nobody, and a later one needs no asking.
+  world.changed(former.get().memory.apple!);
+  world.changed({ at: now + 1, subscriptions: [] });
+  expect(former.get().status).toBe("shut");
+  expect(fresh).toHaveBeenCalledTimes(2);
+});
+
+test("with the store out of reach, a conflicting answer of the same moment changes nothing until the next look", async () => {
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  const fresh = vi.spyOn(world.shop, "fresh");
+  online = false;
+  world.changed({ at: now, subscriptions: [] });
+  await vi.waitFor(() => expect(fresh).toHaveBeenCalledTimes(1));
+  expect(pay.get().status).toBe("open");
+  online = true;
+  world.owned.set(null, []);
+  world.cache = null;
+  await vi.waitFor(async () => { await pay.refresh(); expect(pay.get().status).toBe("shut"); });
 });
 
 test("signing back in after a session expires rechecks a purchase restored elsewhere", async () => {

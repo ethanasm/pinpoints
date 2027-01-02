@@ -1,21 +1,30 @@
 # Pinpoints
 
-Find hotels by loyalty program, see which airlines fly there nonstop, and follow
-the long-distance trains, all on one map. Pick a place, filter by chain or brand, and see
-what's there.
+See where you can fly nonstop, find hotels there by loyalty program, and follow the
+long-distance trains, all on one map.
 
-It has two more sides. Flights: search an airline for its route map, an airport for
-everywhere it goes nonstop, or a route for who flies it and about how often. Trains:
-the same for train companies, cities and routes, with every long-distance train of a day.
+Explore comes first: start from your city, or from two cities when you want to meet
+someone, and narrow the places down by hotel program, flight time and typical weather.
+Hotels, Flights and Trains each look at one thing closely. Flights has an airline's route map,
+everywhere an airport goes nonstop, or who flies a route and about how often. Trains has the same for
+train companies, cities and routes, with every long-distance train of a day. Saved keeps
+what you want to come back to, in your browser only.
 
-One map fills the window, with the list in a panel over it and one search for all three
-sides. From far away the map is a globe. It has light and dark colors, and works on a phone.
+One map fills the window, with the list in a panel over it and one search for
+everything. From far away the map is a globe. It has light and dark colors, and works on a phone.
 
-**The start screen: every hotel as a light on the globe**
+**The start screen: everywhere you can fly nonstop**
 
 <p>
-  <img src="docs/start-desktop.webp" height="380" alt="The start screen on a computer: Where are you headed? and a search, beside a globe at night with a light wherever there are hotels.">
+  <img src="docs/start-desktop.webp" height="380" alt="The start screen on a computer: Where can you go? and a search, beside a globe at night with lines to everywhere San Francisco flies nonstop.">
   <img src="docs/start-phone.webp" height="380" alt="The same on a phone, with the globe rising from the bottom.">
+</p>
+
+**Explore: places with a Hyatt within six hours of San Francisco, and where two people can meet**
+
+<p>
+  <img src="docs/explore-desktop.webp" height="380" alt="Explore on a computer: 70 places within six hours of San Francisco that have a Hyatt, listed with their flight times and drawn on a globe at night.">
+  <img src="docs/explore-phone.webp" height="380" alt="Denver on a phone, for someone from San Francisco and someone from Boston: the flight time for each, and the hotels within 40 miles.">
 </p>
 
 **Hotels: everything in Tuscany, by chain**
@@ -32,7 +41,7 @@ Collection, Wyndham and 1 Hotels.
 
 <p>
   <img src="docs/flights-desktop.webp" height="380" alt="The Flights side on a computer: the 106 places United flies nonstop from San Francisco, listed with flights a week and drawn on a globe at night.">
-  <img src="docs/flights-phone.webp" height="380" alt="San Francisco to Tokyo on a phone: the four airlines that fly it nonstop, and about how often.">
+  <img src="docs/flights-phone.webp" height="380" alt="San Francisco to Tokyo on a phone: the airlines that fly it nonstop, about how often, and their time in the air.">
 </p>
 
 **Trains: the routes Amtrak runs, and one of them with its stops**
@@ -55,7 +64,7 @@ Node 26 (`.nvmrc`).
 
 ```bash
 npm ci
-npm run dev         # the site at http://localhost:5173
+PINPOINTS_NEXT=1 PINPOINTS_SAVED=1 npm run dev   # the site at http://localhost:5173, as people get it
 npm run typecheck
 npm test            # unit tests
 npm run e2e         # Playwright, phone and desktop, against the built site
@@ -64,7 +73,11 @@ npm run data        # rebuild the hotel data from its sources
 npm run flights     # rebuild the flight data (see Flights below)
 npm run trains      # rebuild the train data (see Trains below)
 npm run tracks      # find the railways that new trains run on
+npm run climate     # rebuild the typical weather (see Weather below)
 ```
+
+Without the two switches you get the look from before January 2027, which is kept as a way back.
+The iPhone app is in `mobile/`.
 
 ## Data
 
@@ -116,20 +129,23 @@ to it. Elsewhere it is the likeliest way, by distance and the track other trains
 A workflow does this every Wednesday. A source that can't be read, or that lost
 more than 15% of its trains, keeps its last good file.
 
+## Weather
+
+Typical weather by month is an average of 1991 to 2020 from [Meteostat](https://meteostat.net/), at stations near each
+airport. It is never a forecast, and a place without a station nearby says that it isn't known.
+`npm run climate` rebuilds it by hand.
+
 ## Deploys
 
-Every push to `main` runs CI. When it passes, `.github/workflows/deploy.yml`
-publishes `web/dist` to GitHub Pages.
-
-The site with sign-in and payment is a Cloudflare Worker (`worker/wrangler.jsonc`). It is
-deployed too, and answers at the live address only while Cloudflare has a route for it. Taking
-that route away brings GitHub Pages back.
+Every push to `main` runs CI. When it passes, `.github/workflows/deploy-worker.yml` deploys the live
+site, a Cloudflare Worker with sign-in and payment (`worker/wrangler.jsonc`), and
+`.github/workflows/deploy.yml` publishes a spare copy to GitHub Pages. The Worker answers at the
+live address only while Cloudflare has a route for it. Taking that route away brings the copy on GitHub Pages back.
 
 Until the site opens, only the people in its `TEST_PEOPLE` secret can sign in. Keep it after that, because their
 sign-ins aren't counted. The list is read at sign-in, so
 taking someone off it also means deleting their account, and an address hidden by Apple has to be on
-it as Apple made it. `.github/workflows/deploy-worker.yml` deploys it from `main`, and
-`scripts/worker-keys.sh` asks for its keys, on a Mac, and puts them in place. Google sign-in and
+it as Apple made it. `scripts/worker-keys.sh` asks for the Worker's keys, on a Mac, and puts them in place. Google sign-in and
 payment can be tried with test keys on your own machine, with `npm run dev:worker`. Apple's sign-in
 can't, and Stripe's and RevenueCat's webhooks have to be forwarded there.
 

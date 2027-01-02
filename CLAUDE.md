@@ -63,7 +63,7 @@ One npm package, TypeScript strict, Vitest. Worktrees go in
   that need a login, `build.ts` runs it all. `tracks.ts` finds the railway between every two stops for the lines on the
   map: `rails.ts` routes trains over the tracks and `weave.ts` keeps shared track once, `faults.ts` checks the file before it is written, all pure, and `paths.ts` reads the way a railway says its trains go, for those with `paths` in `feeds.ts`
 - `tools/climate/` typical weather by month near each airport, from Meteostat: `normals.ts` and `near.ts` are pure functions with tests, `build.ts` runs it all.
-  `shared/climate.ts` looks it up and has the warm and dry filters. The site serves it at the address in `/data/climate.json`, and only Explore shows it
+  `shared/climate.ts` looks it up and has the warm and dry filters. The site serves it at the address in `/data/climate.json`, the app has it in the same file as its flights, and only Explore shows it
 - `tools/ship/` which files the iPhone app is made of (`parts.ts`), and so which simulator run a commit needs (`pull.ts`) and whether main has a
   new version for TestFlight (`plan.ts`, `ship.ts`)
 - `data/` hotels and regions. `hotels.json`, `regions.json`, `hotel-regions.json`,

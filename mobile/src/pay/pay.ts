@@ -1,7 +1,7 @@
 // Paying, signing in and what each changes. Everything outside is handed in, so the tests can run all of it.
 import { type Plan, type Provider, SIGN_IN_RESULT } from "../../../web/src/account/words.ts";
-import { type AppleAnswer, appleOpen, isOpen, type Memory, NOTHING, readMemory, retrying, shutsAt, unpaid } from "./pass.ts";
-import type { Server } from "./server.ts";
+import { accountOpen, type AppleAnswer, appleOpen, bundledUntil, isOpen, type Memory, NOTHING, readMemory, retrying, shutsAt, unpaid } from "./pass.ts";
+import { LATER_MS, type Server } from "./server.ts";
 import { NOT_OPEN, type Offer } from "./words.ts";
 
 /** The App Store, through RevenueCat. */
@@ -258,6 +258,13 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       if (token) {
         let known: boolean;
         try {
+          let found = await server.recheck(token);
+          if (found === "later") {
+            await wait(LATER_MS);
+            found = await server.recheck(token);
+          }
+          if (found === "pending") return "A payment you made on our website is still on its way, so nothing was bought. Pinpoints opens once it's confirmed.";
+          if (found === "later") throw new Error("The server is being asked too often");
           known = await readAccount(token);
         } catch (error) {
           console.warn(error);
@@ -292,6 +299,8 @@ export function makePay({ shop, server, login, keep, now, wait }: { shop: Shop; 
       if (token) await tell(token);
       if (appleOpen(state.memory, now())) return "Your subscription is back.";
       if (!isOpen(state.memory, now()) && retrying(state.memory, now()).length) return "We found your subscription, but its last payment didn't go through.";
+      // What the website sold opens it, or else only the plan over there does.
+      if (bundledUntil(state.memory, now()) !== null && !accountOpen({ ...state.memory, account: { ...state.memory.account!, bundledUntil: 0 } }, now())) return "There's no subscription with Apple to restore. Your Vacation Price Tracker plan is what opens Pinpoints here.";
       return isOpen(state.memory, now()) ? "There's no subscription with Apple to restore. The one from our website is what opens Pinpoints here." : "We found no active subscription for the Apple Account on this iPhone. If you subscribed on the website, sign in instead.";
     }),
     check: () => act("checking", "We couldn't check your payment. Check your connection and try again.", async () => {

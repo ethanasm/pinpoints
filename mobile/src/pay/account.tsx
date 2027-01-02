@@ -2,11 +2,11 @@
 import { useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Alert, Linking, StyleSheet, Text, View } from "react-native";
-import { runs, standing } from "../../../web/src/account/words.ts";
+import { included, runs, standing, TWICE } from "../../../web/src/account/words.ts";
 import { C, T } from "../theme.ts";
 import { Button, Round } from "../ui.tsx";
 import { Head, Legal, Out, Page, Title } from "./parts.tsx";
-import { appleOpen, subscriptionsOf } from "./pass.ts";
+import { appleOpen, bundledUntil, subscriptionsOf } from "./pass.ts";
 import { usePay } from "./store.ts";
 import { EUROPE } from "./switch.ts";
 import { Ways } from "./ways.tsx";
@@ -44,12 +44,22 @@ export default function Account() {
   const router = useRouter();
   const { memory, pay } = usePay();
   const subscriptions = subscriptionsOf(memory);
+  const time = Date.now() / 1000;
+  const bundled = bundledUntil(memory, time);
   // Left over from an earlier visit.
   useEffect(pay.hush, []);
   return (
     <Page top={<View style={s.bar}><Round icon="xmark" label="Close" onPress={() => router.back()} /></View>}>
       <Title>Subscription</Title>
       {memory.account?.free && <Text style={T.text}>This account doesn't need one.</Text>}
+      {bundled !== null && (
+        <View style={s.note}>
+          <Text style={T.text}><Text style={T.bold}>Included with Vacation Price Tracker.</Text> {included(bundled)}</Text>
+          {/* No link: that website sells, and Apple wants none to one that does. */}
+          <Text style={T.text}>Change or cancel it in Vacation Price Tracker.</Text>
+          {subscriptions.some((one) => one.willRenew && !one.paymentProblem && runs(one, time)) && <Text style={T.text}>{TWICE}</Text>}
+        </View>
+      )}
       {subscriptions.map((one) => (
         <View key={one.store} style={s.note}>
           <Text style={T.text}>{standing(one, Date.now() / 1000, "the website")}</Text>

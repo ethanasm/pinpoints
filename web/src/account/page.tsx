@@ -2,10 +2,10 @@
 // subscription, and it is always at /account. What anyone may do is decided by the server.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { forgetPaying, wentToPay } from "./bought.ts";
+import { forgetPaying, mayHavePaid, wentToPay } from "./bought.ts";
 import { atFront, Front } from "./front.tsx";
 import { Thanks, toThank } from "./thanks.tsx";
-import { buttonText, day, DAY, mapAddress, money, type Plan, type Prices, priceOf, type Provider, runs, SIGN_IN_RESULT, standing, type Subscription, terms, TRIAL_DAYS } from "./words.ts";
+import { buttonText, day, DAY, included, mapAddress, money, type Plan, type Prices, priceOf, type Provider, runs, SIGN_IN_RESULT, standing, type Subscription, terms, TRIAL_DAYS, TWICE, VPT } from "./words.ts";
 
 interface SignedIn {
   signedIn: true;
@@ -16,6 +16,10 @@ interface SignedIn {
   subscriptions: Subscription[];
   trialUsed: boolean;
   canSubscribe: boolean;
+  /** When access that comes with Vacation Price Tracker ends. */
+  bundledUntil?: number;
+  /** The map is open to everyone, and paying adds to it. */
+  freeMap?: boolean;
 }
 type Account = SignedIn | { signedIn: false; providers: Provider[]; /** Whether everyone may sign in. */ open: boolean };
 /** `unrefunded` is how many of the subscriptions can no longer have their last payment given back. */
@@ -28,7 +32,9 @@ const APPLE_SUBSCRIPTIONS = "https://apps.apple.com/account/subscriptions";
 const HELP = "pinpoints@ethanasm.me";
 const now = () => Date.now() / 1000;
 
-const send = (path: string, method = "POST", body?: object) => fetch(path, { method, cache: "no-store", signal: AbortSignal.timeout(30_000), ...(body && { body: JSON.stringify(body) }) });
+/** This page shows everything that gives access, also what someone with their own doesn't need (worker/src/accounts/routes.ts). */
+const ALL = { "x-pinpoints-ask": "all" };
+const send = (path: string, method = "POST", body?: object) => fetch(path, { method, cache: "no-store", headers: ALL, signal: AbortSignal.timeout(30_000), ...(body && { body: JSON.stringify(body) }) });
 async function read<T>(path: string): Promise<T> {
   const res = await send(path, "GET");
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
@@ -81,9 +87,11 @@ const focus = (to: HTMLElement | null) => to?.focus();
 /** For when the button that had the focus is gone. */
 const focusTop = () => requestAnimationFrame(() => focus(document.querySelector("h1")));
 
+/** They came back from paying, and no payment is there. It is only said beside the plans. */
+const MISSING = "We found no payment for this account. If you paid while signed in another way, sign out and use that one.";
 const NOT_SOLD = "Pinpoints isn't sold on our website in your country yet.";
 
-function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn; prices: Prices | null; elsewhere: boolean; say: (text: string) => void; reload: () => Promise<void> }) {
+function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn; prices: Prices | null; elsewhere: boolean; say: (text: string) => void; reload: (paid?: boolean) => Promise<unknown> }) {
   const [plan, setPlan] = useState<Plan>("monthly");
   const trial = !account.trialUsed;
   const again = () => reload().then(focusTop);
@@ -92,7 +100,8 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
   const buy = async () => {
     const res = await send("/api/billing/checkout", "POST", { plan, trial, currency: prices!.currency, amount: prices![plan] });
     if (res.status === 409 || res.status === 403) {
-      await reload();
+      // They may have paid somewhere else just now.
+      await reload(true);
       return say("Something changed since this page opened. This is how it stands now.");
     }
     if (!res.ok) throw new Error();
@@ -110,9 +119,11 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
       </>
     );
   }
+  const ended = account.subscriptions.find((s) => !runs(s, now()));
   return (
     <>
       <h1 tabIndex={-1}>{trial && !elsewhere ? `Try Pinpoints free for ${TRIAL_DAYS} days` : "Subscribe to Pinpoints"}</h1>
+      {ended && <p>{standing(ended, now())}</p>}
       {!account.canSubscribe || !prices
         ? <p>{elsewhere ? NOT_SOLD : "We can't take new subscriptions right now. Please try again later."}</p>
         : (
@@ -139,6 +150,8 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
 
 /** How often to look whether a failed payment has been made after all, and how many times. */
 const LOOK_MS = 6000;
+/** The server asks the stores for one person once in 5 seconds (worker/src/billing/routes.ts). */
+const LATER_MS = 5500;
 const LOOKS = 300;
 const owes = (s: Subscription) => s.store === "stripe" && s.paymentProblem && s.willRenew;
 
@@ -231,7 +244,34 @@ function Withdraw({ offer, setOffer, say, done }: Withdrawing & { say: (text: st
     : <p><button type="button" class="plain" ref={back.current ? focus : null} onClick={() => setAsking(true)}>Withdraw from contract here</button><br /><span class="soft">Until {last}</span></p>;
 }
 
-function Yours({ account, say, reload, ...withdrawing }: Withdrawing & { account: SignedIn; say: (text: string) => void; reload: () => Promise<void> }) {
+/**
+ * They went to pay, and nobody can say yet that it worked, or that it didn't. Until then nothing is sold to them, also after
+ * closing this page and coming back.
+ */
+function Waiting({ sure, freeMap, check, say }: { /** Stripe has the payment. */ sure: boolean; freeMap: boolean; check: () => Promise<"" | "sure" | "unsure">; say: (text: string) => void }) {
+  useEffect(() => {
+    let [looking, looks] = [false, 0];
+    const look = async () => {
+      if (looking || document.hidden || looks++ >= LOOKS) return;
+      looking = true;
+      await check();
+      looking = false;
+    };
+    const timer = setInterval(() => void look(), LOOK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <>
+      <h1 tabIndex={-1}>{sure ? "Waiting for confirmation" : "We couldn't check your payment"}</h1>
+      <p>{sure ? "We're checking your purchase. You won't need to pay again. This page updates by itself." : "If you paid, don't pay again. Check your connection, and we'll look again."}</p>
+      <p><Act class="solid" does={async () => { say(""); const still = await check(); if (still) say(still === "sure" ? "Nothing has changed yet. It can take a few minutes." : "We still couldn't check."); }} failed="We couldn't check. Please try again." onFail={say}>Check purchase</Act></p>
+      {freeMap && <p><a href={mapPlace()}>{mapPlace() === "/" ? "Use Pinpoints free meanwhile" : "Back to your search"}</a></p>}
+      <p>If it takes longer than an hour, email {HELP}.</p>
+    </>
+  );
+}
+
+function Yours({ account, say, reload, ...withdrawing }: Withdrawing & { account: SignedIn; say: (text: string) => void; reload: (paid?: boolean) => Promise<unknown> }) {
   const again = () => reload().then(focusTop);
   return (
     <>
@@ -239,6 +279,13 @@ function Yours({ account, say, reload, ...withdrawing }: Withdrawing & { account
       <p><a class="solid" href={mapPlace()}>Open Pinpoints</a></p>
       <h2>Subscription</h2>
       {account.free && <p>This account doesn't need one.</p>}
+      {account.bundledUntil !== undefined && (
+        <div class="note">
+          <p><b>Included with Vacation Price Tracker.</b> {included(account.bundledUntil)}</p>
+          <p><a class="quiet" href={VPT} target="_blank" rel="noopener noreferrer">Open Vacation Price Tracker</a></p>
+          {account.subscriptions.some((s) => s.willRenew && !s.paymentProblem && runs(s, now())) && <p>{TWICE}</p>}
+        </div>
+      )}
       {account.subscriptions.map((s) => <div class="note" key={s.store}><p>{standing(s, now())}</p><Manage of={s} say={say} fixed={() => void again()} /></div>)}
       {account.subscriptions.filter((s) => runs(s, now())).length > 1 && <p>You have two subscriptions. Either one opens Pinpoints everywhere, so you can cancel the other.</p>}
       {account.subscriptions.some((s) => s.store === "stripe") && <Withdraw say={say} {...withdrawing} />}
@@ -295,14 +342,52 @@ export function AccountPage() {
   const [bought, setBought] = useState<Subscription | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
 
-  const load = async (): Promise<void> => {
+  /** Whether they may have paid without it having opened anything. It stays what it was until the server says otherwise. */
+  const [waiting, setWaiting] = useState<"" | "sure" | "unsure">("");
+  const known = useRef(waiting);
+  known.current = waiting;
+  /** Asks about a purchase that may be on its way, and says whether it still is. */
+  const ask = async (): Promise<"" | "sure" | "unsure"> => {
+    let res: Response | null = null;
+    let found: { access?: boolean; pending?: boolean; later?: boolean } = {};
+    for (let i = 0; i < 2; i++) {
+      res = await send("/api/billing/refresh").catch(() => null);
+      found = (res?.ok ? await res.json().catch(() => ({})) : {}) as typeof found;
+      if (!found.later) break;
+      await new Promise((r) => setTimeout(r, LATER_MS));
+    }
+    // Another tab asks too, and this one learned nothing new.
+    if (found.later && known.current) return known.current;
+    const { access, pending } = found;
+    return access || res?.status === 401 || pending === false ? "" : pending ? "sure" : "unsure";
+  };
+  /** From `Waiting`: what it still waits for, or "" when it is over. */
+  const checkPurchase = async (): Promise<typeof waiting> => {
+    const now = await ask();
+    if (now) setWaiting(now);
+    else {
+      await load(false);
+      focusTop();
+    }
+    return now;
+  };
+
+  /** With `paid`, it asks about a purchase before anything is sold. "none" says that they have no access and no purchase on its way. */
+  const load = async (paid = mayHavePaid()): Promise<"none" | void> => {
     try {
       const res = await send("/api/account", "GET");
       // Payment is switched off on this server.
-      if (res.status === 404) return setAccount("off");
+      if (res.status === 404) return void setAccount("off");
       if (!res.ok) throw new Error();
-      const next = (await res.json()) as Account;
-      if ((!next.signedIn && next.open) || (next.signedIn && !next.access && next.canSubscribe)) {
+      let next = (await res.json()) as Account;
+      let still: typeof waiting = "";
+      if (paid && next.signedIn && !next.access && !next.subscriptions.some((s) => s.paymentProblem && s.willRenew)) {
+        still = await ask();
+        // It may have opened meanwhile.
+        if (!still) next = await read<Account>("/api/account");
+      }
+      setWaiting(still);
+      if ((!next.signedIn && next.open) || (next.signedIn && !next.access && next.canSubscribe && !still)) {
         const asked = await send("/api/billing/prices", "GET").catch(() => null);
         setPrices(asked?.ok ? (await asked.json()) as Prices : null);
         setElsewhere(asked?.status === 403);
@@ -315,6 +400,7 @@ export function AccountPage() {
         setSaid("");
         setBought(thank);
       }
+      if (next.signedIn && !next.access && !still) return "none";
     } catch {
       setAccount("failed");
     }
@@ -335,17 +421,18 @@ export function AccountPage() {
     let stop = false;
     void (async () => {
       setPaying(true);
+      let found = false;
       for (let i = 0; i < 10 && !stop; i++) {
         const res = await send("/api/billing/refresh").catch(() => null);
         if (res?.status === 401) break;
         if (res?.ok && ((await res.json()) as { access: boolean }).access) {
           setSaid("You're subscribed. Thank you!");
+          found = true;
           break;
         }
-        if (i === 9) setSaid(`If you paid, your subscription should appear here within a few minutes. Don't pay again. If it doesn't appear, email ${HELP}.`);
-        else await new Promise((r) => setTimeout(r, 6000));
+        if (i < 9) await new Promise((r) => setTimeout(r, LOOK_MS));
       }
-      await load();
+      if ((await load(!found)) === "none" && !stop) setSaid(MISSING);
       setPaying(false);
     })();
     return () => { stop = true; };
@@ -379,7 +466,7 @@ export function AccountPage() {
     if (account === "off") return <><h1>There are no accounts right now</h1><p><a class="solid" href="/">Open Pinpoints</a></p></>;
     if (account === "failed") return <><h1>We couldn't load your account</h1><p>Check your connection and try again.</p><button type="button" class="solid" onClick={() => { setAccount("loading"); void load(); }}>Try again</button></>;
     if (!account.signedIn) return null;
-    return <>{account.access ? <Yours account={account} say={setSaid} reload={load} offer={offer} setOffer={setOffer} done={(what) => { setSaid(""); setWithdrawn(what); }} /> : <Plans account={account} prices={prices} elsewhere={elsewhere} say={setSaid} reload={load} />}<You account={account} canWithdraw={!!offer?.refund} say={setSaid} /></>;
+    return <>{waiting ? <Waiting sure={waiting === "sure"} freeMap={!!account.freeMap} check={checkPurchase} say={setSaid} /> : account.access ? <Yours account={account} say={setSaid} reload={load} offer={offer} setOffer={setOffer} done={(what) => { setSaid(""); setWithdrawn(what); }} /> : <Plans account={account} prices={prices} elsewhere={elsewhere} say={setSaid} reload={load} />}<You account={account} canWithdraw={!!offer?.refund} say={setSaid} /></>;
   };
   return <><p class="said" role="status" ref={status}>{said}</p>{out()}{bought && <Thanks of={bought} map={mapPlace()} onClose={() => setBought(null)} />}</>;
 }

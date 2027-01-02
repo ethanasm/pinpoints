@@ -253,7 +253,7 @@ describe("what Vacation Price Tracker says", () => {
     now += 10;
     env.REVENUECAT_SECRET_KEY = undefined;
     vi.spyOn(Billing.prototype, "refresh").mockResolvedValue([]);
-    expect(await (await send("/api/billing/refresh", { method: "POST", headers: { origin: SITE } })).json()).toEqual({ access: false });
+    expect(await (await send("/api/billing/refresh", { method: "POST", headers: { origin: SITE } })).json()).toMatchObject({ access: false });
   });
 });
 
@@ -371,6 +371,13 @@ describe("beside what someone has here", () => {
     now += 100;
     vpt = () => none();
     expect((await account()).access).toBe(false);
+  });
+  it("is shown beside their own where everything is asked for", async () => {
+    own(now + 20 * DAY);
+    const all = async () => (await (await send("/api/account", { headers: { "x-pinpoints-ask": "all" } })).json()) as object;
+    expect(await all()).toMatchObject({ until: now + 20 * DAY, bundledUntil: now + 10 * DAY });
+    await all();
+    expect(asked).toHaveLength(1);
   });
   it("leaves their own alone when the included one ends early or can't be looked up", async () => {
     await account();

@@ -78,6 +78,12 @@ export function standing(s: Subscription, now: number, site = "this website"): s
   return s.trial ? `${from} Your free trial ends on ${day(until)}, and your first payment is on that day.` : `${from} Renews on ${day(until)}.`;
 }
 
+/** Access that comes with a plan at Vacation Price Tracker. `until` is when it ends unless that plan renews. */
+export const included = (until: number) => `It opens Pinpoints until ${day(until)}, and longer if that plan renews.`;
+/** Said beside a subscription of their own that renews too. */
+export const TWICE = "You have a Pinpoints subscription as well. Check both renewals, so that you don't pay twice.";
+export const VPT = "https://vacation-price-tracker.ethanasm.me/";
+
 /** The one that was bought on this website and is paid for or in its trial. */
 export const boughtHere = (subscriptions: Subscription[], now: number) => subscriptions.find((s) => s.store === "stripe" && s.willRenew && !s.paymentProblem && s.expiresAt > now);
 

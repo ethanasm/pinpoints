@@ -280,6 +280,21 @@ export class Stripe {
     return data[0]?.customer_details?.address?.country ?? null;
   }
 
+  /**
+   * Whether the first payment of an "incomplete" subscription may still go through: its payment page was finished, and
+   * the payment wasn't declined since, as one from a bank account can be days later.
+   */
+  async onItsWay(subscription: string): Promise<boolean> {
+    const { data: [session] } = await this.call<{ data: RawSession[] }>("GET", "/checkout/sessions", { subscription, limit: "1" });
+    if (session?.status !== "complete") return false;
+    const { data: [invoice] } = await this.call<{ data: { id: string }[] }>("GET", "/invoices", { subscription, limit: "1" });
+    if (!invoice) return true;
+    const { data } = await this.call<{ data: { payment?: { payment_intent?: { status: string } | null } }[] }>(
+      "GET", "/invoice_payments", { invoice: invoice.id, limit: "10", "expand[0]": "data.payment.payment_intent" });
+    const states = data.flatMap(({ payment }) => payment?.payment_intent?.status ?? []);
+    return !states.length || states.some((s) => s !== "requires_payment_method" && s !== "canceled");
+  }
+
   /** Ends it now. One that is already over is fine. */
   async cancel(subscription: string): Promise<void> {
     try {

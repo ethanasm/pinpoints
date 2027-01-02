@@ -247,7 +247,7 @@ const Foot = ({ net }: { net: Net }) => <><p>Flights tracked {span(net.from, net
 function Found({ know, page, picked }: { know: Know; page: ExplorePage; picked: Place | undefined }) {
   const { view, menu, whole, resets } = getExplore();
   const { phone } = getState();
-  const { width } = useSize();
+  const { width, height } = useSize();
   const roomy = phone ? width >= 600 : width >= 1100;
   const open = view.to ? picked : undefined;
   useEffect(() => { document.title = `${open ? `${open.label} · ` : ""}${page.tab} · Pinpoints`; }, [page.tab, open]);
@@ -274,7 +274,7 @@ function Found({ know, page, picked }: { know: Know; page: ExplorePage; picked: 
       <Results docked look={look(`Map of where you can go. ${page.tab}`, !!view.month && know.climate.there)} said={page.from.map((f) => (page.from.length > 1 ? f.label : spotWords(f))).join(" and ")} title={page.title} sub={phone && page.from.length === 1 && page.asked ? page.asked : page.sub} onHome={goStart}
         about={`${page.from.map((f) => f.code).join()} ${resets}`}
         beside={page.from.length < MOST_PLACES && <button type="button" class="second" aria-label={roomy ? "Add 2nd city" : "2nd city, add"} onClick={() => openSearch(true)}><PlusIcon />{roomy ? "Add 2nd city" : "2nd"}</button>}
-        above={<Origins from={page.from} />} action={phone && <Filters page={page} />} chips={phone ? <>{may && <p class="sub may">{may}</p>}{picked && !open && <Last know={know} page={page} place={picked} />}</> : <Asked know={know} page={page} />} foot={<Foot net={know.net} />}
+        above={<Origins from={page.from} />} action={phone && <Filters page={page} />} chips={phone ? <>{may && <p class="sub may">{may}</p>}{/* A low phone keeps that room for the list, where the place is marked too. */}{picked && !open && height >= 740 && <Last know={know} page={page} place={picked} />}</> : <Asked know={know} page={page} />} foot={<Foot net={know.net} />}
         over={picked && <button type="button" class="whole" aria-pressed={open ? whole : undefined} onClick={all}><RouteIcon />All routes</button>}
         card={open && <PlaceCard know={know} page={page} place={open} />}>
         <List know={know} page={page} />

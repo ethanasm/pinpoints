@@ -553,7 +553,25 @@ for (const [width, height] of [[1440, 960], [1024, 768], [820, 1180], [390, 844]
     await rows(page).filter({ hasText: names.at(-1)! }).click();
     await expect(page.locator(".airports > section")).toHaveCount(airports);
     await expect.poll(async () => (await tags(page)).sort()).toEqual(names);
+    // Nothing that stands on the map covers a name.
+    const boxes = (at: Locator) => at.evaluateAll((all) => all.map((e) => { const { left, top, right, bottom } = e.getBoundingClientRect(); return { left, top, right, bottom }; }));
+    for (const name of await boxes(page.locator(".tag.main"))) for (const other of await boxes(page.locator(".maplibregl-ctrl-attrib, .whole").filter({ visible: true })))
+      expect(name.right <= other.left || name.left >= other.right || name.bottom <= other.top || name.top >= other.bottom).toBe(true);
   }
+});
+
+test("a low phone shows rows after a place shuts, with the place marked in them", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "for a phone");
+  await page.setViewportSize({ width: 375, height: 667 });
+  await open(page, "?explore=SFO~BOS&most=360");
+  await rows(page).filter({ hasText: "Denver" }).click();
+  await expect(page.locator(".card h2")).toBeFocused();
+  await page.keyboard.press("Escape");
+  const row = rows(page).filter({ hasText: "Denver" });
+  await expect(row).toBeFocused();
+  await expect(row).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".last")).toHaveCount(0);
+  expect((await page.locator(".panel .list").boundingBox())!.height).toBeGreaterThan(60);
 });
 
 test("All routes shows the rest and goes back, and from the list it lets go of the place", async ({ page }) => {

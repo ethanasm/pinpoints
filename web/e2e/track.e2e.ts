@@ -95,3 +95,72 @@ test("a site built without it says nothing of it", async ({ page }) => {
   expect(scripts.length).toBeGreaterThan(3);
   expect(scripts.some((text) => text.includes("trips/new"))).toBe(false);
 });
+
+const saved = (page: Page) => page.getByLabel("What to look for").getByRole("button", { name: "Saved" });
+
+test("Saved tracks just the chosen departure and returns to its flight with its hotel programs", async ({ page }) => {
+  await page.clock.setFixedTime("2026-12-28T12:00:00Z");
+  await open(page, "?explore=SFO~BOS&chain=marriott~hyatt&to=DEN");
+  const hearts = page.locator(".card .flights .heart");
+  await hearts.first().click();
+  await hearts.nth(1).click();
+  await saved(page).click();
+  await page.reload();
+  for (const [name, code] of [["Boston", "BOS"], ["San Francisco", "SFO"]] as const) {
+    const row = page.locator(".kept li").filter({ hasText: name });
+    const link = row.getByRole("link", { name: NAME });
+    await expect(link).toBeVisible();
+    await link.press("Enter");
+    await expect(page.getByRole("heading", { name: "Theirs" })).toBeVisible();
+    const query = sent(page.url());
+    expect(query).toEqual({ from: "pinpoints", type: "roundtrip", origin: code, dest: "DEN", nonstop: "1", return_to: `${HOME}?fly=${code}~DEN&near=marriott~hyatt` });
+    await page.goto(`${SITE}/${new URL(query.return_to!).search}`);
+    await page.reload();
+    await expect(page.locator(".card .heart")).toHaveAttribute("aria-pressed", "true");
+    await expect(page).toHaveURL(new RegExp(`fly=${code}~DEN&near=marriott~hyatt$`));
+    await saved(page).click();
+    await expect(page.locator(".kept li")).toHaveCount(2);
+  }
+});
+
+test("a saved city offers only nonstop airports and returns focus on Escape", async ({ page }) => {
+  await page.clock.setFixedTime("2026-12-28T12:00:00Z");
+  await open(page, "?fly=SFO~NYC&near=marriott~hyatt", metro);
+  await page.locator(".card .heart").click();
+  await saved(page).click();
+  await page.reload();
+  const row = page.locator(".kept li");
+  const button = row.getByRole("button", { name: NAME });
+  await expect(button).toBeVisible();
+  await button.press("Enter");
+  const menu = page.getByRole("dialog", { name: "Which flight would you like to track?" });
+  const choices = menu.getByRole("link");
+  await expect(choices).toHaveText([/SFO → EWR/, /SFO → JFK/]);
+  await page.keyboard.press("Escape");
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  await choices.nth(1).press("Enter");
+  await expect(page.getByRole("heading", { name: "Theirs" })).toBeVisible();
+  expect(sent(page.url())).toMatchObject({ origin: "SFO", dest: "JFK", return_to: `${HOME}?fly=SFO~NYC&near=marriott~hyatt` });
+});
+
+test("Saved excludes trains, hotels, airports, missing and connecting flights and removed rows", async ({ page }) => {
+  await page.clock.setFixedTime("2026-12-28T12:00:00Z");
+  await page.addInitScript(() => {
+    ["?train=paris-fr~lyon-fr", "?hotel=marriott:flrwh", "?fly=SFO", "?fly=QQQ~DEN", "?fly=BOS~HNL", "?fly=SFO~DEN&airline=UAL"].forEach((at, when) => {
+      localStorage.setItem(`saved:${at}`, JSON.stringify([{ at, name: at, when, spot: [43.77, 11.25] }]));
+    });
+  });
+  await open(page, "?saved");
+  await expect(page.locator(".kept li")).toHaveCount(6);
+  await expect(page.locator(".kept")).toContainText("No regular nonstop");
+  const link = page.getByRole("link", { name: NAME });
+  await expect(link).toBeVisible();
+  expect(sent((await link.getAttribute("href"))!)).toMatchObject({ airline: "UA", return_to: `${HOME}?fly=SFO~DEN&airline=UAL` });
+  await expect(page.getByText(NAME)).toHaveCount(1);
+  await page.locator(".kept li").filter({ hasText: "UAL" }).locator(".heart").click();
+  await expect(page.getByText(NAME)).toHaveCount(0);
+  await page.goto(`http://localhost:${PORT + 3}/?saved`);
+  await expect(page.locator(".kept")).toContainText("Flight · 1 airline nonstop");
+  await expect(page.getByText(NAME)).toHaveCount(0);
+});

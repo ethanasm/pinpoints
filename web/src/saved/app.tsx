@@ -9,16 +9,19 @@ import { findHotels } from "../found.ts";
 import { BedIcon, ExploreIcon, FullHeartIcon, PlaneIcon, TrainIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
 import { hotelOf, kindOf, placeOf, type Kind, type Saved } from "../saved.ts";
-import { readFlights } from "../flights/view.ts";
+import { readFlights, writeFlights } from "../flights/view.ts";
 import { readTrains } from "../trains/view.ts";
 import { leads, putBack, Results, reveal } from "../shell/shell.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
 import { focusSoon, getState, HAS_FLIGHTS, HAS_TRAINS, leaveBy, loadPlaces, redraw, switchTo, takesBack, visit } from "../store.ts";
 import type { Net as Trains } from "../trains/net.ts";
+import { Track } from "../track/button.tsx";
 import { Heart } from "./heart.tsx";
 import { allKnown, GROUPS, groupOf, listed, middle, opens, readGroup, rowOf, sayFlight, sayTrain, sceneOf, writeGroup, type Group, type Row, type Said } from "./page.ts";
 import { kept } from "./store.ts";
 import "./saved.css";
+
+declare const __TRACK__: boolean;
 
 const LINES = { curved: false, closest: 9 } as const;
 const CREDIT = { hotels: "Hotels: All The Places, Overture Maps", flights: 'Flights: <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL)', trains: "Timetables: the railways, under About and credits" };
@@ -114,12 +117,16 @@ function show(at: string, open: string): void {
   visit(open, "saved");
 }
 
-function Line({ item, row: { name, sub, open } }: { item: Saved; row: Row }) {
+function Line({ item, row: { name, sub, open }, nonstop }: { item: Saved; row: Row; nonstop: Said["nonstop"] }) {
   const words = <><span class="mark"><Mark at={item.at} /></span><span class="two"><b>{name}</b><span class="sub">{sub}</span></span></>;
   return (
     <li>
       {open ? <button type="button" class="row" {...leads(item.at, () => show(item.at, open))} {...lights(item.at)}>{words}</button> : <div class="row">{words}</div>}
       <Heart item={item} />
+      {__TRACK__ && nonstop && open && (
+        <Track travelers={[nonstop.pairs.map((legs) => ({ from: legs[0]!.from, to: legs[0]!.to, legs, n: legs.reduce((n, leg) => n + leg.n, 0) }))]}
+          airline={nonstop.airline} back={writeFlights(readFlights(open))} />
+      )}
     </li>
   );
 }
@@ -224,7 +231,7 @@ export function SavedList() {
       {!works && unread !== "all" && <div class="note" role="note"><p><b>This browser isn't keeping anything for us.</b> It may be a private window, or out of space.</p></div>}
       {!items.length ? !unread.length && <Empty /> : (
         <>
-          {shown.length ? <ul class="kept" ref={rowsOf}>{shown.map((item) => <Line key={item.at} item={item} row={row(item)} />)}</ul>
+          {shown.length ? <ul class="kept" ref={rowsOf}>{shown.map((item) => <Line key={item.at} item={item} row={row(item)} nonstop={__TRACK__ && on.includes(item) ? said[item.at]?.nonstop : undefined} />)}</ul>
             : <div class="empty"><p role="status">You haven't saved any {group} yet.</p></div>}
           {!kinds.has("hotels") && !kinds.has("places") ? null : data === "failed" ? <Trouble what="the hotels" again={loadPlaces} /> : failed && <Trouble what="the hotels" again={again} />}
           {flies && (broken.has("flights") || planes?.net === "failed") && <Trouble what="the flights" again={() => (stores.flights ? stores.flights.loadFlights() : wake("flights"))} />}

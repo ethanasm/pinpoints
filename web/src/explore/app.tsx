@@ -1,4 +1,5 @@
 // Explore: everywhere nonstop from one place or two, by hotel program, time in the air, alliance and typical weather.
+import type { ChainId } from "../../../shared/chains.ts";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { FootNote } from "../about.tsx";
 import type { Place } from "../flights/explore.ts";
@@ -222,8 +223,9 @@ function shut(): void {
 }
 
 const when = (net: Net) => `${span(net.from, net.to)}${holiday(net) ? " · Holiday week" : ""}`;
-/** The route there, to save. */
-const saves = (from: Spot, place: Place) => flightItem({ ...NO_FLIGHTS, from: from.code, to: place.code }, `${from.label} to ${place.label}`);
+/** The route there, as "View flights" opens it. */
+const flightsTo = (from: Spot, place: Place, near: ChainId[]) => ({ ...NO_FLIGHTS, from: from.code, to: place.code, ...(near.length && { near }) });
+const saves = (from: Spot, place: Place, near: ChainId[]) => flightItem(flightsTo(from, place, near), `${from.label} to ${place.label}`);
 
 const Carriers = ({ airport }: { airport: AirportWords }) => <>{airport.ways.map((way) => (
   <div class="carriers" key={way.key}>
@@ -260,7 +262,7 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
   const one = page.from.length === 1;
   const title = useWayBack();
   return (
-    <Card label={place.label} list={page.from.map((f) => f.label).join(" and ")} results={count(order.length, page.more ? "example" : "result")} what="place" save={__SAVED__ && one ? saves(page.from[0]!, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
+    <Card label={place.label} list={page.from.map((f) => f.label).join(" and ")} results={count(order.length, page.more ? "example" : "result")} what="place" save={__SAVED__ && one ? saves(page.from[0]!, place, view.chains) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
       <div class="named"><h2 tabIndex={-1} ref={title}>{place.label}</h2>{airports.length > 1 && <b>{airports.length} airports</b>}</div>
       <p class="who">{sub}</p>
       <p class="seen">Air time · Flights seen {span(know.net.from, know.net.to)}</p>
@@ -292,8 +294,8 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
       </div>
       <div class="flights">{page.from.map((from) => (
         <div key={from.code}>
-          <button type="button" class="solid" {...leads(`flights ${from.code}`, () => goFlights({ ...NO_FLIGHTS, from: from.code, to: place.code, ...(view.chains.length && { near: view.chains }) }, "explore"))}>View flights{!one && ` from ${from.label}`}<NextIcon /></button>
-          {__SAVED__ && !one && <Heart item={saves(from, place)} />}
+          <button type="button" class="solid" {...leads(`flights ${from.code}`, () => goFlights(flightsTo(from, place, view.chains), "explore"))}>View flights{!one && ` from ${from.label}`}<NextIcon /></button>
+          {__SAVED__ && !one && <Heart item={saves(from, place, view.chains)} />}
         </div>
       ))}</div>
       <p class="source">{when(know.net)}. Counts are approximate. Times are in the air. <button type="button" onClick={() => set({ about: true })}>Sources and limits</button></p>

@@ -245,8 +245,16 @@ test("a flight opens from Saved with the hotel programs it was saved with", asyn
   await expect(ends).toContainText("Marriott or Hyatt");
 });
 
-for (const way of ["the browser's Back", "its own way back"]) test(`${way} from something saved is where the list was, on the one that was opened`, async ({ page }) => {
+for (const from of ["SFO", "SFO~LAX"]) test(`so does one with a program saved on Explore's own card, from ${from}`, async ({ page }) => {
+  await page.goto(`${SITE}/?explore=${from}&chain=marriott&to=SJD`);
+  await page.locator(from === "SFO" ? ".card .heart" : ".card .flights .heart").first().click();
   await page.goto(`${SITE}/?saved`);
+  await rows(page).locator(".row").click();
+  await expect(page).toHaveURL(/\?fly=SFO~SJD&near=marriott$/);
+});
+
+/** More than fits on a screen. */
+async function many(page: Page): Promise<void> {
   await page.evaluate(() => {
     const put = (at: string, name: string, when: number) => localStorage.setItem(`saved:${at}`, JSON.stringify([{ at, name, note: "", when, ...(at.startsWith("?hotel") && { spot: [43.77492, 11.25114] }) }]));
     put("?hotel=marriott:flrwh", "W Florence", 1);
@@ -254,6 +262,33 @@ for (const way of ["the browser's Back", "its own way back"]) test(`${way} from 
   });
   await page.reload();
   await expect(rows(page)).toHaveCount(16);
+}
+
+test("a window that changes leaves the list where someone scrolled to, away from what has the focus", async ({ page, isMobile }) => {
+  await page.goto(`${SITE}/?saved`);
+  await many(page);
+  const first = rows(page).first().locator(".row");
+  const list = page.locator(".panel .list");
+  const there = () => list.evaluate((e) => e.scrollTop);
+  await first.focus();
+  await list.evaluate((e) => e.scrollTo(0, 250));
+  await expect(first).not.toBeInViewport();
+  const at = await there();
+  const { width, height } = page.viewportSize()!;
+  await page.setViewportSize({ width, height: height - 20 });
+  await page.waitForTimeout(500);
+  expect(await there()).toBe(at);
+  if (!isMobile) return;
+  // The sheet gets another height by a tap that leaves the focus alone, as in Safari.
+  await page.locator(".grab").evaluate((e) => e.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
+  await page.waitForTimeout(700);
+  await expect(first).toBeFocused();
+  expect(await there()).toBe(at);
+});
+
+for (const way of ["the browser's Back", "its own way back"]) test(`${way} from something saved is where the list was, on the one that was opened`, async ({ page }) => {
+  await page.goto(`${SITE}/?saved`);
+  await many(page);
   const last = rows(page).last().locator(".row");
   const list = page.locator(".panel .list");
   const back = async () => {

@@ -1000,3 +1000,22 @@ test("what has the focus stays in sight when the window takes another shape", as
     await seen(button);
   }
 });
+
+test("the ring around the airlines' button leaves the lines above and below it to be read", async ({ page }) => {
+  await open(page, "?explore=SFO~BOS&to=DEN");
+  await page.getByRole("button", { name: "Show airlines to DEN" }).focus();
+  await page.keyboard.press("Enter");
+  const button = page.getByRole("button", { name: "Hide airlines to DEN" });
+  await expect(button).toBeFocused();
+  const gaps = await button.evaluate((e) => {
+    const words = (of: Element) => { const range = document.createRange(); range.selectNodeContents(of); return range.getBoundingClientRect(); };
+    const [own, ring] = [e.getBoundingClientRect(), getComputedStyle(e, "::after")];
+    const out = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+    const box = e.closest("section")!;
+    return { high: own.height, shown: ring.outlineStyle, above: own.top + parseFloat(ring.top) - out - words(box.querySelector("h3 span")!).bottom, below: words(box.querySelector(".carriers .sub")!).top - (own.bottom - parseFloat(ring.bottom) + out) };
+  });
+  expect(gaps.high).toBeGreaterThanOrEqual(44);
+  expect(gaps.shown).toBe("solid");
+  expect(gaps.above).toBeGreaterThanOrEqual(0);
+  expect(gaps.below).toBeGreaterThanOrEqual(0);
+});

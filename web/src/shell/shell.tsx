@@ -1,6 +1,6 @@
 // The frame every screen stands in: the map to every edge, and on top of it either the start screen or a panel with a card.
 import type { ComponentChildren } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BackIcon, BedIcon, CloseIcon, ExploreIcon, FullHeartIcon, HeartIcon, Mark, MinusIcon, MoonIcon, NextIcon, PlaneIcon, PlusIcon, PreviousIcon, SunIcon, TrainIcon } from "../icons.tsx";
 import { withStage } from "../stage/view.tsx";
 import { cameFrom, fromSaved, getState, goBack, HAS_EXPLORE, HAS_FLIGHTS, HAS_SAVED, HAS_TRAINS, leaveBy, set, setTheme, switchTo, takesBack, takesFocus, type Left, type Sheet } from "../store.ts";
@@ -256,23 +256,49 @@ export function putBack(by: Left, box: HTMLElement): boolean {
   if (button) { button.focus({ preventScroll: true }); reveal(button); }
   return !!button;
 }
-/** When the window changes, the panel takes another shape, and what has the focus in it can end up out of sight. */
+/** Whether what has the focus in a list or a card can be seen there, or nothing when nothing in one has it. */
+function focusInSight(): boolean | undefined {
+  const e = document.activeElement;
+  const box = e?.closest(".in, .list");
+  if (!e || !box) return undefined;
+  const [own, open] = [e.getBoundingClientRect(), box.getBoundingClientRect()];
+  return own.top >= open.top && own.bottom <= open.bottom;
+}
+/**
+ * When the window changes, the panel takes another shape, and what has the focus in it can end up out of sight. It is brought
+ * back, unless the person had scrolled away from it.
+ */
 function useFocusInSight(size: Size, phone: boolean): void {
-  useLayoutEffect(() => {
-    const look = () => {
-      const e = document.activeElement as HTMLElement | null;
-      const box = e?.closest(".in, .list");
-      if (!e || !box) return;
-      const [own, open] = [e.getBoundingClientRect(), box.getBoundingClientRect()];
-      if (own.top < open.top || own.bottom > open.bottom) reveal(e);
+  const sighted = useRef<boolean | undefined>(undefined);
+  const first = useRef(true);
+  /** A sheet takes a moment to reach its new height, and is looked at again then. What can be seen on the way says nothing. */
+  const moving = useRef(false);
+  useEffect(() => {
+    const look = () => { if (!moving.current) sighted.current = focusInSight(); };
+    const own = () => { moving.current = false; };
+    const end = (event: TransitionEvent) => {
+      if (event.propertyName !== "height") return;
+      if (moving.current && focusInSight() === false) reveal(document.activeElement as HTMLElement);
+      moving.current = false;
+      look();
     };
     look();
-    // A sheet takes a moment to reach its new height.
-    const stop = () => document.removeEventListener("transitionend", end);
-    const end = (event: TransitionEvent) => { if (event.propertyName === "height") { stop(); look(); } };
+    document.addEventListener("focusin", look);
+    document.addEventListener("scroll", look, { capture: true, passive: true });
     document.addEventListener("transitionend", end);
-    return stop;
-  }, [size.width, size.height, phone]);
+    for (const type of ["pointerdown", "wheel", "keydown"]) document.addEventListener(type, own, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("focusin", look);
+      document.removeEventListener("scroll", look, { capture: true });
+      document.removeEventListener("transitionend", end);
+      for (const type of ["pointerdown", "wheel", "keydown"]) document.removeEventListener(type, own, { capture: true });
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (first.current) { first.current = false; return; }
+    moving.current = !!sighted.current;
+    if (sighted.current && !focusInSight()) reveal(document.activeElement as HTMLElement);
+  }, [size, phone]);
 }
 
 /**

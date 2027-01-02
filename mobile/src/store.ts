@@ -82,7 +82,9 @@ export function openHotels(router: ReturnType<typeof useRouter>, place: string, 
 /** The same, with whichever programs and brands. */
 export function openPlace(router: ReturnType<typeof useRouter>, place: string, ticked: Filters): void {
   setFilters(ticked);
-  router.navigate({ pathname: "/place/[id]", params: { id: place } }, { withAnchor: true });
+  // In two steps, as openFlights in flights/store.ts does and says why.
+  router.dismissTo("/hotels");
+  router.push({ pathname: "/place/[id]", params: { id: place } });
 }
 
 /** The hotels of a place, once they are read. */

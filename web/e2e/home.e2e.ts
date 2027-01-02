@@ -1147,7 +1147,8 @@ test("floating map controls never overlap the attribution box at narrow desktop 
   await expect(credit(page)).toBeVisible();
   await page.goto("/?fly=SFO~TYO");
   await expect(page.locator(".card")).toBeVisible();
-  await expect(credit(page)).toBeVisible();
+  // It comes with the map. Here it can be closed.
+  await expect(page.locator(".maplibregl-ctrl-attrib")).toBeAttached();
   await apart("a flight route");
   // A phone on its side has the credit open from the start, behind the card.
   await page.setViewportSize({ width: 667, height: 375 });

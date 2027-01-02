@@ -95,10 +95,13 @@ export class Included {
     return results.map((r) => r.user_id);
   }
 
-  /** Access ended early. An answer that they gave later than that already knows, and stays. Everyone it was for is asked about again. */
-  async revoke(hash: string, at: number): Promise<void> {
+  /**
+   * Access ended early, or ends sooner than they said, at `end`: of two plans the longer one went. It never makes it longer.
+   * An answer that they gave later than that already knows, and stays. Everyone it was for is asked about again.
+   */
+  async revoke(hash: string, at: number, end: number | null): Promise<void> {
     await this.db.batch([
-      this.db.prepare("UPDATE included_access SET until = 0, renewing = 0 WHERE email_hash = ? AND checked_at <= ?").bind(hash, at),
+      this.db.prepare("UPDATE included_access SET until = MIN(until, ?), renewing = 0 WHERE email_hash = ? AND checked_at <= ?").bind(end ?? 0, hash, at),
       this.db.prepare("UPDATE included_access SET revoked_at = MAX(revoked_at, ?), next_check_at = 0 WHERE email_hash = ?").bind(at, hash),
     ]);
   }
@@ -136,11 +139,11 @@ export class Included {
     return read(await res.json(), now);
   }
 
-  /** Never over a later answer, and nothing opens again with one from before an early end. Of two from the same second, the one that closes counts. */
+  /** Never over a later answer, and nothing opens again with one from before an early end. Of two from the same second, the one that ends sooner counts. An answer refused here leaves them to be asked about at the next look. */
   private async save(userId: string, hash: string, a: Answer, now: number): Promise<void> {
     await this.db.prepare(
       `UPDATE included_access SET until = ?3, renewing = ?4, checked_at = ?5, next_check_at = ?6
-       WHERE user_id = ?1 AND email_hash = ?2 AND checked_at <= ?5 AND (?3 = 0 OR (checked_at < ?5 AND revoked_at < ?5))`,
+       WHERE user_id = ?1 AND email_hash = ?2 AND checked_at <= ?5 AND (?3 = 0 OR ((checked_at < ?5 OR ?3 < until) AND revoked_at < ?5))`,
     ).bind(userId, hash, a.until, a.renewing ? 1 : 0, a.checkedAt, nextCheck(a, now)).run();
   }
 
@@ -158,6 +161,7 @@ export class Included {
 
 /**
  * Vacation Price Tracker says that someone's access ended early: a payment failed for good, was given back, or the account is gone.
+ * Where another plan of theirs still gives it, `access_until` says until when.
  * It works while asking is switched off too. Null, as if it didn't exist, until the secrets are set.
  */
 export async function handleIncluded(request: Request, env: BillingEnv, deps: { now: () => number; log: Log; fetch: typeof fetch }): Promise<Response | null> {
@@ -173,10 +177,10 @@ export async function handleIncluded(request: Request, env: BillingEnv, deps: { 
     try {
       body = Object(JSON.parse(text ?? "")) as Record<string, unknown>;
     } catch { /* Refused below. */ }
-    const { email_hash: hash, revoked_at: at } = body;
+    const { email_hash: hash, revoked_at: at, access_until: end = null } = body;
     // One from the future would keep out every answer until then.
-    if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash) || !isTime(at) || at > deps.now() + CLOCK) return json({ error: "bad request" }, 400);
-    await new Included(accounts.db, config, async () => [], deps).revoke(hash, at);
+    if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash) || !isTime(at) || at > deps.now() + CLOCK || (end !== null && !isTime(end))) return json({ error: "bad request" }, 400);
+    await new Included(accounts.db, config, async () => [], deps).revoke(hash, at, end);
     return json({ received: true });
   } catch (err) {
     // They send it again.

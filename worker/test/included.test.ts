@@ -17,6 +17,7 @@ import { testD1 } from "./d1.ts";
 
 const SITE = "https://pinpoints.example";
 const NOW = 1_800_000_000;
+const MINUTE = 60;
 const HOUR = 3_600;
 const DAY = 24 * HOUR;
 const TOKEN = "t".repeat(32);
@@ -290,6 +291,48 @@ describe("an early end", () => {
     expect((await account()).access).toBe(true);
     expect(asked).toHaveLength(2);
   });
+  it("keeps what another plan still gives, to its last second, without an answer from Vacation Price Tracker", async () => {
+    expect((await account()).bundledUntil).toBe(NOW + 10 * DAY);
+    now += 60;
+    vpt = () => { throw new Error("down"); };
+    const end = NOW + 600;
+    expect((await revoke({ email_hash: hashOf(EMAIL), revoked_at: now, access_until: end })).status).toBe(200);
+    expect(await account()).toMatchObject({ access: true, bundledUntil: end });
+    now = end - 1;
+    expect(await account()).toMatchObject({ access: true, bundledUntil: end });
+    for (const at of [end, end + 1]) {
+      now = at;
+      expect((await account()).access).toBe(false);
+    }
+  });
+  it("is never made longer by news of a sooner end, or by an answer from before it", async () => {
+    vpt = () => plan(NOW + 600);
+    await account();
+    now += 10;
+    await revoke({ email_hash: hashOf(EMAIL), revoked_at: now, access_until: NOW + DAY });
+    vpt = () => plan(NOW + 10 * DAY, { checked_at: now });
+    expect((await account()).bundledUntil).toBe(NOW + 600);
+    // It renewed since.
+    now += MINUTE;
+    expect((await account()).bundledUntil).toBe(NOW + 10 * DAY);
+    // Late and twice: the answer above already knew.
+    await revoke({ email_hash: hashOf(EMAIL), revoked_at: now - 30, access_until: NOW + 300 });
+    expect((await account()).bundledUntil).toBe(NOW + 10 * DAY);
+    // Ended for good stays ended, whichever arrives first.
+    now += 10;
+    await revoke({ email_hash: hashOf(EMAIL), revoked_at: now });
+    await revoke({ email_hash: hashOf(EMAIL), revoked_at: now - 1, access_until: NOW + DAY });
+    vpt = () => { throw new Error("down"); };
+    expect((await account()).access).toBe(false);
+  });
+  it("gives nobody anything by itself", async () => {
+    vpt = () => none();
+    await account();
+    now += 10;
+    vpt = () => { throw new Error("down"); };
+    await revoke({ email_hash: hashOf(EMAIL), revoked_at: now, access_until: now + DAY });
+    expect((await account()).access).toBe(false);
+  });
   it("keeps an older answer from replacing a newer one", async () => {
     now += 100;
     vpt = () => none();
@@ -312,13 +355,24 @@ describe("an early end", () => {
       env.INCLUDED_PRO = "on";
     }
   });
+  it("lets the sooner end count, of two from the same second", async () => {
+    for (const both of [[HOUR, DAY], [DAY, HOUR]]) {
+      now += 1;
+      for (const lasts of both) {
+        vpt = () => plan(now + lasts);
+        d1.sqlite.exec("UPDATE included_access SET next_check_at = 0");
+        await account();
+      }
+      expect((await account()).bundledUntil).toBe(now + HOUR);
+    }
+  });
   it("is taken only from Vacation Price Tracker, and only when it makes sense", async () => {
     await account();
     const good = { email_hash: hash, revoked_at: now };
     for (const auth of ["wrong", TOKEN + "x", KEY]) expect((await revoke(good, auth)).status).toBe(401);
     expect((await send("/internal/v1/vpt-entitlement-revoked", { method: "POST", body: JSON.stringify(good) })).status).toBe(401);
     expect((await send("/internal/v1/vpt-entitlement-revoked", { headers: { authorization: `Bearer ${TOKEN}` } })).status).toBe(404);
-    for (const body of ["", "null", "[]", "x".repeat(2_000), {}, { ...good, email_hash: EMAIL }, { ...good, email_hash: hash.toUpperCase() }, { ...good, revoked_at: String(now) }, { ...good, revoked_at: now * 1000 }, { ...good, revoked_at: now + HOUR }]) expect((await revoke(body)).status, JSON.stringify(body)).toBe(400);
+    for (const body of ["", "null", "[]", "x".repeat(2_000), {}, { ...good, email_hash: EMAIL }, { ...good, email_hash: hash.toUpperCase() }, { ...good, revoked_at: String(now) }, { ...good, revoked_at: now * 1000 }, { ...good, revoked_at: now + HOUR }, { ...good, access_until: String(now) }, { ...good, access_until: 0 }, { ...good, access_until: now * 1000 }]) expect((await revoke(body)).status, JSON.stringify(body)).toBe(400);
     expect((await account()).access).toBe(true);
     // One about somebody we don't know says the same, and nothing of who is here.
     expect((await revoke({ ...good, email_hash: hashOf("b@gmail.com") })).status).toBe(200);

@@ -64,13 +64,13 @@ export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = 
         deps.log(JSON.stringify({ event: "included_check_failed", error: reason(err) }));
       }
     },
-    async describe(userId, included) {
+    async describe(userId, included, all) {
       const b = billing();
-      const { until, bundledUntil: bundled, free, subscriptions } = await b.access(userId, deps.now());
+      const { until, bundledUntil: bundled, free, subscriptions } = await b.access(userId, deps.now(), all);
       const bundledUntil = included ? bundled : null;
       const access = until !== null || bundledUntil !== null;
       if (access) await noteActivity(accountsConfig(env)!.db, userId, deps.now(), deps.log);
-      return { access, until, ...(bundledUntil !== null && { bundledUntil }), free, subscriptions: subscriptions.map((s) => describeOne(s, deps.now())), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null };
+      return { access, until, ...(bundledUntil !== null && { bundledUntil }), free, subscriptions: subscriptions.map((s) => describeOne(s, deps.now())), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null, ...(env.FREE_MAP === "on" && { freeMap: true }) };
     },
   };
 }
@@ -162,12 +162,22 @@ async function route(request: Request, url: URL, accounts: AccountsConfig, billi
 async function signedIn(path: string, body: Record<string, unknown>, userId: string, sale: { no: () => Response | null; prices: () => Promise<Record<Plan, Price>> }, billing: Billing, now: number, included: boolean): Promise<Response> {
   if (path === "/api/billing/refresh") {
     // RevenueCat's limit is shared by everyone, so nobody gets to ask in a loop.
-    if (await billing.store.takeTurn(userId, "refresh_at", REFRESH_SECONDS, now)) {
+    const turn = await billing.store.takeTurn(userId, "refresh_at", REFRESH_SECONDS, now);
+    if (turn) {
       await billing.askIncludedSoon(userId);
       await billing.refresh(userId, now);
     }
-    const { until, bundledUntil } = await billing.access(userId, now);
-    return json({ access: until !== null || (included && bundledUntil !== null) });
+    const look = async () => {
+      const { until, bundledUntil } = await billing.access(userId, now);
+      return until !== null || (included && bundledUntil !== null);
+    };
+    if (await look()) return json({ access: true });
+    const pending = await billing.waiting(userId, now, turn);
+    // `later` says to ask again after REFRESH_SECONDS.
+    if (pending === null) return json({ access: false, later: true });
+    // A purchase whose news got lost has opened it now.
+    const access = !pending && await look();
+    return json({ access, ...(!access && { pending }) });
   }
   if (!billing.stripe) return json({ error: "not for sale here" }, 503);
   if (path === "/api/billing/portal") {
@@ -234,6 +244,8 @@ async function checkout(userId: string, price: Price, promised: boolean, billing
       throw new Error("Stripe has a subscription that RevenueCat doesn't");
     }
     if (running.some((s) => s.status === "past_due" && !s.ends)) return json({ error: "payment failed" }, 409);
+    // Paid for, and the payment is still on its way.
+    for (const s of running) if (s.status === "incomplete" && await stripe.onItsWay(s.id)) return json({ error: "payment pending" }, 409);
     // They cancelled it, Stripe has stopped trying, or its first payment never went through. It could still be paid beside the new one.
     for (const s of running) await stripe.cancel(s.id);
   }

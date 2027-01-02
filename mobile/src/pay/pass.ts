@@ -58,6 +58,9 @@ export function accountOpen({ account }: Memory, now: number): boolean {
   return at + LATE > now && !subscriptions.some((s) => s.paymentProblem);
 }
 
+/** Until when access that comes with Vacation Price Tracker lasts, or null without any. */
+export const bundledUntil = ({ account }: Memory, now: number) => (account?.access && endOf(account.bundledUntil) > now ? endOf(account.bundledUntil) : null);
+
 export const isOpen = (memory: Memory, now: number) => appleOpen(memory, now) || accountOpen(memory, now);
 
 /** When an app that is open now shuts by what is known, or null for never, such as for a free account. Time only ever takes access away. */

@@ -22,6 +22,7 @@ async function server(page: Page, o: { account: object | (() => object); prices?
     if (more) return route.fulfill(more(body));
     if (path === "/api/account" && request.method() === "GET") return route.fulfill({ json: typeof o.account === "function" ? o.account() : o.account });
     if (path === "/api/billing/prices") return route.fulfill({ json: o.prices ?? USD });
+    if (path === "/api/billing/refresh") return route.fulfill({ json: { access: false, pending: false } });
     return route.fulfill({ json: {} });
   });
   return asked;
@@ -444,4 +445,102 @@ test("until it opens, the front page has no prices and says who can sign in", as
   await expect(page.getByRole("link", { name: "Continue with Google" })).toBeVisible();
   expect(await page.locator("main").innerText()).not.toMatch(/\$|trial|subscri/i);
   expect(asked.map((a) => a.path)).not.toContain("/api/billing/prices");
+});
+
+test("a payment on its way is never sold again, also after closing the page and coming back", async ({ page }) => {
+  let pending: boolean | undefined = true;
+  const person = { ...PERSON, freeMap: true };
+  let later = false;
+  let account: object = person;
+  const asked = await server(page, { account: () => account, more: { "POST /api/billing/refresh": () => (later ? { json: { access: false, later } } : pending === undefined ? { status: 503, json: {} } : { json: account === person ? { access: false, pending } : { access: true } }) } });
+  await wentToPay(page);
+  await page.goto(`${SITE}/account?explore=SFO`);
+  const buy = page.getByRole("button", { name: /Start free trial|Subscribe and pay/ });
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  await expect(page.getByText("You won't need to pay again.")).toBeVisible();
+  await expect(buy).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Back to your search" })).toHaveAttribute("href", "/?explore=SFO");
+  await page.getByRole("button", { name: "Check purchase" }).click();
+  await expect(page.getByRole("status")).toHaveText("Nothing has changed yet. It can take a few minutes.");
+  // Another tab asked just before, twice: what is known stays.
+  later = true;
+  await page.getByRole("button", { name: "Check purchase" }).click();
+  await expect.poll(() => asked.filter((a) => a.path === "/api/billing/refresh").length, { timeout: 15_000 }).toBeGreaterThan(3);
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  later = false;
+  // Nobody can say: still nothing is sold.
+  pending = undefined;
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "We couldn't check your payment" })).toBeVisible();
+  await expect(buy).toHaveCount(0);
+  expect(asked.filter((a) => a.path === "/api/billing/checkout")).toEqual([]);
+  // It goes through.
+  account = PAID();
+  pending = true;
+  await page.getByRole("button", { name: "Check purchase" }).click();
+  await expect(page.getByRole("dialog", { name: "Thank you for subscribing" })).toBeVisible();
+});
+
+test("coming back from a payment that isn't confirmed leads back to the search, where the map is open to all", async ({ page }) => {
+  let free = true;
+  await server(page, { account: () => ({ ...PERSON, freeMap: free }), more: { "POST /api/billing/refresh": () => ({ json: { access: false, pending: true } }) } });
+  await page.clock.install();
+  await page.goto(`${SITE}/account`);
+  await page.evaluate(() => { sessionStorage.setItem("pinpoints-place", "/?explore=SFO"); localStorage.setItem("pinpoints-subscribing", String(Date.now())); });
+  await page.goto(`${SITE}/account?subscribe=checking`);
+  await expect(page.getByRole("heading", { name: "Checking your payment" })).toBeVisible();
+  // It asks ten times, and each answer starts the next wait.
+  await expect(async () => {
+    await page.clock.runFor(6000);
+    await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible({ timeout: 200 });
+  }).toPass({ intervals: [50] });
+  await expect(page.getByRole("link", { name: "Back to your search" })).toHaveAttribute("href", "/?explore=SFO");
+  free = false;
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Back to your search" })).toHaveCount(0);
+});
+
+test("someone who came back without paying sees the plans again", async ({ page }) => {
+  await server(page, { account: PERSON, more: { "POST /api/billing/refresh": () => ({ json: { access: false, pending: false } }) } });
+  await wentToPay(page);
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByRole("button", { name: /Start free trial/ })).toBeVisible();
+  await expect(page.getByText("payment", { exact: false }).filter({ hasText: "check" })).toHaveCount(0);
+});
+
+test("a purchase made meanwhile somewhere else stops a second one", async ({ page }) => {
+  let pending = false;
+  await server(page, { account: PERSON, more: {
+    "POST /api/billing/checkout": () => { pending = true; return { status: 409, json: {} }; },
+    "POST /api/billing/refresh": () => ({ json: { access: false, pending } }),
+  } });
+  await page.goto(`${SITE}/account`);
+  await page.getByRole("button", { name: /Start free trial/ }).click();
+  await expect(page.getByRole("heading", { name: "Waiting for confirmation" })).toBeVisible();
+});
+
+test("every source of access is there with its own end and where to manage it", async ({ page }) => {
+  const until = now() + 40 * DAY;
+  const day = new Date(until * 1000).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  let account: object = { ...PERSON, access: true, bundledUntil: until };
+  await server(page, { account: () => account });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByText(`Included with Vacation Price Tracker. It opens Pinpoints until ${day}, and longer if that plan renews.`)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Vacation Price Tracker" })).toBeVisible();
+  await expect(page.getByText("so that you don't pay twice")).toHaveCount(0);
+  account = PAID({ trial: false });
+  Object.assign(account, { bundledUntil: until });
+  await page.reload();
+  await expect(page.getByText("Monthly plan, paid on this website. Renews on")).toBeVisible();
+  await expect(page.getByText(`until ${day}`)).toBeVisible();
+  await expect(page.getByText("Check both renewals, so that you don't pay twice.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Manage subscription" })).toBeVisible();
+});
+
+test("someone whose subscription ended is told so beside the plans", async ({ page }) => {
+  await server(page, { account: { ...PERSON, trialUsed: true, subscriptions: [{ store: "stripe", plan: "yearly", trial: false, expiresAt: now() - 3 * DAY, willRenew: false, paymentProblem: false }] } });
+  await page.goto(`${SITE}/account`);
+  await expect(page.getByText(/^Yearly plan, paid on this website\. It ended on /)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Subscribe and pay/ })).toBeVisible();
 });

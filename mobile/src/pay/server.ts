@@ -7,8 +7,8 @@ export interface Server {
   trade(provider: Provider, code: string, verifier: string): Promise<string | null | false>;
   /** Null when the session is over. */
   account(token: string): Promise<AccountAnswer | null>;
-  /** Has it look at the purchases again. */
-  recheck(token: string): Promise<void>;
+  /** Has it look at the purchases again. "pending": a payment on the website is on its way. "later": it was asked a moment ago, and only says after LATER_MS. */
+  recheck(token: string): Promise<"pending" | "later" | null>;
   signOut(token: string): Promise<void>;
   remove(token: string): Promise<void>;
 }
@@ -16,6 +16,10 @@ export interface Server {
 const TIMEOUT = 20_000;
 /** Says that this version ends included access on time. Older ones don't, so the server never gives it to them (worker/src/accounts/http.ts). */
 const READS = { "x-pinpoints-reads": "bundled-until" };
+/** The account screen shows what is included beside an own subscription too. */
+const ALL = { "x-pinpoints-ask": "all" };
+/** The server asks the stores for one person once in 5 seconds (worker/src/billing/routes.ts). */
+export const LATER_MS = 5500;
 /** What the server says to someone who may not sign in before the launch (worker/src/accounts/routes.ts). */
 const NOT_INVITED = "not on the test list";
 
@@ -29,7 +33,7 @@ export function makeServer(site: string, fetcher: typeof fetch, clock: () => num
     try {
       const res = await fetcher(site + path, {
         method, cache: "no-store", credentials: "omit", signal: stop.signal,
-        headers: { ...(token && { authorization: `Bearer ${token}`, ...READS }), ...(body && { "content-type": "application/json" }) },
+        headers: { ...(token && { authorization: `Bearer ${token}`, ...READS, ...ALL }), ...(body && { "content-type": "application/json" }) },
         ...(body && { body: JSON.stringify(body) }),
       });
       if (!res.ok && !answers(res.status, path)) throw new Error(`${path}: HTTP ${res.status}`);
@@ -58,7 +62,10 @@ export function makeServer(site: string, fetcher: typeof fetch, clock: () => num
         subscriptions: data["subscriptions"] as Subscription[], identities: (data["identities"] ?? []) as Identity[],
       };
     },
-    async recheck(token) { await ask("/api/billing/refresh", "POST", token); },
+    async recheck(token) {
+      const { data } = await ask("/api/billing/refresh", "POST", token);
+      return data["pending"] === true ? "pending" : data["later"] === true ? "later" : null;
+    },
     async signOut(token) { await ask("/api/auth/sign-out", "POST", token); },
     async remove(token) {
       const { data } = await ask("/api/account", "DELETE", token);

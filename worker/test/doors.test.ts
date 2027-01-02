@@ -70,12 +70,14 @@ describe("the free map", () => {
     expect((await see(env, "/", { headers: { "cf-ipcountry": "DE" } })).body).toBe('<html data-free data-ask-google lang="en">the map</html>');
   });
 
-  it("doesn't change who has access or what a visitor is told", async () => {
+  it("doesn't change who has access or what a visitor is told, and tells an account that the map is open", async () => {
     const env = free();
     const cookie = await signIn(env.ACCOUNTS);
     const same = { ...env, FREE_MAP: "off" };
-    for (const headers of [US, { ...US, cookie }]) expect(await see(env, "/api/account", { headers })).toEqual(await see(same, "/api/account", { headers }));
-    expect(JSON.parse((await see(env, "/api/account", { headers: { cookie } })).body)).toMatchObject({ access: false });
+    expect(await see(env, "/api/account", { headers: US })).toEqual(await see(same, "/api/account", { headers: US }));
+    const mine = async (e: typeof env) => JSON.parse((await see(e, "/api/account", { headers: { ...US, cookie } })).body) as object;
+    expect(await mine(env)).toEqual({ ...await mine(same), freeMap: true });
+    expect(await mine(env)).toMatchObject({ access: false });
     expect(JSON.parse((await see(env, "/api/account")).body)).toMatchObject({ signedIn: false, open: false });
   });
 

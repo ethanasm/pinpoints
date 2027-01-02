@@ -172,6 +172,45 @@ describe("what Vacation Price Tracker says", () => {
     expect((await account()).access).toBe(false);
   });
 
+  it.each([["no answer", () => { throw new TypeError("down"); }], ["switched off", () => new Response("", { status: 404 })]] as [string, () => Response][])("asks at the end whatever went wrong just before it: %s", async (_, down) => {
+    const end = NOW + 120;
+    vpt = () => plan(end);
+    await account();
+    now = end - 30;
+    await accountHooks(env, deps()).afterSignIn(userId);
+    vpt = down;
+    expect((await account()).access).toBe(true);
+    // Still away at the end: closed to the second, and back within a minute of its return.
+    now = end;
+    expect((await account()).access).toBe(false);
+    expect(asked).toHaveLength(3);
+    now += 59;
+    vpt = () => plan(end + DAY, { in_renewal_buffer: true });
+    expect((await account()).access).toBe(false);
+    now += 1;
+    expect(await account()).toMatchObject({ access: true, bundledUntil: end + DAY });
+    // Back before the end, and renewed: nobody notices.
+    vpt = down;
+    now = end + DAY - 10;
+    await accountHooks(env, deps()).afterSignIn(userId);
+    await account();
+    now = end + DAY;
+    vpt = () => plan(end + 30 * DAY);
+    expect((await account()).access).toBe(true);
+  });
+
+  it("asks again a minute later when it is over by our clock and not yet by theirs", async () => {
+    const end = NOW + 120;
+    vpt = () => plan(end);
+    await account();
+    now = end;
+    vpt = () => plan(end, { checked_at: end - 1 });
+    expect((await account()).access).toBe(false);
+    now += 60;
+    vpt = () => plan(end + DAY, { in_renewal_buffer: true });
+    expect((await account()).access).toBe(true);
+  });
+
   it("takes a 404 for switched off over there: quiet, and asked again an hour later", async () => {
     vpt = () => new Response("", { status: 404 });
     expect((await account()).access).toBe(false);

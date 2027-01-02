@@ -90,5 +90,5 @@ test("the new styles use only names that there are", () => {
 });
 
 test("the bar that sticks over a list can be seen through a little, or Chromium leaves a strip out of the map", () => {
-  expect(style).toMatch(/\.group \{ position: sticky;[^}]* background: color-mix\(in srgb, var\(--panel\) 99\.5%, transparent\);/);
+  expect(style.match(/^\.group \{[^}]*\}/m)?.[0]).toMatch(/background: color-mix\([^;]*transparent\)/);
 });

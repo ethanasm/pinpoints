@@ -210,7 +210,9 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
   // Back from the hotels or the flights leads to the button that was pressed: two airports can have the same number of Hyatts.
   useLayoutEffect(() => {
     const by = takesBack();
-    if (!by || (document.activeElement && document.activeElement !== document.body)) return;
+    const at = document.activeElement;
+    // The list that this is shown in place of may still have it.
+    if (by === null || (at && at !== document.body && !at.closest("[hidden]"))) return;
     const button = [...title.current!.closest(".card")!.querySelectorAll<HTMLElement>("[data-by]")].find((e) => e.dataset["by"] === by);
     (button ?? title.current!).focus({ preventScroll: true });
     button?.scrollIntoView({ block: "nearest" });

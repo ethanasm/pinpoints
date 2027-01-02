@@ -161,18 +161,23 @@ export function start(render: () => void): void {
 
 /** Goes to an address on any side, as a step that Back undoes. */
 export function visit(url: string, from: Side | null = null): void {
-  ledAway = "";
+  ledAway = null;
   left[state.side] = location.search || "/";
+  const { by, ...here } = (history.state ?? {}) as { by?: string };
+  if (by || leftBy) history.replaceState({ ...here, ...(leftBy && { by: leftBy }) }, "");
+  leftBy = "";
   history.pushState(from && { from }, "", url);
   readAddress(true);
 }
-/** Keeps with this step which button leads away from it, so that Back gives that one the focus again. Forward and Back once more do too. */
-export const leaveBy = (button: string) => history.replaceState({ ...(history.state as object | null), by: button }, "");
-let ledAway = "";
-/** The button that led away from what Back has just returned to. Read once. */
-export function takesBack(): string {
+/** Says which button the next `visit` is from. It is kept with the step that is left, so that Back gives that one the focus again. Forward and Back once more do too. */
+export const leaveBy = (button: string) => { leftBy = button; };
+let leftBy = "";
+/** What Back or Forward has just returned to was left by this button, or by none of those. Null without such a step. */
+let ledAway: string | null = null;
+/** Read once. */
+export function takesBack(): string | null {
   const by = ledAway;
-  ledAway = "";
+  ledAway = null;
   return by;
 }
 /** Whether what is on show was opened from the Saved list, which is then one step back. */

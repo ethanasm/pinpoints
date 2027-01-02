@@ -610,9 +610,11 @@ for (const [width, height] of [[820, 1180], [390, 844], [1440, 960]] as const) t
   await flights.evaluate((button: HTMLElement) => { button.click(); history.back(); });
   await expect(page).toHaveURL(/to=/);
   await expect(flights).toBeFocused();
-  // And nothing of that is left for the way back to the list.
+  // And nothing of that is left for the way back to the list, or from the list to the card again.
   await page.keyboard.press("Escape");
   await expect(rows(page).filter({ hasText: "New York" })).toBeFocused();
+  await page.goBack();
+  await expect(card.locator("h2")).toBeFocused();
 });
 
 test("All routes shows the rest and goes back, and from the list it lets go of the place", async ({ page }) => {
@@ -668,7 +670,9 @@ test("turning a tablet with a menu open keeps the menu in its place, and the foc
   await filters(page).click();
   await menu(page).getByRole("button", { name: "Flight time" }).click();
   await page.setViewportSize({ width: 1180, height: 820 });
-  await expect.poll(async () => (await menu(page).boundingBox())?.x ?? 999).toBeLessThan(400);
+  // It hangs from its button again, and no longer stands on the bottom.
+  const hung = async () => { const [box, button] = [await menu(page).boundingBox(), await chip(page, "Any flight time").boundingBox()]; return !!box && !!button && Math.abs(box.x - button.x) < 2 && box.y + box.height < 820; };
+  await expect.poll(hung).toBe(true);
   await page.keyboard.press("Escape");
   await expect(chip(page, "Any flight time")).toBeFocused();
 });

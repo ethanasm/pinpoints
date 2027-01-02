@@ -583,7 +583,10 @@ test("a low phone shows rows after a place shuts, with the place marked in them"
   expect((await page.locator(".panel .list").boundingBox())!.height).toBeGreaterThan(60);
 });
 
-for (const [width, height] of [[820, 1180], [390, 844], [1440, 960]] as const) test(`Back from an airport's hotels or flights leads to the button that was pressed at ${width} by ${height}`, async ({ page }) => {
+for (const [width, height] of [[820, 1180], [390, 844], [1440, 960]] as const) test(`Back from an airport's hotels or flights leads to the button that was pressed at ${width} by ${height}`, async ({ page, isMobile }) => {
+  // A desktop's width with a phone's three pixels to a point is more map than Safari's engine draws in time without a graphics card.
+  test.skip(isMobile !== width < 1000, "on the other kind of device");
+  test.slow();
   await page.setViewportSize({ width, height });
   await open(page, "?explore=SFO&chain=marriott~hyatt&most=360", { from: metro });
   await rows(page).filter({ hasText: "New York" }).click();

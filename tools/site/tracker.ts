@@ -18,8 +18,9 @@ const unknown = airports.map(([code]) => code).filter((code) => !web!.has(code) 
 if (unknown.length > airports.length / 4) throw new Error(`${unknown.length} of ${airports.length} are unknown there, which can't be right.`);
 const lines = Array.from({ length: Math.ceil(unknown.length / 20) }, (_, i) => `  ${unknown.slice(i * 20, i * 20 + 20).join(" ")}`);
 writeFileSync("web/src/track/unknown.ts", `// Made by tools/site/tracker.ts. Our airports that Vacation Price Tracker's website or app doesn't have.
-export const UNKNOWN: ReadonlySet<string> = new Set(\`
+// Marked as pure, so that a site built without the link leaves it out.
+export const UNKNOWN: ReadonlySet<string> = /* @__PURE__ */ (() => new Set(\`
 ${lines.join("\n")}
-\`.trim().split(/\\s+/));
+\`.trim().split(/\\s+/)))();
 `);
 console.log(`${unknown.length} of our ${airports.length} airports aren't known there.`);

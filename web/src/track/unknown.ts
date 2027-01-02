@@ -1,5 +1,6 @@
 // Made by tools/site/tracker.ts. Our airports that Vacation Price Tracker's website or app doesn't have.
-export const UNKNOWN: ReadonlySet<string> = new Set(`
+// Marked as pure, so that a site built without the link leaves it out.
+export const UNKNOWN: ReadonlySet<string> = /* @__PURE__ */ (() => new Set(`
   ABM ABU ACF ACO AET AGN AIP AIT AKA AKB AKI AKV ALY ANS APC APD APK ARD ATT AUK
   AUU AVR BAS BCO BDP BHP BHR BJW BKC BKZ BLB BMU BNC BNY BPA BQB BRA BSA BTW BUC
   BUT BUU BUW BWX BXG BYO BZJ CEM CFB CHU CHY CIH CIK CKD CLP CLV COL CSA CVU CXH
@@ -26,4 +27,4 @@ export const UNKNOWN: ReadonlySet<string> = new Set(`
   YKQ YKU YLC YLH YMN YNC YNO YNP YNS YOC YOG YON YPH YPJ YPM YPO YQC YRA YRG YSG
   YSK YSO YTE YTP YTQ YTW YUD YUT YVM YVZ YWB YWH YWJ YWP YWS YXN YXP YYH YZG YZZ
   ZEM ZFD ZFL ZFN ZGS ZKE ZLT ZNA ZPB ZRJ ZTB ZUM ZWL
-`.trim().split(/\s+/));
+`.trim().split(/\s+/)))();

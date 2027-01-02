@@ -25,11 +25,16 @@ name: journey
 - tapOn: "Show more of the list"
 - waitForAnimationToEnd
 
-# Each airport has its own hotels, and its own buttons.
+# Each airport has its own hotels, and its own buttons. The trains come in above them a moment later, so they go first.
+- scrollUntilVisible:
+    element: "California Zephyr, .*"
+    direction: DOWN
+    timeout: 40000
 - scrollUntilVisible:
     element: "All [0-9]+ hotels within 40 miles of MDW"
     direction: DOWN
-    timeout: 40000
+    centerElement: true
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 70-route-hotels
 - tapOn: "All [0-9]+ hotels within 40 miles of MDW"
@@ -63,6 +68,13 @@ name: journey
 - waitForAnimationToEnd
 - takeScreenshot: 73-back-on-route
 
+# One program's hotels there, left open for later.
+- tapOn: "Hyatt, [0-9]+ hotels within 40 miles of MDW"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels near MDW"
+    timeout: 20000
+- assertVisible: "Hyatt"
+
 # The saved hotel opens in that airport's list again, and Back is Saved.
 - tapOn: "Saved"
 - extendedWaitUntil:
@@ -78,7 +90,15 @@ name: journey
 - extendedWaitUntil:
     visible: "[0-9]+ hotels near MDW"
     timeout: 20000
+- assertVisible: "Program"
 - tapOn: "Back"
 - extendedWaitUntil:
     visible: ".*, near MDW.*"
     timeout: 20000
+
+# The list left open on the other tab still has its own program.
+- tapOn: "Flights"
+- extendedWaitUntil:
+    visible: "Hyatt"
+    timeout: 20000
+- assertVisible: "[0-9]+ hotels near MDW"

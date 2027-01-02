@@ -1,5 +1,5 @@
 // Hotels on the map with the list over it, for a place and for what is near. The open hotel is part of the address.
-import { useRouter } from "expo-router";
+import { useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, SectionList, StyleSheet, Text, View } from "react-native";
 import type { ChainId } from "../../shared/chains.ts";
@@ -8,15 +8,15 @@ import type { Hotel } from "../../web/src/data.ts";
 import { chainName, type Filters } from "../../web/src/filter.ts";
 import { hotelItem, type Item } from "../../web/src/saved.ts";
 import { brandAndChain, hotels as count, missingBrand } from "../../web/src/text.ts";
-import { writeView } from "../../web/src/url.ts";
 import { FilterMenu, type Menu } from "./filters.tsx";
 import { Heart } from "./heart.tsx";
 import { HotelCard } from "./hotel.tsx";
 import { HotelMap } from "./map.tsx";
+import { writeList } from "./list.ts";
 import { label, programLabel } from "./mine.ts";
 import { miles, milesTo } from "./near.ts";
 import { MAP_CREDIT, SheetHead, Stage, useListEnd } from "./stage.tsx";
-import { useMine } from "./store.ts";
+import { setFilters, useMine } from "./store.ts";
 import { C, T } from "./theme.ts";
 import { Pill, Round, Swatch } from "./ui.tsx";
 
@@ -35,6 +35,8 @@ interface Props {
   shown: Hotel[];
   /** Left out for a list that is as it is: nothing to filter, and no other place to change to. */
   filters?: Filters;
+  /** Left out where they are the ones that every place on the Hotels tab shares. */
+  onFilters?: ((to: Filters) => void) | undefined;
   /** What the map opens on. */
   whole: Point[];
   turn?: number;
@@ -60,8 +62,11 @@ interface Props {
   foot?: ReactElement | undefined;
 }
 
-export function HotelsView({ name, open, all, shown, filters, whole, turn, offer, onMenu, me, airport, over = false, title, sub, button, item, say, groups, foot }: Props) {
+export function HotelsView({ name, open, all, shown, filters, onFilters = setFilters, whole, turn, offer, onMenu, me, airport, over = false, title, sub, button, item, say, groups, foot }: Props) {
   const router = useRouter();
+  // Not the router's own setParams, which changes whatever screen is in front: this one may be on a tab that isn't.
+  const navigation = useNavigation();
+  const turnTo = useCallback((id: string | undefined) => navigation.setParams({ hotel: id } as never), [navigation]);
   const own = useMine();
   const end = useListEnd();
   const hotel = open ? all.find((h) => h.id === open) : undefined;
@@ -73,14 +78,14 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
   useEffect(() => {
     setGroup((was) => (was?.every((h) => shown.includes(h)) ? was : undefined));
     // A hotel that the filters now hide closes, as its pin is gone. One that isn't here at all does too, or it would open by itself later.
-    if (open && all.length && !shown.some((h) => h.id === open)) router.setParams({ hotel: undefined });
+    if (open && all.length && !shown.some((h) => h.id === open)) turnTo(undefined);
   }, [shown]);
 
   const pick = useCallback((h: Hotel | undefined) => {
-    router.setParams({ hotel: h?.id });
+    turnTo(h?.id);
     // The map is the point of opening a hotel from a long list.
     if (h) setStop((at) => Math.max(1, at));
-  }, [router]);
+  }, [turnTo]);
   const showGroup = useCallback((hotels: Hotel[]) => {
     pick(undefined);
     setGroup(hotels);
@@ -102,7 +107,7 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
       </Pressable>
     );
   };
-  const via = airport && filters && writeView({ places: [ringId(airport)], active: ringId(airport), chains: [...filters.chains], brands: [...filters.brands], hotel: "" });
+  const via = airport && filters && writeList(ringId(airport), filters);
   return (
     <>
       <Stage name={name} hint="Change the place" onFind={filters && !over ? (() => router.push("/find")) : undefined} at={stop} onStop={setStop} credit={whole.length ? MAP_CREDIT : ""}
@@ -121,14 +126,14 @@ export function HotelsView({ name, open, all, shown, filters, whole, turn, offer
             {hotel || group ? <Round icon="xmark" label="Close" onPress={() => (hotel ? pick(undefined) : setGroup(undefined))} /> : <>{button}{item && <Heart item={item} />}</>}
           </SheetHead>
         )}>
-        {hotel ? <HotelCard hotel={hotel} away={(me || airport) && `${miles(milesTo(me ?? airport!, hotel))} miles from ${me ? "you" : airport!.code}, in a straight line`} />
+        {hotel ? <HotelCard hotel={hotel} first={!!airport} away={(me || airport) && `${miles(milesTo(me ?? airport!, hotel))} miles from ${me ? "you" : airport!.code}, in a straight line`} />
           : group ? <SectionList sections={[{ data: group }]} keyExtractor={(h) => h.id} renderItem={({ item }) => row(item, true)} contentContainerStyle={end} />
           : say || (
             <SectionList<Hotel, Group> sections={groups} keyExtractor={(h) => h.id} renderItem={({ item, section }) => row(item, !section.chain)} contentContainerStyle={end} initialNumToRender={14} ListFooterComponent={foot}
               renderSectionHeader={({ section: { chain, data } }) => (chain ? <View style={s.chain}><Text accessibilityRole="header" style={[T.part, s.chainName]}>{chainName(chain)}</Text><Text style={T.sub}>{data.length.toLocaleString("en-US")}</Text></View> : null)} />
           )}
       </Stage>
-      {filters && <FilterMenu menu={menu} all={offer?.hotels ?? all} unit={offer?.unit} filters={filters} shown={shown.length} onClose={() => setMenu("")} />}
+      {filters && <FilterMenu menu={menu} all={offer?.hotels ?? all} unit={offer?.unit} filters={filters} shown={shown.length} onChange={onFilters} onClose={() => setMenu("")} />}
     </>
   );
 }

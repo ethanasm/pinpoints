@@ -12,11 +12,12 @@ import { age, aWeek, count, gap, holiday, span } from "../../../../web/src/fligh
 import { flightItem } from "../../../../web/src/saved.ts";
 import { ByTrain, useTrainsThere } from "../../../src/flights/bytrain.tsx";
 import { flightSource, showing, viewOf } from "../../../src/flights/store.ts";
+import { listParam, writeList } from "../../../src/list.ts";
 import { PickMenu, type Picking } from "../../../src/menu.tsx";
 import { Ends } from "../../../src/side/ends.tsx";
 import { Results, type Section } from "../../../src/side/results.tsx";
 import { Empty, Note, Segments } from "../../../src/side/rows.tsx";
-import { openHotels, tick } from "../../../src/store.ts";
+import { openHotels } from "../../../src/store.ts";
 import { C, NEXT, T } from "../../../src/theme.ts";
 import { Button, Pill, Say } from "../../../src/ui.tsx";
 
@@ -147,7 +148,7 @@ function Showing({ net, view }: { net: Net; view: Shown }) {
     go: (patch) => router.push(showing({ ...view, ...patch })),
     tweak: (patch) => router.setParams(showing({ ...view, ...patch }).params),
     // In the new look they open over the route, so that Back leads to the same spot in it.
-    hotels: (place, chain) => { if (NEXT) { tick(chain); router.push({ pathname: "/flights/hotels", params: { id: place } }); } else openHotels(router, place, chain); },
+    hotels: (place, chain) => { if (NEXT) router.push({ pathname: "/flights/hotels", params: listParam(writeList(place, { chains: new Set(chain ? [chain] : []), brands: new Set() })) }); else openHotels(router, place, chain); },
   }), [view]);
   const { page, sections, before, after, onPick } = useMemo(() => (from && to ? route(net, from, to, view, ways) : from ? airport(net, from, view, ways) : whole(net, view.airline, view, ways)), [net, view]);
   const trains = useTrainsThere(from && to ? from : undefined, to);

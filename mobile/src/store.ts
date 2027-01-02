@@ -75,8 +75,6 @@ export function useStore(): State {
   return typeof now === "string" ? { data: now, index: NONE, filters: ticked } : { ...now, filters: ticked };
 }
 
-/** One program ticked, or all of them. */
-export const tick = (chain: ChainId | "") => setFilters({ chains: new Set(chain ? [chain] : []), brands: new Set() });
 /** From the other tabs: a place on the hotel tab with one program ticked, or all of them. The start screen is put under it, to go back to. */
 export function openHotels(router: ReturnType<typeof useRouter>, place: string, chain: ChainId | ""): void {
   openPlace(router, place, { chains: new Set(chain ? [chain] : []), brands: new Set() });

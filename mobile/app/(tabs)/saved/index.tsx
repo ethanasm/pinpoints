@@ -5,22 +5,21 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { chainOf } from "../../../../shared/data.ts";
-import { ringOf } from "../../../../shared/geo.ts";
 import { Data } from "../../../../web/src/data.ts";
 import { readFlights } from "../../../../web/src/flights/view.ts";
 import { flightLine, trainLine } from "../../../../web/src/said.ts";
-import { openHotelAt, sayTrain } from "../../../../web/src/saved/page.ts";
+import { sayTrain } from "../../../../web/src/saved/page.ts";
 import { hotelOf, kindOf, placeOf, type Kind, type Saved } from "../../../../web/src/saved.ts";
 import { readTrains } from "../../../../web/src/trains/view.ts";
 import { brandAndChain, hotels as count } from "../../../../web/src/text.ts";
-import { readView } from "../../../../web/src/url.ts";
 import { flightSource, openFlights } from "../../../src/flights/store.ts";
 import { Heart } from "../../../src/heart.tsx";
 import { Icon } from "../../../src/icons.tsx";
 import { lookAgain, useFound, useKept, useUnread } from "../../../src/keep.ts";
+import { listOf, listParam } from "../../../src/list.ts";
 import { yours } from "../../../src/mine.ts";
 import { TABS } from "../../../src/stage.tsx";
-import { openPlace, setFilters, useMine, useStore } from "../../../src/store.ts";
+import { openPlace, useMine, useStore } from "../../../src/store.ts";
 import { C, NEXT, T } from "../../../src/theme.ts";
 import { openTrains, outOfDate, trainSource } from "../../../src/trains/store.ts";
 import { Button, Swatch } from "../../../src/ui.tsx";
@@ -82,11 +81,8 @@ function useLines(items: Saved[]) {
       const hotel = found === "failed" ? undefined : found.get(at);
       if (hotel === null) return { sub: "No longer on our list, so it may have closed" };
       const said = hotel ? brandAndChain(hotel) : note;
-      const spot = hotel ? [hotel.lat, hotel.lon] as const : item.spot;
-      const list = NEXT && item.via && spot ? readView(openHotelAt(at, spot, item.via, hotel)) : undefined;
-      const airport = list && ringOf(list.active);
-      // Back to the list of the airport it was saved from, unless it has moved away from there.
-      if (airport?.code) return { ...(hotel && { name: hotel.name }), sub: `${said}, near ${airport.code}`, open: () => { setFilters({ chains: new Set(list!.chains), brands: new Set(list!.brands) }); router.push({ pathname: "/saved/near", params: { id: list!.active, hotel: hotelOf(at) } }); } };
+      const from = NEXT ? listOf(item, hotel) : undefined;
+      if (from) return { ...(hotel && { name: hotel.name }), sub: `${said}, near ${from.code}`, open: () => router.push({ pathname: "/saved/near", params: { ...listParam(from.list), hotel: hotelOf(at) } }) };
       return { ...(hotel && { name: hotel.name }), sub: said, open: () => router.push({ pathname: "/saved/hotels", params: { hotel: hotelOf(at) } }) };
     }
     if (kind === "flights") {

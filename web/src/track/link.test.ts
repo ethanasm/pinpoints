@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import { links } from "../../e2e/atlas/contract.json";
+import { airports } from "../../../data/airports.json";
 import type { Airport, Leg } from "../flights/net.ts";
 import { flightsOf, question, trackLink, TRACKER } from "./link.ts";
+import { UNKNOWN } from "./unknown.ts";
 
 const airport = (code: string) => ({ code }) as Airport;
 const flight = (from: string, to: string) => ({ from: airport(from), to: airport(to) });
@@ -34,4 +36,18 @@ test("each flight is there once, by traveler and then by how often it goes", () 
   expect(question(flights)).toBe("Which departure would you like to track?");
   expect(question(flights.slice(0, 2))).toBe("Which flight would you like to track?");
   expect(flightsOf([[]])).toEqual([]);
+});
+
+test("a flight isn't offered when they don't know one of its airports", () => {
+  const way = (from: string, to: string) => ({ ...flight(from, to), n: 5, legs: [{}] as Leg[] });
+  const pairs = (ways: ReturnType<typeof way>[]) => flightsOf([ways]).map((f) => `${f.from.code} ${f.to.code}`);
+  expect(pairs([way("ACE", "MLH"), way("MLH", "ACE")])).toEqual([]);
+  // Basel's airport has two more codes, and the other airport of a city stays.
+  expect(pairs([way("LGW", "MLH"), way("LGW", "ACE"), way("AKL", "WSI")])).toEqual(["LGW ACE", "AKL WSI"]);
+});
+
+test("the list of what they don't know is of our airports, and has none of the large ones", () => {
+  const ours = new Set(airports.map(([code]) => code));
+  expect([...UNKNOWN].filter((code) => !ours.has(code))).toEqual([]);
+  expect(["SFO", "JFK", "LHR", "CDG", "HND", "SYD", "WSI"].filter((code) => UNKNOWN.has(code))).toEqual([]);
 });

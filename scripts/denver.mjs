@@ -36,16 +36,19 @@ function observe(off) {
     };
   }
   const data = window.sample = { tasks: [], events: [] };
-  new PerformanceObserver(list => {
-    for (const e of list.getEntries()) data.tasks.push([e.startTime, e.duration]);
-  }).observe({ type: "longtask" });
-  new PerformanceObserver(list => {
-    for (const e of list.getEntries()) {
-      if (e.name === "keydown" && Math.abs(e.startTime - data.start) < 2) {
-        data.events.push({ duration: e.duration, delay: e.processingStart - e.startTime, handler: e.processingEnd - e.processingStart });
-      }
+  const drains = [];
+  function record(options, consume) {
+    const observer = new PerformanceObserver(list => list.getEntries().forEach(consume));
+    observer.observe(options);
+    drains.push(() => observer.takeRecords().forEach(consume));
+  }
+  data.drain = () => drains.forEach(drain => drain());
+  record({ type: "longtask" }, e => data.tasks.push([e.startTime, e.duration]));
+  record({ type: "event", durationThreshold: 16 }, e => {
+    if (e.name === "keydown" && Math.abs(e.startTime - data.start) < 2) {
+      data.events.push({ duration: e.duration, delay: e.processingStart - e.startTime, handler: e.processingEnd - e.processingStart });
     }
-  }).observe({ type: "event", durationThreshold: 16 });
+  });
   document.addEventListener("keydown", e => {
     if (e.key !== "Enter" || data.start !== undefined) return;
     data.start = e.timeStamp;
@@ -112,6 +115,8 @@ async function measure(browser, build, width, height, run) {
     await page.waitForFunction(() => window.sample.frame !== undefined, null, { polling: 100 });
     await page.waitForTimeout(1100);
     const result = await page.evaluate(() => {
+      // A long frame can delay delivery of notifications past the timeout.
+      window.sample.drain();
       const { tasks, events, start, frame } = window.sample;
       const after = tasks.filter(([t, ms]) => t + ms > start && t < start + frame + 1000);
       return {

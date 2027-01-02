@@ -173,3 +173,47 @@ name: pay
 - extendedWaitUntil:
     visible: "Where can you go.*"
     timeout: 20000
+
+# A flight's way to Vacation Price Tracker, which only this demo shows. Opening it would leave the app.
+- tapOn: "San Francisco.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ nonstop destinations"
+    timeout: 30000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- tapOn: "Chicago.*"
+- scrollUntilVisible:
+    element: "Track prices in Vacation Price Tracker"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- takeScreenshot: 69-track
+- tapOn: "Track prices in Vacation Price Tracker"
+- extendedWaitUntil:
+    visible: "Which .* would you like to track\\?"
+    timeout: 20000
+- assertVisible: "SFO to ORD, .*"
+- waitForAnimationToEnd
+- takeScreenshot: 69-track-which
+- tapOn: "Close"
+- scrollUntilVisible:
+    element: "View flights"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "View flights"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 30000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+# The trains come a moment later, and push down what is under them.
+- scrollUntilVisible:
+    element: "California Zephyr, .*"
+    direction: DOWN
+    timeout: 30000
+- scrollUntilVisible:
+    element: "Track prices in Vacation Price Tracker"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- takeScreenshot: 69-track-route

@@ -20,6 +20,7 @@ import { listParam, writeList } from "../../../../src/list.ts";
 import { Results } from "../../../../src/side/results.tsx";
 import { Empty, Note } from "../../../../src/side/rows.tsx";
 import { C, T } from "../../../../src/theme.ts";
+import { Track } from "../../../../src/track.tsx";
 import { Button, Pill, Say } from "../../../../src/ui.tsx";
 
 export default function Show() {
@@ -109,9 +110,8 @@ function Opened({ know, page, view, place }: Shown & { place: Place }) {
   const saves = page.from.map((from) => flightItem({ ...NO_FLIGHTS, from: from.code, to: place.code, near: view.chains }, `${from.label} to ${place.label}`));
   const one = page.from.length === 1;
   const hotels = (area: string, chain: ChainId | "") => router.push({ pathname: "/explore/hotels", params: listParam(writeList(area, { chains: new Set(chain ? [chain] : []), brands: new Set() })) });
-  // One program is a filter in Flights. Several are only what its hotels are about.
-  const [first, ...more] = view.chains;
-  const flights = (from: string) => openFlights(router, writeFlights({ ...NO_FLIGHTS, from, to: place.code, ...(more.length ? { near: view.chains } : first && { chain: first }) }));
+  // As on the site, the programs are what its hotels are about, so they stay with a flight that is saved over there too.
+  const flights = (from: string) => openFlights(router, writeFlights({ ...NO_FLIGHTS, from, to: place.code, near: view.chains }));
   return (
     <Results name={page.tab} hint="" action="" pills={null} title={place.airports.length > 1 ? `${place.label}, ${count(place.airports.length, "airport")}` : place.label} sub={card.sub} item={one ? saves[0] : undefined}
       scene={scene} curved closest={5.5} credit={creditOf({ know, page, view })} onCredit={() => router.push(about)} onPick={() => {}} list={place.code} sections={[]}
@@ -119,6 +119,7 @@ function Opened({ know, page, view, place }: Shown & { place: Place }) {
         <>
           <PlaceCard card={card} view={view} onHotels={hotels} />
           {page.from.map((from, i) => <View key={from.code} style={s.flights}><Button style={s.grow} onPress={() => flights(from.code)}>{`View flights${one ? "" : ` from ${from.label}`}`}</Button>{!one && <Heart item={saves[i]!} />}</View>)}
+          <Track travelers={place.ways} airline={know.net.airlines.get(view.airline)} alliance={view.alliance} month={view.month} />
         </>
       )}
       after={<Foot net={know.net} />} />

@@ -42,5 +42,11 @@ export const flightSource = source("flights", async (pack): Promise<FlightData> 
 export const viewOf = (at: string | undefined): View => readFlights(at ?? "");
 const show = "/flights/show" as const;
 export const showing = (view: View) => ({ pathname: show, params: { at: writeFlights(view) } });
-/** From another tab, with the start screen under it to go back to. */
-export const openFlights = (router: ReturnType<typeof useRouter>, at: string) => router.navigate({ pathname: show, params: { at } }, { withAnchor: true });
+/**
+ * From another tab, with the start screen under it to go back to. In two steps, so that it is always a new screen: when Expo Router
+ * changes tab and address at once, it puts the first address back each time that screen comes into view.
+ */
+export function openFlights(router: ReturnType<typeof useRouter>, at: string): void {
+  router.dismissTo("/flights");
+  router.push({ pathname: show, params: { at } });
+}

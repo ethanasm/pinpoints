@@ -275,14 +275,14 @@ jobs:
         run: |
           tar -xzf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP"
           scripts/ios-look.sh "$RUNNER_TEMP/Pinpoints.app"
-      # The same app, asking people to subscribe, with the pretend store in mobile/src/pay/demo.ts.
+      # The same app, asking people to subscribe, with the pretend store in mobile/src/pay/demo.ts, and with the way to Vacation Price Tracker, which is off.
       # Only its settings differ (mobile/app.config.ts), so there is nothing to build again.
       - name: Ask people to subscribe
         if: startsWith(matrix.part, 'subscribing')
         run: |
           settings=$(find "$RUNNER_TEMP/Pinpoints.app" -name app.config)
           test -f "$settings" || { echo "::error::The app's settings aren't where they were: $settings"; exit 1; }
-          jq '.extra.pay = {mode: "demo", key: "", site: "https://pinpoints.ethanasm.me"}' "$settings" > "$RUNNER_TEMP/app.config"
+          jq '.extra.pay = {mode: "demo", key: "", site: "https://pinpoints.ethanasm.me"} | .extra.track = true' "$settings" > "$RUNNER_TEMP/app.config"
           cp "$RUNNER_TEMP/app.config" "$settings"
       - name: Start a simulator
         timeout-minutes: 15

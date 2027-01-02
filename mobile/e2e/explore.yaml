@@ -111,6 +111,18 @@ name: explore
     visible: "[0-9]+ airlines? nonstop.*"
     timeout: 30000
 
+# The other one's, saved over there.
+- tapOn: "Explore"
+- extendedWaitUntil:
+    visible: "View flights from San Francisco"
+    timeout: 20000
+- tapOn: "View flights from San Francisco"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 30000
+- tapOn: "Save San Francisco to Chicago"
+- assertVisible: "Remove San Francisco to Chicago from Saved"
+
 # The list is as it was left, filters and all.
 - tapOn: "Explore"
 - extendedWaitUntil:
@@ -125,7 +137,30 @@ name: explore
     visible: "Reached nonstop from both SFO and BOS"
     timeout: 20000
 
-# The flight saved there opens with the hotel program it was about.
+# Both open with the hotel program they were about, also after the app was closed.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Where can you go.*"
+    timeout: 60000
+- tapOn: "Saved"
+- scrollUntilVisible:
+    element: "San Francisco to Chicago, .*"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: "San Francisco to Chicago, .*"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 30000
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "Hyatt, [0-9]+ hotels within 40 miles of ORD"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- assertNotVisible: "Marriott, [0-9]+ hotels within 40 miles of ORD"
 - tapOn: "Saved"
 - scrollUntilVisible:
     element: "Boston to Chicago, .*"
@@ -134,7 +169,7 @@ name: explore
     timeout: 30000
 - tapOn: "Boston to Chicago, .*"
 - extendedWaitUntil:
-    visible: "[0-9]+ airlines? nonstop.*"
+    visible: "Boston to Chicago\\. Change"
     timeout: 30000
 - tapOn: "Show more of the list"
 - waitForAnimationToEnd

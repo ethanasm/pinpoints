@@ -13,7 +13,7 @@ import { useSize, type MapLook } from "../shell/frame.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
 import { flightItem } from "../saved.ts";
 import { Heart } from "../saved/heart.tsx";
-import { getState, openSearch, set, visitHotels } from "../store.ts";
+import { getState, leaveBy, openSearch, set, takesBack, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, MONTHS, ofChain, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
 import { getExplore, go, goFree, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
@@ -206,9 +206,18 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
   const at = order.indexOf(place.code);
   const step = (by: number) => { const to = order[(at + by + order.length) % order.length]!; tweak({ to }); };
   const one = page.from.length === 1;
+  const title = useRef<HTMLHeadingElement>(null);
+  // Back from the hotels or the flights leads to the button that was pressed: two airports can have the same number of Hyatts.
+  useLayoutEffect(() => {
+    const by = takesBack();
+    if (!by || (document.activeElement && document.activeElement !== document.body)) return;
+    const button = [...title.current!.closest(".card")!.querySelectorAll<HTMLElement>("[data-by]")].find((e) => e.dataset["by"] === by);
+    (button ?? title.current!).focus({ preventScroll: true });
+    button?.scrollIntoView({ block: "nearest" });
+  }, []);
   return (
     <Card label={place.label} list={page.from.map((f) => f.label).join(" and ")} results={count(order.length, "result")} what="place" save={__SAVED__ && one ? saves(page.from[0]!, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
-      <h2 tabIndex={-1}>{place.label}</h2>
+      <h2 tabIndex={-1} ref={title}>{place.label}</h2>
       <p class="who">{sub}</p>
       {weather && <dl class="typical"><dt>{weather.title}</dt><dd><span>Afternoon high</span> <b>{weather.high}</b></dd><dd><span>Rain and snow in the month</span> <b>{weather.rain}</b></dd></dl>}
       {apart && <div class="note" role="note"><WarnIcon /><p>{apart}</p></div>}
@@ -224,14 +233,14 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
             ))}
             <div class="near">
               <p class="sub">{a.chains.length ? "Hotels within 40 miles" : `No ${view.chains.length ? `${anyOf(view)} hotels` : "hotels"} within 40 miles`}</p>
-              {a.chains.length > 0 && <div>{a.chains.map((c) => <button type="button" key={c.id} aria-label={`${ofChain(c.n, c.id)}, hotels near ${a.code}`} onClick={() => visitHotels(a.area, c.id)}><Swatch chain={c.id} />{ofChain(c.n, c.id)}</button>)}</div>}
+              {a.chains.length > 0 && <div>{a.chains.map((c) => <button type="button" key={c.id} aria-label={`${ofChain(c.n, c.id)}, hotels near ${a.code}`} data-by={`${a.code} ${c.id}`} onClick={() => { leaveBy(`${a.code} ${c.id}`); visitHotels(a.area, c.id); }}><Swatch chain={c.id} />{ofChain(c.n, c.id)}</button>)}</div>}
             </div>
           </section>
         ))}
       </div>
       <div class="flights">{page.from.map((from) => (
         <div key={from.code}>
-          <button type="button" class="solid" onClick={() => goFlights({ ...NO_FLIGHTS, from: from.code, to: place.code })}>View flights{!one && ` from ${from.label}`}<NextIcon /></button>
+          <button type="button" class="solid" data-by={`flights ${from.code}`} onClick={() => { leaveBy(`flights ${from.code}`); goFlights({ ...NO_FLIGHTS, from: from.code, to: place.code }); }}>View flights{!one && ` from ${from.label}`}<NextIcon /></button>
           {__SAVED__ && !one && <Heart item={saves(from, place)} />}
         </div>
       ))}</div>

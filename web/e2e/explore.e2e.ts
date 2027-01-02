@@ -583,6 +583,38 @@ test("a low phone shows rows after a place shuts, with the place marked in them"
   expect((await page.locator(".panel .list").boundingBox())!.height).toBeGreaterThan(60);
 });
 
+for (const [width, height] of [[820, 1180], [390, 844], [1440, 960]] as const) test(`Back from an airport's hotels or flights leads to the button that was pressed at ${width} by ${height}`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  await open(page, "?explore=SFO&chain=marriott~hyatt&most=360", { from: metro });
+  await rows(page).filter({ hasText: "New York" }).click();
+  const card = page.locator(".card");
+  for (const name of [/Hyatt, hotels near JFK$/, /Hyatt, hotels near EWR$/, /^View flights/]) {
+    const button = card.getByRole("button", { name });
+    await button.focus();
+    await page.keyboard.press("Enter");
+    const gone = async () => { await expect(page).not.toHaveURL(/explore/); await expect(button).toHaveCount(0); };
+    await gone();
+    // Forward and Back once more do the same.
+    for (let again = 0; again < 2; again++) {
+      if (again) { await page.goForward(); await gone(); }
+      await page.goBack();
+      await expect(page).toHaveURL(/\?explore=SFO&chain=marriott~hyatt&most=360&to=/);
+      await expect(button).toBeFocused();
+      const [box, room] = [(await button.boundingBox())!, (await card.locator(".in").boundingBox())!];
+      expect(box.y).toBeGreaterThanOrEqual(room.y - 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(room.y + room.height + 1);
+    }
+  }
+  // Also before what it leads to has come.
+  const flights = card.getByRole("button", { name: /^View flights/ });
+  await flights.evaluate((button: HTMLElement) => { button.click(); history.back(); });
+  await expect(page).toHaveURL(/to=/);
+  await expect(flights).toBeFocused();
+  // And nothing of that is left for the way back to the list.
+  await page.keyboard.press("Escape");
+  await expect(rows(page).filter({ hasText: "New York" })).toBeFocused();
+});
+
 test("All routes shows the rest and goes back, and from the list it lets go of the place", async ({ page }) => {
   await open(page, "?explore=SFO&to=DEN");
   const all = page.getByRole("button", { name: "All routes" });

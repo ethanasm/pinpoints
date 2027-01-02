@@ -88,3 +88,7 @@ test("the new styles use only names that there are", () => {
   const known = new Set([...Object.keys({ ...next.LIGHT, ...next.BRAND, ...next.OVER_NIGHT }), ...Object.keys(vars(style, ":root")), "focus-outer", "chains", "r", "panel-w", "cover-b", "cover-l", "cover-r"]);
   for (const file of files) for (const [, name] of css(file).matchAll(/var\(--([\w-]+)/g)) expect(known, `${file}: ${name}`).toContain(name);
 });
+
+test("the bar that sticks over a list can be seen through a little, or Chromium leaves a strip out of the map", () => {
+  expect(style).toMatch(/\.group \{ position: sticky;[^}]* background: color-mix\(in srgb, var\(--panel\) 99\.5%, transparent\);/);
+});

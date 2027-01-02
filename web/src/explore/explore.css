@@ -109,3 +109,5 @@
 .shut.before { margin: -8px 0 0 -10px; }
 .head:has(.before) h2 { flex: 1; }
 @media (min-width: 600px) { .phone .mtop:has(.second) .find:not(.open) .box { padding-right: 152px; } }
+/* Where Back leads to, with room for the ring around it. */
+.card [data-by] { scroll-margin: 12px; }

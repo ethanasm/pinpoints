@@ -149,16 +149,31 @@ export function start(render: () => void): void {
   narrow.addEventListener("change", () => set({ phone: narrow.matches }));
   night.addEventListener("change", () => { if (!savedTheme()) set({ theme: night.matches ? "dark" : "light" }); });
   window.addEventListener("storage", (event) => { if (event.key === THEME || event.key === null) set({ theme: savedTheme() ?? (night.matches ? "dark" : "light") }); });
-  window.addEventListener("popstate", () => readAddress(true));
+  window.addEventListener("popstate", () => {
+    ledAway = (history.state as { by?: string } | null)?.by ?? "";
+    // What it led to may not have been drawn yet, and then the focus is still waiting for that.
+    if (ledAway) focusNext = "";
+    readAddress(true);
+  });
   readAddress(false);
   loadPlaces();
 }
 
 /** Goes to an address on any side, as a step that Back undoes. */
 export function visit(url: string, from: Side | null = null): void {
+  ledAway = "";
   left[state.side] = location.search || "/";
   history.pushState(from && { from }, "", url);
   readAddress(true);
+}
+/** Keeps with this step which button leads away from it, so that Back gives that one the focus again. Forward and Back once more do too. */
+export const leaveBy = (button: string) => history.replaceState({ ...(history.state as object | null), by: button }, "");
+let ledAway = "";
+/** The button that led away from what Back has just returned to. Read once. */
+export function takesBack(): string {
+  const by = ledAway;
+  ledAway = "";
+  return by;
 }
 /** Whether what is on show was opened from the Saved list, which is then one step back. */
 export const fromSaved = (): boolean => (history.state as { from?: Side } | null)?.from === "saved";

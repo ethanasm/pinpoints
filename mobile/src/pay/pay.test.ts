@@ -644,6 +644,22 @@ test.each(["none", "included", "website"])("Restore elsewhere leaves the former 
   expect(recipient.get().status).toBe("open");
 });
 
+test("signing back in after a session expires rechecks a purchase restored elsewhere", async () => {
+  world.kept.token = "t";
+  world.owned.set("a", [sub()]);
+  await world.open().start();
+  now++;
+  world.signedIn = false;
+  world.owned.set("a", []);
+  const former = world.open();
+  await former.start();
+  expect(former.get().memory.account).toBeNull();
+  await former.signIn("apple");
+  expect(former.get().memory.account?.id).toBe("a");
+  expect(former.get().status).toBe("shut");
+  expect(former.get().memory.apple?.subscriptions).toEqual([]);
+});
+
 test("an account missing a real Apple purchase cannot take it away while the store is offline", async () => {
   world.kept.token = "t";
   world.owned.set("a", [sub()]);

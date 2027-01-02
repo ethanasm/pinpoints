@@ -281,6 +281,8 @@ test("a window that changes leaves the list where someone scrolled to, away from
   await list.evaluate((e) => e.scrollTo(0, 250));
   await expect(first).not.toBeInViewport();
   const at = await there();
+  // What a browser says when someone comes back from another window: what had the focus gets it again.
+  await first.evaluate((e) => e.dispatchEvent(new FocusEvent("focusin", { bubbles: true })));
   const { width, height } = page.viewportSize()!;
   await page.setViewportSize({ width, height: height - 20 });
   await page.waitForTimeout(500);

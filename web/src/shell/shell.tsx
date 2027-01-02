@@ -281,11 +281,13 @@ function useFocusInSight(size: Size, phone: boolean): void {
     const look = () => { if (!moving.current) sighted.current = focusInSight(); };
     // The browser brings what gets the focus into sight itself, in its own time, and what loads then can push it out again.
     let since = -Infinity;
-    const focused = () => { if (moving.current) return; since = performance.now(); sighted.current = !!document.activeElement?.closest(".in, .list"); };
+    let last: EventTarget | null = document.activeElement;
+    // Someone who comes back to the window gives the focus again to what had it, wherever that is by now.
+    const focused = ({ target }: Event) => { const same = target === last; last = target; if (same || moving.current) return; since = performance.now(); sighted.current = !!document.activeElement?.closest(".in, .list"); };
     const scrolled = () => { if (performance.now() - since > 300) look(); };
     const own = () => { moving.current = false; since = -Infinity; };
     look();
-    const all: [string, () => void][] = [["focusin", focused], ["scroll", scrolled], ["pointerdown", own], ["wheel", own], ["keydown", own]];
+    const all: [string, (event: Event) => void][] = [["focusin", focused], ["scroll", scrolled], ["pointerdown", own], ["wheel", own], ["keydown", own]];
     for (const [type, act] of all) document.addEventListener(type, act, { capture: true, passive: true });
     return () => { for (const [type, act] of all) document.removeEventListener(type, act, { capture: true }); };
   }, []);

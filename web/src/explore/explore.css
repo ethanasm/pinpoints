@@ -24,6 +24,19 @@
 .may { padding: 10px 12px 4px; }
 .preview { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 12px 4px; padding: 14px; }
 .preview .solid { width: 100%; }
+.preview .pay { width: 100%; }
+.preview .pay > :not(.free) { margin-bottom: 6px; }
+.preview .free { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; width: 100%; }
+.preview .free .sub { flex: 1 1 200px; min-width: 0; }
+.preview .free button { flex: none; min-height: 44px; }
+/* A tall phone has room for it under the list at all times. On a low one it would cover the list, so there it comes after it. */
+@media (min-height: 740px) {
+  .phone .preview.more { display: contents; }
+  .phone .preview.more > p { padding: 10px 12px 12px; }
+  .phone .preview.more .free .sub { flex-basis: 130px; }
+  .phone .preview.more > .quiet { margin: 10px 12px 12px; }
+  .phone .preview.more .pay { position: sticky; bottom: -14px; z-index: 1; width: auto; margin: 0 -8px; padding: 10px 16px 2px; border-top: 1px solid var(--edge); background: var(--panel); }
+}
 .leg-line { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 7px 0; }
 .leg-line b { font-weight: 600; }
 .leg-line .sub { grid-column: 1 / -1; }

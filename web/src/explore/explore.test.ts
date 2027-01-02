@@ -93,6 +93,14 @@ test("back to what is free keeps the first place, the first program, the airline
     .toEqual(view({ chains: ["hyatt"], airline: "UAL", month: 4 }));
 });
 
+test("a preview says what going back to what is free keeps and removes, and how many that gives", () => {
+  const all = at(view({ from: ["SFO", "BOS"], chains: ["hyatt", "marriott"], alliance: "ONEWORLD", airline: "UAL", most: 360, month: 4, warm: true, dry: true }), false);
+  expect(all.free).toMatchObject({ keeps: "SFO, Hyatt, United, and April weather", removes: "BOS, Marriott, oneworld, the 6h limit, and the warm and dry filter" });
+  const one = at(view({ chains: ["hyatt"], most: 360 }), false);
+  expect(one.free).toEqual({ keeps: "SFO and Hyatt", removes: "the 6h limit", n: at(view({ chains: ["hyatt"] })).all.length });
+  expect([at(view({ chains: ["hyatt"] }), false).free, at(BOTH).free]).toEqual([null, null]);
+});
+
 test("a place whose time isn't known counts as one that may fit only if its weather may fit too", () => {
   // Nobody timed a flight, and only Denver is warm, Chicago isn't, and two are unknown.
   const untimed: Know = { ...know, extra: new Extra({ codes: ["SFO", "XXX"], airlines: [["X"]], routes: [[[0, 1, 1, 1]], []] }, { license: "", source: "", minutes: [[[60]], []], alliances: {} }) };

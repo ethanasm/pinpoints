@@ -14,10 +14,10 @@ import { useSize, type MapLook } from "../shell/frame.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
 import { flightItem } from "../saved.ts";
 import { Heart } from "../saved/heart.tsx";
-import { getState, openSearch, set, visitHotels } from "../store.ts";
+import { getState, openSearch, set, switchTo, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
 import { anyOf, cardOf, explorePage, MONTHS, ofChain, plainView, rowWords, spotWords, took, type AirportWords, type CardWords, type ExplorePage, type Know } from "./page.ts";
-import { getExplore, go, goFree, goStart, canOffer, known, needClimate, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
+import { getExplore, go, goFree, goStart, asLeft, canOffer, checkAccess, known, leaveToPay, needClimate, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
 import { EXAMPLES, LEAD, MOST_PLACES, OVER, writeExplore } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
@@ -109,42 +109,60 @@ function Last({ know, page, place }: { know: Know; page: ExplorePage; place: Pla
 }
 
 const PART = { programs: "several hotel programs at once", places: "a second city", alliance: "alliances", time: "flight time", weather: "warm and dry" };
+let refocused = false;
 /** What Pro would show, by its real count, and the way back to what is free. It never starts a payment. */
 function Preview({ page }: { page: ExplorePage }) {
   const { view } = getExplore();
   const { sure } = pro();
   // Someone whose Pro has just ended may have renewed it, so they are offered it only once that is known.
   const offered = useRef(false);
-  if (sure !== "asking") offered.current = sure === "yes";
+  const failed = useRef(false);
+  if (sure !== "asking") { offered.current = sure === "yes"; failed.current = sure === "no"; }
   const needs = `${page.more > 0 || !page.all.length ? "" : "These are all of the matches. "}Part of Pro: ${new Intl.ListFormat("en-US").format(page.parts.map((part) => PART[part]))}.`;
+  const { keeps, removes, n } = page.free!;
+  const offer = useRef<HTMLAnchorElement>(null);
+  // It has the focus again for someone who turned back from paying, once it is known that it can be offered.
+  useLayoutEffect(() => {
+    const left = asLeft();
+    if (!left || refocused || !offer.current) return;
+    refocused = true;
+    const at = document.activeElement;
+    if (at && at !== document.body && !at.matches(".title h1")) return;
+    offer.current.focus({ preventScroll: true });
+    offer.current.closest(".list")?.scrollTo(0, left.top);
+  });
   return (
-    <section class="preview" aria-label="Pinpoints Pro">
-      <p>{page.more > 0 && <b>{page.more.toLocaleString("en-US")} more {page.more === 1 ? "match" : "matches"}. </b>}{needs}</p>
-      {sure === "no" ? <p class="sub">We couldn't check whether you have Pro. Reload the page to try again.</p>
-        : !offered.current ? <p class="sub">Checking whether you have Pro…</p>
-        // It stays in its place while that is asked, or the press that brought someone back to the page would be lost.
-        : page.more > 0 && <a class="solid" href={`/account${writeExplore(view)}`} aria-disabled={sure === "asking" || undefined} onClick={async (event) => {
-          if (sure === "yes") return;
-          event.preventDefault();
-          const { href } = event.currentTarget;
-          // Not for someone who meanwhile looks at something else.
-          if ((await canOffer()) && getExplore().view === view) location.assign(href);
-        }}>{sure === "asking" ? "Checking whether you have Pro…" : `Unlock all ${page.all.length.toLocaleString("en-US")} matches with Pro`}</a>}
-      <button type="button" class="text" onClick={goFree}>Return to Free Atlas</button>
+    <section class={page.more > 0 ? "preview more" : "preview"} aria-label="Pinpoints Pro">
+      {asLeft()?.uncharged && <p role="status"><b>You haven't been charged.</b> Your search is as you left it.</p>}
+      {!failed.current && <p>{page.more > 0 && <b>{page.more.toLocaleString("en-US")} more {page.more === 1 ? "match" : "matches"}. </b>}{needs}</p>}
+      <div class="pay">
+        {failed.current ? <><p><b>We couldn't check whether you have Pro.</b> Check again before you buy anything.</p><Asks class="solid" busy={sure === "asking"} does={checkAccess} now="Checking…">Check access again</Asks></> : !offered.current ? <p class="sub">Checking whether you have Pro…</p>
+          // It stays in its place while that is asked, or the press that brought someone back to the page would be lost.
+          : page.more > 0 && <a class="solid" ref={offer} href={`/account${writeExplore(view)}`} aria-disabled={sure === "asking" || undefined} onClick={async (event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            const { href } = event.currentTarget;
+            const list = event.currentTarget.closest(".list");
+            // Not for someone who meanwhile looks at something else.
+            if (sure === "yes" || ((await canOffer()) && getExplore().view === view)) leaveToPay(href, list?.scrollTop ?? 0);
+          }}>{sure === "asking" ? "Checking whether you have Pro…" : `Unlock all ${page.all.length.toLocaleString("en-US")} matches with Pro`}</a>}
+        <div class="free"><p class="sub">Keeps {keeps}. Removes {removes}.</p><button type="button" class="text" onClick={goFree}>Return to Free Atlas ({n.toLocaleString("en-US")})</button></div>
+      </div>
+      {failed.current && __SAVED__ && <button type="button" class="quiet" onClick={() => switchTo("saved")}>View saved places</button>}
     </section>
   );
 }
 
 /** When it worked it goes, and the focus with it, so that moves to the title. */
-function Again() {
+function Asks({ class: name = "text", busy, does, now, children }: { class?: string; busy: boolean; does: () => void; now: string; children: string }) {
   const button = useRef<HTMLButtonElement>(null);
-  const { again } = getExplore();
   useLayoutEffect(() => {
     const own = button.current;
     return () => { if (own && own === document.activeElement) document.querySelector<HTMLElement>(".title h1")?.focus({ preventScroll: true }); };
   }, []);
-  return <button type="button" class="text" ref={button} aria-disabled={again || undefined} onClick={retry}>{again ? "Trying again…" : "Try again"}</button>;
+  return <button type="button" class={name} ref={button} aria-disabled={busy || undefined} onClick={() => { if (!busy) does(); }}>{busy ? now : children}</button>;
 }
+const Again = () => <Asks busy={getExplore().again} does={retry} now="Trying again…">Try again</Asks>;
 
 /** What is never counted as fitting. */
 const mayFit = ({ all, untimed, unknown }: ExplorePage) => {
@@ -235,7 +253,7 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
   const one = page.from.length === 1;
   const title = useWayBack();
   return (
-    <Card label={place.label} list={page.from.map((f) => f.label).join(" and ")} results={count(order.length, "result")} what="place" save={__SAVED__ && one ? saves(page.from[0]!, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
+    <Card label={place.label} list={page.from.map((f) => f.label).join(" and ")} results={count(order.length, page.more ? "example" : "result")} what="place" save={__SAVED__ && one ? saves(page.from[0]!, place) : undefined} onClose={shut} {...(order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
       <div class="named"><h2 tabIndex={-1} ref={title}>{place.label}</h2>{airports.length > 1 && <b>{airports.length} airports</b>}</div>
       <p class="who">{sub}</p>
       {meet && (
@@ -280,6 +298,8 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
 
 const Foot = ({ net }: { net: Net }) => <><p>Flights tracked {span(net.from, net.to)}{holiday(net) ? ", a holiday week, so other weeks may differ" : ""}. Counts are approximate, and times are in the air, not gate to gate.</p><FootNote /></>;
 
+/** Explore is as it was before someone left to pay. */
+let restored = false;
 function Found({ know, page, picked }: { know: Know; page: ExplorePage; picked: Place | undefined }) {
   const { view, menu, whole, resets } = getExplore();
   const { phone } = getState();
@@ -295,6 +315,15 @@ function Found({ know, page, picked }: { know: Know; page: ExplorePage; picked: 
     if (!view.to && before.current && (!document.activeElement || document.activeElement === document.body)) row?.focus({ preventScroll: true });
     before.current = view.to;
   }, [view.to]);
+  useLayoutEffect(() => {
+    const left = asLeft();
+    if (!left || restored) return;
+    // A change of the state draws all of this again at once, and so comes by here a second time.
+    restored = true;
+    if (phone) set({ sheet: left.sheet });
+    document.querySelector(".list")?.scrollTo(0, left.top);
+    if (!document.activeElement || document.activeElement === document.body) document.querySelector<HTMLElement>(".title h1")?.focus({ preventScroll: true });
+  }, []);
   /** With a place open it can be pressed again. From the list it lets go of the place, and the focus goes to its row. */
   const all = () => {
     if (open) return setExplore({ whole: !whole });
@@ -338,8 +367,9 @@ export function Explore() {
   // A filter that takes the place away lets go of it for good.
   useEffect(() => { if (page && last && !at) setExplore({ last: "" }); }, [page, last, at]);
   const focus = useMemo(() => at && { all: whole, ends: [...page!.from.map((f) => ({ name: f.airports.length > 1 ? f.label : f.code, ids: f.airports.map((a) => a.code) })), { name: at.label, ids: picked }] }, [page, at, whole, picked]);
+  const from = asLeft()?.map;
   useLines({
-    scene: page?.scene ?? first, ground: "night", look: LINES, picked, focus, move: !!page,
+    scene: page?.scene ?? first, ground: "night", look: from ? { ...LINES, from } : LINES, picked, focus, move: !!page,
     onPick: (code) => { const place = page?.shown.find((p) => p.airports.some((a) => a.airport.code === code)); if (place) go({ to: place.code }); },
     onHover: (code) => {
       for (const row of document.querySelectorAll(".list .row.hot")) row.classList.remove("hot");

@@ -430,6 +430,72 @@ test("coming back with a press on the offer, or with the focus on it, loses neit
   }
 });
 
+test("turning back from paying, by any way, finds the preview as it was left", async ({ page, isMobile }) => {
+  const account = { signedIn: true, owner: "a", providers: ["google"], identities: [{ provider: "google", email: null }], access: false, free: false, freeMap: true, subscriptions: [], trialUsed: true, canSubscribe: true };
+  await page.route("**/api/account", (route) => route.fulfill({ json: account }));
+  await page.route("**/api/billing/prices", (route) => route.fulfill({ json: { currency: "usd", monthly: 100, yearly: 1000, taxIncluded: false } }));
+  // No room for the whole list, so that it is scrolled.
+  await page.setViewportSize(isMobile ? { width: 375, height: 620 } : { width: 1100, height: 560 });
+  await open(page, "?explore=SFO&most=360", { site: PAID, free: true });
+  const offer = page.getByRole("link", { name: /Unlock all/ });
+  const list = page.locator(".panel .list");
+  const down = () => list.evaluate((e) => e.scrollTop);
+  if (isMobile) await page.getByRole("button", { name: "Show more of the list" }).press("Enter");
+  await list.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await offer.focus();
+  const at = await down();
+  expect(at).toBeGreaterThan(20);
+  const left = async () => { await offer.press("Enter"); await expect(page).toHaveURL(/\/account\?explore=SFO&most=360$/); };
+  const same = async () => {
+    await expect(page).toHaveURL(/\/\?explore=SFO&most=360$/);
+    await expect(offer).toBeFocused();
+    await expect.poll(down).toBe(at);
+    if (isMobile) await expect(page.getByRole("button", { name: "Show the map" })).toBeVisible();
+  };
+  const told = page.getByText("You haven't been charged.");
+  await left();
+  await page.goBack();
+  await same();
+  await left();
+  await page.getByRole("link", { name: "Back to your search" }).click();
+  await same();
+  await expect(told).toHaveCount(0);
+  // From the payment page, which leads to the account page's own address.
+  await left();
+  await page.evaluate(() => sessionStorage.setItem("pinpoints-place", "/?explore=SFO&most=360"));
+  await page.goto(`${PAID}/account?subscribe=cancelled`);
+  await expect(told).toBeVisible();
+  await expect(offer).toBeFocused();
+  await page.getByRole("button", { name: /Return to Free Atlas/ }).click();
+  await expect(title(page)).toHaveText("4 nonstop destinations");
+  await expect(told).toHaveCount(0);
+});
+
+test("when Pro can't be checked it can be asked again, and nothing is sold until it is known", async ({ page }) => {
+  let answer: object | null = null;
+  let waits = Promise.resolve();
+  await page.route("**/api/account", async (route) => { await waits; await (answer ? route.fulfill({ json: answer }) : route.abort()); });
+  await open(page, "?explore=SFO&most=360", { site: PAID, free: true });
+  const pro = page.getByRole("region", { name: "Pinpoints Pro" });
+  const again = pro.getByRole("button", { name: "Check access again" });
+  await expect(pro.getByText("We couldn't check whether you have Pro.")).toBeVisible();
+  await expect(pro).toContainText("Keeps SFO. Removes the 6h limit.");
+  await again.press("Enter");
+  await expect(again).toBeFocused();
+  await expect(pro.getByRole("link")).toHaveCount(0);
+  answer = { signedIn: true, access: false, owner: "a" };
+  let go = () => {};
+  waits = new Promise((done) => (go = done));
+  await again.click();
+  await expect(pro.getByRole("button", { name: "Checking…" })).toBeFocused();
+  await expect(pro.getByRole("link")).toHaveCount(0);
+  go();
+  await expect(pro.getByRole("link", { name: "Unlock all 4 matches with Pro" })).toBeVisible();
+  await expect(title(page)).toBeFocused();
+  await rows(page).first().click();
+  await expect(page.locator(".card").getByRole("button", { name: /3 examples/ })).toBeVisible();
+});
+
 test("a press on the offer goes nowhere once something else is on show", async ({ page }) => {
   let answered = Promise.resolve();
   await page.route("**/api/account", async (route) => { await answered; await route.fulfill({ json: { signedIn: true, access: false, owner: "a" } }); });

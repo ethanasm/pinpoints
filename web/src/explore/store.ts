@@ -12,6 +12,9 @@ import { sideOf } from "../url.ts";
 import { makeAccess, type Answer } from "./access.ts";
 import { freeView, settled, spotsOf, type Know, type Unit } from "./page.ts";
 import { overlap } from "../flights/net.ts";
+import { keepLeft, takeLeft } from "./left.ts";
+import type { View as Camera } from "../stage/camera.ts";
+import { withStage } from "../stage/view.tsx";
 import { EXAMPLES, MOST_PLACES, readExplore, START, writeExplore, type View } from "./view.ts";
 
 declare const __FLIGHTS__: string;
@@ -35,8 +38,23 @@ export interface ExploreState {
 }
 
 const here = () => sideOf(location.search) === "explore";
-let state: ExploreState = { view: here() ? readExplore(location.search) : START, menu: "", last: "", whole: false, resets: 0, unit: /-(US|LR|KY|BS|BZ|PW|FM|MH)\b/i.test(navigator.language) ? "F" : "C", more: {}, again: false };
+/** How it was left to pay, when it is opened again after that. */
+const came = here() ? takeLeft(location.search) : null;
+let state: ExploreState = { view: here() ? readExplore(location.search) : START, menu: "", last: came?.last ?? "", whole: false, resets: 0, unit: /-(US|LR|KY|BS|BZ|PW|FM|MH)\b/i.test(navigator.language) ? "F" : "C", more: {}, again: false };
 export const getExplore = () => state;
+const cameTo = writeExplore(state.view);
+/** How it was left to pay, until something else is asked. */
+export const asLeft = () => (came && writeExplore(state.view) === cameTo ? came : null);
+/** Off to the account page, where Pro is sold. Everything is found again on coming back. */
+export function leaveToPay(href: string, top: number): void {
+  let at: Camera | undefined;
+  withStage(({ map }) => {
+    const { lng, lat } = map.getCenter();
+    at = { center: [lng, lat], zoom: map.getZoom() };
+  })();
+  keepLeft({ at: location.search, top, sheet: getState().sheet, last: state.last, ...(at && { map: at }) });
+  location.assign(href);
+}
 export function setExplore(patch: Partial<ExploreState>): void {
   state = { ...state, ...patch };
   redraw();
@@ -65,6 +83,7 @@ const access = makeAccess({ pro: marks["free"] === undefined, sure: marks["unche
   other: () => location.replace("/?explore"),
 });
 export const pro = access.now;
+export const checkAccess = () => void access.check();
 /** Whether Pro can be offered, by a fresh answer when that isn't known just now. */
 export async function canOffer(): Promise<boolean> {
   if (access.now().sure !== "yes") await access.check();

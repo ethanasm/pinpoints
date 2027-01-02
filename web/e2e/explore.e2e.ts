@@ -34,6 +34,8 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime("2026-12-28T12:00:00Z");
 });
 
+/** Nothing lies over the middle of it. */
+const seen = (at: Locator) => expect.poll(() => at.evaluate((e) => { const { left, top, width, height } = e.getBoundingClientRect(); const on = document.elementFromPoint(left + width / 2, top + height / 2); return !!on && (e.contains(on) || on.contains(e)); })).toBe(true);
 const title = (page: Page) => page.locator(".title h1");
 const rows = (page: Page) => page.locator(".panel .list .row");
 const places = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => (row as HTMLElement).dataset["place"]).sort());
@@ -280,10 +282,28 @@ test("flights that don't come can be tried again, and the filters come with them
   await offers(page, ["Flight time", "Typical weather"]);
 });
 
+for (const tablet of [false, true]) test(`for two people the times come before the airlines${tablet ? ", on a tablet too" : ""}`, async ({ page, isMobile }) => {
+  if (tablet) await page.setViewportSize(isMobile ? { width: 820, height: 1180 } : { width: 1024, height: 768 });
+  await open(page, "?explore=SFO~BOS&to=DEN");
+  const card = page.locator(".card");
+  await expect(card.getByRole("row")).toHaveText([/Arrive at\s*From SFO\s*From BOS/, /DEN\s*2h 30m\s*4h 30m/]);
+  await expect(card.getByRole("table")).toBeInViewport({ ratio: 1 });
+  await expect(card.locator(".carriers")).toHaveCount(0);
+  const airlines = card.getByRole("button", { name: "Show airlines to DEN" });
+  await airlines.focus();
+  await page.keyboard.press("Enter");
+  await expect(card.locator(".carriers")).toHaveText([/From San Francisco, SFO\s*United/, /From Boston, BOS\s*United/]);
+  await expect(card.getByRole("button", { name: "Hide airlines to DEN" })).toBeFocused();
+  // One airport has nothing to compare, and the next place starts shut.
+  await expect(card.getByRole("button", { name: "Compare separate arrivals" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Next place" }).click();
+  await expect(card.locator(".carriers")).toHaveCount(0);
+});
+
 test("when nothing fits, what was asked can be loosened one thing at a time", async ({ page }) => {
   await open(page, "?explore=SFO~BOS&chain=hyatt&most=10");
   await expect(title(page)).toHaveText("0 destinations match these filters");
-  await page.getByRole("button", { name: "Any flight time (2)" }).click();
+  await page.getByRole("button", { name: "Remove 10m limit (2)" }).click();
   await expect(title(page)).toHaveText("2 destinations fit");
   await expect(page).toHaveURL(/\?explore=SFO~BOS&chain=hyatt$/);
 });
@@ -410,6 +430,113 @@ test("coming back with a press on the offer, or with the focus on it, loses neit
     await page.goto(`${PAID}/account${at}`);
     await expect(page.getByRole("link", { name: "Open Pinpoints" })).toHaveAttribute("href", to!);
   }
+});
+
+test("turning back from paying, by any way, finds the preview as it was left", async ({ page, isMobile }) => {
+  const account = { signedIn: true, owner: "a", providers: ["google"], identities: [{ provider: "google", email: null }], access: false, free: false, freeMap: true, subscriptions: [], trialUsed: true, canSubscribe: true };
+  await page.route("**/api/account", (route) => route.fulfill({ json: account }));
+  await page.route("**/api/billing/prices", (route) => route.fulfill({ json: { currency: "usd", monthly: 100, yearly: 1000, taxIncluded: false } }));
+  // No room for the whole list, so that it is scrolled.
+  await page.setViewportSize(isMobile ? { width: 375, height: 620 } : { width: 1100, height: 560 });
+  await open(page, "?explore=SFO&most=360", { site: PAID, free: true });
+  const offer = page.getByRole("link", { name: /Unlock all/ });
+  const list = page.locator(".panel .list");
+  const down = () => list.evaluate((e) => e.scrollTop);
+  if (isMobile) await page.getByRole("button", { name: "Show more of the list" }).press("Enter");
+  await list.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  await offer.focus();
+  const at = await down();
+  expect(at).toBeGreaterThan(20);
+  const left = async () => { await offer.press("Enter"); await expect(page).toHaveURL(/\/account\?explore=SFO&most=360$/); };
+  const same = async () => {
+    await expect(page).toHaveURL(/\/\?explore=SFO&most=360$/);
+    await expect(offer).toBeFocused();
+    await expect.poll(down).toBe(at);
+    if (isMobile) await expect(page.getByRole("button", { name: "Show the map" })).toBeVisible();
+  };
+  const told = page.getByText("You haven't been charged.");
+  await left();
+  await page.goBack();
+  await same();
+  await left();
+  await page.getByRole("link", { name: "Back to your search" }).click();
+  await same();
+  await expect(told).toHaveCount(0);
+  // Forward, and Back once more.
+  await left();
+  await page.goBack();
+  await same();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/account/);
+  await page.goBack();
+  await same();
+  // From the payment page, which leads to the account page's own address.
+  await left();
+  await page.evaluate(() => sessionStorage.setItem("pinpoints-place", "/?explore=SFO&most=360"));
+  await page.goto(`${PAID}/account?subscribe=cancelled`);
+  await expect(offer).toBeFocused();
+  await seen(told);
+  // Something else was asked since.
+  await page.getByRole("button", { name: /Return to Free Atlas/ }).click();
+  await expect(title(page)).toHaveText("4 nonstop destinations");
+  await page.goBack();
+  await expect(title(page)).toHaveText("Showing 3 of 4 matches");
+  await expect(told).toHaveCount(0);
+});
+
+test("on a tall phone the offer stays in sight, and covers neither what it says nor a row with the focus", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only a phone's list has it over the rows");
+  await page.route("**/api/account", (route) => route.fulfill({ json: { signedIn: true, owner: "a", access: false, freeMap: true, subscriptions: [], canSubscribe: true } }));
+  for (const height of [844, 740]) {
+    await page.setViewportSize({ width: 390, height });
+    await page.addInitScript(() => sessionStorage.setItem("pinpoints-left", JSON.stringify({ at: "?explore=SFO&most=360", top: 0, sheet: "half", last: "", uncharged: true })));
+    await open(page, "?explore=SFO&most=360", { site: PAID, free: true });
+    const offer = page.getByRole("link", { name: /Unlock all/ });
+    await expect(offer).toBeFocused();
+    if (height > 800) await seen(page.getByText("You haven't been charged."));
+    await rows(page).first().focus();
+    for (let i = 0; i < 2; i++) await page.keyboard.press("Tab");
+    await expect(rows(page).nth(2)).toBeFocused();
+    await seen(rows(page).nth(2));
+    if (height > 800) await seen(offer);
+  }
+});
+
+test("the way back to a search is only for who came from it", async ({ page }) => {
+  await page.route("**/api/account", (route) => route.fulfill({ json: { signedIn: false, providers: ["google"], open: true } }));
+  await page.route("**/api/billing/prices", (route) => route.fulfill({ status: 403, json: {} }));
+  const back = page.getByRole("link", { name: "Back to your search" });
+  await page.goto(`${PAID}/account?explore=SFO`);
+  await expect(page.getByRole("link", { name: /Google/ }).first()).toBeVisible();
+  await expect(back).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.setItem("pinpoints-left", JSON.stringify({ at: "?explore=SFO", top: 0, sheet: "half", last: "" })));
+  await page.reload();
+  await expect(back).toHaveAttribute("href", "/?explore=SFO");
+});
+
+test("when Pro can't be checked it can be asked again, and nothing is sold until it is known", async ({ page }) => {
+  let answer: object | null = null;
+  let waits = Promise.resolve();
+  await page.route("**/api/account", async (route) => { await waits; await (answer ? route.fulfill({ json: answer }) : route.abort()); });
+  await open(page, "?explore=SFO&most=360", { site: PAID, free: true });
+  const pro = page.getByRole("region", { name: "Pinpoints Pro" });
+  const again = pro.getByRole("button", { name: "Check access again" });
+  await expect(pro.getByText("We couldn't check whether you have Pro.")).toBeVisible();
+  await expect(pro).toContainText("Keeps SFO. Removes the 6h limit.");
+  await again.press("Enter");
+  await expect(again).toBeFocused();
+  await expect(pro.getByRole("link")).toHaveCount(0);
+  answer = { signedIn: true, access: false, owner: "a" };
+  let go = () => {};
+  waits = new Promise((done) => (go = done));
+  await again.click();
+  await expect(pro.getByRole("button", { name: "Checking…" })).toBeFocused();
+  await expect(pro.getByRole("link")).toHaveCount(0);
+  go();
+  await expect(pro.getByRole("link", { name: "Unlock all 4 matches with Pro" })).toBeVisible();
+  await expect(title(page)).toBeFocused();
+  await rows(page).first().click();
+  await expect(page.locator(".card").getByRole("button", { name: /3 examples/ })).toBeVisible();
 });
 
 test("a press on the offer goes nowhere once something else is on show", async ({ page }) => {

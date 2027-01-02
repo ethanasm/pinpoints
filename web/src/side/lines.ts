@@ -3,7 +3,7 @@ import { Marker, type ExpressionSpecification, type GeoJSONSource, type MapMouse
 import { boundsOf, type Box } from "../../../shared/geo.ts";
 import { BRAND, MARKS } from "../../../shared/look.ts";
 import type { Ground } from "../basemap.ts";
-import { globeAround, lookOfGlobe } from "../stage/camera.ts";
+import { globeAround, lookOfGlobe, type View as Camera } from "../stage/camera.ts";
 import { calm, type Stage } from "../stage/stage.ts";
 import { getState } from "../store.ts";
 import { arc, drawable } from "./arcs.ts";
@@ -17,6 +17,8 @@ export interface LineLook {
   curved: boolean;
   /** How near to look, for a scene with little in it. */
   closest: number;
+  /** Where it looked before, for someone who comes back to it. Without this it goes to show the first scene. */
+  from?: Camera;
 }
 
 /** A place that is open among many: the route there by itself, or `all` of them with that one among them. Each end goes by one name, however many airports it has. */
@@ -55,6 +57,10 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
   let focus: Focus | undefined;
   /** Whether the map goes to show what is drawn. */
   let moves = true;
+  /** Where the map was when the page was left, for the first scene it shows. */
+  let from = look.from;
+  let first = true;
+  const show = (before?: boolean) => { if (from) stage.go(from, { jump: true }); else fit(before); };
   let labels: { marker: Marker; id: string }[] = [];
   let tip: Marker | undefined;
 
@@ -346,20 +352,26 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
       hover("");
       feed();
       paint();
-      if (moved && move) fit();
+      if (moved && move) {
+        if (!first) from = undefined;
+        first = false;
+        show();
+      }
       else if (!map.isMoving()) name();
     },
     hover,
     pick(ids, next) {
-      if (ids.join() === picked.join() && JSON.stringify(next) === JSON.stringify(focus)) return;
+      if (ids.join() === picked.join() && JSON.stringify(next) === JSON.stringify(focus)) { if (!first) from = undefined; return; }
       const before = alone() && ids.length > 0;
       picked = ids;
       focus = next;
       // A tap leaves what it was on pointed at.
       hover("");
       paint();
-      if (look.curved && moves && (picked.length || still)) fit(before);
+      if (look.curved && moves && (picked.length || still)) show(before);
       else if (!map.isMoving()) name();
+      // What is opened after that is gone to as ever.
+      if (!first) from = undefined;
     },
     fit: () => fit(),
     destroy() {

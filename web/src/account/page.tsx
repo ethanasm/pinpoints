@@ -2,6 +2,7 @@
 // subscription, and it is always at /account. What anyone may do is decided by the server.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { sayUncharged, wasLeft } from "../explore/left.ts";
 import { forgetPaying, mayHavePaid, wentToPay } from "./bought.ts";
 import { atFront, Front } from "./front.tsx";
 import { Thanks, toThank } from "./thanks.tsx";
@@ -53,6 +54,10 @@ function mapPlace(): string {
   } catch { /* The same. */ }
   return location.pathname === "/" ? mapAddress(location.search) : "/";
 }
+
+/** Whether Explore was left for this page in this tab. It was free to look at, so the way back to it needs no signing in. */
+const fromExplore = () => location.pathname === "/account" && wasLeft(mapPlace().slice(1));
+const Free = ({ text = "Use Pinpoints free" }: { text?: string }) => <a href={mapPlace()}>{mapPlace() === "/" ? text : "Back to your search"}</a>;
 
 const Logo = ({ of }: { of: Provider }) => of === "google"
   ? <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" /><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" /><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" /><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" /></svg>
@@ -141,6 +146,7 @@ function Plans({ account, prices, elsewhere, say, reload }: { account: SignedIn;
             <Act class="solid wide" does={buy} failed="We couldn't open the payment page. Please try again." onFail={say}>{buttonText(prices, plan, trial)}</Act>
           </>
         )}
+      {account.freeMap && <p><Free /></p>}
       <h2>Already subscribed?</h2>
       <p>If you signed in another way the first time, sign out and use that one.</p>
       <p>On iPhone, open Pinpoints and sign in there with this same account.</p>
@@ -265,7 +271,7 @@ function Waiting({ sure, freeMap, check, say }: { /** Stripe has the payment. */
       <h1 tabIndex={-1}>{sure ? "Waiting for confirmation" : "We couldn't check your payment"}</h1>
       <p>{sure ? "We're checking your purchase. You won't need to pay again. This page updates by itself." : "If you paid, don't pay again. Check your connection, and we'll look again."}</p>
       <p><Act class="solid" does={async () => { say(""); const still = await check(); if (still) say(still === "sure" ? "Nothing has changed yet. It can take a few minutes." : "We still couldn't check."); }} failed="We couldn't check. Please try again." onFail={say}>Check purchase</Act></p>
-      {freeMap && <p><a href={mapPlace()}>{mapPlace() === "/" ? "Use Pinpoints free meanwhile" : "Back to your search"}</a></p>}
+      {freeMap && <p><Free text="Use Pinpoints free meanwhile" /></p>}
       <p>If it takes longer than an hour, email {HELP}.</p>
     </>
   );
@@ -344,6 +350,7 @@ export function AccountPage() {
 
   /** Whether they may have paid without it having opened anything. It stays what it was until the server says otherwise. */
   const [waiting, setWaiting] = useState<"" | "sure" | "unsure">("");
+  const cancelled = useRef(false);
   const known = useRef(waiting);
   known.current = waiting;
   /** Asks about a purchase that may be on its way, and says whether it still is. */
@@ -394,6 +401,8 @@ export function AccountPage() {
       }
       // They paid in another tab or on an iPhone since the server chose this page.
       if (next.signedIn && next.access && location.pathname === "/") return location.replace(mapAddress(location.search));
+      // Turned back from paying: what they were looking at is still free to look at, and says so itself.
+      if (cancelled.current && next.signedIn && next.freeMap && !next.access && !still && sayUncharged(mapPlace().slice(1))) return location.replace(mapPlace());
       setAccount(next);
       const thank = next.signedIn && next.access ? toThank(next.subscriptions) : null;
       if (thank) {
@@ -413,6 +422,7 @@ export function AccountPage() {
     if (signin && Object.hasOwn(SIGN_IN_RESULT, signin)) setSaid(SIGN_IN_RESULT[signin]!);
     if (subscribe === "cancelled") {
       forgetPaying();
+      cancelled.current = true;
       setSaid("You haven't been charged.");
     }
     if (signin === "not-open") setSaid("Pinpoints isn't open yet, so only the people we invited can sign in. We haven't kept your email address.");
@@ -444,7 +454,7 @@ export function AccountPage() {
   if (!paying && !withdrawn && (visitor || (account === "loading" && atFront()))) {
     return (
       <Front said={said} status={status} prices={prices} notSold={elsewhere ? NOT_SOLD : ""}>
-        {visitor && <><p>{!visitor.open ? "Pinpoints isn't open yet. If you were invited, sign in with the email address we invited." : elsewhere ? "Already subscribed? Sign in." : "Sign in to start, or to use the subscription you already have."}</p><SignIn providers={visitor.providers} /></>}
+        {visitor && <><p>{!visitor.open ? "Pinpoints isn't open yet. If you were invited, sign in with the email address we invited." : elsewhere ? "Already subscribed? Sign in." : "Sign in to start, or to use the subscription you already have."}</p><SignIn providers={visitor.providers} />{fromExplore() && <p><Free /></p>}</>}
       </Front>
     );
   }

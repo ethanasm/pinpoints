@@ -86,7 +86,8 @@ test("a phone's search is dark in the dark once it has the whole screen", async 
   await page.goto(SITE);
   const field = page.locator(".find .box");
   const ground = () => field.evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(await ground()).toBe("rgb(255, 255, 255)");
+  // The page's first drawing makes way for the real one right after it loads, and what is gone has no color.
+  await expect.poll(ground).toBe("rgb(255, 255, 255)");
   await field.locator("input").click();
   await expect.poll(ground).toBe("rgb(20, 50, 58)");
 });

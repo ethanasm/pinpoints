@@ -173,6 +173,8 @@ export interface ResultsProps {
   onHome(): void;
 }
 
+/** Up to this height what stands under the list goes along with it, so that the list has the room. */
+const low = __NEXT__ ? 800 : 620;
 /** In the new look a wide screen shows the card in place of the list too, in the one panel, so that the map keeps its room. */
 const docked = __NEXT__;
 
@@ -200,8 +202,8 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
       {above}
       <div class="title"><div><h1 ref={heading} tabIndex={-1} aria-live="polite">{title}</h1>{sub && <p>{sub}</p>}</div>{action}{__SAVED__ && save && <Heart item={save} />}</div>
       {chips}
-      <div class="list" ref={list} onScroll={(event) => { if (event.currentTarget.offsetParent) scrolled.current = event.currentTarget.scrollTop; }}>{children}{(phone || size.height <= 620) && <div class="end">{foot ?? <FootNote />}</div>}</div>
-      {!phone && size.height > 620 && <div class="end">{foot ?? <FootNote />}</div>}
+      <div class="list" ref={list} onScroll={(event) => { if (event.currentTarget.offsetParent) scrolled.current = event.currentTarget.scrollTop; }}>{children}{(phone || size.height <= low) && <div class="end">{foot ?? <FootNote />}</div>}</div>
+      {!phone && size.height > low && <div class="end">{foot ?? <FootNote />}</div>}
     </>
   );
   const panel = (

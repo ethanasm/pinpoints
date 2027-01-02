@@ -15,8 +15,8 @@ import { flightItem } from "../saved.ts";
 import { Heart } from "../saved/heart.tsx";
 import { getState, openSearch, set, visitHotels } from "../store.ts";
 import { ExploreMenu } from "./menu.tsx";
-import { anyOf, cardOf, explorePage, freeView, MONTHS, ofChain, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
-import { getExplore, go, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
+import { anyOf, cardOf, explorePage, MONTHS, ofChain, plainView, rowWords, spotWords, took, type ExplorePage, type Know } from "./page.ts";
+import { getExplore, go, goFree, goStart, canOffer, known, pro, retry, setExplore, settle, tweak, watchAccess, type ExploreState } from "./store.ts";
 import { EXAMPLES, LEAD, MOST_PLACES, OVER, writeExplore } from "./view.ts";
 import "../flights/flights.css";
 import "./explore.css";
@@ -129,7 +129,7 @@ function Preview({ page }: { page: ExplorePage }) {
           // Not for someone who meanwhile looks at something else.
           if ((await canOffer()) && getExplore().view === view) location.assign(href);
         }}>{sure === "asking" ? "Checking whether you have Pro…" : `Unlock all ${page.all.length.toLocaleString("en-US")} matches with Pro`}</a>}
-      <button type="button" class="text" onClick={() => go(freeView(view))}>Return to Free Atlas</button>
+      <button type="button" class="text" onClick={goFree}>Return to Free Atlas</button>
     </section>
   );
 }
@@ -245,7 +245,7 @@ function PlaceCard({ know, page, place }: { know: Know; page: ExplorePage; place
 const Foot = ({ net }: { net: Net }) => <><p>Flights tracked {span(net.from, net.to)}{holiday(net) ? ", a holiday week, so other weeks may differ" : ""}. Counts are approximate, and times are in the air, not gate to gate.</p><FootNote /></>;
 
 function Found({ know, page, picked }: { know: Know; page: ExplorePage; picked: Place | undefined }) {
-  const { view, menu, whole } = getExplore();
+  const { view, menu, whole, resets } = getExplore();
   const { phone } = getState();
   const { width } = useSize();
   const roomy = phone ? width >= 600 : width >= 1100;
@@ -272,7 +272,7 @@ function Found({ know, page, picked }: { know: Know; page: ExplorePage; picked: 
   return (
     <>
       <Results docked look={look(`Map of where you can go. ${page.tab}`, !!view.month && know.climate.there)} said={page.from.map((f) => (page.from.length > 1 ? f.label : spotWords(f))).join(" and ")} title={page.title} sub={phone && page.from.length === 1 && page.asked ? page.asked : page.sub} onHome={goStart}
-        about={page.from.map((f) => f.code).join()}
+        about={`${page.from.map((f) => f.code).join()} ${resets}`}
         beside={page.from.length < MOST_PLACES && <button type="button" class="second" aria-label={roomy ? "Add 2nd city" : "2nd city, add"} onClick={() => openSearch(true)}><PlusIcon />{roomy ? "Add 2nd city" : "2nd"}</button>}
         above={<Origins from={page.from} />} action={phone && <Filters page={page} />} chips={phone ? <>{may && <p class="sub may">{may}</p>}{picked && !open && <Last know={know} page={page} place={picked} />}</> : <Asked know={know} page={page} />} foot={<Foot net={know.net} />}
         over={picked && <button type="button" class="whole" aria-pressed={open ? whole : undefined} onClick={all}><RouteIcon />All routes</button>}

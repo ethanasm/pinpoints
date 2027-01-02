@@ -211,6 +211,32 @@ test("without Pro the count is the real one, and the way back is free", async ({
   await expect(menu(page).getByRole("button", { name: "See 3 of 4 destinations" })).toBeVisible();
 });
 
+test("going back to what is free starts the longer list from its top, and Back and a filter leave it where it was", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "a wide screen has room for all of these");
+  await page.setViewportSize({ width: 390, height: 560 });
+  await open(page, "?explore=SFO&most=360", { free: true });
+  const back = page.getByRole("button", { name: "Return to Free Atlas" });
+  const down = () => page.locator(".panel .list").evaluate((list) => list.scrollTop);
+  for (const press of [() => back.tap(), async () => { await back.focus(); await page.keyboard.press("Enter"); }]) {
+    await back.scrollIntoViewIfNeeded();
+    expect(await down()).toBeGreaterThan(40);
+    await press();
+    await expect(title(page)).toHaveText("4 nonstop destinations");
+    await expect(title(page)).toBeFocused();
+    await expect.poll(down).toBe(0);
+    await page.goBack();
+    await expect(title(page)).toHaveText("Showing 3 of 4 matches");
+  }
+  const last = rows(page).last();
+  await last.scrollIntoViewIfNeeded();
+  const at = await down();
+  expect(at).toBeGreaterThan(40);
+  await last.tap();
+  await expect(page.locator(".card h2")).toBeFocused();
+  await page.goBack();
+  await expect.poll(down).toBe(at);
+});
+
 test("a second place that is part of the first says that it is there, and clearing the filters keeps both", async ({ page }) => {
   await open(page, "?explore=ZZZ~SFO&most=360");
   await expect(page).toHaveURL(/\?explore=SFO&most=360$/);

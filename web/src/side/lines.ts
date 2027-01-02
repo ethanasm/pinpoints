@@ -229,7 +229,8 @@ export function createLines(stage: Stage, look: LineLook, events: { pick(id: str
     if (box[2] - box[0] < 75 && box[3] - box[1] < 50) return stage.fit(box, room, look.closest);
     // Too far for a flat map: the globe from above the middle of its ends, as large as keeps them all in the open.
     const middle = focus!.ends.map(({ ids }) => ends.find((p) => ids.includes(p.id))).flatMap((p): [number, number][] => (p ? [[p.lon, p.lat]] : []));
-    const half = { width: open.width / 2 - Math.max(room.left, room.right), height: open.height / 2 - Math.max(room.top, room.bottom) };
+    // A low phone has little map over its card, and most of that would go to the names.
+    const half = { width: open.width / 2 - Math.max(room.left, room.right), height: open.height / 2 - Math.min(Math.max(room.top, room.bottom), open.height / 5) };
     const { lon, lat, look: large } = globeAround(middle, half, container.clientHeight, Math.max(open.width, open.height) * 0.6);
     stage.globe(lon, lat, large);
   }

@@ -10,7 +10,7 @@ import { answer, type Found } from "../shell/finds.ts";
 import { focusSoon, getState, redraw, shutSearch, visit, whenAddress } from "../store.ts";
 import { sideOf } from "../url.ts";
 import { makeAccess, type Answer } from "./access.ts";
-import { settled, spotsOf, type Know, type Unit } from "./page.ts";
+import { freeView, settled, spotsOf, type Know, type Unit } from "./page.ts";
 import { overlap } from "../flights/net.ts";
 import { EXAMPLES, MOST_PLACES, readExplore, START, writeExplore, type View } from "./view.ts";
 
@@ -25,6 +25,8 @@ export interface ExploreState {
   last: string;
   /** The map shows every route while a place is open, and not only the one there. */
   whole: boolean;
+  /** How often someone went back to what is free. Each time the list, by then a longer one, starts from the top. */
+  resets: number;
   unit: Unit;
   /** What only the filters and the details need. Each is missing until it has come or failed. */
   more: { extra?: Extra; climate?: Climate };
@@ -33,7 +35,7 @@ export interface ExploreState {
 }
 
 const here = () => sideOf(location.search) === "explore";
-let state: ExploreState = { view: here() ? readExplore(location.search) : START, menu: "", last: "", whole: false, unit: /-(US|LR|KY|BS|BZ|PW|FM|MH)\b/i.test(navigator.language) ? "F" : "C", more: {}, again: false };
+let state: ExploreState = { view: here() ? readExplore(location.search) : START, menu: "", last: "", whole: false, resets: 0, unit: /-(US|LR|KY|BS|BZ|PW|FM|MH)\b/i.test(navigator.language) ? "F" : "C", more: {}, again: false };
 export const getExplore = () => state;
 export function setExplore(patch: Partial<ExploreState>): void {
   state = { ...state, ...patch };
@@ -178,3 +180,7 @@ function setFrom(code: string, beside: boolean): void {
   go({ to: "", from: beside ? [...from, code].slice(-MOST_PLACES) : [code, ...from.slice(1).filter((c) => c !== code)] });
 }
 export const goStart = () => go(START);
+export function goFree(): void {
+  state = { ...state, resets: state.resets + 1 };
+  go(freeView(state.view));
+}

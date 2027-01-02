@@ -3,9 +3,10 @@ import { packCommittedFlights } from "../../../tools/site/flights.ts";
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 import { FLIGHT_STILLS } from "../../../shared/featured.ts";
 import { ringOf } from "../../../shared/geo.ts";
-import { Net } from "./net.ts";
-import { airlinePage, airportPage, chipsOf, hotelCount, hotelsAt, legWords, opened, placeWords, routePage, stillOf } from "./page.ts";
-import { readFlights } from "./view.ts";
+import { CHAINS, type ChainId } from "../../../shared/chains.ts";
+import { Net, type Leg } from "./net.ts";
+import { airlinePage, airportPage, chipsOf, hotelCount, hotelsAt, hotelsByAirport, legWords, opened, placeWords, routePage, stillOf } from "./page.ts";
+import { readFlights, writeFlights } from "./view.ts";
 
 // The browser tests' small fixed set.
 const files = packCommittedFlights("web/e2e/data")!.files;
@@ -57,6 +58,31 @@ test("hotels where a route ends open what is around the airport", () => {
   expect(near.where).toBe("near Tokyo");
   expect(ringOf(near.area)).toEqual({ lat: airport.lat, lon: airport.lon, reach: 64.4, code: "HND" });
   expect(hotelsAt({ code: "X", label: "X", airports: [{ ...airport, near: airport.near.map(() => 0) }] })).toBeNull();
+});
+
+test("each airport of a city has its own hotels, of the programs picked and of all", () => {
+  const at = (code: string, ...near: number[]) => ({ ...spot("HND").airports[0]!, code, label: `Tokyo ${code}`, near: spot("HND").airports[0]!.near.map((_, i) => near[i] ?? 0) });
+  const [a, b, c] = [at("AAA", 5, 9, 2), at("BBB", 7, 0, 2), at("CCC")];
+  const to = { code: "X", label: "Tokyo", airports: [a, b, c] };
+  const [marriott, hilton, hyatt] = CHAINS.map((chain) => chain.id) as [ChainId, ChainId, ChainId];
+  const all = hotelsByAirport(to, { pairs: [] }, [hyatt, marriott]);
+  expect(all.map(({ code, all, match, chains }) => [code, all, match, chains])).toEqual([
+    ["AAA", 16, 7, [{ id: marriott, n: 5 }, { id: hyatt, n: 2 }]], ["BBB", 9, 9, [{ id: marriott, n: 7 }, { id: hyatt, n: 2 }]], ["CCC", 0, 0, []],
+  ]);
+  expect(ringOf(all[1]!.area)?.code).toBe("BBB");
+  expect(hotelsByAirport(to, { pairs: [] }, []).map((x) => x.match)).toEqual([16, 9, 0]);
+  expect(hotelsByAirport(to, { pairs: [] }, [hilton])[1]).toMatchObject({ all: 9, match: 0, chains: [] });
+  // With flights to only one of them, the others are left out.
+  const leg = { to: b } as Leg;
+  expect(hotelsByAirport(to, { pairs: [{ key: "", heading: "", right: "", legs: [leg] }] }, []).map((x) => x.code)).toEqual(["BBB"]);
+});
+
+test("an address says which programs a route was opened for, and only a route", () => {
+  const view = readFlights("?fly=SFO~CHI&near=hyatt~marriott~nobody");
+  expect([...view.near!].sort()).toEqual(["hyatt", "marriott"]);
+  expect(readFlights(writeFlights(view))).toEqual(view);
+  expect(writeFlights({ ...view, to: "" })).toBe("?fly=SFO");
+  for (const query of ["?fly=SFO&near=hyatt", "?fly=SFO~CHI", "?fly=SFO~CHI&near=nobody"]) expect(readFlights(query)).not.toHaveProperty("near");
 });
 
 test("the hotels near an airport are counted for the program picked, and for all", () => {

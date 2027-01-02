@@ -4,11 +4,13 @@ import { Marker } from "maplibre-gl";
 import Supercluster from "supercluster";
 import type { Hotel } from "./data.ts";
 import { CHAINS, chainColor, type ChainId } from "../../shared/chains.ts";
-import { boundsOf, type Box } from "../../shared/geo.ts";
+import { boundsOf, type Box, type Ring } from "../../shared/geo.ts";
 import { viewOf, type View } from "./stage/camera.ts";
 import { MAX_ZOOM, type Stage } from "./stage/stage.ts";
 import { getState, WIDEST } from "./store.ts";
 import { hotels as countHotels, shortName } from "./text.ts";
+
+declare const __NEXT__: boolean;
 
 /** Pins closer than this many pixels become one numbered pin. */
 const RADIUS = 40;
@@ -55,6 +57,8 @@ export interface Pins {
   /** `zoomTo` moves in until the hotel has a pin of its own, within reason. */
   select(hotel: Hotel | undefined, group: Hotel[] | null, zoomTo: boolean, how?: { jump: boolean }): void;
   hover(hotel: Hotel | undefined): void;
+  /** Marks the airport that the hotels are near. Only in the new look. */
+  around?(airport: Ring | undefined): void;
   destroy(): void;
 }
 
@@ -364,7 +368,22 @@ export function createPins(stage: Stage, events: PinEvents): Pins {
     paint();
   }
 
+  /** The airport in the middle of it all. */
+  let middle: { code: string; marker: Marker } | undefined;
+  function around(airport: Ring | undefined): void {
+    if (middle?.code === airport?.code) return;
+    middle?.marker.remove();
+    middle = undefined;
+    if (!airport) return;
+    const element = document.createElement("div");
+    element.className = "airport-mark";
+    element.dataset["code"] = airport.code;
+    element.setAttribute("aria-hidden", "true");
+    middle = { code: airport.code, marker: new Marker({ element, opacityWhenCovered: "0" }).setLngLat([airport.lon, airport.lat]).addTo(map) };
+  }
+
   return {
+    ...(__NEXT__ && { around }),
     setHotels(list) {
       any = list.length > 0;
       hovered = undefined;
@@ -390,6 +409,7 @@ export function createPins(stage: Stage, events: PinEvents): Pins {
       clearTimeout(waiting);
       clearTimeout(timer);
       for (const listener of listeners) listener.unsubscribe();
+      middle?.marker.remove();
       for (const pin of pins.values()) pin.marker.remove();
       pins = new Map();
     },

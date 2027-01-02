@@ -98,6 +98,89 @@ test("the way back to Saved stays on another day of the same trains, and two tap
   await expect(page).toHaveURL(/\?saved$/);
 });
 
+test("a hotel saved from an airport's hotels opens there again, with the same programs and a way back", async ({ page }) => {
+  const near = "near:FLR,43.81,11.205,64.4";
+  await page.goto(`${SITE}/?in=${near}&chain=marriott&hotel=marriott:flrwh`);
+  await page.getByRole("button", { name: "Save W Florence" }).click();
+  await page.goto(`${SITE}/?saved`);
+  await expect(rows(page)).toContainText("near FLR");
+  await rows(page).locator(".row").click();
+  await expect(page.locator(".card h2")).toHaveText("W Florence");
+  const view = new URL(page.url()).searchParams;
+  expect([view.get("in"), view.get("chain"), view.get("hotel")]).toEqual([near, "marriott", "marriott:flrwh"]);
+  await expect(page.locator(".card .heart")).toHaveAttribute("aria-pressed", "true");
+  await page.goBack();
+  await expect(page).toHaveURL(/\?saved$/);
+  // Closed, it is in sight in the list, which was hidden and couldn't follow. So is another one that was gone to from there.
+  await rows(page).locator(".row").click();
+  const other = page.locator(".card").getByRole("button", { name: /^Other hotels near FLR/ });
+  await other.click();
+  const open = page.locator('.list [data-hotel="marriott:flrwh"]');
+  await expect(open).toBeFocused();
+  await expect(open).toBeInViewport({ ratio: 0.9 });
+  const last = page.locator(".list [data-hotel]").last();
+  await page.locator(".list [data-hotel]").first().click();
+  await page.getByRole("button", { name: "Previous hotel" }).click();
+  await other.click();
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 0.9 });
+});
+
+test("two trains and the two ways of one are saved apart, and one goes without the others", async ({ page }) => {
+  await page.goto(`${SITE}/?rail=amtrak&line=california-zephyr`);
+  const heart = page.locator(".heart");
+  await heart.click();
+  await expect(heart).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("group", { name: "Direction" }).getByRole("button", { pressed: false }).click();
+  await expect(heart).toHaveAttribute("aria-pressed", "false");
+  await heart.click();
+  await page.goto(`${SITE}/?train=paris-fr~barcelona-es`);
+  await page.locator(".card .heart").click();
+  await page.goto(`${SITE}/?saved`);
+  await expect(rows(page)).toHaveCount(3);
+  const zephyr = rows(page).filter({ hasText: "California Zephyr" });
+  await expect(zephyr).toHaveCount(2);
+  const ways = await zephyr.locator(".sub").allTextContents();
+  expect(new Set(ways).size).toBe(2);
+  for (const way of ways) expect(way).toMatch(/Amtrak, to /);
+  await zephyr.nth(0).getByRole("button", { name: /^Remove/ }).click();
+  await page.reload();
+  await expect(rows(page)).toHaveCount(2);
+  await expect(zephyr).toHaveCount(1);
+});
+
+test("what was saved and can't be read is never shown as nothing saved", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("saved:?fly=SFO~LHR", JSON.stringify([{ at: "?fly=SFO~LHR", name: "San Francisco to London", note: "", when: 1 }]));
+    const real = Storage.prototype.getItem;
+    (window as unknown as { fixed: boolean }).fixed = false;
+    Storage.prototype.getItem = function (key) { if (key.startsWith("saved:") && !(window as unknown as { fixed: boolean }).fixed) throw new DOMException("no", "SecurityError"); return real.call(this, key); };
+  });
+  await page.goto(`${SITE}/?saved`);
+  await expect(page.getByRole("alert")).toContainText("We couldn't read what you saved.");
+  await expect(page.getByRole("heading", { name: "Keep what you find" })).toHaveCount(0);
+  await page.evaluate(() => { (window as unknown as { fixed: boolean }).fixed = true; });
+  await page.getByRole("alert").getByRole("button", { name: "Try again" }).click();
+  await expect(rows(page)).toContainText("San Francisco to London");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("one that is damaged says which it was, and is gone when asked", async ({ page }) => {
+  await page.goto(`${SITE}/?saved`);
+  await page.evaluate(() => {
+    localStorage.setItem("saved:?fly=SFO~LHR", JSON.stringify([{ at: "?fly=SFO~LHR", name: "San Francisco to London", note: "", when: 1 }]));
+    localStorage.setItem("saved:?hotel=gone:1", JSON.stringify([{ at: "?hotel=gone:1", name: "Hotel Lost", note: "", when: 1 }]));
+  });
+  await page.reload();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("One thing you saved can't be read any more: Hotel Lost.");
+  await expect(rows(page)).toHaveCount(1);
+  await alert.getByRole("button", { name: "Remove it from Saved" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(1);
+  expect(await keys(page)).toEqual(["saved:?fly=SFO~LHR"]);
+});
+
 test("one taken off can be put back until the list is left, and only the kind asked for is listed", async ({ page }) => {
   await page.addInitScript(() => {
     if (sessionStorage.getItem("seeded")) return;

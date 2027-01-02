@@ -1,4 +1,5 @@
 // What the Saved list shows, worked out from what was kept and the data of each side. Pure.
+import { within } from "../../../shared/geo.ts";
 import { chainColor } from "../../../shared/chains.ts";
 import { chainOf } from "../../../shared/data.ts";
 import type { Hotel, Place } from "../data.ts";
@@ -6,19 +7,20 @@ import type { Net as Flights } from "../flights/net.ts";
 import { routePage as flightRoute } from "../flights/page.ts";
 import { readFlights } from "../flights/view.ts";
 import { age } from "../flights/words.ts";
+import { matches } from "../filter.ts";
 import { areaAround } from "../found.ts";
 import { flightLine, trainLine } from "../said.ts";
-import { hotelOf, kindOf, type Kind, type Saved } from "../saved.ts";
+import { hotelOf, kindOf, viaOf, type Kind, type Saved } from "../saved.ts";
 import { arc, drawable } from "../side/arcs.ts";
 import type { Dot, Scene } from "../side/scene.ts";
 import { drawn, type Tracks } from "../side/tracks.ts";
 import { brandAndChain, hotels as count } from "../text.ts";
 import type { Net as Trains } from "../trains/net.ts";
-import { routePage as trainRoute, servicePage } from "../trains/page.ts";
+import { routePage as trainRoute, servicePage, wayOf } from "../trains/page.ts";
 import { servicesOf } from "../trains/service.ts";
 import { readTrains } from "../trains/view.ts";
 import { weekday } from "../trains/words.ts";
-import { writeView } from "../url.ts";
+import { readView, writeView } from "../url.ts";
 
 export type Group = "places" | "hotels" | "routes";
 export const GROUPS: [Group, string][] = [["places", "Places"], ["hotels", "Hotels"], ["routes", "Routes"]];
@@ -58,29 +60,44 @@ export function sayTrain(net: Trains, at: string): Said {
   const view = readTrains(at);
   const [from, to] = [net.spot(view.from), net.spot(view.to)];
   const service = view.line ? servicesOf(net, view.company).find((s) => s.id === view.line) : undefined;
-  const scene = from && to ? trainRoute(net, from, to, view, weekday(), "").scene : service && servicePage(net, service, view, weekday(), "").scene;
+  const page = service && servicePage(net, service, view, weekday(), "");
+  const scene = from && to ? trainRoute(net, from, to, view, weekday(), "").scene : page?.scene;
   // Only where it starts and ends, or the stops of one train would hide the rest of the list.
-  if (scene) return { line, scene: { routes: scene.routes, ...(scene.fast && { fast: scene.fast }), dots: scene.dots.filter((d) => d.main) } };
+  if (scene) return { line: page ? wayOf(line, page) : line, scene: { routes: scene.routes, ...(scene.fast && { fast: scene.fast }), dots: scene.dots.filter((d) => d.main) } };
   const station = from?.stations[0];
   return { line, ...(station && { scene: { routes: [], dots: [{ place: { id: at, label: from!.label, city: from!.label, lat: station.lat, lon: station.lon }, weight: 0.6 }] } }) };
 }
 
 /** A hotel's own address says nothing of where it is, so it opens with the part of the map around it. */
 const AROUND = 3;
-export const openHotelAt = (at: string, spot: readonly [number, number]): string => { const area = areaAround({ lat: spot[0], lon: spot[1] }, AROUND); return writeView({ places: [area], active: area, chains: [], brands: [], hotel: hotelOf(at) }); };
+/** The airport whose hotels it was saved from, unless its spot was corrected to somewhere else since. */
+const savedFrom = (via: string | undefined, [lat, lon]: readonly [number, number]) => { const from = via ? viaOf(via) : undefined; return from && within(from.airport, { lat, lon }) ? from : undefined; };
+export const openHotelAt = (at: string, spot: readonly [number, number], via?: string, hotel?: Hotel): string => {
+  const from = savedFrom(via, spot);
+  if (from) {
+    const view = readView(from.via);
+    // Its brand may have another name by now, and a filter that hides it would open without it.
+    const fits = !hotel || matches(hotel, { chains: new Set(view.chains), brands: new Set(view.brands) });
+    return writeView({ ...view, ...(!fits && { chains: [], brands: [] }), hotel: hotelOf(at) });
+  }
+  const area = areaAround({ lat: spot[0], lon: spot[1] }, AROUND);
+  return writeView({ places: [area], active: area, chains: [], brands: [], hotel: hotelOf(at) });
+};
 
 /** The list and what of it is shown, in its address so that Back comes to the same. */
 export const readGroup = (query: string): Group | "" => GROUPS.find(([key]) => key === new URLSearchParams(query).get("saved"))?.[0] ?? "";
 export const writeGroup = (group: Group | "") => (group ? `?saved=${group}` : "?saved");
 
 /** `hotel` is null once it isn't on our list any more, and undefined until that is known. So is `place`. */
-export function rowOf({ at, name, note, spot }: Saved, known: { hotel?: Hotel | null | undefined; place?: Place | null | undefined; said?: Said | undefined }): Row {
+export function rowOf({ at, name, note, spot, via }: Saved, known: { hotel?: Hotel | null | undefined; place?: Place | null | undefined; said?: Said | undefined }): Row {
   const kind = kindOf(at);
   const join = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" · ");
   if (kind === "hotels") {
     const { hotel } = known;
     if (hotel === null) return { name, sub: "No longer on our list, so it may have closed" };
-    return { name: hotel?.name ?? name, sub: join("Hotel", hotel ? brandAndChain(hotel) : note), open: openHotelAt(at, hotel ? [hotel.lat, hotel.lon] : spot!) };
+    const where = hotel ? [hotel.lat, hotel.lon] as const : spot!;
+    const from = savedFrom(via, where);
+    return { name: hotel?.name ?? name, sub: join("Hotel", hotel ? brandAndChain(hotel) : note, from && `near ${from.airport.code}`), open: openHotelAt(at, where, via, hotel) };
   }
   if (kind === "places") {
     const { place } = known;

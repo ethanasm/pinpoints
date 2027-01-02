@@ -17,6 +17,8 @@ async function look(page: Page, text: string): Promise<void> {
 }
 const title = (page: Page) => page.locator(".title h1");
 const list = (page: Page) => page.locator(".panel .list");
+/** What each look calls the way to an airport's hotels, and their list. */
+const [HYATTS, SJD_TITLE] = process.env.PINPOINTS_NEXT === "1" ? [/^\d+ Hyatt, hotels within 40 miles of SJD$/, /^\d+ hotels near SJD$/] : ["See Hyatt hotels near Los Cabos", /^\d+ hotels in the SJD airport area$/];
 const card = (page: Page) => page.locator(".card");
 const side = (page: Page) => page.getByLabel("What to look for");
 
@@ -62,6 +64,8 @@ test("a route opens beside the list it came from, and shutting it goes back to i
   await expect(page).toHaveURL("/?fly=SFO~LHR");
   // A phone has room for one of them.
   if (phone(page)) await expect(title(page)).toBeHidden();
+  // And so has the one panel of the new look.
+  else if (process.env.PINPOINTS_NEXT === "1") await expect(row).toBeHidden();
   else {
     await expect(title(page)).toContainText("nonstop destinations");
     await expect(row).toHaveAttribute("aria-current", "true");
@@ -134,12 +138,12 @@ test("a hotel chain narrows the places, and a route ends at its hotels", async (
   await expect(page).toHaveURL("/?fly=SFO&chain=hyatt");
   await expect(title(page)).toContainText(/of \d+ nonstop destinations have a Hyatt/);
   await list(page).getByRole("button", { name: /^Los Cabos SJD.*Hyatt/ }).click();
-  await card(page).getByRole("button", { name: "See Hyatt hotels near Los Cabos" }).click();
+  await card(page).getByRole("button", { name: HYATTS }).click();
   await expect(page).toHaveURL(/\/\?in=near:SJD,[-\d.,]+&chain=hyatt$/);
-  await expect(title(page)).toHaveText(/^\d+ hotels in the SJD airport area$/);
+  await expect(title(page)).toHaveText(SJD_TITLE);
   // The map settles on them without the list going after what else it shows.
   await page.waitForTimeout(3000);
-  await expect(title(page)).toHaveText(/^\d+ hotels in the SJD airport area$/);
+  await expect(title(page)).toHaveText(SJD_TITLE);
 });
 
 test("a route shows the trains between its two cities, and they open in Trains", async ({ page }) => {
@@ -307,7 +311,7 @@ test("from an origin and a program to one hotel, and Back step by step to the sa
   const says = Number(/(\d+) Hyatt/.exec((await row.textContent())!)![1]);
   await row.click();
   await expect(page).toHaveURL("/?fly=SFO~SJD&chain=hyatt");
-  await card(page).getByRole("button", { name: "See Hyatt hotels near Los Cabos" }).click();
+  await card(page).getByRole("button", { name: HYATTS }).click();
   await expect(list(page).locator("[data-hotel]")).toHaveCount(says);
   const nearby = page.url();
   const hotel = list(page).locator("[data-hotel]").first();
@@ -321,7 +325,7 @@ test("from an origin and a program to one hotel, and Back step by step to the sa
   await other.route("https://maps.googleapis.com/**", (route) => route.abort());
   await other.goto(page.url());
   await expect(card(other).getByRole("heading", { name })).toBeVisible();
-  await expect(other.locator(".title h1")).toHaveText(/hotels in the SJD airport area$/);
+  await expect(other.locator(".title h1")).toHaveText(SJD_TITLE);
   await other.context().close();
 
   await card(page).getByRole("button", { name: "Close" }).click();

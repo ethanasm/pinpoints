@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { packCommittedFlights } from "../../tools/site/flights.ts";
+import { packCommitted } from "../../tools/site/pack.ts";
 
 const SITE = `http://localhost:${Number(process.env.E2E_PORT ?? 5180) + 2}`;
 /** The same with accounts and payment, where Pro can come and go while a page is open. */
@@ -11,6 +12,7 @@ const atlas = join(import.meta.dirname, "atlas");
 const { files } = packCommittedFlights(join(atlas, "one"))!;
 /** Where New York has two airports with flights from San Francisco. */
 const metro = packCommittedFlights(join(atlas, "metro"))!.files;
+const metroHotels = packCommitted(join(atlas, "metro")).files;
 const { april } = (JSON.parse(readFileSync(join(atlas, "expected.json"), "utf8")) as { later: { april: Record<string, { high: number; rain: number } | null> } }).later;
 const year = (value: number) => Array.from({ length: 12 }, () => value);
 const climate = {
@@ -592,7 +594,7 @@ for (const [width, height] of [[820, 1180], [390, 844], [1440, 960]] as const) t
   await open(page, "?explore=SFO&chain=marriott~hyatt&most=360", { from: metro });
   await rows(page).filter({ hasText: "New York" }).click();
   const card = page.locator(".card");
-  for (const name of [/Hyatt, hotels near JFK$/, /Hyatt, hotels near EWR$/, /^View flights/]) {
+  for (const name of [/Hyatt, hotels within 40 miles of JFK$/, /Hyatt, hotels within 40 miles of EWR$/, /^View flights/]) {
     const button = card.getByRole("button", { name });
     await button.focus();
     await page.keyboard.press("Enter");
@@ -619,6 +621,63 @@ for (const [width, height] of [[820, 1180], [390, 844], [1440, 960]] as const) t
   await expect(rows(page).filter({ hasText: "New York" })).toBeFocused();
   await page.goBack();
   await expect(card.locator("h2")).toBeFocused();
+});
+
+for (const tablet of [false, true]) test(`the flights to a city have each airport's own hotels, and their list and card stay with that airport${tablet ? ", on a tablet too" : ""}`, async ({ page, isMobile }) => {
+  test.slow();
+  // Held upright it has a phone's sheet, and on its side the one panel.
+  if (tablet) await page.setViewportSize(isMobile ? { width: 820, height: 1180 } : { width: 1024, height: 768 });
+  await page.route(/\/data\/[\da-f]+\/[^/]+\.json/, (route) => { const body = metroHotels.get(route.request().url().split("/").at(-1)!); return body ? route.fulfill({ contentType: "application/json", body }) : route.fulfill({ status: 404 }); });
+  await open(page, "?explore=SFO&chain=marriott~hyatt&most=360", { from: metro });
+  await rows(page).filter({ hasText: "New York" }).click();
+  await page.getByRole("button", { name: /^View flights/ }).click();
+  await expect(page).toHaveURL(/\?fly=SFO~NYC&near=marriott~hyatt$/);
+  const card = page.locator(".card");
+  const newark = card.getByRole("region", { name: "Hotels near Newark, EWR" });
+  await expect(card.getByRole("region", { name: /^Hotels near .*, JFK$/ })).toBeVisible();
+  await expect(newark).toContainText(/match Marriott or Hyatt/);
+  const number = async (name: RegExp) => Number(/\d+/.exec((await newark.getByRole("button", { name }).textContent())!)![0]);
+  const [hyatts, all] = [await number(/Hyatt, hotels within 40 miles of EWR$/), await number(/^All \d+ hotels? within 40 miles of EWR$/)];
+  // A taller sheet is as tall on the way back.
+  if (isMobile) await page.locator(".card .grab").press("Enter");
+  const button = newark.getByRole("button", { name: /Hyatt, hotels/ });
+  await button.scrollIntoViewIfNeeded();
+  const top = await card.locator(".in").evaluate((e) => e.scrollTop);
+  await button.click();
+  const title = page.locator(".title h1");
+  await expect(title).toHaveText(`${hyatts} ${hyatts === 1 ? "hotel" : "hotels"} near EWR`);
+  await expect(title).toBeFocused();
+  await expect(page.locator(".title p")).toHaveText("Within 40 miles of Newark");
+  const far = (await page.locator(".list .far").allTextContents()).map((text) => parseFloat(text.replace("about ", "")));
+  expect(far).toHaveLength(hyatts);
+  expect(far).toEqual([...far].sort((a, b) => a - b));
+  await page.locator(".list [data-hotel]").first().click();
+  await expect(card.locator(".who")).toContainText(/ mi from EWR$/);
+  await expect(card.getByRole("link", { name: "Directions" })).toHaveAttribute("href", /maps\/dir\/\?api=1&destination=/);
+  await card.getByRole("button", { name: /^Other hotels near EWR/ }).click();
+  await expect(page.locator(".list [data-hotel]").first()).toBeFocused();
+  // Its own way back is the browser's, also after a hotel was open.
+  await page.getByRole("button", { name: "Back to Flights" }).click();
+  await expect(button).toBeFocused();
+  if (isMobile) await expect(page.locator(".card .grab")).toHaveAttribute("aria-expanded", "true");
+  expect(Math.abs((await card.locator(".in").evaluate((e) => e.scrollTop)) - top)).toBeLessThan(20);
+  await page.goForward();
+  await expect(title).toBeFocused();
+  await page.goBack();
+  await newark.getByRole("button", { name: /^All/ }).click();
+  await expect(title).toHaveText(`${all} ${all === 1 ? "hotel" : "hotels"} near EWR`);
+  await page.goBack();
+  await expect(newark.getByRole("button", { name: /^All/ })).toBeFocused();
+  await page.getByRole("button", { name: "Back to Explore" }).click();
+  await expect(card.getByRole("button", { name: /^View flights/ })).toBeFocused();
+});
+
+test("the flights on a route say how long they are in the air", async ({ page }) => {
+  await open(page, "?fly=SFO~DEN");
+  await expect(page.locator(".card .leg").first()).toContainText(/\d(h|m) in the air · Last seen/);
+  await open(page, "?fly=SFO~DEN", { bare: true });
+  await expect(page.locator(".card .leg").first()).toContainText("Last seen");
+  await expect(page.locator(".card")).not.toContainText("in the air");
 });
 
 test("All routes shows the rest and goes back, and from the list it lets go of the place", async ({ page }) => {

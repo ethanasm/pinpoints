@@ -40,6 +40,7 @@ export function useHotelPins(): void {
     const goes = !followed && (was?.place !== active || (was.far && !far));
     const { box, ring } = placeOf(active) ?? {};
     // Only a searched area is shown to its edges, and then listed again for the map it got. An airport's hotels stay as they were counted.
+    pins.around?.(!followed && ring?.code ? ring : undefined);
     if (goes) pins.show(ring && whole.length ? whole : (box ?? whole), how);
     // The start screen's lights go once the map is there, however far out that is.
     if (goes) { if (map.current?.isMoving()) void map.current.once("moveend", putOut); else putOut(); }

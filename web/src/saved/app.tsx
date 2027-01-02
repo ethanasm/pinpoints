@@ -124,6 +124,18 @@ function Line({ item, row: { name, sub, open } }: { item: Saved; row: Row }) {
   );
 }
 
+/** Not the same as nothing saved, and never shown as that. */
+function Unread({ what, again, discard }: { what: "all" | string[]; again(): void; discard(): void }) {
+  if (what === "all") return <div class="say" role="alert"><p><b>We couldn't read what you saved.</b> Nothing was deleted.</p><button type="button" class="quiet" onClick={again}>Try again</button></div>;
+  const [one, names] = [what.length === 1, what.filter(Boolean)];
+  return (
+    <div class="say" role="alert">
+      <p><b>{one ? "One thing" : `${what.length} things`} you saved can't be read any more{names.length > 0 && `: ${names.join(", ")}`}.</b> To keep {one ? "it" : "them"} again, find {one ? "it" : "them"} and press the heart.</p>
+      <button type="button" class="quiet" onClick={discard}>Remove {one ? "it" : "them"} from Saved</button>
+    </div>
+  );
+}
+
 const Empty = () => (
   <div class="empty keep">
     <span class="big"><FullHeartIcon /></span>
@@ -144,7 +156,8 @@ export function SavedList() {
   const { theme, data } = getState();
   const keep = kept();
   const now = keep.list();
-  const [works] = useState(() => keep.works());
+  const unread = keep.unread();
+  const [works, setWorks] = useState(() => keep.works());
   /** What has been listed since the page was opened. */
   const before = useRef<Saved[]>([]);
   const items = useMemo(() => { before.current = listed(now, before.current); return before.current; }, [now]);
@@ -191,8 +204,9 @@ export function SavedList() {
     <Results look={{ ground: theme, credit, label: "Map of what you saved" }} said="" title="Saved shortlist" sub={items.length ? "Saved on this device" : ""} about={`saved ${group}`} onHome={() => visit("/")}
       chips={items.length > 0 && <div class="pick kinds" role="group" aria-label="What to show">{([["", "All"], ...GROUPS] as [Group | "", string][]).map(([key, name]) => <button type="button" key={key} aria-pressed={group === key} onClick={() => pick(key)}>{name}{count(key) > 0 && ` (${count(key)})`}</button>)}</div>}
       foot={<>{items.length > 0 && <p>Kept only in this browser. Some browsers clear it when you haven't been here for a while.</p>}<FootNote /></>}>
-      {!works && <div class="note" role="note"><p><b>This browser isn't keeping anything for us.</b> It may be a private window, or out of space.</p></div>}
-      {!items.length ? <Empty /> : (
+      {unread.length > 0 && <Unread what={unread} again={() => { keep.again(); setWorks(keep.works()); }} discard={() => { keep.discard(); focusSoon("list"); redraw(); }} />}
+      {!works && unread !== "all" && <div class="note" role="note"><p><b>This browser isn't keeping anything for us.</b> It may be a private window, or out of space.</p></div>}
+      {!items.length ? !unread.length && <Empty /> : (
         <>
           {shown.length ? <ul class="kept">{shown.map((item) => <Line key={item.at} item={item} row={row(item)} />)}</ul>
             : <div class="empty"><p role="status">You haven't saved any {group} yet.</p></div>}

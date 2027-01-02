@@ -265,7 +265,7 @@ function Showing({ net, view, lost }: { net: Net; view: Shown; lost: Lost | unde
             <Pill on={!!view.chain} onPress={() => setMenu("chain")}>{view.chain ? shortChain(view.chain) : "Hotel program"}</Pill>
           </>
         )}
-        title={page.brief} onClear={page.clear ? () => ways.tweak({ chain: "" }) : undefined} item={lost ? undefined : trainItem(service ? view : { ...view, line: "" }, name, company?.name, from && (from.town.where || from.town.country))}
+        title={page.brief} onClear={page.clear ? () => ways.tweak({ chain: "" }) : undefined} item={lost ? undefined : trainItem({ ...view, line: service ? view.line : "", back: false }, name, company?.name, from && (from.town.where || from.town.country))}
         scene={page.scene} curved={false} closest={9} credit="Timetables: the railways. " onCredit={() => router.push("/trains/about")} onPick={(id) => { const next = page.follow(id); if (next) ways.go(next); }}
         list={`${view.from} ${view.to} ${view.company} ${view.line} ${view.chain} ${view.by}`} sections={sections} before={<>{before}</>}
         after={<>{after}{!!foot && <Text style={[T.sub, s.foot]}>{foot}</Text>}</>} />

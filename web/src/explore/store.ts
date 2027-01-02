@@ -96,17 +96,20 @@ async function get<T>(path: string): Promise<T> {
 /** Each is null by itself when it doesn't come, and then its filters aren't offered. */
 const orNull = <T>(file: Promise<T>) => file.catch((error: unknown) => { console.warn(error); return null; });
 
-/** The flight times and the weather, each when it comes. One that was there isn't lost to a try that fails. */
-async function load(): Promise<void> {
-  const join = (patch: Partial<ExploreState["more"]>) => setExplore({ more: { ...state.more, ...patch } });
-  await Promise.all([
-    Promise.all([orNull(get<RoutesFile>(`${__FLIGHTS__}/routes.json`)), orNull(get<FiltersFile>(`${__FLIGHTS__}/filters.json`))]).then(([routes, filters]) => {
-      if (!state.more.extra?.times) join({ extra: new Extra(routes ?? { codes: [], airlines: [], routes: [] }, routes && filters) });
-    }),
-    orNull(get<ClimateIndex>("/data/climate.json").then(({ path }) => get<ClimateFile>(path))).then((file) => {
-      if (!state.more.climate?.there) join({ climate: new Climate(file) });
-    }),
-  ]);
+const join = (patch: Partial<ExploreState["more"]>) => setExplore({ more: { ...state.more, ...patch } });
+/** One that was there isn't lost to a try that fails. */
+const loadTimes = () => Promise.all([orNull(get<RoutesFile>(`${__FLIGHTS__}/routes.json`)), orNull(get<FiltersFile>(`${__FLIGHTS__}/filters.json`))]).then(([routes, filters]) => {
+  if (!state.more.extra?.times) join({ extra: new Extra(routes ?? { codes: [], airlines: [], routes: [] }, routes && filters) });
+});
+const loadClimate = () => orNull(get<ClimateIndex>("/data/climate.json").then(({ path }) => get<ClimateFile>(path))).then((file) => {
+  if (!state.more.climate?.there) join({ climate: new Climate(file) });
+});
+let weather = false;
+/** Only once Explore is on show. Flights has the times from here too, and nothing of the weather. */
+export function needClimate(): void {
+  if (weather) return;
+  weather = true;
+  void loadClimate();
 }
 
 /** Everything that didn't come. What is on show stays until it has. */
@@ -116,7 +119,7 @@ export function retry(): void {
   // The first ones may still be on their way.
   if (state.again || !extra || !climate || (extra.times && climate.there)) return;
   setExplore({ again: true });
-  void load().then(() => setExplore({ again: false }));
+  void Promise.all([loadTimes(), loadClimate()]).then(() => setExplore({ again: false }));
 }
 /** Puts the address right once the airports are known: one that isn't there, or is part of the other, is no second place. */
 export function settle(net: Net): void {
@@ -158,7 +161,8 @@ function kept(view: View): Pick<ExploreState, "last" | "whole"> {
 }
 whenAddress("explore", () => { const view = readExplore(location.search); state = { ...state, menu: "", ...kept(view), view }; });
 answer("explore", { status: () => { const { net } = getFlights(); return net instanceof Net ? "ready" : net; }, retry, find: (query) => { const { net } = getFlights(); return net instanceof Net ? find(net, query) : []; } });
-void load();
+void loadTimes();
+if (here()) needClimate();
 
 /** A step that Back undoes. */
 export function go(patch: Partial<View>): void {

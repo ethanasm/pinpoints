@@ -6,3 +6,13 @@
 .pin[data-tip]::after { border-radius: 12px; }
 /* What is known about the hotel itself. */
 .card .facts { padding: 12px 14px; border: 1px solid var(--ivory-line); border-radius: 16px; background: var(--ivory); }
+/* A hotel near an airport: how far, in the list and in the card, and the airport itself on the map. */
+.row .far { flex: none; align-self: flex-start; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.card .where { margin-top: 8px; line-height: 1.45; }
+.card .acts > a { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.card .from-airport { margin-top: 14px; border: 1px solid var(--ivory-line); border-radius: 16px; background: var(--ivory); overflow: hidden; }
+.from-airport p { padding: 12px 14px; }
+.from-airport b, .from-airport .sub { display: block; }
+.card .from-airport .row { width: 100%; margin: 0; padding: 10px 14px; border-top: 1px solid var(--ivory-line); border-radius: 0; }
+.airport-mark { width: 14px; height: 14px; border: 3px solid #fff; border-radius: 50%; background: var(--coral); box-shadow: 0 0 0 7px rgb(255 107 74 / 0.3); pointer-events: none; }
+.airport-mark::after { content: attr(data-code); position: absolute; left: 50%; top: 18px; padding: 0 8px; border-radius: 10px; background: #08383e; color: #f6f4ee; font: 600 13px/22px "Figtree Variable", system-ui, sans-serif; transform: translateX(-50%); }

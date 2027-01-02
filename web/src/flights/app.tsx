@@ -3,19 +3,20 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { CHAINS, type ChainId } from "../../../shared/chains.ts";
 import { FootNote } from "../about.tsx";
-import { aChain, chainName, hotelsOf, shortChain } from "../filter.ts";
+import { aChain, chainName, hotelsOf, ofChain, shortChain } from "../filter.ts";
 import { NextIcon, SwapIcon, WarnIcon } from "../icons.tsx";
 import { Swatch } from "../logo.tsx";
 import { flightItem } from "../saved.ts";
-import { Card, Chip, Chips, Results, Start, type Try } from "../shell/shell.tsx";
+import { Card, Chip, Chips, leads, Results, Start, useWayBack, type Try } from "../shell/shell.tsx";
 import type { MapLook } from "../shell/frame.tsx";
 import { hoverPlace, useLines } from "../side/onmap.tsx";
 import type { Scene } from "../side/scene.ts";
-import { getState, visitHotels } from "../store.ts";
+import { getState, redraw, visitHotels } from "../store.ts";
+import { took } from "../explore/page.ts";
 import { ByTrain, TrainsFoot, useTrainsThere } from "./bytrain.tsx";
 import { ChainDrop, Drop, Menu, pickAirline } from "./menu.tsx";
 import { nearOf, Net, type Airport, type Leg, type Spot } from "./net.ts";
-import { airlinePage, airportPage, airportWords, chipsOf, HOTEL, hotelCount, hotelsAt, legWords, opened, placeWords, routePage, stopWords, type AirlinePage, type AirportPage, type RoutePage } from "./page.ts";
+import { airlinePage, airportPage, airportWords, chipsOf, HOTEL, hotelsAt, hotelsByAirport, legWords, opened, placeWords, routePage, stopWords, type AirlinePage, type AirportPage, type RoutePage } from "./page.ts";
 import { destinationsFrom, getFlights, go, goStart, loadFlights, tweak } from "./store.ts";
 import { START, type View } from "./view.ts";
 import { age, count, gap, holiday, span, weekly } from "./words.ts";
@@ -166,19 +167,51 @@ function Hotels({ to }: { to: Spot }) {
       <h3>Hotels near {to.label}</h3>
       <div>{CHAINS.filter((c) => nearOf(airport, c.id)).map((c) => <button type="button" key={c.id} class={c.id === chain ? "on" : ""} aria-label={`${c.name}, ${count(nearOf(airport, c.id), "hotel")}`} onClick={() => open(c.id)}><Swatch chain={c.id} />{shortChain(c.id)} <span>{nearOf(airport, c.id).toLocaleString("en-US")}</span></button>)}</div>
       <button type="button" class="solid" onClick={() => open(picked)}>See {picked ? hotelsOf(chainName(picked)) : "hotels"} {near.where}</button>
-      <p class="fine">{__NEXT__ ? hotelCount(airport, picked) : `Counts are hotels within ${HOTEL} miles of the airport.`}</p>
+      <p class="fine">Counts are hotels within {HOTEL} miles of the airport.</p>
     </section>
   );
 }
 
+/** The same in the new look: each airport with its own hotels, by the programs picked and all of them. */
+function AirportHotels({ to, page }: { to: Spot; page: RoutePage }) {
+  const { view } = getFlights();
+  const picked = view.near ?? (view.chain ? [view.chain] : []);
+  const airports = hotelsByAirport(to, page, picked);
+  if (!airports.some((a) => a.all)) return null;
+  const any = new Intl.ListFormat("en-US", { type: "disjunction" }).format(picked.map(shortChain));
+  const open = (area: string, chain: ChainId | "") => () => visitHotels(area, chain, "flights");
+  return (
+    <section class="ends">
+      <h3>Hotels near {to.label}{airports.length > 1 && " airports"}</h3>
+      <p class="fine">Within {HOTEL} miles of {airports.length > 1 ? "each airport. Some hotels can be near more than one." : "the airport."}</p>
+      <div class="airports">{airports.map((a) => (
+        <section key={a.code} aria-label={`Hotels near ${a.name}, ${a.code}`}>
+          <h4><span>{a.name} · {a.code}</span>{a.all > 0 && <button type="button" class="text" aria-label={`All ${count(a.all, "hotel")} within ${HOTEL} miles of ${a.code}`} {...leads(`${a.code} all`, open(a.area, ""))}>All {count(a.all, "hotel")}</button>}</h4>
+          {picked.length > 0 && a.all > 0 && <p class="sub">{a.match ? `${a.match.toLocaleString("en-US")} match ${any}` : `No ${any} hotels here`}</p>}
+          {!a.all && <p class="sub">No hotels within {HOTEL} miles</p>}
+          {a.chains.length > 0 && <div>{a.chains.map((c) => <button type="button" key={c.id} aria-label={`${ofChain(c.n, c.id)}, hotels within ${HOTEL} miles of ${a.code}`} {...leads(`${a.code} ${c.id}`, open(a.area, c.id))}><Swatch chain={c.id} />{ofChain(c.n, c.id)}</button>)}</div>}
+        </section>
+      ))}</div>
+    </section>
+  );
+}
+
+/** How long flights take is Explore's to load. It joins the card when it comes, and the card doesn't wait for it. */
+let times: typeof import("../explore/store.ts") | undefined;
+function useTimes(): (leg: Leg) => string {
+  useEffect(() => { if (__NEXT__ && !times) import("../explore/store.ts").then((m) => { times = m; redraw(); }, console.warn); }, []);
+  const extra = times?.getExplore().more.extra;
+  return (leg) => { const minutes = extra?.minutes(leg); return minutes !== undefined ? `${took(minutes)} in the air` : extra?.times ? "Flight time unknown" : ""; };
+}
+
 /** One airline on a route, with how often it flies as a bar under it. */
-function LegRow({ net, leg, most }: { net: Net; leg: Leg; most: number }) {
+function LegRow({ net, leg, most, time }: { net: Net; leg: Leg; most: number; time: string }) {
   const { name, sub } = legWords(net, leg);
   return (
     <button type="button" class="row leg" onClick={() => go({ ...START, airline: leg.airline.code, chain: getFlights().view.chain })}>
       <b>{name}</b><b>{weekly(leg.n)}</b>
       <span class="track" aria-hidden="true"><span class="often" style={{ width: `${(leg.n / most) * 100}%` }} /></span>
-      <span class="sub">{sub}</span><span class="go"><NextIcon /></span>
+      <span class="sub">{time && `${time} · `}{sub}</span><span class="go"><NextIcon /></span>
     </button>
   );
 }
@@ -195,13 +228,15 @@ function RouteCard({ net, from, to, page, order }: { net: Net; from: Spot; to: S
   const trains = useTrainsThere(from, to);
   const at = order.indexOf(to.code);
   const step = (by: number) => tweak({ to: order[(at + by + order.length) % order.length]! });
+  const title = useWayBack();
+  const time = useTimes();
   const most = Math.max(1, ...page.pairs.flatMap((p) => p.legs.map((l) => l.n)));
   return (
     <Card label={`${from.label} to ${to.label}`} list={from.label} what="route" save={__SAVED__ ? flightItem(view, `${from.label} to ${to.label}`, net.airlines.get(view.airline)?.name) : undefined} onClose={shutRoute} {...(at >= 0 && order.length > 1 && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}>
-      <h2 tabIndex={-1}>{from.label} to {to.label}</h2>
+      <h2 tabIndex={-1} ref={title}>{from.label} to {to.label}</h2>
       <p class="who">{page.brief}</p>
       {!page.city && <Gap airports={page.mains} />}
-      {page.pairs.map((p) => <section key={p.key}><h3 class="pair"><span>{p.heading}</span><span>{page.pairs.length > 1 && p.right.replace("about ", "")}</span></h3>{p.legs.map((l) => <LegRow key={l.airline.code} net={net} leg={l} most={most} />)}</section>)}
+      {page.pairs.map((p) => <section key={p.key}><h3 class="pair"><span>{p.heading}</span><span>{page.pairs.length > 1 && p.right.replace("about ", "")}</span></h3>{p.legs.map((l) => <LegRow key={l.airline.code} net={net} leg={l} most={most} time={time(l)} />)}</section>)}
       {!page.pairs.length && (
         <>
           <div class="empty">
@@ -213,9 +248,10 @@ function RouteCard({ net, from, to, page, order }: { net: Net; from: Spot; to: S
           {page.foot && <p class="fine">{page.foot}</p>}
         </>
       )}
+      {__NEXT__ && <AirportHotels to={to} page={page} />}
       <ByTrain trains={trains} />
       <div class="acts"><button type="button" class="quiet" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap direction</button></div>
-      <Hotels to={to} />
+      {!__NEXT__ && <Hotels to={to} />}
       <TrainsFoot trains={trains} />
     </Card>
   );

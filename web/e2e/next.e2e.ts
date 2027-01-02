@@ -146,5 +146,8 @@ test("a flight route keeps its trains shut until they are asked for, and counts 
   await page.keyboard.press("Enter");
   await expect(zephyr).toBeVisible();
   await page.goto(`${SITE}/?fly=SFO~SJD&chain=hyatt`);
-  await expect(card.locator(".hotels .fine")).toHaveText(/^\d+ in Hyatt, of [\d,]+ hotels across \d+ programs, within 40 miles of the airport\.$/);
+  const near = card.getByRole("region", { name: /^Hotels near .*, SJD$/ });
+  await expect(near).toContainText(/\d+ match Hyatt/);
+  await expect(near.getByRole("button", { name: /^All [\d,]+ hotels within 40 miles of SJD$/ })).toBeVisible();
+  await expect(near.getByRole("button", { name: /^\d+ Hyatt, hotels within 40 miles of SJD$/ })).toBeVisible();
 });

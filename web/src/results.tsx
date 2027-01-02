@@ -2,19 +2,20 @@
 import { memo } from "preact/compat";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { chainColor, type ChainId } from "../../shared/chains.ts";
-import { km } from "../../shared/geo.ts";
+import { km, type Ring } from "../../shared/geo.ts";
 import type { Hotel } from "./data.ts";
 import { brandChoices, byChain, chainChoices, chainName, isFiltered, noneOf, shortChain, toggleBrand, toggleChain } from "./filter.ts";
 import { GooglePanel, HAS_GOOGLE, photosOpen } from "./google.tsx";
-import { BackIcon, CloseIcon, NextIcon, PlusIcon } from "./icons.tsx";
+import { BackIcon, CloseIcon, NextIcon, PinIcon, PlusIcon } from "./icons.tsx";
 import { Logo, Swatch } from "./logo.tsx";
 import { hoverPin, useHotelPins } from "./mapview.tsx";
 import { brandName, Menu } from "./menu.tsx";
 import { Card, Chip, Chips, Results as Screen } from "./shell/shell.tsx";
 import { backToPlace, clearFilters, closeCard, countIn, dropPlace, followMap, getState, goHome, loadHotels, openGroup, openHotel, openSearch, placeHotels, placeOf, selected, set, setFilters, shownHotels, showPlace } from "./store.ts";
 import { hotelItem, placeItem } from "./saved.ts";
-import { brandAndChain, confirmed, googleMaps, hotels, inside, missingBrand, website } from "./text.ts";
+import { airportName, brandAndChain, confirmed, directions, googleMaps, hotels, inside, miles, missingBrand, nearest, website } from "./text.ts";
 
+declare const __NEXT__: boolean;
 declare const __SAVED__: boolean;
 
 /** Rows drawn for each chain before "Show more". France has thousands, which would stall a phone. */
@@ -22,8 +23,8 @@ const PAGE = 60;
 const NONE: Hotel[] = [];
 /** Brands shown under a program before "All brands". */
 const BRANDS = 4;
-/** The least height of a window with room for Google's photo over the hotel's name. */
-const TALL = 700;
+/** The least height of a window with room for Google's photo over the hotel's name. In the new look the search and the tabs are over it too. */
+const TALL = __NEXT__ ? 860 : 700;
 
 const lights = (hotel: Hotel) => ({ onPointerEnter: ({ pointerType }: PointerEvent) => { if (pointerType === "mouse") hoverPin(hotel); }, onPointerLeave: () => hoverPin(undefined), onFocus: (event: { currentTarget: HTMLElement }) => { if (event.currentTarget.matches(":focus-visible")) hoverPin(hotel); }, onBlur: () => hoverPin(undefined) });
 
@@ -52,6 +53,34 @@ const Group = memo(({ chain, list, picked }: { chain: ChainId; list: Hotel[]; pi
 const HotelList = memo(({ shown, picked }: { shown: Hotel[]; picked: string }) => {
   const groups = useMemo(() => byChain(shown), [shown]);
   return <>{groups.map((g) => <Group key={g.chain} chain={g.chain} list={g.hotels} picked={g.hotels.some((h) => h.id === picked) ? picked : ""} />)}</>;
+});
+
+/** The airport whose hotels are on show. Not once the list has followed the map away from it. */
+function airportOn(): Ring | undefined {
+  const { active, followed } = getState();
+  const ring = __NEXT__ && !followed ? placeOf(active)?.ring : undefined;
+  return ring?.code ? ring : undefined;
+}
+/** The hotels near an airport, however many programs there are, the nearest first. */
+const NearAirport = memo(({ list, airport, picked }: { list: Hotel[]; airport: Ring; picked: string }) => {
+  const [limit, setLimit] = useState(PAGE);
+  const all = useMemo(() => nearest(list, airport), [list, airport.code]);
+  const at = picked ? all.findIndex((h) => h.id === picked) : -1;
+  const row = (h: Hotel) => (
+    <button type="button" key={h.id} class={h.id === picked ? "row on" : "row"} data-hotel={h.id} aria-current={h.id === picked || undefined} onClick={() => openHotel(h)} {...lights(h)}>
+      <Swatch chain={h.chain} />
+      <span class="two"><b>{h.name}</b><span class="sub">{[missingBrand(h), h.street || h.area.split(", ")[0]].filter(Boolean).join(", ")}</span></span>
+      <span class="far">{h.approx && "about "}{miles(h, airport)}</span>
+    </button>
+  );
+  return (
+    <section>
+      <h2 class="group"><span>Nearest first</span><span>Distance from {airport.code}</span></h2>
+      {all.slice(0, limit).map(row)}
+      {all.length > limit && <button type="button" class="text more" onClick={() => setLimit(limit + 200)}>Show {Math.min(200, all.length - limit)} more hotels</button>}
+      {at >= limit && row(all[at]!)}
+    </section>
+  );
 });
 
 /** The programs here, each a tap to show it alone or with others. */
@@ -99,6 +128,8 @@ function leaveCard(): void {
   closeCard();
   const row = hotel && document.querySelector<HTMLElement>(`[data-hotel="${CSS.escape(hotel)}"]`);
   (row || document.querySelector<HTMLElement>(".title h1"))?.focus({ preventScroll: true });
+  // With one panel the list was hidden, and couldn't follow from one hotel to the next.
+  if (__NEXT__ && row) row.scrollIntoView({ block: "nearest" });
 }
 
 function HotelCard({ hotel }: { hotel: Hotel }) {
@@ -113,23 +144,28 @@ function HotelCard({ hotel }: { hotel: Hotel }) {
   const photo = HAS_GOOGLE && <GooglePanel key={hotel.id} hotel={hotel} others={Array.isArray(all) ? all : NONE} onAnswer={(shown) => setWithout(shown ? "" : hotel.id)} />;
   const list = shownHotels();
   // In the order of the list, which is by program.
-  const order = useMemo(() => byChain(list).flatMap((g) => g.hotels), [list]);
+  const airport = airportOn();
+  const order = useMemo(() => (airport ? nearest(list, airport) : byChain(list).flatMap((g) => g.hotels)), [list, airport?.code]);
   const at = order.indexOf(hotel);
   const step = (by: number) => openHotel(order[(at + by + order.length) % order.length]!);
   const near = useMemo(() => list.filter((h) => h !== hotel && km(h, hotel) < 40).sort((a, b) => km(a, hotel) - km(b, hotel)).slice(0, 3), [hotel, list]);
   return (
-    <Card label={hotel.name} list={back ? undefined : followed || active.startsWith("@") ? "this area" : placeOf(active)?.name ?? "this area"} what="hotel" save={__SAVED__ ? hotelItem(hotel) : undefined} onClose={leaveCard} escape={() => !photosOpen()} {...(order.length > 1 && at >= 0 && !back && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}
+    <Card label={hotel.name} list={back ? undefined : followed || active.startsWith("@") ? "this area" : placeOf(active)?.name ?? "this area"} what="hotel" save={__SAVED__ ? hotelItem(hotel, airport && location.search) : undefined} onClose={leaveCard} escape={() => !photosOpen()} {...(order.length > 1 && at >= 0 && !back && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}
       back={back && <button type="button" class="text" onClick={() => openGroup(back)}><BackIcon />All {hotels(back.length)} here</button>}
       photo={first && photo}>
       <h2 tabIndex={-1}>{hotel.name}</h2>
-      <p class="who"><Swatch chain={hotel.chain} />{brandAndChain(hotel)}</p>
+      <p class="who"><Swatch chain={hotel.chain} />{brandAndChain(hotel)}{airport && ` · ${hotel.approx ? "about " : ""}${miles(hotel, airport)} from ${airport.code}`}</p>
+      {__NEXT__ && <p class="where">{hotel.street && <>{hotel.street}<br /></>}{hotel.area}</p>}
       <div class="acts">
-        {website(hotel) && <a class="solid" href={website(hotel)} target="_blank" rel="noopener noreferrer" aria-label="Hotel website">Website</a>}
-        {maps && <a class="quiet" href={googleMaps(hotel)} target="_blank" rel="noopener noreferrer">Google Maps</a>}
+        {__NEXT__ && <a class="solid" href={directions(hotel)} target="_blank" rel="noopener noreferrer"><PinIcon />Directions</a>}
+        {website(hotel) && <a class={__NEXT__ ? "quiet" : "solid"} href={website(hotel)} target="_blank" rel="noopener noreferrer" aria-label="Hotel website">Website</a>}
+        {!__NEXT__ && maps && <a class="quiet" href={googleMaps(hotel)} target="_blank" rel="noopener noreferrer">Google Maps</a>}
       </div>
       {!first && photo}
+      {airport && <div class="from-airport"><p><b>{airport.code} airport area</b><span class="sub">The distance is in a straight line. Check the way there before you travel.</span></p>
+        <button type="button" class="row" onClick={leaveCard}><span class="two"><b>Other hotels near {airport.code}</b><span class="sub">Back to the same list</span></span><span class="go"><NextIcon /></span></button></div>}
       {!!near.length && <><h3>Closest to it</h3>{near.map((h) => <button type="button" class="row" key={h.id} onClick={() => openHotel(h)} {...lights(h)}><Swatch chain={h.chain} /><span class="two"><b>{h.name}</b></span><span class="sub">{distance(h, hotel)}</span></button>)}</>}
-      <p class="fine facts">{[hotel.street, hotel.area].filter(Boolean).join(", ")}<br />{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}</p>
+      <p class="fine facts">{!__NEXT__ && <>{[hotel.street, hotel.area].filter(Boolean).join(", ")}<br /></>}{confirmed(hotel)}{hotel.approx && " The pin is near the hotel, not on it."}{__NEXT__ && maps && <><br /><a href={googleMaps(hotel)} target="_blank" rel="noopener noreferrer">Google Maps</a></>}</p>
     </Card>
   );
 }
@@ -189,12 +225,13 @@ export function Results() {
     const at = document.activeElement;
     if (loaded && !moved && at?.closest(".list .end") && at.matches(":focus-visible")) at.scrollIntoView({ block: "nearest" });
   }, [loaded]);
-  const title = paused ? "Zoom in to see hotels" : loaded ? (moved ? `${hotels(list.length)} in view` : `${hotels(list.length)} in ${inside(name)}`) : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`;
+  const airport = airportOn();
+  const title = paused ? "Zoom in to see hotels" : loaded ? (airport ? `${hotels(shown.length)} near ${airport.code}` : moved ? `${hotels(list.length)} in view` : `${hotels(list.length)} in ${inside(name)}`) : failed ? "Something went wrong" : `Loading hotels${name && ` in ${inside(name)}`}…`;
   const programs = loaded ? new Set(list.map((h) => h.chain)).size : 0;
   return (
     <>
       <Screen look={{ ground: theme, credit: "Hotels: All The Places, Overture Maps", label: `Map of hotels in ${inside(name)}` }} said={moved ? "This area" : name} title={title} save={__SAVED__ && place && !moved ? placeItem(place) : undefined} onHome={goHome}
-        sub={paused ? "The list pauses when zoomed out" : !loaded ? "" : filtered && list.length ? `Showing ${shown.length.toLocaleString("en-US")}` : moved ? "The list follows the map" : [place?.where, programs && `${programs} ${programs === 1 ? "program" : "programs"}`].filter(Boolean).join(", ")}
+        sub={paused ? "The list pauses when zoomed out" : !loaded ? "" : airport ? `Within ${Math.round(airport.reach / 1.609344)} miles of ${airportName(airport.code)}` : filtered && list.length ? `Showing ${shown.length.toLocaleString("en-US")}` : moved ? "The list follows the map" : [place?.where, programs && `${programs} ${programs === 1 ? "program" : "programs"}`].filter(Boolean).join(", ")}
         action={paused ? undefined : filtered && shown.length ? <button type="button" class="text" onClick={clearFilters}>Show all</button> : loaded && !moved ? <button type="button" class="round" aria-label="Add another place" onClick={() => openSearch(true)}><PlusIcon /></button> : undefined}
         above={<Places />} chips={!paused && loaded && !!list.length && <Programs all={list} />} about={`${paused ? "paused" : followed ? "moved" : active} ${[...filters.chains, ...filters.brands].join()}`}
         card={hotel ? <HotelCard key="hotel" hotel={hotel} /> : group ? <GroupCard key="group" group={group} /> : undefined}
@@ -216,7 +253,7 @@ export function Results() {
           ) : (
             <>
               {loaded && !shown.length && <Empty whole={list.length} />}
-              <HotelList shown={shown} picked={hotel?.id ?? ""} />
+              {airport ? shown.length > 0 && <NearAirport key={active} list={shown} airport={airport} picked={hotel?.id ?? ""} /> : <HotelList shown={shown} picked={hotel?.id ?? ""} />}
             </>
           )}
         </div>

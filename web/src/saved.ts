@@ -6,6 +6,7 @@ import type { Hotel, Place } from "./data.ts";
 import { readFlights, START as NO_FLIGHTS, writeFlights, type View as FlightView } from "./flights/view.ts";
 import { brandAndChain } from "./text.ts";
 import { readTrains, START as NO_TRAINS, writeTrains, type View as TrainView } from "./trains/view.ts";
+import { ringOf, type Ring } from "../../shared/geo.ts";
 import { readView, sideOf, writeView } from "./url.ts";
 
 export interface Item {
@@ -16,6 +17,8 @@ export interface Item {
   note: string;
   /** Where a hotel is, since hotels are read by area. */
   spot?: [lat: number, lon: number];
+  /** The list of an airport's hotels that a hotel was saved from, with its filters: "?in=near:MDW,...&chain=hyatt". It opens there again. */
+  via?: string;
 }
 export interface Saved extends Item {
   /** When, in milliseconds. */
@@ -35,14 +38,21 @@ const address = (view: Partial<ReturnType<typeof readView>>) => writeView({ plac
 
 /** A part of the map that was only searched has no name to keep it by, and neither has what is around a station. */
 export const placeItem = (p: Place): Item | undefined => (p.box && !p.ring?.code ? undefined : { at: address({ places: [p.id] }), name: p.name, note: p.where });
-export const hotelItem = (h: Hotel): Item => ({ at: address({ hotel: h.id }), name: h.name, note: brandAndChain(h), spot: [h.lat, h.lon] });
+/** An address as the list of an airport's hotels, with nothing else in it, or nothing when it isn't one. */
+export function viaOf(at: string): { via: string; airport: Ring } | undefined {
+  const { active, chains, brands } = readView(at);
+  const airport = ringOf(active);
+  return airport?.code ? { via: address({ places: [active], active, chains, brands }), airport } : undefined;
+}
+export const hotelItem = (h: Hotel, via?: string): Item => ({ at: address({ hotel: h.id }), name: h.name, note: brandAndChain(h), spot: [h.lat, h.lon], ...(via && viaOf(via) && { via: viaOf(via)!.via }) });
 
 /** `name` is what the page is called, and `where` a train town's state or country, since many share a name. With an airline picked it is about that airline there. */
 export function flightItem({ from, to, airline }: FlightView, name: string, flown = ""): Item {
   return { at: writeFlights({ ...NO_FLIGHTS, from, to, airline }), name: from && flown ? `${name}, ${flown}` : name, note: to ? "Nonstop route" : from || "Airline" };
 }
-export function trainItem({ from, to, company, line }: TrainView, name: string, run = "", where = ""): Item {
-  return { at: writeTrains({ ...NO_TRAINS, from, to, company, line }), name: from && run ? `${name}, ${run}` : name, note: to ? "Train route" : from ? where || "Trains from here" : line ? run || "Train" : "Train company" };
+/** Of a train with a name, each way is a thing of its own. */
+export function trainItem({ from, to, company, line, back }: TrainView, name: string, run = "", where = ""): Item {
+  return { at: writeTrains({ ...NO_TRAINS, from, to, company, line, back }), name: from && run ? `${name}, ${run}` : name, note: to ? "Train route" : from ? where || "Trains from here" : line ? run || "Train" : "Train company" };
 }
 
 export const placeOf = (at: string) => readView(at).places[0] ?? "";
@@ -69,8 +79,9 @@ export function readSaved(text: string): Saved[] | null {
     const kind = kindOf(one.at);
     const spot = Array.isArray(one.spot) && one.spot.length === 2 && one.spot.every(Number.isFinite) && Math.abs(one.spot[0]) <= 90 && Math.abs(one.spot[1]) <= 180 ? one.spot : undefined;
     const known = kind !== "hotels" || (!!spot && CHAINS.some((c) => c.id === chainOf(hotelOf(one.at!))));
+    const via = kind === "hotels" && typeof one.via === "string" ? viaOf(one.via)?.via : undefined;
     if (!kind || !known || has(list, one.at)) continue;
-    list.push({ at: one.at, name: one.name, note: typeof one.note === "string" ? one.note : "", when: one.when, ...(spot && { spot }) });
+    list.push({ at: one.at, name: one.name, note: typeof one.note === "string" ? one.note : "", when: one.when, ...(spot && { spot }), ...(via && { via }) });
   }
   return newest(list);
 }

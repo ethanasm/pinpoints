@@ -93,7 +93,7 @@ test("a site built without it says nothing of it", async ({ page }) => {
   await expect(page.locator(".card h2")).toHaveText("Denver");
   await expect(page.getByText(NAME)).toHaveCount(0);
   expect(scripts.length).toBeGreaterThan(3);
-  expect(scripts.some((text) => text.includes("trips/new"))).toBe(false);
+  expect(scripts.some((text) => /trips\/new|ABM ABU/.test(text))).toBe(false);
 });
 
 const saved = (page: Page) => page.getByLabel("What to look for").getByRole("button", { name: "Saved" });

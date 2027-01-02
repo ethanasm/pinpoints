@@ -1301,7 +1301,7 @@ test("Google's name and the card's own Google Maps link only show when they are 
   await list(page).getByRole("button", { name: "AC Hotel Firenze" }).click();
   const card = page.getByRole("region", { name: "AC Hotel Firenze" });
   await expect(card).toContainText("4.6 stars");
-  await expect(card.getByRole("link")).toHaveText(["Website"]);
+  await expect(card.getByRole("link")).toHaveText([...(UPRIGHT ? ["Directions"] : []), "Website"]);
   await expect(card.locator("gmp-place-name")).toHaveCount(0);
   // Another hotel 200 m away: say which one the rating is for.
   await googleWorks(page, "neighbour");

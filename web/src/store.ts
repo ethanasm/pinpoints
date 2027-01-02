@@ -122,11 +122,11 @@ export function set(patch: Partial<State>, quiet = false): void {
  * Puts the page where its address says. Back also shuts whatever is open. The list of places
  * arriving doesn't: someone may already be typing.
  */
-function readAddress(back: boolean): void {
+function readAddress(back: boolean, sheet: Sheet = "half"): void {
   const asked = EXPLORE_FIRST && asksNothing(location.search) ? "explore" : sideOf(location.search);
   const side = HAS[asked] ? asked : "hotels";
   if (side !== "hotels") {
-    state = { ...state, side, menu: "", ...(back && { ...SEARCH_SHUT, about: false, sheet: "half" }) };
+    state = { ...state, side, menu: "", ...(back && { ...SEARCH_SHUT, about: false, sheet }) };
     onAddress[side]?.();
     return draw();
   }
@@ -136,7 +136,7 @@ function readAddress(back: boolean): void {
   const { data } = state;
   const known = data instanceof Data ? view.places.filter((id) => data.place(id)) : view.places;
   state = {
-    ...state, side, ...NOTHING_OPEN, ...(back && { ...SEARCH_SHUT, menu: "", sheet: "half" }), ...AT_PLACE,
+    ...state, side, ...NOTHING_OPEN, ...(back && { ...SEARCH_SHUT, menu: "", sheet }), ...AT_PLACE,
     places: known, active: known.includes(view.active) ? view.active : (known[0] ?? ""), hotel: view.hotel,
     filters: { chains: new Set(view.chains), brands: new Set(view.brands) }, lost: known.length < view.places.length,
   };
@@ -150,10 +150,12 @@ export function start(render: () => void): void {
   night.addEventListener("change", () => { if (!savedTheme()) set({ theme: night.matches ? "dark" : "light" }); });
   window.addEventListener("storage", (event) => { if (event.key === THEME || event.key === null) set({ theme: savedTheme() ?? (night.matches ? "dark" : "light") }); });
   window.addEventListener("popstate", () => {
-    ledAway = (history.state as { by?: string } | null)?.by ?? "";
+    ledAway = (history.state as { by?: Left } | null)?.by ?? "";
     // What it led to may not have been drawn yet, and then the focus is still waiting for that.
     if (ledAway) focusNext = "";
-    readAddress(true);
+    readAddress(true, ledAway ? ledAway.sheet : "half");
+    // The button that had it is gone with the screen it was on.
+    if (HAS_EXPLORE && state.side === "hotels" && !focusNext && state.places.length) { focusNext = state.hotel ? "card" : "list"; draw(); }
   });
   readAddress(false);
   loadPlaces();
@@ -163,27 +165,30 @@ export function start(render: () => void): void {
 export function visit(url: string, from: Side | null = null): void {
   ledAway = null;
   left[state.side] = location.search || "/";
-  const { by, ...here } = (history.state ?? {}) as { by?: string };
+  const { by, ...here } = (history.state ?? {}) as { by?: Left };
   if (by || leftBy) history.replaceState({ ...here, ...(leftBy && { by: leftBy }) }, "");
-  leftBy = "";
+  leftBy = null;
   history.pushState(from && { from }, "", url);
   readAddress(true);
 }
+/** How a card was left: by which button, and how far it was scrolled and its sheet pulled up. */
+export interface Left { button: string; top: number; sheet: Sheet }
 /** Says which button the next `visit` is from. It is kept with the step that is left, so that Back gives that one the focus again. Forward and Back once more do too. */
-export const leaveBy = (button: string) => { leftBy = button; };
-let leftBy = "";
-/** What Back or Forward has just returned to was left by this button, or by none of those. Null without such a step. */
-let ledAway: string | null = null;
+export const leaveBy = (button: string, top: number) => { leftBy = { button, top, sheet: state.sheet }; };
+let leftBy: Left | null = null;
+/** What Back or Forward has just returned to was left like this, or by none of those buttons. Null without such a step. */
+let ledAway: Left | "" | null = null;
 /** Read once. */
-export function takesBack(): string | null {
+export function takesBack(): Left | "" | null {
   const by = ledAway;
   ledAway = null;
   return by;
 }
-/** Whether what is on show was opened from the Saved list, which is then one step back. */
-export const fromSaved = (): boolean => (history.state as { from?: Side } | null)?.from === "saved";
+/** The side that what is on show was opened from, which is then one step back. */
+export const cameFrom = (): Side | undefined => (history.state as { from?: Side } | null)?.from;
+export const fromSaved = (): boolean => cameFrom() === "saved";
 let leaving = false;
-export function backToSaved(): void {
+export function goBack(): void {
   // The step takes a moment, and a second tap would be a second step.
   if (leaving) return;
   leaving = true;
@@ -191,13 +196,13 @@ export function backToSaved(): void {
   focusNext = "list";
   history.back();
 }
-/** Changes the address without a step for Back. It is still what was opened from Saved while it is about the `same` thing. */
-export const rewrite = (url: string, same: boolean) => history.replaceState(same ? history.state : null, "", url);
+/** Changes the address without a step for Back. It is still what was opened from Saved while it is about the `same` thing. Opened from an airport it always is, since the way back to that stays. */
+export const rewrite = (url: string, same: boolean) => history.replaceState(same || (cameFrom() && !fromSaved()) ? history.state : null, "", url);
 export const switchTo = (side: State["side"]) => { if (side !== state.side) visit(left[side]); };
 /** The hotel side, at one place. */
-export const visitHotels = (place: string, chain: ChainId | "") => {
+export const visitHotels = (place: string, chain: ChainId | "", from: Side | null = null) => {
   focusNext = "list";
-  visit(writeView({ places: [place], active: place, chains: chain ? [chain] : [], brands: [], hotel: "" }));
+  visit(writeView({ places: [place], active: place, chains: chain ? [chain] : [], brands: [], hotel: "" }), from);
 };
 
 export function loadPlaces(): void {

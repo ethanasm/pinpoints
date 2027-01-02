@@ -183,6 +183,17 @@ export function hotelsAt(to: Spot): { airport: Airport; area: string; where: str
   return { airport, area: ringId({ ...airport, reach: NEAR_AIRPORT }), where: `near ${airport.city.split(" (")[0]}` };
 }
 
+/** One airport where a route ends, and the hotels near it. */
+export interface AirportHotels { code: string; name: string; area: string; all: number; /** Of the programs picked, when that isn't all there are. */ match: number; chains: { id: ChainId; n: number }[] }
+/** The hotels where a route ends, airport by airport, those with flights there first. A hotel can be near two of them, so they are never added up. */
+export function hotelsByAirport(to: Spot, { pairs }: Pick<RoutePage, "pairs">, picked: readonly ChainId[]): AirportHotels[] {
+  const flown = [...new Set(pairs.flatMap((p) => p.legs.map((l) => l.to)))];
+  return (flown.length ? flown : to.airports).map((airport) => {
+    const chains = CHAINS.filter((c) => nearOf(airport, c.id) && (!picked.length || picked.includes(c.id))).map((c) => ({ id: c.id, n: nearOf(airport, c.id) }));
+    return { code: airport.code, name: airport.label, area: ringId({ ...airport, reach: NEAR_AIRPORT }), all: nearOf(airport, ""), match: chains.reduce((n, c) => n + c.n, 0), chains };
+  });
+}
+
 /** How many hotels those are: of the program picked, and of all. */
 export function hotelCount(airport: Airport, chain: ChainId | ""): string {
   const number = (n: number) => n.toLocaleString("en-US");

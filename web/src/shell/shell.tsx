@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BackIcon, BedIcon, CloseIcon, ExploreIcon, FullHeartIcon, HeartIcon, Mark, MinusIcon, MoonIcon, NextIcon, PlaneIcon, PlusIcon, PreviousIcon, SunIcon, TrainIcon } from "../icons.tsx";
 import { withStage } from "../stage/view.tsx";
-import { backToSaved, fromSaved, getState, HAS_EXPLORE, HAS_FLIGHTS, HAS_SAVED, HAS_TRAINS, set, setTheme, switchTo, takesFocus, type Sheet } from "../store.ts";
+import { cameFrom, fromSaved, getState, goBack, HAS_EXPLORE, HAS_FLIGHTS, HAS_SAVED, HAS_TRAINS, leaveBy, set, setTheme, switchTo, takesBack, takesFocus, type Sheet } from "../store.ts";
 import type { Side } from "../url.ts";
 import { FootNote } from "../about.tsx";
 import type { Item } from "../saved.ts";
@@ -195,6 +195,7 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
   const rest = (
     <>
       {__SAVED__ && !card && fromSaved() && <div class="from"><BackToSaved /></div>}
+      {__NEXT__ && !card && wentFrom() && <div class="from"><BackToAirport /></div>}
       {above}
       <div class="title"><div><h1 ref={heading} tabIndex={-1} aria-live="polite">{title}</h1>{sub && <p>{sub}</p>}</div>{action}{__SAVED__ && save && <Heart item={save} />}</div>
       {chips}
@@ -228,7 +229,32 @@ export function Results({ look, said, title, sub, save, action, beside, above, c
 }
 const zoom = (by: 1 | -1) => { withStage(({ map }) => { if (by > 0) map.zoomIn(); else map.zoomOut(); })(); };
 
-const BackToSaved = () => <button type="button" class="text back" aria-label="Back to Saved" onClick={backToSaved}><BackIcon /><span>Saved</span></button>;
+const BackToSaved = () => <button type="button" class="text back" aria-label="Back to Saved" onClick={goBack}><BackIcon /><span>Saved</span></button>;
+/** An airport in Explore or Flights that led to its hotels, or to the flights there. */
+const wentFrom = () => { const from = cameFrom(); return from && from !== "saved" ? from : undefined; };
+const BackToAirport = () => <button type="button" class="text back" aria-label={`Back to ${SIDES.find(([id]) => id === wentFrom())![1]}`} onClick={goBack}><BackIcon /><span>Back</span></button>;
+
+/**
+ * For a card with buttons that lead to another side, each with a name of its own in `data-by`. Back from there gives the
+ * button that was pressed the focus: two airports can have the same number of Hyatts. It is also where the card was scrolled to.
+ */
+export function useWayBack() {
+  const title = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => {
+    const by = takesBack();
+    const at = document.activeElement;
+    // The list that this is shown in place of may still have it.
+    if (by === null || (at && at !== document.body && !at.closest("[hidden]"))) return;
+    const card = title.current!.closest(".card")!;
+    if (by) card.querySelector(".in")!.scrollTop = by.top;
+    const button = by && [...card.querySelectorAll<HTMLElement>("[data-by]")].find((e) => e.dataset["by"] === by.button);
+    (button || title.current!).focus({ preventScroll: true });
+    if (button) button.scrollIntoView({ block: "nearest" });
+  }, []);
+  return title;
+}
+/** What to give such a button. */
+export const leads = (button: string, go: () => void) => ({ "data-by": button, onClick: ({ currentTarget }: { currentTarget: HTMLElement }) => { leaveBy(button, currentTarget.closest(".in")?.scrollTop ?? 0); go(); } });
 
 /** One thing, opened: a hotel or a route. `at` says where it is among the others, "3 of 36". */
 export function Card({ label, list, results, at, back, save, photo, onPrevious, onNext, onClose, escape = () => true, what, children }: {
@@ -270,7 +296,7 @@ export function Card({ label, list, results, at, back, save, photo, onPrevious, 
     <aside class={`card${live ? " live" : ""}`} role="region" aria-label={label} style={style} ref={box}>
       {grab}
       <div class="round-row">
-        {__SAVED__ && fromSaved() ? <BackToSaved /> : results ? <button type="button" class="text back all" aria-label={`Back to ${results}${list ? `, ${list}` : ""}`} onClick={onClose}><BackIcon /><span>{results}</span></button> : __NEXT__ && list && <button type="button" class="text back" aria-label={`Back to ${side}, ${list}`} onClick={onClose}><BackIcon /><span>{side}</span></button>}
+        {__SAVED__ && fromSaved() ? <BackToSaved /> : __NEXT__ && getState().side === "flights" && wentFrom() ? <BackToAirport /> : results ? <button type="button" class="text back all" aria-label={`Back to ${results}${list ? `, ${list}` : ""}`} onClick={onClose}><BackIcon /><span>{results}</span></button> : __NEXT__ && list && <button type="button" class="text back" aria-label={`Back to ${side}, ${list}`} onClick={onClose}><BackIcon /><span>{side}</span></button>}
         {back}{at && <span class="at">{at}</span>}
         {__SAVED__ && save && <Heart item={save} />}
         {onPrevious && <button type="button" class="round" aria-label={`Previous ${what}`} onClick={onPrevious}><PreviousIcon /></button>}

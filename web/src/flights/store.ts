@@ -2,7 +2,7 @@
 import type { AirportSpots, NearFile, RoutesFile } from "../../../shared/packed.ts";
 import { answer } from "../shell/finds.ts";
 import { focusSoon, getState, redraw, rewrite, visit, whenAddress } from "../store.ts";
-import { sideOf } from "../url.ts";
+import { sideOf, type Side } from "../url.ts";
 import { Net, overlap, type Destination, type Spot } from "./net.ts";
 import { buildFlightIndex, offersFor, type FlightIndex } from "./search.ts";
 import { readFlights, START, writeFlights, type View } from "./view.ts";
@@ -64,11 +64,11 @@ answer("flights", {
 });
 loadFlights();
 
-export function go(patch: Partial<View>): void {
+export function go(patch: Partial<View>, from: Side | null = null): void {
   const view = { ...state.view, ...patch };
   if (here() && writeFlights(view) === writeFlights(state.view)) return setFlights({ menu: "" });
   focusSoon(view.to ? "card" : "list");
-  visit(writeFlights(view));
+  visit(writeFlights(view), from);
 }
 /** Changes that Back doesn't step through. */
 export function tweak(patch: Partial<View>): void {

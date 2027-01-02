@@ -5,7 +5,7 @@ import type { Hotel, Place } from "./data.ts";
 import { aChain, brandChoices, byChain, chainChoices, hotelsOf, noneOf, matches, ofChain, toggleBrand, toggleChain, type Filters } from "./filter.ts";
 import { areaBox, areaId, boundsOf, boxAround, holds, km, overlap, ringId, ringOf, within } from "../../shared/geo.ts";
 import { buildIndex, mark, search } from "./search.ts";
-import { brandAndChain, confirmed, googleMaps, inside, missingBrand, placeLine, shortName, website } from "./text.ts";
+import { airportName, brandAndChain, confirmed, directions, googleMaps, inside, miles, missingBrand, nearest, placeLine, shortName, website } from "./text.ts";
 import { asksNothing, readView, writeView, type View } from "./url.ts";
 
 const hotel = (id: string, brand: string, more: Partial<Hotel> = {}): Hotel => ({ id, chain: chainOf(id), brand, brandKey: `${chainOf(id)}/${brand}`, name: id, street: "", area: "Siena, Italy", lat: 43, lon: 11, web: "https://example.com", seen: "2026-12-12", approx: false, ...more });
@@ -180,4 +180,15 @@ test("a program whose name starts with a number or ends in Hotels still reads ri
 test("an address asks for nothing when no word in it is the map's own", () => {
   for (const query of ["", "?", "?utm_source=mail", "?subscribe=done"]) expect(asksNothing(query), query).toBe(true);
   for (const query of ["?hotels", "?in=tuscany-it", "?in=", "?chain=hyatt", "?brand=hyatt/Andaz", "?hotel=hyatt:x", "?explore", "?fly=SFO", "?airline=UAL", "?train", "?rail=amtrak", "?saved"]) expect(asksNothing(query), query).toBe(false);
+});
+
+test("how far a hotel is from its airport, and what that is called", () => {
+  expect(["MDW", "EWR", "LAX", "JFK", "DEN"].map(airportName)).toEqual(["Chicago Midway", "Newark", "Los Angeles", "New York JFK", "the airport"]);
+  const from = { lat: 0, lon: 0 };
+  const east = (mi: number) => ({ lat: 0, lon: (mi * 1.609344) / 111.2 });
+  expect([0, 1, 7.26, 9.4, 12.4].map((mi) => miles(east(mi), from))).toEqual(["0.1 mi", "1 mi", "7.3 mi", "9.4 mi", "12 mi"]);
+  const list = [east(3), east(1), east(2)];
+  expect(nearest(list, from)).toEqual([list[1], list[2], list[0]]);
+  expect(list[0]).toEqual(east(3));
+  expect(directions({ name: "A & B", street: "1 Main St", area: "Chicago" } as Hotel)).toBe("https://www.google.com/maps/dir/?api=1&destination=A%20%26%20B%2C%201%20Main%20St%2C%20Chicago");
 });

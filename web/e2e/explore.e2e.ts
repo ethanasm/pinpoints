@@ -289,11 +289,24 @@ for (const tablet of [false, true]) test(`for two people the times come before t
   await expect(card.getByRole("row")).toHaveText([/Arrive at\s*From SFO\s*From BOS/, /DEN\s*2h 30m\s*4h 30m/]);
   await expect(card.getByRole("table")).toBeInViewport({ ratio: 1 });
   await expect(card.locator(".carriers")).toHaveCount(0);
-  const airlines = card.getByRole("button", { name: "Show airlines to DEN", expanded: false });
-  await airlines.focus();
+  const show = card.getByRole("button", { name: "Show airlines to DEN" });
+  const hide = card.getByRole("button", { name: "Hide airlines to DEN" });
+  await show.focus();
+  await expect(show).toHaveAttribute("aria-expanded", "false");
+  for (const key of ["Enter", "Space"]) {
+    await page.keyboard.press(key);
+    await expect(hide).toBeFocused();
+    await expect(hide).toHaveAttribute("aria-expanded", "true");
+    await expect(card.locator(".carriers")).toHaveText([/From San Francisco, SFO\s*United/, /From Boston, BOS\s*United/]);
+    await page.keyboard.press(key);
+    await expect(show).toBeFocused();
+    await expect(show).toHaveAttribute("aria-expanded", "false");
+    await expect(card.locator(".carriers")).toHaveCount(0);
+  }
+  // Leave the disclosure open to check that changing places resets it.
   await page.keyboard.press("Enter");
-  await expect(card.locator(".carriers")).toHaveText([/From San Francisco, SFO\s*United/, /From Boston, BOS\s*United/]);
-  await expect(card.getByRole("button", { name: "Hide airlines to DEN", expanded: true })).toBeFocused();
+  await expect(hide).toBeFocused();
+  await expect(card.locator(".carriers")).toHaveCount(2);
   // One airport has nothing to compare, and the next place starts shut.
   await expect(card.getByRole("button", { name: "Compare separate arrivals" })).toHaveCount(0);
   await page.getByRole("button", { name: "Next place" }).click();

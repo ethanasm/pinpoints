@@ -250,7 +250,7 @@ jobs:
     # which uploads nothing, goes on without the tests.
     if: ${{ !cancelled() && needs.build.result == 'success' && (needs.test.result == 'success' || inputs.dry_run) }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     environment: testflight
     steps:
       - name: Stop a rerun
@@ -292,15 +292,19 @@ jobs:
               -exportOptionsPlist "$options" -exportPath "$1" -allowProvisioningUpdates \
               -authenticationKeyPath "$key" -authenticationKeyID "$ASC_API_KEY_ID" -authenticationKeyIssuerID "$ASC_API_KEY_ISSUER_ID"
           }
-          # Signing asks Apple for the profile, and a dropped connection there would throw away an hour of tests. It can be
-          # repeated, as nothing is sent yet. The upload below can't: one that broke off may still have arrived.
-          for wait in 20 60 0; do
-            if export_to "$RUNNER_TEMP/export"; then break; fi
-            if [ "$wait" = 0 ]; then echo "::error::Signing failed three times."; exit 1; fi
-            echo "::warning::Signing failed. Trying again in $wait seconds."
-            rm -rf "$RUNNER_TEMP/export"
-            sleep "$wait"
-          done
+          # Signing asks Apple for the profile, and a dropped connection there would throw away every test before it. So it is tried
+          # three times, but never again once an upload has begun: one that broke off may still have arrived.
+          try_export() {
+            for wait in 20 60 0; do
+              if export_to "$1" 2>&1 | tee "$RUNNER_TEMP/export.log"; then return; fi
+              if grep -qi "starting upload" "$RUNNER_TEMP/export.log"; then echo "::error::The upload broke off. Look in App Store Connect before sending it again."; exit 1; fi
+              if [ "$wait" = 0 ]; then echo "::error::Signing failed three times."; exit 1; fi
+              echo "::warning::Signing failed. Trying again in $wait seconds."
+              rm -rf "$1"
+              sleep "$wait"
+            done
+          }
+          try_export "$RUNNER_TEMP/export"
 
           # What the signed app may do, and what Apple's profile lets it.
           unzip -q "$RUNNER_TEMP"/export/*.ipa -d "$RUNNER_TEMP/signed"
@@ -321,7 +325,7 @@ jobs:
 
           if [ "$DRY_RUN" != true ]; then
             /usr/libexec/PlistBuddy -c 'Set :destination upload' "$options"
-            export_to "$RUNNER_TEMP/upload"
+            try_export "$RUNNER_TEMP/upload"
           fi
       - name: Delete the key
         if: always()

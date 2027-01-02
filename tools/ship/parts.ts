@@ -19,7 +19,7 @@ export const ASIDE = [":!mobile/e2e", ":!mobile/*.test.ts", ":!mobile/*.next.*",
 /** The app with the new look, which only a simulator gets. ios.yml goes by its name. */
 export const NEW_LOOK = ["light", "dark"].map((set) => ({ part: `the new look, ${set}`, flows: "look/look look/journey", set: `appearance ${set}` }));
 /** What it has as well but only it leads to, or goes through more of, and its flows. */
-const ONLY = /^mobile\/(?:e2e\/look\/|src\/(?:list|place|hotels|stage)\.tsx?$|app\/\(tabs\)\/(?:flights\/hotels|saved\/near)\.tsx$)/;
+const ONLY = /^mobile\/(?:e2e\/look\/|src\/(?:list|place|hotels|stage)\.tsx?$|app\/\(tabs\)\/(?:flights\/(?:hotels|show)|saved\/(?:near|index))\.tsx$)/;
 /** Whether one of its files changed, or what puts them in. The site has some of its own, for files that the app doesn't load. */
 export const newLook = (changed: string[], app: string[]): boolean =>
   changed.some((file) => file === "mobile/metro.config.js" || ONLY.test(file) || /^mobile\/.*\.next\.\w+$/.test(file) || (/\.next\.tsx?$/.test(file) && (file.startsWith("shared/") || app.includes(file.replace(".next.", ".")))));

@@ -31,7 +31,7 @@ test("a pull request gets the simulator run that it needs", () => {
 test("a change to the new look alone is tried in a simulator, and makes no new version for people", () => {
   const app = parts();
   expect(needs(["mobile/src/theme.next.ts", "mobile/assets/icon.next.png", "shared/look.next.ts"], app)).toBeNull();
-  for (const file of ["shared/look.next.ts", "mobile/src/theme.next.ts", "mobile/assets/globes/hotels.next.webp", "mobile/metro.config.js", "web/src/basemap.next.ts", "mobile/e2e/look/journey.yaml", "mobile/src/place.tsx", "mobile/src/list.ts", "mobile/app/(tabs)/flights/hotels.tsx", "mobile/app/(tabs)/saved/near.tsx"]) expect(newLook([file], app)).toBe(true);
+  for (const file of ["shared/look.next.ts", "mobile/src/theme.next.ts", "mobile/assets/globes/hotels.next.webp", "mobile/metro.config.js", "web/src/basemap.next.ts", "mobile/e2e/look/journey.yaml", "mobile/src/place.tsx", "mobile/src/list.ts", "mobile/app/(tabs)/flights/hotels.tsx", "mobile/app/(tabs)/saved/near.tsx", "mobile/app/(tabs)/saved/index.tsx", "mobile/app/(tabs)/flights/show.tsx"]) expect(newLook([file], app)).toBe(true);
   // The site's own, and what has no second version.
   expect(newLook(["web/src/icons.next.tsx", "web/src/style.next.css", "mobile/src/theme.ts"], app)).toBe(false);
 });

@@ -292,7 +292,15 @@ jobs:
               -exportOptionsPlist "$options" -exportPath "$1" -allowProvisioningUpdates \
               -authenticationKeyPath "$key" -authenticationKeyID "$ASC_API_KEY_ID" -authenticationKeyIssuerID "$ASC_API_KEY_ISSUER_ID"
           }
-          export_to "$RUNNER_TEMP/export"
+          # Signing asks Apple for the profile, and a dropped connection there would throw away an hour of tests. It can be
+          # repeated, as nothing is sent yet. The upload below can't: one that broke off may still have arrived.
+          for wait in 20 60 0; do
+            if export_to "$RUNNER_TEMP/export"; then break; fi
+            if [ "$wait" = 0 ]; then echo "::error::Signing failed three times."; exit 1; fi
+            echo "::warning::Signing failed. Trying again in $wait seconds."
+            rm -rf "$RUNNER_TEMP/export"
+            sleep "$wait"
+          done
 
           # What the signed app may do, and what Apple's profile lets it.
           unzip -q "$RUNNER_TEMP"/export/*.ipa -d "$RUNNER_TEMP/signed"

@@ -148,7 +148,7 @@ function HotelCard({ hotel }: { hotel: Hotel }) {
   const step = (by: number) => openHotel(order[(at + by + order.length) % order.length]!);
   const near = useMemo(() => list.filter((h) => h !== hotel && km(h, hotel) < 40).sort((a, b) => km(a, hotel) - km(b, hotel)).slice(0, 3), [hotel, list]);
   return (
-    <Card label={hotel.name} list={back ? undefined : followed || active.startsWith("@") ? "this area" : placeOf(active)?.name ?? "this area"} what="hotel" save={__SAVED__ ? hotelItem(hotel) : undefined} onClose={leaveCard} escape={() => !photosOpen()} {...(order.length > 1 && at >= 0 && !back && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}
+    <Card label={hotel.name} list={back ? undefined : followed || active.startsWith("@") ? "this area" : placeOf(active)?.name ?? "this area"} what="hotel" save={__SAVED__ ? hotelItem(hotel, airport && location.search) : undefined} onClose={leaveCard} escape={() => !photosOpen()} {...(order.length > 1 && at >= 0 && !back && { at: `${at + 1} of ${order.length}`, onPrevious: () => step(-1), onNext: () => step(1) })}
       back={back && <button type="button" class="text" onClick={() => openGroup(back)}><BackIcon />All {hotels(back.length)} here</button>}
       photo={first && photo}>
       <h2 tabIndex={-1}>{hotel.name}</h2>

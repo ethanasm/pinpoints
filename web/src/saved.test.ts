@@ -7,10 +7,11 @@ import { Data, type Hotel, type Place } from "./data.ts";
 import { Net as Flights } from "./flights/net.ts";
 import { readFlights } from "./flights/view.ts";
 import { flightLine, trainLine } from "./said.ts";
-import { both, flightItem, has, hotelItem, hotelOf, kindOf, placeItem, placeOf, readSaved, trainItem, withItem, without, writeSaved, type Saved } from "./saved.ts";
+import { both, flightItem, has, hotelItem, hotelOf, kindOf, placeItem, placeOf, readSaved, trainItem, viaOf, withItem, without, writeSaved, type Saved } from "./saved.ts";
 import { Net as Trains } from "./trains/net.ts";
 import { servicesOf } from "./trains/service.ts";
 import { readTrains } from "./trains/view.ts";
+import { readView } from "./url.ts";
 
 const tuscany = { id: "tuscany-it", name: "Tuscany", where: "Italy" } as Place;
 const hotel = { id: "marriott:FLRWH", name: "W Florence", chain: "marriott", brand: "W Hotels", lat: 43.77, lon: 11.25 } as Hotel;
@@ -23,7 +24,7 @@ test("each is kept by its address on the site, without what only narrows the pag
   expect(flightItem(readFlights("?fly=SFO&by=airline"), "San Francisco")).toMatchObject({ at: "?fly=SFO", note: "SFO" });
   expect(trainItem(readTrains("?train=birmingham-us"), "Birmingham", "", "Alabama").note).toBe("Alabama");
   expect(trainItem(readTrains("?train=paris-fr~lyon-fr&day=tue&chain=hyatt"), "Paris to Lyon").at).toBe("?train=paris-fr~lyon-fr");
-  expect(trainItem(readTrains("?rail=amtrak&line=coast-starlight&back&day=tue"), "Coast Starlight", "Amtrak")).toEqual({ at: "?rail=amtrak&line=coast-starlight", name: "Coast Starlight", note: "Amtrak" });
+  expect(trainItem(readTrains("?rail=amtrak&line=coast-starlight&back&day=tue"), "Coast Starlight", "Amtrak, to Seattle")).toEqual({ at: "?rail=amtrak&line=coast-starlight&back", name: "Coast Starlight", note: "Amtrak, to Seattle" });
   // A part of the map has no name to keep it by.
   expect(placeItem({ ...tuscany, box: [0, 0, 1, 1] })).toBeUndefined();
   // What is around an airport has one, and what is around a station doesn't.
@@ -54,6 +55,16 @@ test("the newest is first, and one that is put back returns to where it was", ()
   expect([has(fewer, b.at), has(fewer, a.at)]).toEqual([false, true]);
   expect(withItem(fewer, b)).toEqual(list);
   expect(both(list, [at("?in=d", 4), a])).toEqual([at("?in=d", 4), c, b, a]);
+});
+
+test("a hotel keeps the airport and the filters of the list it was saved from, and nothing else of that page", () => {
+  const ring = "near:FLR,43.81,11.205,64.4";
+  const saved = hotelItem(hotel, viaOf(`?in=${ring}&in=tuscany-it&on=${ring}&chain=marriott&hotel=marriott:FLRWH`)?.via);
+  expect(readView(saved.via!)).toMatchObject({ places: [ring], active: ring, chains: ["marriott"] });
+  expect(readView(saved.via!).hotel).toBeFalsy();
+  expect(readSaved(writeSaved([{ ...saved, when: 1 }]))).toEqual([{ ...saved, when: 1 }]);
+  // One from an older copy has none, and one that makes no sense goes without the hotel.
+  for (const via of [undefined, 3, "?in=tuscany-it", "https://example.com/", "?fly=SFO"]) expect(readSaved(JSON.stringify([{ ...hotelItem(hotel), when: 1, via }]))).toEqual([{ ...hotelItem(hotel), when: 1 }]);
 });
 
 test("reads back what it wrote, and leaves out only what makes no sense", () => {

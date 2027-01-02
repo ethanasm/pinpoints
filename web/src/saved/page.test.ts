@@ -39,6 +39,16 @@ test("a hotel opens on the map around it, and where it is now if its spot was co
   expect(areaBox(readView(moved.open!).active)![1]).toBeGreaterThan(44);
 });
 
+test("a hotel saved from an airport's list opens in that list, until its spot is somewhere else", () => {
+  const ring = "near:FLR,43.81,11.205,64.4";
+  const hotel = { ...at("?hotel=marriott:flrwh"), via: `?in=${ring}&chain=marriott` };
+  const { open, sub } = rowOf(hotel, {});
+  expect(sub).toBe("Hotel · A note · near FLR");
+  expect(readView(open!)).toMatchObject({ active: ring, chains: ["marriott"], hotel: "marriott:flrwh" });
+  const moved = rowOf(hotel, { hotel: { ...W, lat: 46 } });
+  expect([moved.sub, readView(moved.open!).active.startsWith("near:")]).toEqual(["Hotel · W Hotels, Marriott Bonvoy", false]);
+});
+
 test("says what the data does now, what was kept until then, and plainly when something is gone", () => {
   const hotel = at("?hotel=marriott:flrwh");
   expect(rowOf(hotel, {})).toMatchObject({ name: "?hotel=marriott:flrwh", sub: "Hotel · A note" });
@@ -50,6 +60,12 @@ test("says what the data does now, what was kept until then, and plainly when so
   expect(rowOf(at("?fly=SFO~LHR"), { said: sayFlight(flights, "?fly=SFO~LHR", now) }).sub).toMatch(/^Flight · \d+ airlines? nonstop/);
   expect(rowOf(at("?fly=QQQ~LHR"), { said: sayFlight(flights, "?fly=QQQ~LHR", now) }).sub).toBe("Not in the latest flights");
   expect(rowOf(at("?train=paris-fr"), { said: sayTrain(trains, "?train=paris-fr") }).sub).toMatch(/^A note · \d+ places by direct train$/);
+});
+
+test("the two ways of one train are saved apart, and each says where it goes", () => {
+  const [out, home] = ["", "&back"].map((way) => sayTrain(trains, `?rail=amtrak&line=california-zephyr${way}`).line);
+  expect([out, home].map((l) => l?.startsWith("Amtrak, to "))).toEqual([true, true]);
+  expect(out).not.toBe(home);
 });
 
 test("the map has the hotels, the flights and the trains, each to be opened from there", () => {

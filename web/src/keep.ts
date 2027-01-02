@@ -14,6 +14,10 @@ export interface Keep {
   list(): Saved[];
   /** False when this browser won't keep anything, as some don't in a private window. */
   works(): boolean;
+  /** What is kept and couldn't be read: all of it, or this many that are damaged. They aren't the same as nothing saved. */
+  unread(): "all" | number;
+  /** Reads it all once more. */
+  again(): void;
   /** Saves it, or takes it away if it was saved. False when that couldn't be kept, and then nothing has changed. */
   toggle(item: Item & { when?: number }): boolean;
   /** Calls back after every change, one made in another tab too. */
@@ -24,26 +28,33 @@ export interface Keep {
 export function makeKeep(shelf: () => Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">, tabs: EventTarget, now = Date.now): Keep {
   let seen = "";
   let list: Saved[] = [];
+  let unread: "all" | number = "all";
   const listeners = new Set<() => void>();
   /** Another tab may have changed it since, and one in the background isn't always told. */
   const read = () => {
+    unread = "all";
     const box = shelf();
     const keys = Array.from({ length: box.length }, (_, i) => box.key(i)).filter((key) => key?.startsWith(KEY)).sort() as string[];
     // One can go while the others are read. One that is damaged doesn't take the rest with it.
     const kept = keys.flatMap((key) => (readSaved(box.getItem(key) ?? "[]") ?? []).filter((s) => KEY + s.at === key));
+    unread = keys.length - kept.length;
     const fresh = writeSaved(kept);
     if (fresh !== seen) [seen, list] = [fresh, newest(kept)];
   };
   const tell = () => { for (const listener of listeners) listener(); };
   const attempt = (what: () => void) => { try { what(); return true; } catch (error) { console.warn(error); return false; } };
-  attempt(read);
+  /** What was read before stays on show when it can't be read now. */
+  const look = () => void attempt(read);
+  look();
   tabs.addEventListener("storage", (event) => {
     const { key } = event as StorageEvent;
     // Null is for everything cleared at once.
-    if ((key === null || key.startsWith(KEY)) && attempt(read)) tell();
+    if (key === null || key.startsWith(KEY)) { look(); tell(); }
   });
   return {
     list: () => list,
+    unread: () => unread,
+    again() { look(); tell(); },
     works: () => attempt(() => { shelf().setItem(TRY, "1"); shelf().removeItem(TRY); }),
     toggle(item) {
       // Goes by what the person saw, so that the same tap in two tabs doesn't undo itself.

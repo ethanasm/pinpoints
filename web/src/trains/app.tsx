@@ -16,7 +16,7 @@ import { getState, HAS_FLIGHTS, switchTo, visit, visitHotels } from "../store.ts
 import { planeWords, type Planes } from "./beside.ts";
 import { Filters, Menu, type Firm } from "./menu.tsx";
 import { nearOf, Net, stretches, weekly, type Change, type Company, type Destination, type Ride, type Spot, type Station, type Trip } from "./net.ts";
-import { changeWords, companyPage, coveredList, footOf, hotelsAt, keyOf, lostPage, markOf, placePage, placeWords, routePage, servicePage, serviceWords, stationWords, stopsOf, throughWords, TIMES, townWords, tripLabel, tripWords, viewOfService, type CompanyPage, type Lost, type Page, type PlacePage, type RoutePage, type ServicePage } from "./page.ts";
+import { changeWords, companyPage, coveredList, footOf, hotelsAt, keyOf, lostPage, markOf, placePage, placeWords, routePage, servicePage, wayOf, serviceWords, stationWords, stopsOf, throughWords, TIMES, townWords, tripLabel, tripWords, viewOfService, type CompanyPage, type Lost, type Page, type PlacePage, type RoutePage, type ServicePage } from "./page.ts";
 import { planesBetween } from "./plane.ts";
 import { lightWay, RideBar, useRide, type Riding } from "./player.tsx";
 import { companyHit, examples, spotHit } from "./search.ts";
@@ -247,7 +247,7 @@ function RouteCard({ from, to, page, firms }: { from: Spot; to: Spot; page: Rout
   const { open, view } = getTrains();
   const { compare, ways, pairs, trips, whole, dayName } = page;
   return (
-    <Card label={page.tab} list={from.label} what="route" save={__SAVED__ ? trainItem({ ...view, line: "" }, `${from.label} to ${to.label}`, firms.find((f) => f.id === view.company)?.name, from.town.where || from.town.country) : undefined} onClose={leaveCard} back={<button type="button" class="text swap" aria-label="Swap direction" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap</button>}>
+    <Card label={page.tab} list={from.label} what="route" save={__SAVED__ ? trainItem({ ...view, line: "", back: false }, `${from.label} to ${to.label}`, firms.find((f) => f.id === view.company)?.name, from.town.where || from.town.country) : undefined} onClose={leaveCard} back={<button type="button" class="text swap" aria-label="Swap direction" onClick={() => go({ from: view.to, to: view.from })}><SwapIcon />Swap</button>}>
       <h2 tabIndex={-1}>{from.label} to {to.label}</h2>
       <p class="who">{page.brief}</p>
       {compare && <Compare from={from} to={to} {...compare} />}
@@ -367,7 +367,8 @@ function read(net: Net, asked: Asked, view: View, today: number, open: string): 
 /** What the list is about, to save. A place without trains isn't. */
 function saves(net: Net, { lost, from, service, company }: Shown, view: View): Item | undefined {
   if (lost) return undefined;
-  return trainItem({ ...view, to: "", line: service ? view.line : "" }, from?.label ?? service?.service.name ?? company!.company.name, net.companies.get(view.company)?.name, from && (from.town.where || from.town.country));
+  const firm = net.companies.get(view.company)?.name;
+  return trainItem({ ...view, to: "", line: service ? view.line : "", back: !!service?.both && service.back }, from?.label ?? service?.service.name ?? company!.company.name, service && firm ? wayOf(firm, service) : firm, from && (from.town.where || from.town.country));
 }
 
 /** Room for the bar that plays a trip: under the search on a phone, and along the bottom of a wider map. */

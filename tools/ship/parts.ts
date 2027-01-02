@@ -46,7 +46,7 @@ export const EVERY = [
   { part: "flights and trains", flows: "flights trains look/journey" },
   { part: "subscribing", flows: "paid/pay", set: "appearance dark" },
   { part: "subscribing, largest text", flows: "paid/large", set: "content_size accessibility-extra-extra-extra-large" },
-  { part: "dark mode", flows: "look/look saved", set: "appearance dark" },
+  { part: "dark mode", flows: "look/look saved explore", set: "appearance dark" },
   { part: "largest text", flows: "look/look", set: "content_size accessibility-extra-extra-extra-large" },
 ];
 

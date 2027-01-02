@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { access } from "../../../web/e2e/atlas/contract.json";
 import type { Subscription } from "../../../web/src/account/words.ts";
-import type { AccountAnswer, AppleAnswer } from "./pass.ts";
+import { type AccountAnswer, type AppleAnswer, readMemory } from "./pass.ts";
 import { type Keep, type Login, makePay, type Shop } from "./pay.ts";
 import { LATER_MS, makeServer, type Server } from "./server.ts";
 import { NOT_OPEN } from "./words.ts";
@@ -28,7 +28,7 @@ class World {
   loginSays: Awaited<ReturnType<Login>> = { code: "c", verifier: "v" };
   calls: string[] = [];
   /** What the server says next about a payment on the website. */
-  website: ("pending" | "later" | null)[] = [];
+  website: ("pending" | "later" | "unknown" | null)[] = [];
   changed: (answer: AppleAnswer) => void = () => {};
 
   /** What RevenueCat remembers for five minutes, without asking. */
@@ -405,6 +405,81 @@ test("one approved while the app looks is thanked for as well, once", async () =
   }
 });
 
+test("a purchase that waits for approval is never ordered twice, also after the app was closed", async () => {
+  world.buying = "pending";
+  let pay = world.open();
+  await pay.start();
+  await pay.buy("yearly");
+  expect(pay.get().memory.ordered).toEqual({ plan: "yearly", at: now });
+  await pay.buy("yearly");
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("don't buy again") });
+  pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  await pay.check();
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("hasn't been confirmed") });
+  expect(world.calls.filter((c) => c.startsWith("buy"))).toEqual(["buy yearly as null"]);
+  // Approved while the app was closed: thanked for, and no longer waited for.
+  world.owned.set(null, [sub({ plan: "yearly" })]);
+  pay = world.open();
+  await pay.start();
+  expect(pay.get()).toMatchObject({ status: "open", thanks: "offer" });
+  expect(pay.get().memory.ordered).toBeUndefined();
+});
+
+test("one that came through and is over again doesn't stand in the way of a new one", async () => {
+  world.buying = "pending";
+  let pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  now += 20 * DAY;
+  world.owned.set(null, [sub({ expiresAt: now - 2 * DAY, willRenew: false })]);
+  await pay.check();
+  expect(pay.get()).toMatchObject({ status: "shut", said: "" });
+  expect(pay.get().memory.ordered).toBeUndefined();
+  pay = world.open();
+  await pay.start();
+  expect(pay.get().status).toBe("shut");
+  expect(pay.get().memory.ordered).toBeUndefined();
+  world.buying = "ok";
+  await pay.buy("monthly");
+  expect(pay.get().status).toBe("open");
+});
+
+test("one that wasn't approved can be given up, unless it came through or nobody can say", async () => {
+  world.buying = "pending";
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  online = false;
+  await pay.startOver();
+  expect(pay.get()).toMatchObject({ said: expect.stringContaining("couldn't check"), memory: { ordered: { plan: "monthly" } } });
+  online = true;
+  await pay.startOver();
+  expect(pay.get()).toMatchObject({ status: "shut", said: "" });
+  await pay.buy("yearly");
+  expect(world.calls.filter((c) => c.startsWith("buy"))).toHaveLength(2);
+  world.owned.set(null, [sub()]);
+  await pay.startOver();
+  expect(pay.get().status).toBe("open");
+});
+
+test("an order that Apple took but hasn't delivered isn't placed again", async () => {
+  const buy = world.shop.buy;
+  world.shop.buy = async (plan) => { await buy(plan); world.owned.set(null, []); return { at: now, subscriptions: [] }; };
+  const pay = world.open();
+  await pay.start();
+  await pay.buy("monthly");
+  await pay.buy("monthly");
+  expect(world.calls).toEqual(["buy monthly as null"]);
+});
+
+test("an order kept in a damaged way is dropped, and the rest stays", () => {
+  const memory = { apple: { at: 1, subscriptions: [] }, account: null };
+  for (const ordered of [5, null, { plan: "weekly", at: 1 }, { plan: "monthly" }]) expect(readMemory(JSON.stringify({ ...memory, ordered }))).toEqual(memory);
+  expect(readMemory(JSON.stringify({ ...memory, ordered: { plan: "monthly", at: 2 } })).ordered).toEqual({ plan: "monthly", at: 2 });
+});
+
 test("signing out forgets a purchase that was waiting", async () => {
   world.buying = "pending";
   const pay = world.open();
@@ -412,8 +487,13 @@ test("signing out forgets a purchase that was waiting", async () => {
   await pay.signIn("google");
   await pay.buy("monthly");
   await pay.signOut();
+  // Also by the app opened again. Nothing else is ordered meanwhile, as the Apple Account is still the same.
+  const again = world.open();
+  await again.start();
+  await again.buy("monthly");
+  expect(world.calls.filter((c) => c.startsWith("buy"))).toHaveLength(1);
   world.changed({ at: now, subscriptions: [sub()] });
-  expect(pay.get()).toMatchObject({ status: "open", thanks: null });
+  expect(again.get()).toMatchObject({ status: "open", thanks: null });
 });
 
 test("a website payment that failed isn't forgotten with the session", async () => {
@@ -871,6 +951,10 @@ test("nothing is bought from Apple while a payment on the website is on its way,
   await pay.buy("monthly");
   expect(pay.get().said).toContain("nothing was bought");
   expect(world.calls).toEqual(Array(5).fill("recheck"));
+  // An older server says nothing about a payment that is on its way.
+  world.website = ["unknown"];
+  await pay.buy("monthly");
+  expect(pay.get()).toMatchObject({ status: "shut", said: expect.stringContaining("nothing was bought") });
   world.website = ["later", null];
   await pay.buy("monthly");
   expect(pay.get().status).toBe("open");

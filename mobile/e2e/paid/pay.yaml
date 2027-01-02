@@ -60,7 +60,7 @@ name: pay
     timeout: 60000
 - tapOn: "Show every program"
 - extendedWaitUntil:
-    visible: "Where are you headed.*"
+    visible: "Where can you go.*"
     timeout: 60000
 
 # The account, from About.
@@ -168,5 +168,5 @@ name: pay
     direction: DOWN
 - tapOn: "Check again"
 - extendedWaitUntil:
-    visible: "Where are you headed.*"
+    visible: "Where can you go.*"
     timeout: 20000

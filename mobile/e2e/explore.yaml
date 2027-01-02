@@ -1,0 +1,124 @@
+# The Explore tab, where the app opens: one traveler, a second one, filters, a place, its hotels and its flights.
+appId: me.ethanasm.pinpoints
+name: explore
+---
+- runFlow: parts/start.yaml
+- tapOn: "Explore"
+- extendedWaitUntil:
+    visible: "Where can you go.*"
+    timeout: 20000
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "sfo"
+- extendedWaitUntil:
+    visible: "San Francisco SFO.*|San Francisco, SFO.*"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 92-explore-find
+- tapOn: "San Francisco SFO.*|San Francisco, SFO.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ nonstop destinations"
+    timeout: 30000
+
+# A second traveler: only the places both can fly to.
+- tapOn:
+    id: "field"
+- extendedWaitUntil:
+    visible:
+      id: "query"
+    timeout: 20000
+- inputText: "boston"
+- extendedWaitUntil:
+    visible: "Boston.*"
+    timeout: 20000
+- tapOn: "Boston.*BOS.*"
+- extendedWaitUntil:
+    visible: "[0-9]+ destinations fit"
+    timeout: 30000
+
+# A hotel program, a longest flight and a month.
+- tapOn: "Program"
+- extendedWaitUntil:
+    visible: "Hotel programs"
+    timeout: 20000
+- tapOn: "Hyatt, [0-9]+ destinations?"
+- waitForAnimationToEnd
+- takeScreenshot: 93-explore-programs
+- tapOn: "See [0-9]+ destinations?"
+- waitForAnimationToEnd
+- tapOn: "Time"
+- extendedWaitUntil:
+    visible: "Longest flight"
+    timeout: 20000
+- tapOn: "6h or less"
+- waitForAnimationToEnd
+- tapOn: "Weather"
+- extendedWaitUntil:
+    visible: "Typical weather"
+    timeout: 20000
+- tapOn: "May"
+- extendedWaitUntil:
+    visible: "Typical May weather"
+    timeout: 20000
+- waitForAnimationToEnd
+- takeScreenshot: 94-explore-month
+- tapOn: "See [0-9]+ destinations?"
+- extendedWaitUntil:
+    visible: "Reached nonstop from both SFO and BOS.*6h or less for each.*Hyatt.*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 95-explore-two
+
+# A place, one program's hotels there, and back to where it was.
+- tapOn: "Show more of the list"
+- waitForAnimationToEnd
+- tapOn: "Chicago.*"
+- extendedWaitUntil:
+    visible: "ORD. From SFO, .*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 20000
+- takeScreenshot: 96-explore-place
+- scrollUntilVisible:
+    element: "Hyatt, [0-9]+ hotels within 40 miles of ORD"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- takeScreenshot: 97-explore-airport
+- tapOn: "Hyatt, [0-9]+ hotels within 40 miles of ORD"
+- extendedWaitUntil:
+    visible: "[0-9]+ hotels near ORD"
+    timeout: 40000
+- assertVisible: "Hyatt"
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Hyatt, [0-9]+ hotels within 40 miles of ORD"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "View flights from Boston"
+    direction: DOWN
+    centerElement: true
+    timeout: 30000
+- tapOn: "View flights from Boston"
+- extendedWaitUntil:
+    visible: "[0-9]+ airlines? nonstop.*"
+    timeout: 30000
+
+# The list is as it was left, filters and all.
+- tapOn: "Explore"
+- extendedWaitUntil:
+    visible: "View flights from Boston"
+    timeout: 20000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Reached nonstop from both SFO and BOS.*"
+    timeout: 20000
+- tapOn: "Clear"
+- extendedWaitUntil:
+    visible: "Reached nonstop from both SFO and BOS"
+    timeout: 20000

@@ -15,6 +15,10 @@ name: near
 - takeScreenshot: 51-programs
 - tapOn: "Show Marriott Bonvoy and Hyatt"
 - extendedWaitUntil:
+    visible: "Where can you go.*"
+    timeout: 60000
+- tapOn: "Hotels"
+- extendedWaitUntil:
     visible: "Your programs: Marriott Bonvoy and Hyatt.*"
     timeout: 20000
 - waitForAnimationToEnd
@@ -125,8 +129,12 @@ name: near
     permissions:
       location: never
 - extendedWaitUntil:
-    visible: "Your programs: Rosewood.*"
+    visible: "Where can you go.*"
     timeout: 90000
+- tapOn: "Hotels"
+- extendedWaitUntil:
+    visible: "Your programs: Rosewood.*"
+    timeout: 20000
 - tapOn: "Hotels near me"
 - extendedWaitUntil:
     visible: "Pinpoints isn't allowed to see where you are.*"

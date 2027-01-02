@@ -23,9 +23,11 @@ interface Props {
   name: string;
   hint: string;
   action: string;
-  onFind: () => void;
+  /** Left out where there is nothing else to search for. */
+  onFind?: () => void;
   pills: ReactNode;
   title: string;
+  sub?: string;
   onClear?: (() => void) | undefined;
   /** What the heart saves. Left out for something not worth coming back to. */
   item?: Item | undefined;
@@ -43,7 +45,7 @@ interface Props {
   after?: ReactElement | undefined;
 }
 
-export function Results({ name, hint, action, onFind, pills, title, onClear, item, scene, curved, closest, credit, onCredit, onPick, list, before, sections, after }: Props) {
+export function Results({ name, hint, action, onFind, pills, title, sub, onClear, item, scene, curved, closest, credit, onCredit, onPick, list, before, sections, after }: Props) {
   const [stop, setStop] = useState(1);
   const end = useListEnd();
   const rows = useRef<SectionList<Entry, Section>>(null);
@@ -55,9 +57,9 @@ export function Results({ name, hint, action, onFind, pills, title, onClear, ite
   return (
     <>
       {curved && <LightBar />}
-      <Stage name={name} hint={hint} action={action} onFind={onFind} pills={pills} at={stop} onStop={setStop} credit={`${credit}${MAP_CREDIT}`} onCredit={onCredit}
+      <Stage name={name} hint={hint} action={action} {...(onFind && { onFind })} pills={pills} at={stop} onStop={setStop} credit={`${credit}${MAP_CREDIT}`} onCredit={onCredit}
         map={(top, bottom) => <LineMap scene={scene} curved={curved} closest={closest} top={top} bottom={bottom} onPick={onPick} />}
-        head={<SheetHead title={title}>{onClear && <Pressable accessibilityRole="button" hitSlop={12} onPress={onClear}><Text maxFontSizeMultiplier={GROW} style={[T.bold, { color: C.deep }]}>Clear</Text></Pressable>}{item && <Heart item={item} />}</SheetHead>}>
+        head={<SheetHead title={title} {...(sub && { sub })}>{onClear && <Pressable accessibilityRole="button" hitSlop={12} onPress={onClear}><Text maxFontSizeMultiplier={GROW} style={[T.bold, { color: C.deep }]}>Clear</Text></Pressable>}{item && <Heart item={item} />}</SheetHead>}>
         <SectionList<Entry, Section> ref={rows} sections={sections} keyExtractor={(item) => item.key} contentContainerStyle={end} initialNumToRender={12}
           ListHeaderComponent={before} ListFooterComponent={<View style={{ gap: 14 }}>{after}</View>}
           renderSectionHeader={({ section }) => (section.title ? <Head text={section.title} right={section.right} /> : null)}

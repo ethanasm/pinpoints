@@ -29,6 +29,8 @@ export interface Memory {
   moving?: boolean;
   /** Website subscriptions whose payment failed, kept when a session runs out, so that nobody pays twice. */
   unpaid?: Subscription[];
+  /** Ordered from Apple and not confirmed: a parent or the bank may still have to approve it. Nothing more is ordered until that is settled, also after the app was closed. */
+  ordered?: { plan: Plan; at: number; /** They signed out since. The Apple Account on the phone is the same, so it still counts, but nobody is thanked for it. */ left?: boolean } | undefined;
 }
 
 export const NOTHING: Memory = { apple: null, account: null };
@@ -46,6 +48,9 @@ export const openUntil = (s: Subscription) => s.expiresAt + (s.willRenew && !s.p
 export const endOf = (until: unknown) => (Number.isSafeInteger(until) && (until as number) > 0 && (until as number) < 1e11 ? (until as number) : 0);
 
 export const appleOpen = (memory: Memory, now: number) => !!memory.apple?.subscriptions.some((s) => openUntil(s) > now);
+
+/** Whether what was ordered from Apple has come through, even if it is over again by now. Nothing is ordered while an earlier one runs. */
+export const delivered = (memory: Memory, now: number) => appleOpen(memory, now) || !!memory.apple?.subscriptions.some((s) => s.expiresAt > (memory.ordered?.at ?? Infinity));
 
 export function accountOpen({ account }: Memory, now: number): boolean {
   if (!account?.access) return false;
@@ -120,7 +125,10 @@ export function applePurchases(all: RevenueCatSubscription[], at: number): Apple
 export function readMemory(text: string | null): Memory {
   try {
     const kept = JSON.parse(text ?? "") as Memory;
-    if (kept && [kept.apple, kept.account].every((a) => !a || (typeof a.at === "number" && Array.isArray(a.subscriptions))) && Array.isArray(kept.unpaid ?? [])) return { ...NOTHING, ...kept };
+    if (kept && [kept.apple, kept.account].every((a) => !a || (typeof a.at === "number" && Array.isArray(a.subscriptions))) && Array.isArray(kept.unpaid ?? [])) {
+      const { ordered, ...rest } = kept;
+      return { ...NOTHING, ...rest, ...(typeof ordered?.at === "number" && (ordered.plan === "monthly" || ordered.plan === "yearly") && { ordered: { plan: ordered.plan, at: ordered.at, ...(ordered.left === true && { left: true }) } }) };
+    }
   } catch {
     // Nothing kept yet, or a damaged file. The next answer replaces it.
   }

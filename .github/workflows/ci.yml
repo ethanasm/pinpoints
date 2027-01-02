@@ -65,6 +65,8 @@ jobs:
         working-directory: mobile
       - run: npm run bundle
         working-directory: mobile
+        env:
+          PINPOINTS_NEXT: "1"
 
   # One machine per project in web/playwright.config.ts, with the two slower WebKit ones split in two.
   # A unit test checks that none is missing.

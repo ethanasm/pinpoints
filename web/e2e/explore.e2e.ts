@@ -446,6 +446,7 @@ test("coming back with a press on the offer, or with the focus on it, loses neit
 });
 
 test("turning back from paying, by any way, finds the preview as it was left", async ({ page, isMobile }) => {
+  await page.route("**/api/billing/refresh", (route) => route.fulfill({ json: { access: false, pending: false } }));
   const account = { signedIn: true, owner: "a", providers: ["google"], identities: [{ provider: "google", email: null }], access: false, free: false, freeMap: true, subscriptions: [], trialUsed: true, canSubscribe: true };
   await page.route("**/api/account", (route) => route.fulfill({ json: account }));
   await page.route("**/api/billing/prices", (route) => route.fulfill({ json: { currency: "usd", monthly: 100, yearly: 1000, taxIncluded: false } }));

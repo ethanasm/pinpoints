@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
+import { Climate, type ClimateFile } from "../../shared/climate.ts";
 import { FORMAT, openPack, writePack, type AppIndex, type Kind } from "../../shared/pack.ts";
 import { Data } from "../../web/src/data.ts";
 import type { LinesFile, TownsFile } from "../../shared/packed.ts";
+import { Extra } from "../../web/src/flights/explore.ts";
 import { Net } from "../../web/src/flights/net.ts";
 import { Net as Trains } from "../../web/src/trains/net.ts";
 import { companyPage, lostOf, lostPage, placePage, servicePage } from "../../web/src/trains/page.ts";
@@ -10,7 +12,7 @@ import { buildTrainIndex, offersFor } from "../../web/src/trains/search.ts";
 import { servicesOf } from "../../web/src/trains/service.ts";
 import { START } from "../../web/src/trains/view.ts";
 import { remarks } from "../../web/src/trains/words.ts";
-import { appFiles, committed } from "./app.ts";
+import { appFiles, committed, flightsForApp } from "./app.ts";
 import { NOT_IN_APP } from "./trains.ts";
 
 const reader = (body: Uint8Array) => openPack((from, length) => body.subarray(from, from + length));
@@ -50,6 +52,20 @@ test("the app can load places and hotels from what the site serves", async () =>
   const data = await Data.load(async (name) => JSON.parse(pack.read(name)!));
   const tuscany = data.place("tuscany-it")!;
   expect(await data.hotelsIn(tuscany)).toHaveLength(tuscany.count);
+});
+
+test("and what Explore asks of flights: times, alliances and typical weather", () => {
+  const pack = open("flights");
+  const routes = JSON.parse(pack.read("routes.json")!);
+  const extra = new Extra(routes, JSON.parse(pack.read("filters.json")!));
+  expect([extra.times, extra.alliances]).toEqual([true, true]);
+  const climate = JSON.parse(pack.read("climate.json")!) as ClimateFile;
+  expect(new Climate(climate).there).toBe(true);
+  // An app that has these flights hears of new weather too, since the version says both.
+  expect(pack.version).toBe(sets.flights!.version);
+  expect(flightsForApp({ version: "a", files: new Map() })!.version).toMatch(/^a-climate-/);
+  expect(flightsForApp({ version: "a", files: new Map() }, "/nowhere")!.version).toBe("a");
+  expect(flightsForApp(null)).toBeNull();
 });
 
 test("and flights", () => {

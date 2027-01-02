@@ -70,7 +70,7 @@ export function accountHooks(env: BillingEnv, overrides: Partial<BillingDeps> = 
       const bundledUntil = included ? bundled : null;
       const access = until !== null || bundledUntil !== null;
       if (access) await noteActivity(accountsConfig(env)!.db, userId, deps.now(), deps.log);
-      return { access, until, ...(bundledUntil !== null && { bundledUntil }), free, subscriptions: subscriptions.map((s) => describeOne(s, deps.now())), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null, ...(env.FREE_MAP === "on" && { freeMap: true }) };
+      return { access, until, ...(bundledUntil !== null && { bundledUntil }), free, subscriptions: subscriptions.map((s) => describeOne(s, deps.now())), trialUsed: await b.store.trialUsed(userId), canSubscribe: b.stripe !== null, ...(!access && await b.store.stripeCustomer(userId) !== null && { beenToPay: true }), ...(env.FREE_MAP === "on" && { freeMap: true }) };
     },
   };
 }

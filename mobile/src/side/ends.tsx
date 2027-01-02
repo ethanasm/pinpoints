@@ -10,6 +10,8 @@ export interface EndsProps {
   page: RoutePage;
   /** The program picked for the whole tab. */
   chain: ChainId | "";
+  /** The same, or the several that someone had picked in Explore. Only the new look shows more than one. */
+  chains: ChainId[];
   onOpen: (area: string, chain: ChainId | "") => void;
 }
 

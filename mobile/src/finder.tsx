@@ -53,8 +53,8 @@ export function Finder<H>({ hint, label, find, keyOf, row, onPick, advice, befor
 }
 
 /** One thing found: its name, what it is, and a count. */
-export const FoundRow = ({ name, sub, right, label, onPress }: { name: ReactNode; sub: string; right: string; label: string; onPress: () => void }) => (
-  <Pressable accessibilityRole="button" accessibilityLabel={[label, sub, right].filter(Boolean).join(", ")} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.hover }]}>
+export const FoundRow = ({ name, sub, right, label, off = false, onPress }: { name: ReactNode; sub: string; right: string; label: string; /** Nothing to pick, such as a place that is there already. */ off?: boolean; onPress: () => void }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={[label, sub, right].filter(Boolean).join(", ")} accessibilityState={{ disabled: off }} disabled={off} onPress={onPress} style={({ pressed }) => [s.row, pressed && { backgroundColor: C.hover }]}>
     <View style={s.words}><Text style={T.text}>{name}</Text>{!!sub && <Text style={T.sub}>{sub}</Text>}</View>
     <Text style={T.sub}>{right}</Text>
   </Pressable>

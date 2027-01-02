@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LinesFile, PlacesFile, RoutesFile } from "../../shared/packed.ts";
 import { FORMAT, writePack, type AppIndex, type Kind } from "../../shared/pack.ts";
+import { climateFile } from "./climate.ts";
 import { packCommittedFlights } from "./flights.ts";
 import { packCommitted } from "./pack.ts";
 import { NOT_IN_APP, packCommittedTrains } from "./trains.ts";
@@ -50,7 +51,13 @@ export function trainsForApp(folder?: string, today?: string): Packed | null {
   return packed && { version: packed.version, files: new Map([...packed.files, ["credits.json", JSON.stringify(packed.credits)]]) };
 }
 
-export const committed = (folder = process.env.PINPOINTS_DATA): AppSets => ({ hotels: packCommitted(folder), flights: packCommittedFlights(folder), trains: trainsForApp(folder, process.env.PINPOINTS_TODAY) });
+/** With the typical weather, which only the app has in the same file. Without it Explore offers no month. */
+export function flightsForApp(packed: Packed | null, folder?: string): Packed | null {
+  const climate = packed && climateFile(folder);
+  return climate ? { version: `${packed.version}-${climate.version}`, files: new Map([...packed.files, ["climate.json", climate.body]]) } : packed;
+}
+
+export const committed = (folder = process.env.PINPOINTS_DATA): AppSets => ({ hotels: packCommitted(folder), flights: flightsForApp(packCommittedFlights(folder), folder), trains: trainsForApp(folder, process.env.PINPOINTS_TODAY) });
 
 if (import.meta.main) {
   const folder = join(import.meta.dirname, "../../mobile/assets/data");

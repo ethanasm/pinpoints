@@ -29,8 +29,8 @@ export interface AccountDeps {
   now: () => number;
   /** Takes no email, name, account id or anything else about a person. */
   log: Log;
-  /** What else to say about an account: what it pays for. `included` is whether who asks knows about access that comes with Vacation Price Tracker. */
-  describe: (userId: string, included: boolean) => Promise<object>;
+  /** What else to say about an account: what it pays for. `included` is whether who asks knows about access that comes with Vacation Price Tracker, and `all` whether they want that beside their own. */
+  describe: (userId: string, included: boolean, all: boolean) => Promise<object>;
   /** After every sign-in, which may have brought an address. It never throws. */
   afterSignIn: (userId: string) => Promise<void>;
   /** Whether the count of sign-ins should leave this account out, such as the maintainer's own. */
@@ -148,7 +148,7 @@ async function route(request: Request, url: URL, config: AccountsConfig, deps: A
     // The app names the account to RevenueCat, so that what it sells is recorded under it.
     // A page only has to tell one account from the next while it stays open, so it gets a name that means nothing.
     const id = app ? { id: account.id } : { owner: (await sha256(`owner:${account.id}`)).slice(0, 16) };
-    return json({ signedIn: true, ...id, providers, identities: account.identities, ...(await deps.describe(session.userId, readsIncluded(request))) }, 200, session.extended && !app ? [sessionCookie(token!)] : []);
+    return json({ signedIn: true, ...id, providers, identities: account.identities, ...(await deps.describe(session.userId, readsIncluded(request), request.headers.get("x-pinpoints-ask") === "all")) }, 200, session.extended && !app ? [sessionCookie(token!)] : []);
   }
 
   const changes = (path === "/api/auth/sign-out" && method === "POST") || (path === "/api/account" && method === "DELETE");

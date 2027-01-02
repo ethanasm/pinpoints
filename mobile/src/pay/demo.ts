@@ -40,7 +40,7 @@ export function demo(): { shop: Shop; server: Server; login: Login; keep: Keep }
     server: {
       trade: async (provider) => { identities = [{ provider, email: "someone@example.com" }]; return "demo"; },
       account: async () => ({ at: now(), id: "demo", identities, access: mine.length > 0, free: false, subscriptions: mine }),
-      recheck: async () => {}, signOut: async () => {}, remove: async () => {},
+      recheck: async () => null, signOut: async () => {}, remove: async () => {},
     },
     login: async () => { await pause(); return { code: "demo", verifier: "demo" }; },
     keep: { token: async () => token, setToken: async (to) => { token = to; }, memory: () => null, setMemory() {} },

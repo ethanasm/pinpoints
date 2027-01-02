@@ -146,7 +146,8 @@ export class Billing {
     return (await this.isFree(userId)) || (await this.store.emails(userId)).some(this.accounts.invited);
   }
 
-  async access(userId: string, now: number): Promise<Access> {
+  /** With `all`, what comes with Vacation Price Tracker is asked about for someone with their own access too, to show both. */
+  async access(userId: string, now: number, all = false): Promise<Access> {
     if (await this.isFree(userId)) return { until: Number.MAX_SAFE_INTEGER, bundledUntil: null, free: true, subscriptions: await this.store.subscriptions(userId) };
     let subscriptions = await this.store.subscriptions(userId);
     if (subscriptions.some((s) => outOfDate(s, now))) {
@@ -160,10 +161,10 @@ export class Billing {
     subscriptions = await this.withinTestLimit(userId, subscriptions, now);
     const end = Math.max(0, ...subscriptions.map((s) => openUntil(s)));
     const until = end > now ? end : null;
-    return { until, bundledUntil: await this.bundled(userId, now, until === null), free: false, subscriptions };
+    return { until, bundledUntil: await this.bundled(userId, now, all || until === null), free: false, subscriptions };
   }
 
-  /** Never throws: what someone has here doesn't depend on it. Nobody waits for the other server while they have their own. */
+  /** Never throws: what someone has here doesn't depend on it. Without `ask` nobody waits for the other server. */
   private async bundled(userId: string, now: number, ask: boolean): Promise<number | null> {
     try {
       return (await this.included?.until(userId, now, ask)) ?? null;
@@ -171,6 +172,31 @@ export class Billing {
       this.deps.log(JSON.stringify({ event: "included_check_failed", error: reason(err) }));
       return null;
     }
+  }
+
+  /**
+   * For someone without access: whether they paid on the website and it just hasn't opened anything yet. They must not be
+   * sold another. Where only the news got lost, it opens now. Without `ask` it asks Stripe nothing, and is null when only
+   * Stripe could tell. It throws when Stripe can't say.
+   */
+  async waiting(userId: string, now: number, ask: boolean): Promise<boolean | null> {
+    const customer = this.stripe && await this.store.stripeCustomer(userId);
+    if (!this.stripe || !customer) return false;
+    if (!ask) return null;
+    const refunded = await this.store.refunds(userId);
+    const withdrawnAt = await this.store.withdrawnAt(userId) ?? 0;
+    const counting = (await this.stripe.history(customer)).filter((s) => !isOver(s) && !refunded.has(s.id) && s.created > withdrawnAt);
+    const paid = counting.find(isOpen);
+    if (paid) {
+      try {
+        await this.follow(userId, paid.id, now);
+      } catch (err) {
+        this.deps.log(JSON.stringify({ event: "subscription_check_failed", error: reason(err) }));
+      }
+      return (await this.access(userId, now)).until === null;
+    }
+    for (const s of counting) if (s.status === "incomplete" && await this.stripe.onItsWay(s.id)) return true;
+    return false;
   }
 
   /** Has the next look at someone's access ask Vacation Price Tracker again. */

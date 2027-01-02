@@ -46,6 +46,8 @@ let invoices: { id: string; subscription: string; amount_paid: number; currency:
 let buyer: { email: string | null; country: string };
 /** Stripe hasn't finished the checkout yet. */
 let checkoutOpen: boolean;
+/** How an unfinished first payment stands at the bank. */
+let firstPayment: string;
 let refunds: string[];
 /** Given back on every payment by somebody else. */
 let givenBack: number;
@@ -151,8 +153,13 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
       .map((s) => ({ id: s.id, status: s.status, created: s.created, cancel_at_period_end: s.ends ?? false, currency: invoices.find((i) => i.subscription === s.id)?.currency ?? (buyer.country === "US" ? "usd" : "eur"), items: { data: [{ current_period_end: s.next, price: { lookup_key: s.product } }] } })) });
   }
   if (path === "/invoices" && form.get("subscription") === invoicesDown) return Response.json({ error: { type: "api_error" } }, { status: 500 });
+  if (path === "/invoices" && !form.has("status")) return Response.json({ data: [{ id: "in_first" }] });
   if (path === "/invoices") return Response.json({ data: invoices.filter((i) => i.subscription === form.get("subscription") && form.get("status") === "paid")
     .map((i) => ({ ...i, lines: { data: [{ amount: i.amount_paid, period: { start: i.created } }] } })) });
+  if (path === "/invoice_payments" && form.get("invoice") === "in_first") {
+    expect(form.get("expand[0]")).toBe("data.payment.payment_intent");
+    return Response.json({ data: [{ payment: { type: "payment_intent", payment_intent: { id: "pi_first", status: firstPayment } } }] });
+  }
   if (path === "/invoice_payments") {
     expect(form.get("expand[0]")).toBe("data.payment.payment_intent.latest_charge");
     const id = `pi_${form.get("invoice")!}`;
@@ -186,7 +193,7 @@ const fakeFetch = (async (input: string, init: RequestInit = {}) => {
     return Response.json({});
   }
   if (path === "/checkout/sessions" && method === "GET" && form.has("subscription")) {
-    return Response.json({ data: [{ id: "cs_done", subscription: form.get("subscription"), customer_details: checkoutOpen ? null : { email: buyer.email, address: { country: buyer.country, line1: "1 Main Street" } } }] });
+    return Response.json({ data: [{ id: "cs_done", status: checkoutOpen ? "open" : "complete", subscription: form.get("subscription"), customer_details: checkoutOpen ? null : { email: buyer.email, address: { country: buyer.country, line1: "1 Main Street" } } }] });
   }
   if (path === "/checkout/sessions" && method === "GET") return Response.json({ data: stripe.sessions.filter((s) => s.status === "open") });
   if (path === "/checkout/sessions") return Response.json({ id: "cs_test_new", url: "https://checkout.stripe.com/c/new", status: "open" });
@@ -272,6 +279,7 @@ beforeEach(async () => {
   invoices = [];
   buyer = { email: "buyer@example.com", country: "DE" };
   checkoutOpen = false;
+  firstPayment = "processing";
   refunds = [];
   givenBack = 0;
   answerLost = false;
@@ -340,6 +348,8 @@ describe("what RevenueCat says", () => {
     }
     rc.stripeName = "unknown";
     d1.sqlite.exec("DELETE FROM subscriptions");
+    // Stripe has nothing of theirs that runs, or its own word would open it.
+    stripe.subs = [bought({ status: "canceled", customer: `cus_${userId}` })];
     expect(await see(paid())).toBe(false);
   });
   it("keeps someone who still pays a price that was archived", async () => {
@@ -361,7 +371,11 @@ describe("what RevenueCat says", () => {
   it("counts Apple's test purchases in live, for App Review, and never Stripe's", async () => {
     env.BILLING_MODE = "live";
     env.STRIPE_SECRET_KEY = "rk_live_1";
+    // A live key never lists a test purchase.
+    stripe.subs = [bought({ status: "canceled", customer: `cus_${userId}` })];
     expect(await see(paid({ store: "stripe" }))).toBe(false);
+    stripe.subs = [];
+    now += 10;
     expect(await see(paid({ store: "stripe", is_sandbox: false }))).toBe(true);
     d1.sqlite.exec("DELETE FROM subscriptions");
     expect(await see(paid({ store: "app_store" }))).toBe(true);
@@ -594,6 +608,8 @@ describe("what RevenueCat says", () => {
     });
     it("sells again beside one that nobody charges for any more", async () => {
       for (const over of [{ status: "past_due", ends: true }, { status: "unpaid" }, { status: "paused" }, { status: "incomplete" }]) {
+        // Declined, with its payment page still there.
+        checkoutOpen = over.status === "incomplete";
         d1.sqlite.exec("DELETE FROM subscriptions");
         mine(over);
         healthy();
@@ -774,6 +790,7 @@ describe("paying on the website", () => {
   });
   it("closes other open payment pages, and ends a subscription that nobody charges for any more", async () => {
     for (const status of ["incomplete", "unpaid", "paused"]) {
+      checkoutOpen = status === "incomplete";
       await post("/api/billing/checkout", { plan: "monthly" });
       stripe.expired = [];
       stripe.sessions = [{ id: "cs_test_old", status: "open" }];
@@ -782,6 +799,50 @@ describe("paying on the website", () => {
       expect(stripe.expired).toEqual(["cs_test_old"]);
       expect(stripe.subs[0]!.status).toBe("canceled");
     }
+  });
+  it("says that a payment is on its way, and sells nothing beside it", async () => {
+    const pending = async () => (await (await post("/api/billing/refresh")).json()) as object;
+    expect(await pending()).toEqual({ access: false, pending: false });
+    await post("/api/billing/checkout", { plan: "monthly" });
+    now += 10;
+    // The payment page is open, or it was declined there.
+    expect(await pending()).toEqual({ access: false, pending: false });
+    stripe.subs = [{ id: "sub_new", status: "incomplete", created: now, product: "pinpoints_monthly", customer: "cus_1" }];
+    checkoutOpen = true;
+    now += 10;
+    expect(await pending()).toEqual({ access: false, pending: false });
+    checkoutOpen = false;
+    now += 10;
+    expect(await pending()).toEqual({ access: false, pending: true });
+    // Asked again at once: Stripe isn't.
+    stripe.calls = [];
+    expect(await pending()).toEqual({ access: false, later: true });
+    expect(stripe.calls).toEqual([]);
+    expect((await post("/api/billing/checkout", { plan: "monthly" })).status).toBe(409);
+    expect(stripe.subs[0]!.status).toBe("incomplete");
+    // It went through, or Stripe gave up on it.
+    stripe.subs[0]!.status = "incomplete_expired";
+    now += 10;
+    expect(await pending()).toEqual({ access: false, pending: false });
+    stripe.down = true;
+    now += 10;
+    expect((await post("/api/billing/refresh")).status).toBe(503);
+  });
+  it("sells again once the bank declined a payment whose page was finished", async () => {
+    await post("/api/billing/checkout", { plan: "monthly" });
+    stripe.subs = [{ id: "sub_new", status: "incomplete", created: now, product: "pinpoints_monthly", customer: "cus_1" }];
+    firstPayment = "requires_payment_method";
+    expect(await (await post("/api/billing/refresh")).json()).toEqual({ access: false, pending: false });
+    expect((await post("/api/billing/checkout", { plan: "monthly" })).status).toBe(200);
+    expect(stripe.subs[0]!.status).toBe("canceled");
+  });
+  it("opens a purchase we never heard about when someone checks it", async () => {
+    await post("/api/billing/checkout", { plan: "monthly" });
+    stripe.subs = [bought()];
+    // RevenueCat doesn't take it now. Stripe's word is enough.
+    rc.onPost = () => { throw new Error("down"); };
+    expect(await (await post("/api/billing/refresh")).json()).toEqual({ access: true });
+    expect(await hasAccess()).toBe(true);
   });
   it("finishes a purchase we never heard about instead of selling a second", async () => {
     await post("/api/billing/checkout", { plan: "monthly" });
